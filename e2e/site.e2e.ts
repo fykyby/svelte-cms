@@ -20,7 +20,7 @@ test('moves between pages without a reload', async ({ page }) => {
 	await page.getByRole('link', { name: 'About this page' }).click();
 
 	await expect(page).toHaveURL('/about');
-	await expect(page).toHaveTitle('About');
+	await expect(page).toHaveTitle('About - Svelte CMS');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('About the showcase');
 	await expect(page.locator('body')).toHaveAttribute('data-same-document');
 	expect(errors).toEqual([]);

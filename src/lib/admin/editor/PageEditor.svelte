@@ -4,7 +4,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
@@ -13,14 +13,15 @@
 	import AdminPage from '../AdminPage.svelte';
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
 	import PublishButton from '../pages/PublishButton.svelte';
-	import StatusBadge from '../pages/StatusBadge.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
 	import VisitItem from '../pages/VisitItem.svelte';
+	import StatusBadge from '../StatusBadge.svelte';
 	import AddBlock from './AddBlock.svelte';
 	import BlockForm from './BlockForm.svelte';
 	import BlockList from './BlockList.svelte';
 	import { EditorState } from './editor-state.svelte.js';
 	import RemoveBlockDialog from './RemoveBlockDialog.svelte';
+	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
 
 	let { config, page }: { config: CmsConfig; page: PageDraft } = $props();
@@ -48,27 +49,12 @@
 		if (editor.revealIssues()) {
 			showIssues = true;
 			formOpen = true;
-			toast.error('Some fields need your attention');
-			await tick();
-			formPane?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+			await showMistakes(() => formPane);
 			return;
 		}
 
 		const { content } = editor;
-
-		try {
-			if (!(await form.submit())) {
-				toast.error(form.fields.allIssues()?.[0]?.message ?? 'The page could not be saved');
-				return;
-			}
-		} catch {
-			// Left alone, the error page would take the place of the editor and its changes.
-			toast.error('The page could not be saved', { description: 'Your changes are still here.' });
-			return;
-		}
-
-		// Without a result, the session has ended. `UnsavedGuard` explains it.
-		if (!save.result) return;
+		if (!(await submitDraft(form)) || !save.result) return;
 
 		editor.markSaved(content);
 		showIssues = false;

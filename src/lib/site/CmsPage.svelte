@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { findBlock, findLayout, type CmsConfig } from '../core/config.js';
+	import type { Fields, FieldValues } from '../core/fields.js';
 	import { getPage } from '../remote/pages.remote.js';
 
 	interface Props {
@@ -11,14 +12,18 @@
 	let { config, path }: Props = $props();
 
 	const page = $derived(await getPage(path));
-	const Layout = $derived(findLayout(config, page.layout.name)?.component);
+	const layout = $derived(findLayout(config, page.layout.name));
+	const Layout = $derived(layout?.component);
+	// The server has already matched the content with the layout's fields.
+	const layoutData = $derived(page.layout.data as FieldValues<Fields>);
+	const title = $derived(layout?.definition.title?.(page.title, layoutData) ?? page.title);
 	const blocks = $derived(
 		page.blocks.map((block) => ({ ...block, Block: findBlock(config, block.type)?.component }))
 	);
 </script>
 
 <svelte:head>
-	<title>{page.title}</title>
+	<title>{title}</title>
 	{#if page.description}<meta name="description" content={page.description} />{/if}
 </svelte:head>
 
@@ -29,7 +34,7 @@
 {/snippet}
 
 {#if Layout}
-	<Layout {...page.layout.data} children={content} />
+	<Layout {...layoutData} children={content} />
 {:else}
 	{@render content()}
 {/if}

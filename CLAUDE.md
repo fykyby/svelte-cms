@@ -9,7 +9,7 @@
 
 - **Blocks are full page sections** (hero, CTA), edited with forms in the admin. No nesting and no visual editor. Smaller components are only used in code, to build blocks.
 - **A block is a field definition plus a Svelte component, in separate files.** The fields drive the prop types, admin form and validation. The definition must not import its component: that makes the types circular.
-- **Layouts work like blocks**: fields plus a component. Their content (header, footer) is saved once and shared by every page that uses the layout. They don't contain blocks.
+- **Layouts work like blocks**: fields plus a component. Their content (header, footer) is saved once and shared by every page that uses the layout. They don't contain blocks. A layout's optional `title` function decides how page titles look, such as with the site's name after them.
 - **A page's path isn't part of its draft.** Changing it moves the live page at once. The title, meta description, layout and blocks wait until the page is published.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
@@ -34,6 +34,7 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Forms with the same `.for(key)` are shared, and stop updating once the component that created them is gone. If two components can show the same form, use `$props.id()` as the key. Don't call `.for()` in a `$derived`.
 - The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
 - Every admin page uses `AdminPage`, which has the sticky header. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
+- The layout editor reuses the page editor's `FieldsForm`, `UnsavedGuard` and `submitDraft`. Layouts come from the config, so they can't be created, deleted or unpublished in the admin.
 - The page editor sends its blocks as JSON in one form field, as their fields depend on the config. The browser and the server check them with the same schemas. A draft must be valid to be saved.
 - A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.

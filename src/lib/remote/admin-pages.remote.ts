@@ -1,12 +1,11 @@
-import { error, invalid } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query } from '$app/server';
-import { ContentError } from '../core/content.js';
 import { savePageSchema } from '../core/page-draft.js';
 import { editPageSchema, pageIdSchema, pageSettingsSchema } from '../core/page-settings.js';
 import { getServices } from '../server/context.js';
+import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
-import { PathTakenError } from '../server/services/pages.js';
 
 /** Every page, drafts included. */
 export const listPages = query(async () => {
@@ -81,18 +80,4 @@ export const unpublishPage = form(pageIdSchema, async ({ id }) => {
 
 async function refreshPage(id: string): Promise<void> {
 	await Promise.all([listPages().refresh(), getPageDraft(id).refresh()]);
-}
-
-/** Shows mistakes in the content as errors in the form. Anything else is a real failure. */
-async function orInvalid<T>(
-	action: Promise<T>,
-	pathIssue?: (message: string) => Parameters<typeof invalid>[number]
-): Promise<T> {
-	try {
-		return await action;
-	} catch (error) {
-		if (error instanceof PathTakenError && pathIssue) invalid(pathIssue(error.message));
-		if (error instanceof ContentError) invalid(error.message);
-		throw error;
-	}
 }

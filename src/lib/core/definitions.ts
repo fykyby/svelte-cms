@@ -19,7 +19,16 @@ export interface BlockDefinition<F extends Fields = Fields> extends Definition<F
 	type: 'block';
 }
 
-export interface LayoutDefinition<F extends Fields = Fields> extends Definition<F> {
+interface LayoutOptions<F extends Fields> extends DefinitionOptions<F> {
+	/**
+	 * The title for browsers and search engines, such as the page's title followed by the site's name.
+	 * Without it, the page's title is used as it is.
+	 */
+	title?(pageTitle: string, content: FieldValues<F>): string;
+}
+
+export interface LayoutDefinition<F extends Fields = Fields> extends LayoutOptions<F> {
+	version: number;
 	type: 'layout';
 }
 
@@ -29,7 +38,7 @@ export function defineBlock<F extends Fields>(options: DefinitionOptions<F>): Bl
 }
 
 /** Describes what surrounds a page's blocks. Pair it with a component using `layout`. */
-export function defineLayout<F extends Fields>(options: DefinitionOptions<F>): LayoutDefinition<F> {
+export function defineLayout<F extends Fields>(options: LayoutOptions<F>): LayoutDefinition<F> {
 	return { version: 1, ...options, type: 'layout' };
 }
 

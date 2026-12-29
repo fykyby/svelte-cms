@@ -20,6 +20,13 @@ export default defineConfig({
 			// The login tests create the admin and save their session.
 			dependencies: ['auth'],
 			use: { storageState: 'test-results/admin-session.json' }
+		},
+		{
+			name: 'layouts',
+			testMatch: 'layouts.e2e.ts',
+			// They change what the pages in the other tests look like.
+			dependencies: ['site', 'admin'],
+			use: { storageState: 'test-results/admin-session.json' }
 		}
 	],
 	use: { baseURL: origin },

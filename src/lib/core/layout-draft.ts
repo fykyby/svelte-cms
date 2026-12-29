@@ -1,0 +1,25 @@
+import * as v from 'valibot';
+import type { PageStatus } from './page-settings.js';
+
+/** `empty` means that nothing was ever saved for the layout. */
+export type LayoutStatus = PageStatus | 'empty';
+
+export interface LayoutSummary {
+	name: string;
+	label: string;
+	status: LayoutStatus;
+}
+
+/** A layout as the editor loads it. Its data is as saved, so it may be older than the config. */
+export interface LayoutDraft extends LayoutSummary {
+	data: Record<string, unknown>;
+}
+
+export const layoutNameSchema = v.object({ name: v.pipe(v.string(), v.nonEmpty()) });
+
+/** What the editor sends. The data is checked against the config when it is saved. */
+export const saveLayoutSchema = v.object({
+	...layoutNameSchema.entries,
+	/** As JSON: the fields depend on the config, so they can't be form fields. */
+	data: v.pipe(v.string(), v.parseJson(), v.record(v.string(), v.unknown()))
+});

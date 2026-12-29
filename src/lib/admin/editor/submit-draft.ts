@@ -1,0 +1,29 @@
+import { toast } from '@fykyby/svelte-ui';
+import { tick } from 'svelte';
+
+interface DraftForm {
+	submit: () => Promise<boolean>;
+	fields: { allIssues: () => { message: string }[] | undefined };
+}
+
+/**
+ * Sends an editor's form, and says so if that fails. Afterwards, check that the form has a `result`:
+ * without one the session has ended, which `UnsavedGuard` explains.
+ */
+export async function submitDraft(form: DraftForm): Promise<boolean> {
+	try {
+		if (await form.submit()) return true;
+		toast.error(form.fields.allIssues()?.[0]?.message ?? 'Your changes could not be saved');
+	} catch {
+		// Left alone, the error page would take the place of the editor and its changes.
+		toast.error('Your changes could not be saved', { description: 'They are still here.' });
+	}
+	return false;
+}
+
+/** Points out the first mistake, once the page shows them. */
+export async function showMistakes(container: () => HTMLElement | undefined): Promise<void> {
+	toast.error('Some fields need your attention');
+	await tick();
+	container()?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+}

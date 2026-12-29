@@ -42,7 +42,9 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 
 	await choose(page, '/contact', 'Publish');
 	await expect(row(page, '/contact')).toContainText('Published');
-	expect(await (await request.get('/contact')).text()).toContain('<title>Contact</title>');
+	expect(await (await request.get('/contact')).text()).toContain(
+		'<title>Contact - Svelte CMS</title>'
+	);
 
 	await choose(page, '/contact', 'Settings');
 	await expect(page.getByLabel('Path')).toHaveValue('/contact');
@@ -51,12 +53,14 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(row(page, '/get-in-touch')).toContainText('Unpublished changes');
 	expect(await status('/contact')).toBe(404);
-	expect(await (await request.get('/get-in-touch')).text()).toContain('<title>Contact</title>');
+	expect(await (await request.get('/get-in-touch')).text()).toContain(
+		'<title>Contact - Svelte CMS</title>'
+	);
 
 	await choose(page, '/get-in-touch', 'Publish');
 	await expect(row(page, '/get-in-touch')).toContainText('Published');
 	expect(await (await request.get('/get-in-touch')).text()).toContain(
-		'<title>Get in touch</title>'
+		'<title>Get in touch - Svelte CMS</title>'
 	);
 
 	await choose(page, '/get-in-touch', 'Unpublish');

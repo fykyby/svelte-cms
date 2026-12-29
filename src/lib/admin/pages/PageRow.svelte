@@ -7,8 +7,8 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
+	import StatusBadge from '../StatusBadge.svelte';
 	import { createPublishForm } from './publish-form.js';
-	import StatusBadge from './StatusBadge.svelte';
 	import VisitItem from './VisitItem.svelte';
 
 	interface Props {

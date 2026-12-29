@@ -3,6 +3,13 @@ export const ADMIN_PATH = '/_/admin';
 export const LOGIN_PATH = `${ADMIN_PATH}/login`;
 export const SIGN_UP_PATH = `${ADMIN_PATH}/sign-up`;
 
+export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
+
+/** Where a layout is edited. */
+export function layoutEditorPath(name: string): string {
+	return `${LAYOUTS_PATH}/${encodeURIComponent(name)}`;
+}
+
 /** Where a page is edited. */
 export function editorPath(id: string): string {
 	return `${ADMIN_PATH}/pages/${id}`;

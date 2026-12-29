@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { Sidebar } from '@fykyby/svelte-ui';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
+	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { ADMIN_PATH } from '../core/paths.js';
+	import { ADMIN_PATH, LAYOUTS_PATH } from '../core/paths.js';
 	import { getAdmin } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
@@ -11,10 +12,21 @@
 
 	const admin = $derived(await getAdmin());
 
-	const isActive = (href: string) =>
-		page.url.pathname === href || page.url.pathname.startsWith(`${href}/pages/`);
-
-	const links = [{ label: 'Pages', href: ADMIN_PATH, icon: FileTextIcon }];
+	const path = $derived(page.url.pathname);
+	const links = $derived([
+		{
+			label: 'Pages',
+			href: ADMIN_PATH,
+			icon: FileTextIcon,
+			isActive: path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/pages/`)
+		},
+		{
+			label: 'Layouts',
+			href: LAYOUTS_PATH,
+			icon: PanelsTopLeftIcon,
+			isActive: path.startsWith(LAYOUTS_PATH)
+		}
+	]);
 </script>
 
 <!-- Always open on desktop. On small screens it slides in over the page. -->
@@ -24,9 +36,9 @@
 			<Sidebar.Group>
 				<Sidebar.GroupLabel>Content</Sidebar.GroupLabel>
 				<Sidebar.Menu>
-					{#each links as { label, href, icon: Icon } (href)}
+					{#each links as { label, href, icon: Icon, isActive } (href)}
 						<Sidebar.MenuItem>
-							<Sidebar.MenuButton {href} isActive={isActive(href)}>
+							<Sidebar.MenuButton {href} {isActive}>
 								<Icon />
 								<span>{label}</span>
 							</Sidebar.MenuButton>

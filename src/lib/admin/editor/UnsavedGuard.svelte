@@ -37,7 +37,7 @@
 					</AlertDialog.Description>
 				{:else}
 					<AlertDialog.Title>Leave without saving?</AlertDialog.Title>
-					<AlertDialog.Description>Your changes to this page will be lost.</AlertDialog.Description>
+					<AlertDialog.Description>Your changes will be lost.</AlertDialog.Description>
 				{/if}
 			</AlertDialog.Header>
 			<AlertDialog.Footer>

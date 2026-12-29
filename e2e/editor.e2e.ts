@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { drag } from './drag.js';
 
 /** The form of the selected block. */
 const form = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -6,18 +7,6 @@ const blocks = (page: Page) => page.getByRole('navigation', { name: 'Blocks' });
 const row = (page: Page, name: string) => blocks(page).getByRole('listitem', { name, exact: true });
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 const publish = (page: Page) => page.getByRole('button', { name: 'Publish', exact: true });
-
-/** Drags an item by its handle until it is over another one. */
-async function drag(page: Page, from: Locator, to: Locator) {
-	// Waits until nothing covers it, such as a menu that is closing.
-	await from.getByRole('button', { name: /^Move/ }).hover();
-	const target = await to.boundingBox();
-	if (!target) throw new Error('Nothing to drag to');
-
-	await page.mouse.down();
-	await page.mouse.move(target.x + 20, target.y + target.height / 2, { steps: 8 });
-	await page.mouse.up();
-}
 
 async function createPage(page: Page, title: string, path: string) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
@@ -259,7 +248,7 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	const visit = page.getByRole('menuitem', { name: 'Visit page' });
 	await expect(visit).toHaveAttribute('href', '/editor-renamed');
 	const [live] = await Promise.all([page.waitForEvent('popup'), visit.click()]);
-	await expect(live).toHaveTitle('Renamed');
+	await expect(live).toHaveTitle('Renamed - Svelte CMS');
 	await expect(live.locator('meta[name="description"]')).toHaveAttribute(
 		'content',
 		'About "quotes" & more'
@@ -310,7 +299,7 @@ test('keeps the changes when saving fails', async ({ page }) => {
 
 	await page.route(/savePage/, (route) => route.abort());
 	await save(page).click();
-	await expect(page.getByText('Your changes are still here')).toBeVisible();
+	await expect(page.getByText('They are still here')).toBeVisible();
 	await expect(form(page, 'Hero').getByLabel('Title')).toHaveValue('Precious');
 
 	await page.unroute(/savePage/);
