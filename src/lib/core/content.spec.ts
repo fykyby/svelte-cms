@@ -50,6 +50,14 @@ describe('validatePage', () => {
 		expect(validatePage(config, input).blocks[0]?.id).toBe('a');
 	});
 
+	it('keeps a saved block that is no longer in the config', () => {
+		const gone = { id: 'a', type: 'gone', version: 3, data: { title: 'Old' } };
+		const input = page([{ id: 'a', type: 'gone', data: { title: 'Changed' } }]);
+
+		expect(validatePage(config, input, [gone]).blocks).toEqual([gone]);
+		expect(() => validatePage(config, input, [{ ...gone, id: 'b' }])).toThrow('no block named');
+	});
+
 	it('says which block and field is wrong', () => {
 		expect(() => validatePage(config, page([{ type: 'hero', data: { title: '' } }]))).toThrow(
 			'Block 1 (hero) is not valid. title: This field is required'
@@ -95,6 +103,7 @@ describe('readPage', () => {
 
 		expect(result).toEqual({
 			title: 'Home',
+			description: '',
 			layout: { name: 'main', data: { siteName: '' } },
 			blocks: [{ id: 'hero', type: 'hero', data: { title: 'Hi', note: '' } }]
 		});

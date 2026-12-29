@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 
 interface FieldOptions {
-	/** Shown above the field in the admin panel. Defaults to the field's key. */
+	/** Shown above the field in the admin panel. Defaults to one made from the field's key. */
 	label?: string;
 }
 
@@ -106,6 +106,25 @@ export function array<F extends Fields>(
 		schema: v.optional(v.array(fieldsSchema(fields)), () => []),
 		read: (value) => (Array.isArray(value) ? value.map((item) => readFields(fields, item)) : [])
 	};
+}
+
+/** The first text in a set of values, to tell blocks or list items of the same kind apart. */
+export function summarize(fields: Fields, data: Record<string, unknown>): string | undefined {
+	for (const [key, { kind }] of Object.entries(fields)) {
+		const value = data[key];
+		if ((kind === 'text' || kind === 'textarea') && typeof value === 'string' && value.trim()) {
+			return value;
+		}
+	}
+}
+
+/** What is wrong with a set of values: messages by the path of their field, like `buttons.0.label`. */
+export function findFieldIssues(fields: Fields, data: unknown): Record<string, string[]> {
+	const { issues = [] } = v.safeParse(fieldsSchema(fields), data);
+	const found: Record<string, string[]> = {};
+
+	for (const issue of issues) (found[v.getDotPath(issue) ?? ''] ??= []).push(issue.message);
+	return found;
 }
 
 /** Strict schema for a set of fields. Unknown keys are an error, to catch typos. */

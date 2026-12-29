@@ -1,0 +1,189 @@
+<script lang="ts">
+	import { Button, DropdownMenu, EmptyState, toast } from '@fykyby/svelte-ui';
+	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+	import LayersIcon from '@lucide/svelte/icons/layers';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import { tick, untrack } from 'svelte';
+	import type { CmsConfig } from '../../core/config.js';
+	import type { BlockDefinition } from '../../core/definitions.js';
+	import type { PageDraft } from '../../core/page-draft.js';
+	import { ADMIN_PATH } from '../../core/paths.js';
+	import { savePage } from '../../remote/admin-pages.remote.js';
+	import AdminPage from '../AdminPage.svelte';
+	import EditPageDialog from '../pages/EditPageDialog.svelte';
+	import PublishButton from '../pages/PublishButton.svelte';
+	import StatusBadge from '../pages/StatusBadge.svelte';
+	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
+	import VisitItem from '../pages/VisitItem.svelte';
+	import AddBlock from './AddBlock.svelte';
+	import BlockForm from './BlockForm.svelte';
+	import BlockList from './BlockList.svelte';
+	import { EditorState } from './editor-state.svelte.js';
+	import RemoveBlockDialog from './RemoveBlockDialog.svelte';
+	import UnsavedGuard from './UnsavedGuard.svelte';
+
+	let { config, page }: { config: CmsConfig; page: PageDraft } = $props();
+
+	// The page is loaded again after each save. What is being edited must survive that.
+	const editor = untrack(() => new EditorState(config, page.blocks));
+	const save = savePage.for(untrack(() => page.id));
+
+	const uid = $props.id();
+	const current = $derived(editor.blocks[editor.index]);
+	const definition = $derived(current && editor.definition(current.type));
+
+	let dialog = $state.raw<
+		{ type: 'settings' | 'unpublish' } | { type: 'remove'; index: number; label: string }
+	>();
+	const close = () => (dialog = undefined);
+
+	/** Small screens show either the list of blocks or the form of one. */
+	let formOpen = $state(false);
+	/** Mistakes show after the first try to save, not while someone is still typing. */
+	let showIssues = $state(false);
+	let formPane = $state<HTMLElement>();
+
+	const form = save.enhance(async (form) => {
+		if (editor.revealIssues()) {
+			showIssues = true;
+			formOpen = true;
+			toast.error('Some fields need your attention');
+			await tick();
+			formPane?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+			return;
+		}
+
+		const { content } = editor;
+
+		try {
+			if (!(await form.submit())) {
+				toast.error(form.fields.allIssues()?.[0]?.message ?? 'The page could not be saved');
+				return;
+			}
+		} catch {
+			// Left alone, the error page would take the place of the editor and its changes.
+			toast.error('The page could not be saved', { description: 'Your changes are still here.' });
+			return;
+		}
+
+		// Without a result, the session has ended. `UnsavedGuard` explains it.
+		if (!save.result) return;
+
+		editor.markSaved(content);
+		showIssues = false;
+		toast.success('Draft saved');
+	});
+
+	function openForm() {
+		formOpen = true;
+		window.scrollTo({ top: 0 });
+	}
+
+	function add(block: BlockDefinition) {
+		editor.add(block);
+		openForm();
+	}
+
+	function askToRemove(index: number) {
+		const type = editor.blocks[index]?.type ?? '';
+		dialog = { type: 'remove', index, label: editor.definition(type)?.label ?? type };
+	}
+
+	function remove() {
+		if (dialog?.type !== 'remove') return;
+		editor.remove(dialog.index);
+		formOpen = false;
+		close();
+	}
+</script>
+
+<UnsavedGuard unsaved={editor.unsaved} />
+
+<!-- Sent with the Save button in the header. -->
+<form {...form} id={uid} hidden>
+	<input {...save.fields.id.as('hidden', page.id)} />
+	<input {...save.fields.blocks.as('hidden', editor.content)} />
+</form>
+
+{#snippet actions()}
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<Button.Root {...props} variant="outline" size="icon" aria-label="More actions">
+					<EllipsisIcon />
+				</Button.Root>
+			{/snippet}
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Content align="end" class="w-48">
+			{#if page.status !== 'draft'}<VisitItem path={page.path} />{/if}
+			<DropdownMenu.Item onSelect={() => (dialog = { type: 'settings' })}>
+				<SettingsIcon /> Settings
+			</DropdownMenu.Item>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
+	{#if page.status !== 'draft'}
+		<Button.Root variant="outline" onclick={() => (dialog = { type: 'unpublish' })}>
+			Unpublish
+		</Button.Root>
+	{/if}
+	<Button.Root
+		type="submit"
+		form={uid}
+		variant="outline"
+		loading={!!save.pending}
+		disabled={!editor.unsaved}
+	>
+		Save
+	</Button.Root>
+	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
+	<PublishButton {page} disabled={editor.unsaved || page.status === 'published'} />
+{/snippet}
+
+{#snippet status()}
+	<span role="status"><StatusBadge status={editor.unsaved ? 'unsaved' : page.status} /></span>
+{/snippet}
+
+<AdminPage title={page.path} back={{ href: ADMIN_PATH, label: 'Back to pages' }} {status} {actions}>
+	{#if current}
+		<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+			<div class={['lg:contents', formOpen && 'max-lg:hidden']}>
+				<BlockList {config} {editor} {showIssues} onopen={openForm} onremove={askToRemove} />
+			</div>
+			<div bind:this={formPane} class={['grid grid-cols-1 gap-3', !formOpen && 'max-lg:hidden']}>
+				<Button.Root
+					variant="outline"
+					class="justify-self-start lg:hidden"
+					onclick={() => (formOpen = false)}
+				>
+					<ArrowLeftIcon data-icon="inline-start" /> All blocks
+				</Button.Root>
+				{#key current.id}
+					<BlockForm
+						bind:block={editor.blocks[editor.index]}
+						{definition}
+						issues={(showIssues && editor.issues[current.id]) || {}}
+						onremove={() => askToRemove(editor.index)}
+					/>
+				{/key}
+			</div>
+		</div>
+	{:else}
+		<EmptyState.Root>
+			<EmptyState.Icon><LayersIcon /></EmptyState.Icon>
+			<EmptyState.Header>
+				<EmptyState.Title level={2}>This page is empty</EmptyState.Title>
+				<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
+			</EmptyState.Header>
+			<EmptyState.Actions><AddBlock {config} onadd={add} /></EmptyState.Actions>
+		</EmptyState.Root>
+	{/if}
+</AdminPage>
+
+{#if dialog?.type === 'settings'}
+	<EditPageDialog {config} {page} onclose={close} />
+{:else if dialog?.type === 'unpublish'}
+	<UnpublishDialog {page} onclose={close} />
+{:else if dialog?.type === 'remove'}
+	<RemoveBlockDialog label={dialog.label} onconfirm={remove} onclose={close} />
+{/if}

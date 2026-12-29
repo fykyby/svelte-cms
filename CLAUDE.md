@@ -10,7 +10,7 @@
 - **Blocks are full page sections** (hero, CTA), edited with forms in the admin. No nesting and no visual editor. Smaller components are only used in code, to build blocks.
 - **A block is a field definition plus a Svelte component, in separate files.** The fields drive the prop types, admin form and validation. The definition must not import its component: that makes the types circular.
 - **Layouts work like blocks**: fields plus a component. Their content (header, footer) is saved once and shared by every page that uses the layout. They don't contain blocks.
-- **A page's path isn't part of its draft.** Changing it moves the live page at once. The title, layout and blocks wait until the page is published.
+- **A page's path isn't part of its draft.** Changing it moves the live page at once. The title, meta description, layout and blocks wait until the page is published.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
@@ -29,6 +29,13 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - **Every remote function is a public endpoint.** Validate its input with a schema, and check the user's session inside each admin function. Hiding a page doesn't protect its functions.
 - Start every admin query and form with `await requireAdmin()`. It sends anyone who isn't logged in to the login page. Use `form` for admin writes, not `command`, which can't redirect. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
 - To show what is wrong with a form, throw a `ContentError` in the service and turn it into a form issue in the remote function, as `admin-pages.remote.ts` does.
+- `form.submit()` also returns true when the server redirects to the login page. Return something from every admin form, and check `result` before telling the user that it was saved.
+- Saving and publishing are separate: Publish puts the saved draft live, so it is only available when everything is saved. Unpublishing keeps the draft.
+- Forms with the same `.for(key)` are shared, and stop updating once the component that created them is gone. If two components can show the same form, use `$props.id()` as the key. Don't call `.for()` in a `$derived`.
+- The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
+- Every admin page uses `AdminPage`, which has the sticky header. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
+- The page editor sends its blocks as JSON in one form field, as their fields depend on the config. The browser and the server check them with the same schemas. A draft must be valid to be saved.
+- A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
 - After a write, refresh only the queries it changed.

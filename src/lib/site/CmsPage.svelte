@@ -19,6 +19,7 @@
 
 <svelte:head>
 	<title>{page.title}</title>
+	{#if page.description}<meta name="description" content={page.description} />{/if}
 </svelte:head>
 
 {#snippet content()}

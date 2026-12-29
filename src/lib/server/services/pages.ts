@@ -8,6 +8,7 @@ import {
 	type PageContent,
 	type PageInput
 } from '../../core/content.js';
+import type { PageDraft } from '../../core/page-draft.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
 import { findPathProblem, normalizePath } from '../../core/paths.js';
 import type { Database } from '../db/index.js';
@@ -21,11 +22,24 @@ export class PathTakenError extends ContentError {
 	}
 }
 
+/** Pages saved before they had a description must not count as changed once it is saved empty. */
+const comparable = (content: typeof pages.draft | typeof pages.published) =>
+	sql`'{"description": ""}'::jsonb || ${content}`;
+
 const status = sql<PageStatus>`case
 	when ${pages.published} is null then 'draft'
-	when ${pages.published} = ${pages.draft} then 'published'
+	when (${comparable(pages.published)}) = (${comparable(pages.draft)}) then 'published'
 	else 'changed'
 end`;
+
+const summary = {
+	id: pages.id,
+	path: pages.path,
+	title: sql<string>`${pages.draft} ->> 'title'`,
+	description: sql<string>`coalesce(${pages.draft} ->> 'description', '')`,
+	layout: sql<string>`${pages.draft} ->> 'layout'`,
+	status
+};
 
 export function createPageService(db: Database, config: CmsConfig) {
 	return {
@@ -42,21 +56,24 @@ export function createPageService(db: Database, config: CmsConfig) {
 
 		/** Every page, as its draft describes it. */
 		list(): Promise<PageSummary[]> {
-			return db
-				.select({
-					id: pages.id,
-					path: pages.path,
-					title: sql<string>`${pages.draft} ->> 'title'`,
-					layout: sql<string>`${pages.draft} ->> 'layout'`,
-					status
-				})
+			return db.select(summary).from(pages).orderBy(asc(pages.path));
+		},
+
+		/** A page's draft, to edit it. */
+		async getDraft(id: string): Promise<PageDraft | undefined> {
+			const [row] = await db
+				.select({ ...summary, draft: pages.draft })
 				.from(pages)
-				.orderBy(asc(pages.path));
+				.where(eq(pages.id, id));
+			if (!row) return;
+
+			const { draft, ...page } = row;
+			return { ...page, blocks: draft.blocks };
 		},
 
 		/** Adds an empty draft. */
-		async create({ path, title, layout }: PageSettings): Promise<string> {
-			const draft = validatePage(config, { title, layout, blocks: [] });
+		async create({ path, title, description, layout }: PageSettings): Promise<string> {
+			const draft = validatePage(config, { title, description, layout, blocks: [] });
 
 			const [page] = await db
 				.insert(pages)
@@ -68,8 +85,11 @@ export function createPageService(db: Database, config: CmsConfig) {
 			return page.id;
 		},
 
-		/** The title and layout go to the draft. A page has one path, so a new one is live at once. */
-		async updateSettings(id: string, { path, title, layout }: PageSettings): Promise<void> {
+		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
+		async updateSettings(
+			id: string,
+			{ path, title, description, layout }: PageSettings
+		): Promise<void> {
 			validatePageSettings(config, { title, layout });
 			const newPath = checkPath(path);
 
@@ -77,12 +97,28 @@ export function createPageService(db: Database, config: CmsConfig) {
 				await updatePage(id, {
 					path: newPath,
 					// Leaves the blocks alone, in case someone is editing them.
-					draft: sql`${pages.draft} || ${JSON.stringify({ title, layout })}::jsonb`
+					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, layout })}::jsonb`
 				});
 			} catch (error) {
 				if (isUniqueViolation(error)) throw new PathTakenError(newPath);
 				throw error;
 			}
+		},
+
+		/** Replaces the blocks of the draft. The live page doesn't change. */
+		async saveBlocks(id: string, blocks: PageInput['blocks']): Promise<void> {
+			await db.transaction(async (tx) => {
+				// Locked, so that settings saved at the same time aren't overwritten.
+				const [page] = await tx
+					.select({ draft: pages.draft })
+					.from(pages)
+					.where(eq(pages.id, id))
+					.for('update');
+				if (!page) throw new ContentError('This page no longer exists');
+
+				const draft = validatePage(config, { ...page.draft, blocks }, page.draft.blocks);
+				await tx.update(pages).set({ draft }).where(eq(pages.id, id));
+			});
 		},
 
 		/** Creates the page at a path, or replaces its draft. The live page doesn't change. */
@@ -104,6 +140,11 @@ export function createPageService(db: Database, config: CmsConfig) {
 			await updatePage(id, { published: sql`${pages.draft}`, publishedAt: new Date() });
 		},
 
+		/** Takes the page offline. What was live is gone, but the draft stays. */
+		async unpublish(id: string): Promise<void> {
+			await updatePage(id, { published: null, publishedAt: null });
+		},
+
 		/** Removes a page for good, live version included. */
 		async delete(id: string): Promise<void> {
 			await db.delete(pages).where(eq(pages.id, id));
@@ -112,7 +153,7 @@ export function createPageService(db: Database, config: CmsConfig) {
 
 	async function updatePage(
 		id: string,
-		values: { path?: string; draft?: SQL; published?: SQL; publishedAt?: Date }
+		values: { path?: string; draft?: SQL; published?: SQL | null; publishedAt?: Date | null }
 	): Promise<void> {
 		const updated = await db
 			.update(pages)

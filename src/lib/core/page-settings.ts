@@ -17,6 +17,10 @@ export const pageSettingsSchema = v.object({
 		),
 		v.transform(normalizePath)
 	),
+	description: v.optional(
+		v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')),
+		''
+	),
 	layout: v.pipe(v.string('Choose a layout'), v.nonEmpty('Choose a layout'))
 });
 

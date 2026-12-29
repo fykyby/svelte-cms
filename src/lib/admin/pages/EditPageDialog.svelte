@@ -17,7 +17,7 @@
 	const edit = editPage.for(untrack(() => page.id));
 
 	const form = edit.preflight(editPageSchema).enhance(async (form) => {
-		if (!(await form.submit())) return;
+		if (!(await form.submit()) || !edit.result) return;
 		toast.success('Settings saved');
 		onclose();
 	});
@@ -27,7 +27,9 @@
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>Page settings</Dialog.Title>
-			<Dialog.Description>Publish the page to put a new title or layout live.</Dialog.Description>
+			<Dialog.Description>
+				Apart from the path, changes go live when you publish the page.
+			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<input {...edit.fields.id.as('hidden', page.id)} />

@@ -29,6 +29,7 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 
 		const home = await pages.saveDraft('/', {
 			title: 'Svelte CMS',
+			description: 'A showcase of pages built from blocks with Svelte CMS.',
 			layout: 'main',
 			blocks: [
 				{

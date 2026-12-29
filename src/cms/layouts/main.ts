@@ -1,6 +1,6 @@
 import { array, defineLayout, link, text } from '#lib/index.ts';
 
-const links = { label: text({ required: true }), href: link({ required: true }) };
+const links = { label: text({ required: true }), href: link({ label: 'Link', required: true }) };
 
 export const main = defineLayout({
 	name: 'main',

@@ -11,6 +11,9 @@
 
 	const admin = $derived(await getAdmin());
 
+	const isActive = (href: string) =>
+		page.url.pathname === href || page.url.pathname.startsWith(`${href}/pages/`);
+
 	const links = [{ label: 'Pages', href: ADMIN_PATH, icon: FileTextIcon }];
 </script>
 
@@ -23,7 +26,7 @@
 				<Sidebar.Menu>
 					{#each links as { label, href, icon: Icon } (href)}
 						<Sidebar.MenuItem>
-							<Sidebar.MenuButton {href} isActive={page.url.pathname === href}>
+							<Sidebar.MenuButton {href} isActive={isActive(href)}>
 								<Icon />
 								<span>{label}</span>
 							</Sidebar.MenuButton>
@@ -38,7 +41,7 @@
 		</Sidebar.Footer>
 	</Sidebar.Root>
 
-	<Sidebar.Inset class="gap-6 p-6 md:p-12">
+	<Sidebar.Inset>
 		{@render children()}
 	</Sidebar.Inset>
 </Sidebar.Provider>

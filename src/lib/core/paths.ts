@@ -3,6 +3,11 @@ export const ADMIN_PATH = '/_/admin';
 export const LOGIN_PATH = `${ADMIN_PATH}/login`;
 export const SIGN_UP_PATH = `${ADMIN_PATH}/sign-up`;
 
+/** Where a page is edited. */
+export function editorPath(id: string): string {
+	return `${ADMIN_PATH}/pages/${id}`;
+}
+
 /** Turns `about/`, `/about` and `about` into `/about`. An empty path is the home page, `/`. */
 export function normalizePath(path: string): string {
 	return '/' + path.split('/').filter(Boolean).join('/');

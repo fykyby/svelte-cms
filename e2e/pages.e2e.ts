@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const row = (page: Page, title: string) => page.getByRole('row').filter({ hasText: title });
+const row = (page: Page, path: string) =>
+	page.getByRole('row').filter({ has: page.getByRole('link', { name: path, exact: true }) });
 
 async function openAdmin(page: Page) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
@@ -13,9 +14,13 @@ async function createPage(page: Page, title: string, path: string) {
 	await page.getByRole('button', { name: 'Create page' }).click();
 }
 
-async function openMenu(page: Page, title: string, item: 'Settings' | 'Delete') {
-	await page.getByRole('button', { name: `More actions for ${title}` }).click();
-	await page.getByRole('menuitem', { name: item }).click();
+async function choose(
+	page: Page,
+	path: string,
+	item: 'Settings' | 'Publish' | 'Unpublish' | 'Delete'
+) {
+	await page.getByRole('button', { name: `Actions for ${path}`, exact: true }).click();
+	await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
 test('lists pages with their status', async ({ page }) => {
@@ -30,36 +35,42 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 	await openAdmin(page);
 
 	await createPage(page, 'Contact', 'contact/');
-	await expect(row(page, 'Contact')).toContainText('Draft');
-	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(page.getByRole('heading', { name: '/contact' })).toBeVisible();
+	await page.getByRole('link', { name: 'Back to pages' }).click();
+	await expect(row(page, '/contact')).toContainText('Draft');
 	expect(await status('/contact')).toBe(404);
 
-	await page.getByRole('button', { name: 'Publish Contact' }).click();
-	await expect(row(page, 'Contact')).toContainText('Published');
+	await choose(page, '/contact', 'Publish');
+	await expect(row(page, '/contact')).toContainText('Published');
 	expect(await (await request.get('/contact')).text()).toContain('<title>Contact</title>');
 
-	await openMenu(page, 'Contact', 'Settings');
+	await choose(page, '/contact', 'Settings');
 	await expect(page.getByLabel('Path')).toHaveValue('/contact');
 	await page.getByLabel('Title').fill('Get in touch');
 	await page.getByLabel('Path').fill('/get-in-touch');
 	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(row(page, 'Get in touch')).toContainText('Unpublished changes');
+	await expect(row(page, '/get-in-touch')).toContainText('Unpublished changes');
 	expect(await status('/contact')).toBe(404);
 	expect(await (await request.get('/get-in-touch')).text()).toContain('<title>Contact</title>');
 
-	await page.getByRole('button', { name: 'Publish Get in touch' }).click();
-	await expect(row(page, 'Get in touch')).toContainText('Published');
+	await choose(page, '/get-in-touch', 'Publish');
+	await expect(row(page, '/get-in-touch')).toContainText('Published');
 	expect(await (await request.get('/get-in-touch')).text()).toContain(
 		'<title>Get in touch</title>'
 	);
 
-	await openMenu(page, 'Get in touch', 'Delete');
-	await page.getByRole('button', { name: 'Cancel' }).click();
-	await expect(row(page, 'Get in touch')).toBeVisible();
+	await choose(page, '/get-in-touch', 'Unpublish');
+	await page.getByRole('button', { name: 'Unpublish page' }).click();
+	await expect(row(page, '/get-in-touch')).toContainText('Draft');
+	expect(await status('/get-in-touch')).toBe(404);
 
-	await openMenu(page, 'Get in touch', 'Delete');
+	await choose(page, '/get-in-touch', 'Delete');
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(row(page, '/get-in-touch')).toBeVisible();
+
+	await choose(page, '/get-in-touch', 'Delete');
 	await page.getByRole('button', { name: 'Delete page' }).click();
-	await expect(row(page, 'Get in touch')).toBeHidden();
+	await expect(row(page, '/get-in-touch')).toBeHidden();
 	expect(await status('/get-in-touch')).toBe(404);
 });
 
@@ -85,7 +96,7 @@ test('explains what is wrong with a path', async ({ page }) => {
 	await expect(page.getByText('Enter a path')).toBeHidden();
 
 	await page.keyboard.press('Escape');
-	await openMenu(page, 'Draft', 'Settings');
+	await choose(page, '/draft', 'Settings');
 	await page.getByLabel('Path').fill('/about');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('There is already a page at "/about"')).toBeVisible();
@@ -96,13 +107,17 @@ test('refuses every change once the session is gone', async ({ page, context }) 
 	const actions = {
 		create: () => createPage(page, 'Intruder', '/intruder'),
 		edit: async () => {
-			await openMenu(page, 'Draft', 'Settings');
+			await choose(page, '/draft', 'Settings');
 			await page.getByLabel('Title').fill('Intruder');
 			await page.getByRole('button', { name: 'Save' }).click();
 		},
-		publish: () => page.getByRole('button', { name: 'Publish Draft' }).click(),
+		unpublish: async () => {
+			await choose(page, '/about', 'Unpublish');
+			await page.getByRole('button', { name: 'Unpublish page' }).click();
+		},
+		publish: () => choose(page, '/draft', 'Publish'),
 		delete: async () => {
-			await openMenu(page, 'Draft', 'Delete');
+			await choose(page, '/draft', 'Delete');
 			await page.getByRole('button', { name: 'Delete page' }).click();
 		}
 	};
@@ -113,13 +128,17 @@ test('refuses every change once the session is gone', async ({ page, context }) 
 			await context.clearCookies();
 			await action();
 			await expect(page).toHaveURL('/_/admin/login');
+			await expect(
+				page.getByText(/^(Page|Settings) (created|saved|deleted)$|is (no longer )?live/)
+			).toBeHidden();
 			await context.addCookies(session);
 		});
 	}
 
 	await openAdmin(page);
 	await expect(row(page, '/draft')).toContainText('Draft');
-	await expect(row(page, 'Intruder')).toBeHidden();
+	await expect(row(page, '/about')).toContainText('Published');
+	await expect(row(page, '/intruder')).toBeHidden();
 });
 
 test('refuses to list pages for visitors', async ({ page, playwright, baseURL }) => {

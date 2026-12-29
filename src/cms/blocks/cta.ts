@@ -7,6 +7,9 @@ export const cta = defineBlock({
 		title: text({ required: true }),
 		description: textarea(),
 		style: select(['card', 'plain']),
-		buttons: array({ label: text({ required: true }), href: link({ required: true }) })
+		buttons: array({
+			label: text({ required: true }),
+			href: link({ label: 'Link', required: true })
+		})
 	}
 });

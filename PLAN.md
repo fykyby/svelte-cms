@@ -9,19 +9,19 @@ What to build, in order. The decisions behind it are in `CLAUDE.md`.
 - [x] Step 1: blocks, a layout and the catch-all route. `src/cms` and `src/routes/[...path]` show how an app uses it.
 - [x] Admin route at `/_/admin`, with sign-up for the first admin, login and logout
 - [x] Admin sidebar and page list: create, delete, publish, and set the title, path and layout
+- [x] Page editor at `/_/admin/pages/<id>`: add, remove, drag and edit blocks, save, publish and unpublish
 
 ## 2. Admin panel
 
-- [ ] Page editor: add, remove and reorder blocks, with forms generated from their fields
 - [ ] Check that paths don't clash with the app's own routes. Paths starting with `/_` are already refused.
 
 ## 3. Drafts and layouts
 
-- [ ] Unpublish a page
 - [ ] Redirect from a page's old path when it changes
 - [ ] Preview a draft
 - [ ] Edit layout content
-- [ ] SEO fields: title, description, share image
+- [ ] SEO: share image
+- [ ] Warn when a page was changed in another tab. The last one to save wins for now.
 
 ## 4. Content
 

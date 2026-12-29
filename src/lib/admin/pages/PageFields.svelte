@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Field, Select } from '@fykyby/svelte-ui';
+	import { Alert, Field, Select, Textarea } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { PageSettings } from '../../core/page-settings.js';
@@ -7,7 +7,10 @@
 	import FormField from '../FormField.svelte';
 
 	interface Props {
-		fields: Pick<(typeof createPage)['fields'], 'title' | 'path' | 'layout' | 'issues'>;
+		fields: Pick<
+			(typeof createPage)['fields'],
+			'path' | 'title' | 'description' | 'layout' | 'issues'
+		>;
 		config: CmsConfig;
 		page?: PageSettings;
 	}
@@ -24,7 +27,6 @@
 	<Alert.Root variant="destructive" role="alert"><Alert.Title>{message}</Alert.Title></Alert.Root>
 {/each}
 
-<FormField label="Title" {...fields.title.as('text', page?.title)} issues={fields.title.issues()} />
 <FormField
 	label="Path"
 	description={page
@@ -33,6 +35,20 @@
 	{...fields.path.as('text', page?.path)}
 	issues={fields.path.issues()}
 />
+<FormField
+	label="Title"
+	description="Shown in the browser's tab and in search results."
+	{...fields.title.as('text', page?.title)}
+	issues={fields.title.issues()}
+/>
+<Field.Root>
+	<Field.Label>Meta description</Field.Label>
+	<Textarea.Root {...fields.description.as('text', page?.description)} />
+	<Field.Description>
+		Optional. A sentence or two for search results, about 150 characters.
+	</Field.Description>
+	<Field.Error errors={fields.description.issues()?.map(({ message }) => message)} />
+</Field.Root>
 <Field.Root>
 	<Field.Label>Layout</Field.Label>
 	<Select.Root type="single" name={fields.layout.as('text').name} bind:value={layout}>

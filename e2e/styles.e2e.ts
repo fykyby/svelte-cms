@@ -9,9 +9,24 @@ test('styles the admin panel', async ({ page }) => {
 	const table = await page.getByRole('table').boundingBox();
 	if (!sidebar || !table) throw new Error('The sidebar or the table is not visible');
 
-	expect(table.x - (sidebar.x + sidebar.width)).toBeCloseTo(48, 0);
-	await expect(page.getByRole('columnheader', { name: 'Path' })).toBeVisible();
+	expect(table.x - (sidebar.x + sidebar.width)).toBeCloseTo(24, 0);
+	await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
 
 	await page.setViewportSize({ width: 390, height: 780 });
-	await expect(page.getByRole('columnheader', { name: 'Path' })).toBeHidden();
+	await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
+});
+
+test('keeps the header at the top and in line with the content', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 300 });
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+
+	const create = await page.getByRole('button', { name: 'New page' }).boundingBox();
+	const table = await page.getByRole('table').boundingBox();
+	if (!create || !table) throw new Error('The button or the table is not visible');
+	expect(create.x + create.width).toBeCloseTo(table.x + table.width, 0);
+
+	await page.mouse.move(700, 200);
+	await page.mouse.wheel(0, 200);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+	expect((await page.locator('header').boundingBox())?.y).toBe(0);
 });

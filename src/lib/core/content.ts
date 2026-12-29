@@ -12,6 +12,8 @@ export interface StoredBlock {
 
 export interface StoredPage {
 	title: string;
+	/** For search engines. Pages saved before it was added don't have it. */
+	description?: string;
 	layout: string;
 	blocks: StoredBlock[];
 }
@@ -24,6 +26,7 @@ export interface StoredLayout {
 /** A page to save. New blocks have no `id` yet. */
 export interface PageInput {
 	title: string;
+	description?: string;
 	layout: string;
 	blocks: { id?: string; type: string; data: Record<string, unknown> }[];
 }
@@ -31,6 +34,7 @@ export interface PageInput {
 /** A page ready to render: every block exists in the config and has all of its fields. */
 export interface PageContent {
 	title: string;
+	description: string;
 	layout: { name: string; data: Record<string, unknown> };
 	blocks: { id: string; type: string; data: Record<string, unknown> }[];
 }
@@ -50,13 +54,26 @@ export function validatePageSettings(
 	}
 }
 
-/** Checks a page before it is saved. Throws a `ContentError` that says what is wrong. */
-export function validatePage(config: CmsConfig, input: PageInput): StoredPage {
+/**
+ * Checks a page before it is saved. Throws a `ContentError` that says what is wrong.
+ *
+ * `saved` is the blocks the page has now. One that is no longer in the config is kept as it is,
+ * so that its content is still there if the block comes back.
+ */
+export function validatePage(
+	config: CmsConfig,
+	input: PageInput,
+	saved: StoredBlock[] = []
+): StoredPage {
 	validatePageSettings(config, input);
 
 	const blocks = input.blocks.map(({ id, type, data }, index): StoredBlock => {
 		const definition = findBlock(config, type)?.definition;
-		if (!definition) throw new ContentError(`There is no block named "${type}"`);
+		if (!definition) {
+			const unchanged = saved.find((block) => block.id === id && block.type === type);
+			if (unchanged) return unchanged;
+			throw new ContentError(`There is no block named "${type}"`);
+		}
 
 		return {
 			id: id ?? crypto.randomUUID(),
@@ -70,7 +87,8 @@ export function validatePage(config: CmsConfig, input: PageInput): StoredPage {
 		throw new ContentError('Two blocks on the page have the same id');
 	}
 
-	return { title: input.title, layout: input.layout, blocks };
+	const { title, description = '', layout } = input;
+	return { title, description, layout, blocks };
 }
 
 /** Checks a layout's content before it is saved. */
@@ -101,6 +119,7 @@ export function readPage(
 
 	return {
 		title: page.title,
+		description: page.description ?? '',
 		layout: { name: page.layout, data: readFields(layoutFields, layout?.data) },
 		blocks: page.blocks.flatMap(({ id, type, data }) => {
 			const definition = findBlock(config, type)?.definition;

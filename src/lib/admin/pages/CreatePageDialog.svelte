@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { goto } from '$app/navigation';
 	import type { CmsConfig } from '../../core/config.js';
 	import { pageSettingsSchema } from '../../core/page-settings.js';
+	import { editorPath } from '../../core/paths.js';
 	import { createPage } from '../../remote/admin-pages.remote.js';
 	import PageFields from './PageFields.svelte';
 
@@ -12,9 +14,10 @@
 	const create = createPage.for(uid);
 
 	const form = create.preflight(pageSettingsSchema).enhance(async (form) => {
-		if (!(await form.submit())) return;
+		if (!(await form.submit()) || !create.result) return;
 		toast.success('Page created');
-		onclose();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		await goto(editorPath(create.result.id));
 	});
 </script>
 

@@ -8,6 +8,9 @@ export const hero = defineBlock({
 		title: text({ required: true }),
 		description: textarea(),
 		spacing: select(['default', 'compact']),
-		buttons: array({ label: text({ required: true }), href: link({ required: true }) })
+		buttons: array({
+			label: text({ required: true }),
+			href: link({ label: 'Link', required: true })
+		})
 	}
 });
