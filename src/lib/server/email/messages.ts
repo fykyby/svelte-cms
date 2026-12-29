@@ -1,0 +1,30 @@
+import type { EmailMessage } from './sender.js';
+
+/** Goes to the new address, which proves that the user can read its emails. */
+export function confirmEmailEmail(to: string, link: string): EmailMessage {
+	const { host } = new URL(link);
+	const intro = `Someone wants to use this email address for their account on ${host}.`;
+	const outro =
+		"The link works for one hour. If this wasn't you, ignore this email: nothing changes.";
+
+	return {
+		to,
+		subject: 'Confirm your new email',
+		text: `${intro}\n\nConfirm it:\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">Confirm this email</a></p><p>${outro}</p>`
+	};
+}
+
+export function passwordResetEmail(to: string, link: string): EmailMessage {
+	const { host } = new URL(link);
+	const intro = `Someone asked to reset the password of your account on ${host}.`;
+	const outro =
+		"The link works once, for one hour. If this wasn't you, ignore this email: your password stays the same.";
+
+	return {
+		to,
+		subject: 'Reset your password',
+		text: `${intro}\n\nChoose a new password:\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">Choose a new password</a></p><p>${outro}</p>`
+	};
+}

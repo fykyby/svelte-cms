@@ -18,8 +18,8 @@ test('lets only the first visitor create an account', async ({ page, browser }) 
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await expect(page).toHaveURL('/_/admin/sign-up');
 
-	await fillSignUp(page, { ...admin, password: 'too short' });
-	await expect(page.getByText('Use at least 12 characters')).toBeVisible();
+	await fillSignUp(page, { ...admin, password: 'only 8 c' });
+	await expect(page.getByText('Use at least 9 characters')).toBeVisible();
 
 	await page.getByLabel('Password').fill(admin.password);
 	await page.getByRole('button', { name: 'Create account' }).click();

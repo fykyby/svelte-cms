@@ -1,5 +1,5 @@
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
-import { count, sql } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { CLIENT_IP_HEADER, createAuth, type AuthOptions } from '../auth.js';
 import type { Database } from '../db/index.js';
@@ -15,6 +15,9 @@ export interface Admin {
 
 export type SignInResult = 'ok' | 'wrong-credentials' | 'too-many-attempts';
 
+/** The result of a change that needs the current password. */
+export type ConfirmedChangeResult = 'ok' | 'wrong-password' | 'too-many-attempts';
+
 export type AuthService = ReturnType<typeof createAuthService>;
 
 export function createAuthService(db: Database, options: AuthOptions) {
@@ -25,15 +28,45 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		return (row?.users ?? 0) > 0;
 	}
 
+	async function getAdmin(headers: Headers): Promise<Admin | undefined> {
+		const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
+		return session ? { name: session.user.name, email: session.user.email } : undefined;
+	}
+
+	/** Better Auth only limits the number of attempts for requests to its own endpoints. */
+	async function request(
+		{ request, cookies, getClientAddress }: RequestEvent,
+		method: 'GET' | 'POST',
+		path: string,
+		body?: object
+	): Promise<Response> {
+		const response = await auth.handler(
+			new Request(new URL(`/api/auth${path}`, options.origin), {
+				method,
+				headers: {
+					'content-type': 'application/json',
+					origin: new URL(options.origin).origin,
+					cookie: request.headers.get('cookie') ?? '',
+					'user-agent': request.headers.get('user-agent') ?? '',
+					[CLIENT_IP_HEADER]: getClientAddress()
+				},
+				body: body && JSON.stringify(body)
+			})
+		);
+
+		if (response.ok) setCookies(cookies, response.headers);
+		return response;
+	}
+
+	const post = (event: RequestEvent, path: string, body: object) =>
+		request(event, 'POST', path, body);
+
 	return {
 		/** False until the first admin signs up. */
 		hasUsers: () => hasUsers(),
 
 		/** Who is signed in. Doesn't renew the session, as that sets cookies and queries can't. */
-		async getAdmin(headers: Headers): Promise<Admin | undefined> {
-			const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
-			return session ? { name: session.user.name, email: session.user.email } : undefined;
-		},
+		getAdmin,
 
 		/** Extends the session of someone who is using the admin panel. */
 		async renewSession({ request, cookies }: RequestEvent): Promise<void> {
@@ -60,27 +93,89 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			event: RequestEvent,
 			credentials: { email: string; password: string }
 		): Promise<SignInResult> {
-			// Better Auth only limits the number of attempts for requests to its own endpoints.
-			const response = await auth.handler(
-				new Request(new URL('/api/auth/sign-in/email', options.origin), {
-					method: 'POST',
-					headers: {
-						'content-type': 'application/json',
-						origin: new URL(options.origin).origin,
-						'user-agent': event.request.headers.get('user-agent') ?? '',
-						[CLIENT_IP_HEADER]: event.getClientAddress()
-					},
-					body: JSON.stringify(credentials)
-				})
-			);
-
-			if (response.ok) {
-				setCookies(event.cookies, response.headers);
-				return 'ok';
-			}
+			const response = await post(event, '/sign-in/email', credentials);
+			if (response.ok) return 'ok';
 			if (response.status === 429) return 'too-many-attempts';
 			if (response.status === 401) return 'wrong-credentials';
-			throw new Error(`Sign-in failed with status ${response.status}: ${await response.text()}`);
+			throw await failure('Sign-in', response);
+		},
+
+		/** Whether the app can send emails, which resetting a password and changing an email need. */
+		canSendEmail: !!options.email,
+
+		/** Emails a link to choose a new password. Doesn't tell if there is no such account. */
+		async requestPasswordReset(
+			event: RequestEvent,
+			email: string
+		): Promise<'ok' | 'too-many-attempts'> {
+			const response = await post(event, '/request-password-reset', { email });
+			if (response.ok) return 'ok';
+			if (response.status === 429) return 'too-many-attempts';
+			throw await failure('Requesting a password reset', response);
+		},
+
+		/** Sets a new password with the token from the email, and signs the user out everywhere. */
+		async resetPassword(
+			event: RequestEvent,
+			input: { token: string; newPassword: string }
+		): Promise<'ok' | 'invalid-token' | 'too-many-attempts'> {
+			const response = await post(event, '/reset-password', input);
+			if (response.ok) return 'ok';
+			if (response.status === 429) return 'too-many-attempts';
+			if (await hasCode(response, 'INVALID_TOKEN', 'USER_NOT_FOUND')) return 'invalid-token';
+			throw await failure('Resetting the password', response);
+		},
+
+		async changeName(event: RequestEvent, name: string): Promise<void> {
+			const response = await post(event, '/update-user', { name });
+			if (!response.ok) throw await failure('Changing the name', response);
+		},
+
+		/** Emails a link to the new address. The signed-in admin's email changes once it is used. */
+		async requestEmailChange(
+			event: RequestEvent,
+			{ email, password }: { email: string; password: string }
+		): Promise<ConfirmedChangeResult | 'taken'> {
+			const newEmail = email.toLowerCase();
+			const response = await post(event, '/change-email', { newEmail, password });
+
+			if (!response.ok) return readConfirmedChange('Changing the email', response);
+
+			// Better Auth reports success for an address of someone else, but sends nothing.
+			const [other] = await db.select({ id: user.id }).from(user).where(eq(user.email, newEmail));
+			return other ? 'taken' : 'ok';
+		},
+
+		/** Changes the email with the token from the link. Works without being signed in. */
+		async confirmEmail(event: RequestEvent, token: string): Promise<'ok' | 'invalid-token'> {
+			const query = new URLSearchParams({ token });
+			const response = await request(event, 'GET', `/verify-email?${query}`);
+			if (response.ok) return 'ok';
+
+			const isInvalid = await hasCode(
+				response,
+				'INVALID_TOKEN',
+				'TOKEN_EXPIRED',
+				'USER_NOT_FOUND',
+				// Someone else is signed in.
+				'INVALID_USER'
+			);
+			if (isInvalid) return 'invalid-token';
+			throw await failure('Confirming the email', response);
+		},
+
+		/** Changes the password of the signed-in admin, and signs them out on other devices. */
+		async changePassword(
+			event: RequestEvent,
+			input: { currentPassword: string; newPassword: string }
+		): Promise<ConfirmedChangeResult> {
+			const response = await post(event, '/change-password', input);
+			if (!response.ok) return readConfirmedChange('Changing the password', response);
+
+			// Better Auth can do this in the same step, but then replaces this session too. The rest
+			// of the request would still have the old one.
+			await auth.api.revokeOtherSessions({ headers: event.request.headers });
+			return 'ok';
 		},
 
 		async signOut({ request, cookies }: RequestEvent): Promise<void> {
@@ -91,6 +186,30 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			setCookies(cookies, headers);
 		}
 	};
+}
+
+async function readConfirmedChange(
+	action: string,
+	response: Response
+): Promise<ConfirmedChangeResult> {
+	if (response.status === 429) return 'too-many-attempts';
+	if (await hasCode(response, 'INVALID_PASSWORD')) return 'wrong-password';
+	throw await failure(action, response);
+}
+
+/** Whether Better Auth refused the request for one of these reasons. */
+async function hasCode(response: Response, ...codes: string[]): Promise<boolean> {
+	const body: unknown = await response
+		.clone()
+		.json()
+		.catch(() => undefined);
+	return (
+		typeof body === 'object' && body !== null && 'code' in body && codes.includes(String(body.code))
+	);
+}
+
+async function failure(action: string, response: Response): Promise<Error> {
+	return new Error(`${action} failed with status ${response.status}: ${await response.text()}`);
 }
 
 function setCookies(cookies: Cookies, headers: Headers): void {

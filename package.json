@@ -95,6 +95,7 @@
 		"aws4fetch": "^1.0.20",
 		"better-auth": "^1.7.25",
 		"drizzle-orm": "^0.45.4",
+		"nodemailer": "^11.4.1",
 		"postgres": "^4.1.1",
 		"sharp": "^0.35.6",
 		"valibot": "^1.6.0"

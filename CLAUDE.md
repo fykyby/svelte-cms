@@ -17,6 +17,7 @@
 - **The media library takes any file.** Files other than JPEG, PNG, WebP, AVIF and TIFF are kept as they are, SVG and GIF included, and are always sent as downloads: opened on the site's own address, an HTML or SVG file could run scripts there.
 - **Replacing a file keeps its id**, so it changes everywhere it is used, and at once. The new file goes into a new storage folder. A download link has the id, not the folder, so it keeps working. An image can only be replaced with an image.
 - **The app picks where files are kept**: `localFiles(…)` or `s3(…)`, passed to `createCms` as `storage`. The `handle` hook serves them under `/_/media`. If the storage has a public address, images load from there and downloads redirect to it.
+- **The app picks how emails are sent**: `smtp(…)`, `resend(…)`, or `logEmails()`, which prints them in the console during development, passed to `createCms` as `email`. Without it, users can't reset a password or change their email. Never fall back to `logEmails()` in production: the links in the logs could be used to take over an account.
 - **`image()` and `file()` fields save the id from the media library.** Components get the attributes of an `<img>`, or a file's `url`, `name`, `type` and `size`. Both are undefined if the file was deleted, even if the field is required.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
 - **The CMS is its own backend and owns its database tables.** It connects, creates its tables in the `cms` Postgres schema and runs its migrations by itself. The app only passes a connection string, a secret and its origin to `createCms`, and never queries the tables. Package code must not read the app's env variables.
@@ -40,14 +41,18 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
 - Every admin page uses `AdminPage`, which has the sticky header. The header always has the same height and has no action buttons: they go on the left of a `Toolbar` above the content, with the search on the right. The titles of editors start with what is edited, like `Page /about`, and `AdminPage` adds ` - CMS` in the browser's tab. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
 - The layout editor reuses the page editor's `FieldsForm`, `UnsavedGuard` and `submitDraft`. Layouts come from the config, so they can't be created, deleted or unpublished in the admin.
+- The settings are a list of rows, each with a dialog to change it. Don't put their forms on the page itself.
+- The block list of the page editor always fits in the window, with the button to add a block. Its blocks scroll inside it.
 - The page editor sends its blocks as JSON in one form field, as their fields depend on the config. Pages and layouts can be saved with mistakes, but not published: the browser and the server check them with the same schemas.
 - A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
+- Send everything that checks a password through `post` in the auth service, for the same reason. Changing the email or password needs the current password. A new email only takes the place of the old one once the user opens the link sent to it, and presses the button there: mail scanners open links too.
+- Asking to reset a password gives the same answer, just as fast, when nobody has that email. Don't wait for the email to be sent; a failure is only logged.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
 - Lists that can grow are loaded one page at a time: `paginate` on the server, `ListPagination` in the admin. Tables keep the search and page in the address, as `?search=about&page=2`, and so does the page editor, for the way back. Never load a whole list to show it.
 - A dialog closes itself with `open = false`, and calls `onclose` from `onOpenChangeComplete`. The parent removes it only then, as it would otherwise be gone before it fades out.
 - Confirm what only changes the browser's state with `ConfirmDialog`.
-- After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search or the open page of a list, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server.
+- After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search or the open page of a list, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server. If it changed none, send it with an empty `.updates()`: otherwise SvelteKit refreshes all of them, and the login page's `checkAuthPage` then sends the admin to the list of pages.
 - A field's `read` gives what is saved, for the editor. Its `show` gives what components get. Drafts can have text that isn't allowed, like a `javascript:` link, so `show` must leave it out.
 - Keep `@sveltejs/kit` in `peerDependencies`. SvelteKit ignores a package's `.remote.ts` files without it.
 
@@ -58,7 +63,7 @@ Write production-quality code that can grow: clear module boundaries, strict typ
 ```
 src/lib/
   core/      fields, block, layout and config definitions; runs anywhere
-  server/    database schema, auth and services (pages, layouts, redirects), image storage
+  server/    database schema, auth and services (pages, layouts, redirects), image storage, email
   remote/    *.remote.ts files, one per feature
   site/      components that render pages
   admin/     admin panel, one folder per feature

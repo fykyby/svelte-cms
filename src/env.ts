@@ -21,6 +21,18 @@ export const variables = defineEnvVars({
 			'The largest file for the media library, like `20M`. Defaults to `100M`. `BODY_SIZE_LIMIT` has to be a little higher.',
 		schema: optional
 	},
+	EMAIL_FROM: {
+		description: 'The sender of emails, like `My site <cms@example.com>`.',
+		schema: optional
+	},
+	SMTP_HOST: { description: 'Sends emails through this SMTP server.', schema: optional },
+	SMTP_PORT: { description: 'Defaults to 587.', schema: optional },
+	SMTP_USER: { schema: optional },
+	SMTP_PASSWORD: { schema: optional },
+	RESEND_API_KEY: {
+		description: 'Sends emails through Resend, if there is no `SMTP_HOST`.',
+		schema: optional
+	},
 	S3_BUCKET: {
 		description: 'Keeps uploaded files in this S3 bucket instead of a folder.',
 		schema: optional

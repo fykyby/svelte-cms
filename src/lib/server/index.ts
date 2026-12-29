@@ -6,6 +6,10 @@ import { closeConnection, openServices, type CmsOptions, type Services } from '.
 import { isRedirected, provideServices } from './context.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
+export { logEmails } from './email/log-emails.js';
+export { resend, type ResendOptions } from './email/resend.js';
+export type { EmailMessage, EmailSender } from './email/sender.js';
+export { smtp, type SmtpOptions } from './email/smtp.js';
 export { localFiles } from './media/local-files.js';
 export { s3, type S3Options } from './media/s3.js';
 export type { MediaStorage } from './media/storage.js';

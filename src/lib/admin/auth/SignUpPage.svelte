@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
-	import { signUpSchema } from '../../core/credentials.js';
+	import { MIN_PASSWORD_LENGTH, signUpSchema } from '../../core/credentials.js';
 	import { checkAuthPage, signUp } from '../../remote/auth.remote.js';
 	import AuthCard from './AuthCard.svelte';
 	import FormField from '../FormField.svelte';
@@ -24,7 +24,7 @@
 		/>
 		<FormField
 			label="Password"
-			description="At least 12 characters."
+			description="At least {MIN_PASSWORD_LENGTH} characters."
 			autocomplete="new-password"
 			{..._password.as('password')}
 			issues={_password.issues()}

@@ -4,9 +4,16 @@ import { writeListQuery, type ListQuery } from './pagination.js';
 export const ADMIN_PATH = '/_/admin';
 export const LOGIN_PATH = `${ADMIN_PATH}/login`;
 export const SIGN_UP_PATH = `${ADMIN_PATH}/sign-up`;
+export const FORGOT_PASSWORD_PATH = `${ADMIN_PATH}/forgot-password`;
+/** The link in the email adds `?token=…`. */
+export const RESET_PASSWORD_PATH = `${ADMIN_PATH}/reset-password`;
 
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
+/** Confirms a new email. The link in the email adds `?token=…`. */
+export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
+/** The signed-in admin's own account. */
+export const SETTINGS_PATH = `${ADMIN_PATH}/settings`;
 
 /** Where a layout is edited. */
 export function layoutEditorPath(name: string): string {
