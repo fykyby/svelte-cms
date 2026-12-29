@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Alert, Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { saveRedirectSchema, type RedirectSummary } from '../../core/redirects.js';
-	import { saveRedirect } from '../../remote/admin-redirects.remote.js';
+	import { listRedirects, saveRedirect } from '../../remote/admin-redirects.remote.js';
 	import FormField from '../FormField.svelte';
 
 	interface Props {
@@ -17,7 +17,7 @@
 	const save = saveRedirect.for(uid);
 
 	const form = save.preflight(saveRedirectSchema).enhance(async (form) => {
-		if (!(await form.submit()) || !save.result) return;
+		if (!(await form.submit().updates(listRedirects)) || !save.result) return;
 		toast.success(redirect ? 'Redirect saved' : 'Redirect created');
 		onclose();
 	});

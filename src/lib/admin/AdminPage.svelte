@@ -35,7 +35,8 @@
 			<ArrowLeftIcon />
 		</Button.Root>
 	{/if}
-	<div class="flex min-h-10 min-w-28 flex-1 items-center gap-3">
+	<!-- Where there is little space, the status goes under the title instead of cutting it off. -->
+	<div class="flex min-h-10 min-w-28 flex-1 flex-wrap items-center gap-x-3 gap-y-1 @xl:flex-nowrap">
 		<Heading.Root level={1} class="truncate text-title-3">{title}</Heading.Root>
 		{@render status?.()}
 	</div>

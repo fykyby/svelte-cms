@@ -21,6 +21,7 @@ async function choose(
 ) {
 	await page.getByRole('button', { name: `Actions for ${path}`, exact: true }).click();
 	await page.getByRole('menuitem', { name: item, exact: true }).click();
+	if (item === 'Publish') await page.getByRole('button', { name: 'Publish page' }).click();
 }
 
 test('lists pages with their status', async ({ page }) => {
@@ -150,7 +151,9 @@ test('refuses to list pages for visitors', async ({ page, playwright, baseURL })
 	await openAdmin(page);
 	const sent = page.waitForRequest((request) => request.url().includes('createPage'));
 	await createPage(page, 'Copy', '/about');
-	const url = (await sent).url().replace(/createPage.*/, 'listPages');
+	// The first page of the list, written the way SvelteKit sends arguments.
+	const payload = Buffer.from('[{"page":1},1]').toString('base64url');
+	const url = (await sent).url().replace(/createPage.*/, `listPages?payload=${payload}`);
 
 	const list = async (storageState?: string) => {
 		const context = await playwright.request.newContext({ baseURL, storageState });

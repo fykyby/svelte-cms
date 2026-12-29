@@ -15,6 +15,7 @@
 	let { imagesOnly, onselect, onclose }: Props = $props();
 
 	const queue = new UploadQueue();
+	let page = $state(1);
 </script>
 
 <Dialog.Root open onOpenChange={(open) => !open && onclose()}>
@@ -25,8 +26,8 @@
 		</Dialog.Header>
 		<div class="grid grid-cols-1 gap-6">
 			<MediaUploader {queue} {imagesOnly} />
-			<MediaLibrary {imagesOnly} {onselect} />
+			<MediaLibrary bind:page {imagesOnly} {onselect} />
 		</div>
-		<UploadTasks {queue} />
+		<UploadTasks {queue} onfinish={() => (page = 1)} />
 	</Dialog.Content>
 </Dialog.Root>

@@ -8,27 +8,29 @@
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import StatusBadge from '../StatusBadge.svelte';
-	import { createPublishForm } from './publish-form.js';
 	import VisitItem from './VisitItem.svelte';
 
 	interface Props {
 		page: PageSummary;
+		/** Which page of the list this is on. */
+		listPage: number;
 		onedit: () => void;
+		onpublish: () => void;
 		onunpublish: () => void;
 		ondelete: () => void;
 	}
 
-	let { page, onedit, onunpublish, ondelete }: Props = $props();
-
-	const uid = $props.id();
-	const { publish, form } = createPublishForm(uid, () => page);
-	let publishForm: HTMLFormElement;
+	let { page, listPage, onedit, onpublish, onunpublish, ondelete }: Props = $props();
 </script>
 
 <Table.Row>
 	<!-- `max-w-0` lets a long path be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0">
-		<Link.Root href={editorPath(page.id)} variant="subtle" class="block truncate font-medium">
+		<Link.Root
+			href={editorPath(page.id, listPage)}
+			variant="subtle"
+			class="block truncate font-medium"
+		>
 			{page.path}
 		</Link.Root>
 		<!-- Small screens have no room for the column. -->
@@ -36,20 +38,10 @@
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden"><StatusBadge status={page.status} /></Table.Cell>
 	<Table.Cell>
-		<!-- Outside the menu, which is gone by the time the form is sent. -->
-		<form {...form} bind:this={publishForm} hidden>
-			<input {...publish.fields.id.as('hidden', page.id)} />
-		</form>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Button.Root
-						{...props}
-						variant="ghost"
-						size="icon"
-						aria-label="Actions for {page.path}"
-						loading={!!publish.pending}
-					>
+					<Button.Root {...props} variant="ghost" size="icon" aria-label="Actions for {page.path}">
 						<EllipsisIcon />
 					</Button.Root>
 				{/snippet}
@@ -58,7 +50,7 @@
 				{#if page.status !== 'draft'}<VisitItem path={page.path} />{/if}
 				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
 				{#if page.status !== 'published'}
-					<DropdownMenu.Item onSelect={() => publishForm.requestSubmit()}>
+					<DropdownMenu.Item onSelect={onpublish}>
 						<GlobeIcon /> Publish
 					</DropdownMenu.Item>
 				{/if}

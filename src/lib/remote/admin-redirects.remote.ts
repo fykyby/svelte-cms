@@ -1,4 +1,5 @@
-import { form, query } from '$app/server';
+import { form, query, requested } from '$app/server';
+import { listSchema } from '../core/pagination.js';
 import {
 	redirectIdSchema,
 	redirectMovedPageSchema,
@@ -7,11 +8,17 @@ import {
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
+import { MAX_REFRESHES } from '../server/pagination.js';
 
-export const listRedirects = query(async () => {
+export const listRedirects = query(listSchema, async ({ page }) => {
 	await requireAdmin();
-	return (await getServices()).redirects.list();
+	return (await getServices()).redirects.list(page);
 });
+
+/*
+ * Send the forms for one redirect with `.updates(listRedirects)`. Only the browser knows which page
+ * of the list is open.
+ */
 
 /** Creates a redirect, or changes the one with the id. */
 export const saveRedirect = form(saveRedirectSchema, async (input, issue) => {
@@ -19,7 +26,7 @@ export const saveRedirect = form(saveRedirectSchema, async (input, issue) => {
 	const { redirects } = await getServices();
 
 	const id = await orInvalid(redirects.save(input), issue.from);
-	await listRedirects().refresh();
+	await requested(listRedirects, MAX_REFRESHES).refreshAll();
 	return { id };
 });
 
@@ -27,13 +34,12 @@ export const saveRedirect = form(saveRedirectSchema, async (input, issue) => {
 export const redirectMovedPage = form(redirectMovedPageSchema, async ({ id, from }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).redirects.followPage(id, from));
-	await listRedirects().refresh();
 	return { id };
 });
 
 export const deleteRedirect = form(redirectIdSchema, async ({ id }) => {
 	await requireAdmin();
 	await (await getServices()).redirects.delete(id);
-	await listRedirects().refresh();
+	await requested(listRedirects, MAX_REFRESHES).refreshAll();
 	return { id };
 });

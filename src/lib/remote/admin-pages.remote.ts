@@ -1,16 +1,18 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
-import { form, query } from '$app/server';
+import { form, query, requested } from '$app/server';
+import { listSchema } from '../core/pagination.js';
 import { savePageSchema } from '../core/page-draft.js';
 import { editPageSchema, pageIdSchema, pageSettingsSchema } from '../core/page-settings.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
+import { MAX_REFRESHES } from '../server/pagination.js';
 
-/** Every page, drafts included. */
-export const listPages = query(async () => {
+/** Pages, drafts included. */
+export const listPages = query(listSchema, async ({ page }) => {
 	await requireAdmin();
-	return (await getServices()).pages.list();
+	return (await getServices()).pages.list(page);
 });
 
 /** A page's draft, for the editor. */
@@ -26,15 +28,16 @@ export const getPageDraft = query(v.string(), async (id) => {
 /*
  * Every form returns the page's id. `submit()` also counts a redirect to the login page as a success,
  * so the admin panel must check that there is a `result` before it says that something was saved.
+ *
+ * Send those that can be used next to the list with `.updates(listPages)`. Only the browser knows
+ * which of its pages is open.
  */
 
 export const createPage = form(pageSettingsSchema, async (settings, issue) => {
 	await requireAdmin();
 	const { pages } = await getServices();
 
-	const id = await orInvalid(pages.create(settings), issue.path);
-	await listPages().refresh();
-	return { id };
+	return { id: await orInvalid(pages.create(settings), issue.path) };
 });
 
 export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) => {
@@ -46,7 +49,7 @@ export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) 
 	return { id, path: settings.path };
 });
 
-/** Saves the draft's blocks. The live page doesn't change. */
+/** Saves the draft's blocks, mistakes included. The live page doesn't change. */
 export const savePage = form(savePageSchema, async ({ id, blocks }) => {
 	await requireAdmin();
 	const { pages } = await getServices();
@@ -59,10 +62,11 @@ export const savePage = form(savePageSchema, async ({ id, blocks }) => {
 export const deletePage = form(pageIdSchema, async ({ id }) => {
 	await requireAdmin();
 	await (await getServices()).pages.delete(id);
-	await listPages().refresh();
+	await requested(listPages, MAX_REFRESHES).refreshAll();
 	return { id };
 });
 
+/** Puts the draft live. Refused if any of its fields are wrong. */
 export const publishPage = form(pageIdSchema, async ({ id }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).pages.publish(id));
@@ -79,5 +83,5 @@ export const unpublishPage = form(pageIdSchema, async ({ id }) => {
 });
 
 async function refreshPage(id: string): Promise<void> {
-	await Promise.all([listPages().refresh(), getPageDraft(id).refresh()]);
+	await Promise.all([requested(listPages, MAX_REFRESHES).refreshAll(), getPageDraft(id).refresh()]);
 }

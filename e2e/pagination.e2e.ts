@@ -1,0 +1,155 @@
+import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
+import { testDatabaseUrl } from './database.js';
+
+const sql = postgres(testDatabaseUrl, { max: 1, onnotice: () => {} });
+
+const PER_PAGE = 24;
+/** Sorts after everything the other tests made, and `-30` is the very last. */
+const name = (index: number) => `zz-list-${String(index).padStart(2, '0')}`;
+const names = Array.from({ length: 30 }, (_, index) => name(index + 1));
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+	const draft = { title: 'Listed', description: '', layout: 'main', blocks: [] };
+	await sql`insert into cms.pages ${sql(names.map((name) => ({ path: `/${name}`, draft })))}`;
+	await sql`insert into cms.redirects ${sql(names.map((name) => ({ from: `/${name}-old`, to: '/about' })))}`;
+	await sql`insert into cms.media ${sql(
+		names.map((name) => ({
+			folder: crypto.randomUUID(),
+			name: `${name}.txt`,
+			type: 'text/plain',
+			key_name: `${name}.txt`,
+			file_name: `${name}.txt`,
+			size: 1
+		}))
+	)}`;
+});
+
+test.afterAll(async () => {
+	await sql`delete from cms.pages where path like '/zz-list-%'`;
+	await sql`delete from cms.redirects where "from" like '/zz-list-%'`;
+	await sql`delete from cms.media where name like 'zz-list-%'`;
+	await sql.end();
+});
+
+const pagination = (page: Page) => page.getByRole('navigation', { name: 'Pagination' });
+const next = (page: Page) => pagination(page).getByLabel(/next/i);
+
+/** Goes to the last page of a table. Returns what the rows on all pages say. */
+async function readAll(page: Page): Promise<string[]> {
+	const rows = page.getByRole('row').filter({ has: page.getByRole('button') });
+	const found: string[] = [];
+
+	for (let number = 1; ; number++) {
+		await expect(pagination(page).locator('[aria-current="page"]')).toHaveText(String(number));
+		const texts = await rows.allInnerTexts();
+		expect(texts.length).toBeLessThanOrEqual(PER_PAGE);
+		found.push(...texts);
+		if ((await next(page).getAttribute('aria-disabled')) === 'true') return found;
+		expect(texts.length).toBe(PER_PAGE);
+
+		await next(page).click();
+		await expect(page).toHaveURL(new RegExp(`\\?page=${number + 1}$`));
+		await expect(rows.first()).not.toHaveText(texts[0] ?? '', { useInnerText: true });
+	}
+}
+
+for (const { list, path, total } of [
+	{ list: 'pages', path: '/_/admin', total: () => sql`select count(*)::int from cms.pages` },
+	{
+		list: 'redirects',
+		path: '/_/admin/redirects',
+		total: () => sql`select count(*)::int from cms.redirects`
+	}
+]) {
+	test(`goes through the ${list}`, async ({ page }) => {
+		await page.goto(path, { waitUntil: 'networkidle' });
+		const found = await readAll(page);
+
+		const [counted] = await total();
+		expect(found.length).toBe(counted?.count);
+		expect(new Set(found).size).toBe(found.length);
+
+		const last = page.getByRole('button', { name: /^Actions for \/zz-list-30/ });
+		await expect(last).toBeVisible();
+		await page.reload({ waitUntil: 'networkidle' });
+		await expect(last).toBeVisible();
+		await page.goBack();
+		await expect(last).toBeHidden();
+
+		// Past the end is the last page, and nonsense is the first.
+		await page.goto(`${path}?page=999`, { waitUntil: 'networkidle' });
+		await expect(last).toBeVisible();
+		await page.goto(`${path}?page=nonsense`, { waitUntil: 'networkidle' });
+		await expect(pagination(page).locator('[aria-current="page"]')).toHaveText('1');
+	});
+}
+
+test('the editor leads back to the page of the list it was opened from', async ({ page }) => {
+	const back = page.getByRole('link', { name: 'Back to pages' });
+	await page.goto('/_/admin?page=2', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/zz-list-30' }).click();
+	await expect(page.getByRole('heading', { name: 'Page - /zz-list-30' })).toBeVisible();
+	await page.reload({ waitUntil: 'networkidle' });
+	await back.click();
+	await expect(page).toHaveURL('/_/admin?page=2');
+	await expect(page.getByRole('link', { name: '/zz-list-30' })).toBeVisible();
+
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/about', exact: true }).click();
+	await back.click();
+	await expect(page).toHaveURL('/_/admin');
+});
+
+test('updates the open page of the list after a change', async ({ page }) => {
+	await page.goto('/_/admin/redirects?page=999', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Actions for /zz-list-30-old' }).click();
+	await page.getByRole('menuitem', { name: 'Delete' }).click();
+	await page.getByRole('button', { name: 'Delete redirect' }).click();
+	await expect(page.getByRole('button', { name: 'Actions for /zz-list-30-old' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Actions for /zz-list-29-old' })).toBeVisible();
+});
+
+test('goes through the media library, and starts over for a search', async ({ page }) => {
+	const items = page.getByRole('list', { name: 'Library' }).getByRole('listitem');
+	const search = page.getByRole('searchbox');
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	// Without a search there are as many, so this first makes sure that it is applied.
+	await search.fill('zz-list-0');
+	await expect(items).toHaveCount(9);
+	await search.fill('zz-list');
+	await expect(items).toHaveCount(PER_PAGE);
+
+	await next(page).click();
+	await expect(items).toHaveCount(names.length - PER_PAGE);
+	await expect(search).toBeInViewport();
+
+	await search.fill('zz-list-0');
+	await expect(items).toHaveCount(9);
+	await expect(pagination(page)).toBeHidden();
+	await search.fill('zz-list');
+	await expect(items).toHaveCount(PER_PAGE);
+
+	// What was just uploaded is always on the screen.
+	await next(page).click();
+	await expect(items).toHaveCount(names.length - PER_PAGE);
+	await page.getByRole('button', { name: 'Upload files' }).click();
+	await page
+		.getByLabel(/Drop files here/)
+		.setInputFiles({ name: 'zz-list-new.txt', mimeType: 'text/plain', buffer: Buffer.from('new') });
+	await expect(items.first()).toContainText('zz-list-new.txt');
+	await page.getByRole('button', { name: 'Delete zz-list-new.txt' }).click();
+	await page.getByRole('button', { name: 'Delete file' }).click();
+	await expect(items.first()).not.toContainText('zz-list-new.txt');
+});
+
+test('rows of layouts are as tall as those of pages', async ({ page }) => {
+	const height = async (path: string) => {
+		await page.goto(path, { waitUntil: 'networkidle' });
+		// The last one, as a line between rows counts for half a pixel.
+		return (await page.locator('tbody tr').last().boundingBox())?.height;
+	};
+	expect(await height('/_/admin/layouts')).toBe(await height('/_/admin'));
+});

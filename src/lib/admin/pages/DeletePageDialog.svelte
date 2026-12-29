@@ -2,14 +2,14 @@
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import type { PageSummary } from '../../core/page-settings.js';
-	import { deletePage } from '../../remote/admin-pages.remote.js';
+	import { deletePage, listPages } from '../../remote/admin-pages.remote.js';
 
 	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
 
 	const remove = deletePage.for(untrack(() => page.id));
 
 	const form = remove.enhance(async (form) => {
-		if (!(await form.submit()) || !remove.result) return;
+		if (!(await form.submit().updates(listPages)) || !remove.result) return;
 		toast.success('Page deleted');
 		onclose();
 	});

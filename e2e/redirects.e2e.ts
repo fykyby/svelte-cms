@@ -52,6 +52,7 @@ test('offers a redirect when a live page moves', async ({ page, request }) => {
 	await expect(question).toBeHidden();
 
 	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 
 	await move(page, '/move-b');

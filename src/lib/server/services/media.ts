@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
@@ -7,13 +7,14 @@ import {
 	type CmsFile,
 	type CmsImage,
 	type MediaItem,
-	type MediaList,
 	type MediaUsage
 } from '../../core/media.js';
+import type { Paginated } from '../../core/pagination.js';
 import type { Database } from '../db/index.js';
 import { layouts, media, pages } from '../db/schema.js';
 import { convertImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
+import { paginate } from '../pagination.js';
 import type { FileHeaders, MediaStorage } from '../media/storage.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
@@ -87,29 +88,28 @@ export function createMediaService(db: Database, config: CmsConfig, storage: Med
 		async list({
 			search,
 			imagesOnly,
-			limit
+			page
 		}: {
 			search: string;
 			imagesOnly: boolean;
-			limit: number;
-		}): Promise<MediaList> {
+			page: number;
+		}): Promise<Paginated<MediaItem>> {
 			const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
 			const filter = and(
 				search ? or(ilike(media.name, pattern), ilike(media.alt, pattern)) : undefined,
 				imagesOnly ? isNotNull(media.widths) : undefined
 			);
 
-			const [rows, [counted]] = await Promise.all([
-				db
+			return paginate(page, db.$count(media, filter), async ({ limit, offset }) => {
+				const rows = await db
 					.select()
 					.from(media)
 					.where(filter)
 					.orderBy(desc(media.createdAt), desc(media.id))
-					.limit(limit),
-				db.select({ total: count() }).from(media).where(filter)
-			]);
-
-			return { items: rows.map(toItem), total: counted?.total ?? 0 };
+					.limit(limit)
+					.offset(offset);
+				return rows.map(toItem);
+			});
 		},
 
 		async get(id: string): Promise<MediaItem | undefined> {

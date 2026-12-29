@@ -5,18 +5,18 @@
 	import { findFieldIssues, readFields } from '../../core/fields.js';
 	import type { LayoutDraft } from '../../core/layout-draft.js';
 	import { LAYOUTS_PATH } from '../../core/paths.js';
-	import { publishLayout, saveLayout } from '../../remote/admin-layouts.remote.js';
+	import { saveLayout } from '../../remote/admin-layouts.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FieldsForm from '../editor/FieldsForm.svelte';
 	import { showMistakes, submitDraft } from '../editor/submit-draft.js';
 	import UnsavedGuard from '../editor/UnsavedGuard.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
+	import PublishLayoutDialog from './PublishLayoutDialog.svelte';
 
 	let { config, layout }: { config: CmsConfig; layout: LayoutDraft } = $props();
 
 	const uid = $props.id();
 	const save = saveLayout.for(uid);
-	const publish = publishLayout.for(uid);
 
 	const fields = $derived(findLayout(config, layout.name)?.definition.fields ?? {});
 
@@ -27,32 +27,24 @@
 	const unsaved = $derived(content !== saved);
 
 	const issues = $derived(findFieldIssues(fields, data));
-	/** Mistakes show after the first try to save, not while someone is still typing. */
+	/** Mistakes show after the first try to publish, not while someone is still typing. */
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
+	let publishing = $state(false);
 
 	const saveForm = save.enhance(async (form) => {
-		if (Object.keys(issues).length) {
-			showIssues = true;
-			await showMistakes(() => formPane);
-			return;
-		}
-
 		const sent = content;
 		if (!(await submitDraft(form)) || !save.result) return;
 
 		saved = sent;
-		showIssues = false;
 		toast.success('Draft saved');
 	});
 
-	const publishForm = publish.enhance(async (form) => {
-		if (await form.submit()) {
-			if (publish.result) toast.success(`${layout.label} is live`);
-		} else {
-			toast.error(form.fields.allIssues()?.[0]?.message ?? 'The layout could not be published');
-		}
-	});
+	async function askToPublish() {
+		showIssues = Object.keys(issues).length > 0;
+		if (showIssues) await showMistakes(() => formPane);
+		else publishing = true;
+	}
 </script>
 
 <UnsavedGuard {unsaved} />
@@ -73,16 +65,13 @@
 	>
 		Save
 	</Button.Root>
-	<form {...publishForm}>
-		<input {...publish.fields.name.as('hidden', layout.name)} />
-		<Button.Root
-			type="submit"
-			loading={!!publish.pending}
-			disabled={unsaved || layout.status === 'published' || layout.status === 'empty'}
-		>
-			Publish
-		</Button.Root>
-	</form>
+	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
+	<Button.Root
+		disabled={unsaved || layout.status === 'published' || layout.status === 'empty'}
+		onclick={askToPublish}
+	>
+		Publish
+	</Button.Root>
 {/snippet}
 
 {#snippet status()}
@@ -90,7 +79,7 @@
 {/snippet}
 
 <AdminPage
-	title={layout.label}
+	title="Layout - {layout.label}"
 	back={{ href: LAYOUTS_PATH, label: 'Back to layouts' }}
 	{status}
 	{actions}
@@ -107,3 +96,7 @@
 		</Card.Root>
 	</section>
 </AdminPage>
+
+{#if publishing}
+	<PublishLayoutDialog {layout} onclose={() => (publishing = false)} />
+{/if}

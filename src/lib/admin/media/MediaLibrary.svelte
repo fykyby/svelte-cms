@@ -1,42 +1,49 @@
 <script lang="ts">
-	import { Button, Card, InputGroup } from '@fykyby/svelte-ui';
+	import { Card, InputGroup } from '@fykyby/svelte-ui';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { onDestroy, type Snippet } from 'svelte';
 	import { formatBytes, getExtension, type MediaItem } from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
+	import ListPagination from '../ListPagination.svelte';
 	import MediaThumbnail from './MediaThumbnail.svelte';
 
 	interface Props {
 		imagesOnly?: boolean;
+		/** Which page of the list is open. New files are on the first one. */
+		page?: number;
 		onselect: (item: MediaItem) => void;
 		/** Buttons on the card of each file. */
 		actions?: Snippet<[MediaItem]>;
 	}
 
 	/** Searches and lists files. Used by the Media page and the picker. */
-	let { imagesOnly = false, onselect, actions }: Props = $props();
+	let { imagesOnly = false, page = $bindable(1), onselect, actions }: Props = $props();
 
-	const PER_PAGE = 48;
 	const noun = $derived(imagesOnly ? 'images' : 'files');
 
 	let text = $state('');
 	let search = $state('');
-	let limit = $state(PER_PAGE);
+	let element: HTMLElement;
 
-	const list = $derived(await listMedia({ search, imagesOnly, limit }));
+	const list = $derived(await listMedia({ search, imagesOnly, page }));
 
 	let timer: ReturnType<typeof setTimeout>;
 	function searchSoon() {
 		clearTimeout(timer);
 		timer = setTimeout(() => {
 			search = text.trim();
-			limit = PER_PAGE;
+			page = 1;
 		}, 250);
+	}
+	function open(number: number) {
+		page = number;
+		// The buttons are at the bottom, but the new page starts at the top.
+		element.scrollIntoView();
 	}
 	onDestroy(() => clearTimeout(timer));
 </script>
 
-<div class="grid grid-cols-1 gap-6">
+<div bind:this={element} class="grid scroll-mt-22 grid-cols-1 gap-6">
 	{#if list.total || search}
 		<InputGroup.Root>
 			<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
@@ -98,13 +105,5 @@
 		</p>
 	{/if}
 
-	{#if list.total > list.items.length}
-		<Button.Root
-			variant="outline"
-			class="justify-self-center"
-			onclick={() => (limit = Math.min(limit + PER_PAGE, 1000))}
-		>
-			Show more
-		</Button.Root>
-	{/if}
+	<ListPagination {list} onchange={open} />
 </div>

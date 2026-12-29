@@ -12,11 +12,14 @@ export type MediaFiles = ReadonlyMap<string, CmsFile>;
 /** `Value` is what is saved and edited, `Shown` is what components get. */
 interface BaseField<Value, Shown = Value> {
 	label?: string;
-	/** Strict check, used when content is saved. */
+	/** Strict check of content that goes live. */
 	schema: v.GenericSchema<unknown, Value>;
-	/** Lenient read, used by the editor. Anything unusable becomes the default value. */
+	/**
+	 * Lenient read, used for drafts. Anything of the wrong type becomes the default value, but text
+	 * that isn't allowed stays, so that it can be corrected.
+	 */
 	read: (value: unknown) => Value;
-	/** Lenient read, used when content is shown. */
+	/** Lenient read, used when content is shown. Never gives anything that isn't allowed. */
 	show: (value: unknown, files: MediaFiles) => Shown;
 }
 
@@ -72,7 +75,7 @@ function textField(
 		v.check((value) => value === '' || isAllowed(value), 'This value is not allowed')
 	);
 
-	const read = (value: unknown) => (typeof value === 'string' && isAllowed(value) ? value : '');
+	const read = (value: unknown) => (typeof value === 'string' ? value : '');
 
 	return {
 		kind,
@@ -80,7 +83,7 @@ function textField(
 		required,
 		schema: required ? schema : v.optional(schema, ''),
 		read,
-		show: read
+		show: (value) => (isAllowed(read(value)) ? read(value) : '')
 	};
 }
 

@@ -6,7 +6,14 @@
 	let { item, onclose }: { item: MediaItem; onclose: () => void } = $props();
 
 	const usage = $derived(await getMediaUsage(item.id));
-	const places = $derived([...usage.pages, ...usage.layouts.map((label) => `the ${label} layout`)]);
+	/** An image can be on hundreds of pages. */
+	const MAX_PLACES = 5;
+	const all = $derived([...usage.layouts.map((label) => `the ${label} layout`), ...usage.pages]);
+	const places = $derived(
+		all.length > MAX_PLACES
+			? [...all.slice(0, MAX_PLACES), `and ${all.length - MAX_PLACES} more`]
+			: all
+	);
 
 	const noun = $derived(item.image ? 'image' : 'file');
 

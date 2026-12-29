@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { ContentError } from '../../core/content.js';
+import type { Paginated } from '../../core/pagination.js';
 import {
 	isLoop,
 	parseTarget,
@@ -8,6 +9,7 @@ import {
 } from '../../core/redirects.js';
 import type { Database } from '../db/index.js';
 import { pages, redirects } from '../db/schema.js';
+import { paginate } from '../pagination.js';
 import { isUniqueViolation, PathError } from './errors.js';
 
 export type RedirectService = ReturnType<typeof createRedirectService>;
@@ -24,17 +26,22 @@ export function createRedirectService(db: Database) {
 			return row && parseTarget(row.to)?.href;
 		},
 
-		list(): Promise<RedirectSummary[]> {
-			return db
-				.select({
-					id: redirects.id,
-					from: redirects.from,
-					to: redirects.to,
-					unused: sql<boolean>`${pages.id} is not null`
-				})
-				.from(redirects)
-				.leftJoin(pages, and(eq(pages.path, redirects.from), isNotNull(pages.published)))
-				.orderBy(asc(redirects.from));
+		/** The redirects by the path they are for. */
+		list(page: number): Promise<Paginated<RedirectSummary>> {
+			return paginate(page, db.$count(redirects), ({ limit, offset }) =>
+				db
+					.select({
+						id: redirects.id,
+						from: redirects.from,
+						to: redirects.to,
+						unused: sql<boolean>`${pages.id} is not null`
+					})
+					.from(redirects)
+					.leftJoin(pages, and(eq(pages.path, redirects.from), isNotNull(pages.published)))
+					.orderBy(asc(redirects.from))
+					.limit(limit)
+					.offset(offset)
+			);
 		},
 
 		/** Creates a redirect, or changes the one with the id. */

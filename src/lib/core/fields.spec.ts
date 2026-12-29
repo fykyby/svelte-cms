@@ -77,7 +77,9 @@ describe('link', () => {
 		'data:text/html,x'
 	])('refuses "%s"', (value) => {
 		expect(accepts(value)).toBe(false);
-		expect(link().read(value)).toBe('');
+		// It stays in drafts, to be corrected, but components never get it.
+		expect(link().read(value)).toBe(value);
+		expect(link().show(value, new Map())).toBe('');
 	});
 });
 

@@ -3,17 +3,22 @@ import type { CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
 	findPageMedia,
+	readDraftBlocks,
 	readPage,
+	validateDraft,
 	validatePage,
 	validatePageSettings,
 	type PageContent,
-	type PageInput
+	type PageInput,
+	type StoredPage
 } from '../../core/content.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
+import type { Paginated } from '../../core/pagination.js';
 import { findPathProblem, normalizePath } from '../../core/paths.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
+import { paginate } from '../pagination.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import type { MediaService } from './media.js';
 
@@ -59,9 +64,11 @@ export function createPageService(
 			return readPage(config, row.page, layout, files);
 		},
 
-		/** Every page, as its draft describes it. */
-		list(): Promise<PageSummary[]> {
-			return db.select(summary).from(pages).orderBy(asc(pages.path));
+		/** The pages by their path, as their drafts describe them. */
+		list(page: number): Promise<Paginated<PageSummary>> {
+			return paginate(page, db.$count(pages), ({ limit, offset }) =>
+				db.select(summary).from(pages).orderBy(asc(pages.path)).limit(limit).offset(offset)
+			);
 		},
 
 		/** A page's draft, to edit it. */
@@ -110,20 +117,11 @@ export function createPageService(
 			}
 		},
 
-		/** Replaces the blocks of the draft. The live page doesn't change. */
+		/** Replaces the blocks of the draft, mistakes included. The live page doesn't change. */
 		async saveBlocks(id: string, blocks: PageInput['blocks']): Promise<void> {
-			await db.transaction(async (tx) => {
-				// Locked, so that settings saved at the same time aren't overwritten.
-				const [page] = await tx
-					.select({ draft: pages.draft })
-					.from(pages)
-					.where(eq(pages.id, id))
-					.for('update');
-				if (!page) throw new ContentError('This page no longer exists');
-
-				const draft = validatePage(config, { ...page.draft, blocks }, page.draft.blocks);
-				await tx.update(pages).set({ draft }).where(eq(pages.id, id));
-			});
+			await changeDraft(id, (draft) => ({
+				draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks) }
+			}));
 		},
 
 		/** Creates the page at a path, or replaces its draft. The live page doesn't change. */
@@ -140,9 +138,12 @@ export function createPageService(
 			return page.id;
 		},
 
-		/** Makes the draft live. */
+		/** Makes the draft live, if nothing in it is wrong. */
 		async publish(id: string): Promise<void> {
-			await updatePage(id, { published: sql`${pages.draft}`, publishedAt: new Date() });
+			await changeDraft(id, (saved) => {
+				const draft = validateDraft(config, saved);
+				return { draft, published: draft, publishedAt: new Date() };
+			});
 		},
 
 		/** Takes the page offline. What was live is gone, but the draft stays. */
@@ -156,9 +157,26 @@ export function createPageService(
 		}
 	};
 
+	async function changeDraft(
+		id: string,
+		change: (draft: StoredPage) => Partial<typeof pages.$inferInsert>
+	): Promise<void> {
+		await db.transaction(async (tx) => {
+			// Locked, so that settings saved at the same time aren't overwritten.
+			const [page] = await tx
+				.select({ draft: pages.draft })
+				.from(pages)
+				.where(eq(pages.id, id))
+				.for('update');
+			if (!page) throw new ContentError('This page no longer exists');
+
+			await tx.update(pages).set(change(page.draft)).where(eq(pages.id, id));
+		});
+	}
+
 	async function updatePage(
 		id: string,
-		values: { path?: string; draft?: SQL; published?: SQL | null; publishedAt?: Date | null }
+		values: { path?: string; draft?: SQL; published?: null; publishedAt?: null }
 	): Promise<void> {
 		const updated = await db
 			.update(pages)

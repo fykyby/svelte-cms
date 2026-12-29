@@ -7,7 +7,7 @@ export interface PageDraft extends PageSummary {
 	blocks: StoredBlock[];
 }
 
-/** What the editor sends. The blocks' data is checked against the config when it is saved. */
+/** What the editor sends. The blocks' data can have mistakes until the page is published. */
 export const savePageSchema = v.object({
 	...pageIdSchema.entries,
 	/** The blocks as JSON: their fields depend on the config, so they can't be form fields. */

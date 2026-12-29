@@ -11,9 +11,18 @@ export function layoutEditorPath(name: string): string {
 	return `${LAYOUTS_PATH}/${encodeURIComponent(name)}`;
 }
 
-/** Where a page is edited. */
-export function editorPath(id: string): string {
-	return `${ADMIN_PATH}/pages/${id}`;
+/** The list of pages, opened at one of its own pages. */
+export function pageListPath(listPage: number): string {
+	return ADMIN_PATH + listQuery(listPage);
+}
+
+/** Where a page is edited. Keeps which page of the list was open, for the way back. */
+export function editorPath(id: string, listPage: number): string {
+	return `${ADMIN_PATH}/pages/${id}${listQuery(listPage)}`;
+}
+
+function listQuery(listPage: number): string {
+	return listPage > 1 ? `?page=${listPage}` : '';
 }
 
 /** Turns `about/`, `/about` and `about` into `/about`. An empty path is the home page, `/`. */

@@ -1,13 +1,7 @@
-import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
-
-if (existsSync('.env')) process.loadEnvFile('.env');
-
-// The tests replace content, so they use a database of their own next to the development one.
-const database = new URL(process.env.DATABASE_URL ?? 'postgres://localhost:5432/svelte_cms');
-if (!database.pathname.endsWith('_test')) database.pathname += '_test';
+import { testDatabaseUrl } from './e2e/database.js';
 
 const origin = 'http://localhost:4173';
 
@@ -30,9 +24,9 @@ export default defineConfig({
 			use: { storageState: 'test-results/admin-session.json' }
 		},
 		{
-			name: 'layouts',
-			testMatch: 'layouts.e2e.ts',
-			// They change what the pages in the other tests look like.
+			name: 'last',
+			testMatch: ['layouts.e2e.ts', 'pagination.e2e.ts'],
+			// They change what the pages in the other tests look like, and fill up the lists.
 			dependencies: ['site', 'admin'],
 			use: { storageState: 'test-results/admin-session.json' }
 		}
@@ -44,7 +38,7 @@ export default defineConfig({
 		port: 4173,
 		timeout: 120_000,
 		env: {
-			DATABASE_URL: database.href,
+			DATABASE_URL: testDatabaseUrl,
 			ORIGIN: origin,
 			MEDIA_DIRECTORY: join(tmpdir(), 'svelte-cms-media-test'),
 			S3_BUCKET: '',

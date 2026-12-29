@@ -8,13 +8,18 @@ const row = (page: Page, name: string) => blocks(page).getByRole('listitem', { n
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 const publish = (page: Page) => page.getByRole('button', { name: 'Publish', exact: true });
 
+async function publishPage(page: Page) {
+	await publish(page).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
+}
+
 async function createPage(page: Page, title: string, path: string) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
 	await page.getByRole('button', { name: 'Create page' }).click();
-	await expect(page.getByRole('heading', { name: path, level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Page - ${path}`, level: 1 })).toBeVisible();
 }
 
 async function addBlock(page: Page, name: string, title: string) {
@@ -42,6 +47,13 @@ test('builds, saves, publishes and unpublishes a page', async ({ page, request }
 	expect(await status()).toBe(404);
 
 	await publish(page).click();
+	const question = page.getByRole('alertdialog', { name: 'Publish /editor-build?' });
+	await expect(question).toContainText('Everyone will be able to open the page');
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toBeHidden();
+	expect(await status()).toBe(404);
+
+	await publishPage(page);
 	await expect(page.getByText('is live')).toBeVisible();
 	await expect(publish(page)).toBeDisabled();
 	expect(await html()).toMatch(/First title[\s\S]*Second title/);
@@ -53,7 +65,7 @@ test('builds, saves, publishes and unpublishes a page', async ({ page, request }
 	await save(page).click();
 	await expect(page.getByText('Unpublished changes')).toBeVisible();
 	expect(await html()).toContain('First title');
-	await publish(page).click();
+	await publishPage(page);
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 	await expect(publish(page)).toBeDisabled();
 	expect(await html()).toContain('Changed title');
@@ -66,7 +78,7 @@ test('builds, saves, publishes and unpublishes a page', async ({ page, request }
 
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(form(page, 'Hero').getByLabel('Title')).toHaveValue('Changed title');
-	await publish(page).click();
+	await publishPage(page);
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 	await expect(publish(page)).toBeDisabled();
 	expect(await status()).toBe(200);
@@ -197,7 +209,7 @@ test('works on a phone', async ({ page }) => {
 	await expect(form(page, 'Hero')).toBeVisible();
 });
 
-test('shows which fields are wrong and saves once they are fixed', async ({ page }) => {
+test('saves mistakes, but only publishes once they are fixed', async ({ page, request }) => {
 	await createPage(page, 'Wrong', '/editor-wrong');
 	await addBlock(page, 'Hero', '');
 	await form(page, 'Hero').getByRole('button', { name: 'Add to Buttons' }).click();
@@ -209,16 +221,36 @@ test('shows which fields are wrong and saves once they are fixed', async ({ page
 	await form(page, 'Hero').getByRole('button', { name: 'Run', exact: true }).click();
 	await addBlock(page, 'Call to action', 'Fine');
 	await save(page).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await expect(page.getByText('This field is required')).toBeHidden();
+
+	// The server refuses it, too: the list doesn't know about the mistakes.
+	const editor = page.url();
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Actions for /editor-wrong' }).click();
+	await page.getByRole('menuitem', { name: 'Publish' }).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
+	await expect(page.getByRole('alertdialog').getByRole('alert')).toContainText('Block 1 (Hero)');
+	expect((await request.get('/editor-wrong')).status()).toBe(404);
+
+	// What was typed is still there, even though it isn't allowed.
+	await page.goto(editor, { waitUntil: 'networkidle' });
+	await publish(page).click();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await expect(page.getByText('Some fields need your attention')).toBeVisible();
 	await expect(page.getByText('This field is required')).toBeVisible();
 	await expect(page.getByText('This value is not allowed')).toBeVisible();
 	await expect(form(page, 'Hero').getByLabel('Title')).toBeFocused();
+	await expect(form(page, 'Hero').getByLabel('Link')).toHaveValue('javascript:alert(1)');
 
 	await form(page, 'Hero').getByLabel('Title').fill('Right');
 	await form(page, 'Hero').getByLabel('Link').fill('/about');
 	await expect(page.getByText('This field is required')).toBeHidden();
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
+	await publishPage(page);
+	await expect(page.getByText('is live')).toBeVisible();
+	expect(await (await request.get('/editor-wrong')).text()).toContain('Right');
 });
 
 test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
@@ -237,7 +269,7 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
-	await publish(page).click();
+	await publishPage(page);
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 
 	const visit = page.getByRole('link', { name: 'Visit page' });

@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import type { CmsConfig } from '../../core/config.js';
 	import { editPageSchema, type PageSummary } from '../../core/page-settings.js';
-	import { editPage } from '../../remote/admin-pages.remote.js';
+	import { editPage, listPages } from '../../remote/admin-pages.remote.js';
 	import MovedPageDialog from './MovedPageDialog.svelte';
 	import PageFields from './PageFields.svelte';
 
@@ -23,7 +23,7 @@
 	const form = edit.preflight(editPageSchema).enhance(async (form) => {
 		// Saving also updates `page`.
 		const { path: from, status } = page;
-		if (!(await form.submit()) || !edit.result) return;
+		if (!(await form.submit().updates(listPages)) || !edit.result) return;
 		toast.success('Settings saved');
 
 		// Visitors only know the paths of live pages.

@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { listSchema } from './pagination.js';
 import { ADMIN_PATH } from './paths.js';
 
 /** Where the CMS serves files. Images can also have a public address of their storage. */
@@ -43,12 +44,6 @@ export interface MediaItem extends CmsFile {
 	id: string;
 }
 
-export interface MediaList {
-	items: MediaItem[];
-	/** How many there are, including those that aren't in `items`. */
-	total: number;
-}
-
 /** Where a file is used, drafts included. */
 export interface MediaUsage {
 	pages: string[];
@@ -60,7 +55,7 @@ export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 export const listMediaSchema = v.object({
 	search: v.pipe(v.string(), v.trim(), v.maxLength(200)),
 	imagesOnly: v.boolean(),
-	limit: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1000))
+	...listSchema.entries
 });
 
 export const uploadMediaSchema = v.object({

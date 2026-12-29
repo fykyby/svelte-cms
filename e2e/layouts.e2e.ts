@@ -8,11 +8,16 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: tru
 const publish = (page: Page) => page.getByRole('button', { name: 'Publish', exact: true });
 const status = (page: Page, text: string) => page.getByText(text, { exact: true });
 
+async function publishLayout(page: Page) {
+	await publish(page).click();
+	await page.getByRole('button', { name: 'Publish layout' }).click();
+}
+
 async function openLayout(page: Page) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Layouts' }).click();
 	await page.getByRole('link', { name: 'Main' }).click();
-	await expect(page.getByRole('heading', { name: 'Main', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Layout - Main', level: 1 })).toBeVisible();
 }
 
 test('changes the header and footer of every page', async ({ page, request }) => {
@@ -28,9 +33,13 @@ test('changes the header and footer of every page', async ({ page, request }) =>
 	await expect(publish(page)).toBeDisabled();
 	await save(page).click();
 	await expect(status(page, 'Unpublished changes')).toBeVisible();
+	await publish(page).click();
+	const question = page.getByRole('alertdialog', { name: 'Publish Main?' });
+	await expect(question).toContainText('every live page that uses the layout');
+	await question.getByRole('button', { name: 'Cancel' }).click();
 	expect(await html('/')).not.toContain('Renamed');
 
-	await publish(page).click();
+	await publishLayout(page);
 	await expect(status(page, 'Published')).toBeVisible();
 	for (const path of ['/', '/about']) {
 		expect(await html(path)).toContain('Renamed site');
@@ -52,23 +61,28 @@ test('reorders links inside a footer column', async ({ page }) => {
 	await drag(page, links.getByRole('listitem').nth(1), links.getByRole('listitem').nth(0));
 	await expect(links.getByRole('listitem')).toContainText(['About', 'Home']);
 
-	// A mistake deep inside is shown and gets the focus.
+	// A mistake deep inside can be saved. It is shown and gets the focus before publishing.
 	await links.getByRole('button', { name: 'Add to Links' }).click();
 	const added = links.getByRole('listitem').nth(2);
 	await added.getByLabel('Label').fill('Contact');
 	await save(page).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await expect(page.getByText('This field is required')).toBeHidden();
+	await publish(page).click();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await expect(page.getByText('This field is required')).toHaveCount(1);
 	await expect(added.getByLabel('Link', { exact: true })).toBeFocused();
 	await added.getByLabel('Link', { exact: true }).fill('mailto:hello@example.test');
 
 	await save(page).click();
+	await expect(save(page)).toBeDisabled();
 	await expect(status(page, 'Unpublished changes')).toBeVisible();
 	await page.reload();
 	await page.waitForLoadState('networkidle');
 	await columns.getByRole('button', { name: 'Pages', exact: true }).click();
 	await expect(links.getByRole('listitem')).toContainText(['About', 'Home', 'Contact']);
 
-	await publish(page).click();
+	await publishLayout(page);
 	await expect(status(page, 'Published')).toBeVisible();
 	await page.goto('/about');
 	await expect(page.getByRole('contentinfo').getByRole('link')).toContainText([
@@ -98,7 +112,7 @@ test('protects unsaved changes and refuses visitors', async ({ page, context }) 
 	await expect(page.getByText('Draft saved')).toBeVisible();
 
 	await context.clearCookies();
-	await publish(page).click();
+	await publishLayout(page);
 	await expect(page).toHaveURL('/_/admin/login');
 	expect(await (await page.request.get('/')).text()).not.toContain('Precious');
 

@@ -13,6 +13,7 @@
 
 	let dialog = $state.raw<{ type: 'upload' } | { type: 'edit' | 'delete'; item: MediaItem }>();
 	const close = () => (dialog = undefined);
+	let listPage = $state(1);
 
 	function askToDelete() {
 		if (dialog?.type === 'edit') dialog = { type: 'delete', item: dialog.item };
@@ -28,6 +29,7 @@
 
 	function finishUpload() {
 		toast.success('Upload finished');
+		listPage = 1;
 		if (dialog?.type === 'upload') close();
 	}
 
@@ -50,7 +52,10 @@
 <AdminPage title="Media" {actions}>
 	<!-- Its own, so that apps don't need one for the admin. -->
 	<Tooltip.Provider>
-		<MediaLibrary onselect={(item: MediaItem) => (dialog = { type: 'edit', item })}>
+		<MediaLibrary
+			bind:page={listPage}
+			onselect={(item: MediaItem) => (dialog = { type: 'edit', item })}
+		>
 			{#snippet actions(item: MediaItem)}
 				<MediaActions {item} ondelete={() => (dialog = { type: 'delete', item })} />
 			{/snippet}

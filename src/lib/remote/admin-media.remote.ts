@@ -9,9 +9,7 @@ import {
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
-
-/** More lists than this are never open at once. */
-const MAX_REFRESHES = 5;
+import { MAX_REFRESHES } from '../server/pagination.js';
 
 export const listMedia = query(listMediaSchema, async (options) => {
 	await requireAdmin();
@@ -31,7 +29,7 @@ export const getMediaUsage = query(mediaIdSchema.entries.id, async (id) => {
 });
 
 /*
- * Send these with `.updates(listMedia)`. Only the browser knows which search is on the screen.
+ * Send these with `.updates(listMedia)`. Only the browser knows which search and page is open.
  */
 
 export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) => {

@@ -17,7 +17,7 @@ export interface LayoutDraft extends LayoutSummary {
 
 export const layoutNameSchema = v.object({ name: v.pipe(v.string(), v.nonEmpty()) });
 
-/** What the editor sends. The data is checked against the config when it is saved. */
+/** What the editor sends. The data can have mistakes until the layout is published. */
 export const saveLayoutSchema = v.object({
 	...layoutNameSchema.entries,
 	/** As JSON: the fields depend on the config, so they can't be form fields. */

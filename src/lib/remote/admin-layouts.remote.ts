@@ -21,7 +21,7 @@ export const getLayoutDraft = query(v.string(), async (name) => {
 	return layout;
 });
 
-/** Saves the draft. The live site doesn't change. */
+/** Saves the draft, mistakes included. The live site doesn't change. */
 export const saveLayout = form(saveLayoutSchema, async ({ name, data }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).layouts.saveDraft(name, data));
@@ -29,7 +29,7 @@ export const saveLayout = form(saveLayoutSchema, async ({ name, data }) => {
 	return { name };
 });
 
-/** Puts the draft live on every page that uses the layout. */
+/** Puts the draft live on every page that uses the layout. Refused if any of its fields are wrong. */
 export const publishLayout = form(layoutNameSchema, async ({ name }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).layouts.publish(name));

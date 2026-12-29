@@ -36,17 +36,18 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Start every admin query and form with `await requireAdmin()`. It sends anyone who isn't logged in to the login page. Use `form` for admin writes, not `command`, which can't redirect. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
 - To show what is wrong with a form, throw a `ContentError` in the service (a `PathError` if it belongs to the path field) and turn it into a form issue in the remote function, as `admin-pages.remote.ts` does.
 - `form.submit()` also returns true when the server redirects to the login page. Return something from every admin form, and check `result` before telling the user that it was saved.
-- Saving and publishing are separate: Publish puts the saved draft live, so it is only available when everything is saved. Unpublishing keeps the draft.
+- Saving and publishing are separate: Publish puts the saved draft live, so it is only available when everything is saved. It asks for confirmation. Unpublishing keeps the draft.
 - Forms with the same `.for(key)` are shared, and stop updating once the component that created them is gone. If two components can show the same form, use `$props.id()` as the key. Don't call `.for()` in a `$derived`. SvelteKit fills in a missing `id` field with the key, so don't name an optional field `id`.
 - The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
-- Every admin page uses `AdminPage`, which has the sticky header. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
+- Every admin page uses `AdminPage`, which has the sticky header. The titles of editors start with what is edited, like `Page - /about`. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
 - The layout editor reuses the page editor's `FieldsForm`, `UnsavedGuard` and `submitDraft`. Layouts come from the config, so they can't be created, deleted or unpublished in the admin.
-- The page editor sends its blocks as JSON in one form field, as their fields depend on the config. The browser and the server check them with the same schemas. A draft must be valid to be saved.
+- The page editor sends its blocks as JSON in one form field, as their fields depend on the config. Pages and layouts can be saved with mistakes, but not published: the browser and the server check them with the same schemas.
 - A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
-- After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server.
-- A field's `read` gives what is saved, for the editor. Its `show` gives what components get.
+- Lists that can grow are loaded one page at a time: `paginate` on the server, `ListPagination` in the admin. Tables keep the page in the address, as `?page=2`. Never load a whole list to show it.
+- After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search or the open page of a list, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server.
+- A field's `read` gives what is saved, for the editor. Its `show` gives what components get. Drafts can have text that isn't allowed, like a `javascript:` link, so `show` must leave it out.
 - Keep `@sveltejs/kit` in `peerDependencies`. SvelteKit ignores a package's `.remote.ts` files without it.
 
 ## Code structure

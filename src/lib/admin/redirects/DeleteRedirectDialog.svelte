@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import type { RedirectSummary } from '../../core/redirects.js';
-	import { deleteRedirect } from '../../remote/admin-redirects.remote.js';
+	import { deleteRedirect, listRedirects } from '../../remote/admin-redirects.remote.js';
 
 	let { redirect, onclose }: { redirect: RedirectSummary; onclose: () => void } = $props();
 
@@ -9,7 +9,7 @@
 	const remove = deleteRedirect.for(uid);
 
 	const form = remove.enhance(async (form) => {
-		if (!(await form.submit()) || !remove.result) return;
+		if (!(await form.submit().updates(listRedirects)) || !remove.result) return;
 		toast.success('Redirect deleted');
 		onclose();
 	});

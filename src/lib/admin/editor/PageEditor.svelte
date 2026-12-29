@@ -6,14 +6,16 @@
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { untrack } from 'svelte';
+	import { page as route } from '$app/state';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
-	import { ADMIN_PATH } from '../../core/paths.js';
+	import { readPageNumber } from '../../core/pagination.js';
+	import { pageListPath } from '../../core/paths.js';
 	import { savePage } from '../../remote/admin-pages.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
-	import PublishButton from '../pages/PublishButton.svelte';
+	import PublishDialog from '../pages/PublishDialog.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
 	import VisitItem from '../pages/VisitItem.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
@@ -36,7 +38,8 @@
 	const definition = $derived(current && editor.definition(current.type));
 
 	let dialog = $state.raw<
-		{ type: 'settings' | 'unpublish' } | { type: 'remove'; index: number; label: string }
+		| { type: 'settings' | 'publish' | 'unpublish' }
+		| { type: 'remove'; index: number; label: string }
 	>();
 	const close = () => (dialog = undefined);
 
@@ -49,25 +52,25 @@
 
 	/** Small screens show either the list of blocks or the form of one. */
 	let formOpen = $state(false);
-	/** Mistakes show after the first try to save, not while someone is still typing. */
+	/** Mistakes show after the first try to publish, not while someone is still typing. */
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
 
 	const form = save.enhance(async (form) => {
-		if (editor.revealIssues()) {
-			showIssues = true;
-			formOpen = true;
-			await showMistakes(() => formPane);
-			return;
-		}
-
 		const { content } = editor;
 		if (!(await submitDraft(form)) || !save.result) return;
 
 		editor.markSaved(content);
-		showIssues = false;
 		toast.success('Draft saved');
 	});
+
+	async function askToPublish() {
+		showIssues = editor.revealIssues();
+		if (showIssues) {
+			formOpen = true;
+			await showMistakes(() => formPane);
+		} else dialog = { type: 'publish' };
+	}
 
 	function openForm() {
 		formOpen = true;
@@ -145,14 +148,21 @@
 		Save
 	</Button.Root>
 	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<PublishButton {page} disabled={editor.unsaved || page.status === 'published'} />
+	<Button.Root disabled={editor.unsaved || page.status === 'published'} onclick={askToPublish}>
+		Publish
+	</Button.Root>
 {/snippet}
 
 {#snippet status()}
 	<span role="status"><StatusBadge status={editor.unsaved ? 'unsaved' : page.status} /></span>
 {/snippet}
 
-<AdminPage title={page.path} back={{ href: ADMIN_PATH, label: 'Back to pages' }} {status} {actions}>
+<AdminPage
+	title="Page - {page.path}"
+	back={{ href: pageListPath(readPageNumber(route.url)), label: 'Back to pages' }}
+	{status}
+	{actions}
+>
 	{#if current}
 		<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
 			<div class={['lg:contents', formOpen && 'max-lg:hidden']}>
@@ -190,6 +200,8 @@
 
 {#if dialog?.type === 'settings'}
 	<EditPageDialog {config} {page} onclose={close} />
+{:else if dialog?.type === 'publish'}
+	<PublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'unpublish'}
 	<UnpublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'remove'}

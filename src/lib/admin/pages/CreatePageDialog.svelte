@@ -7,7 +7,14 @@
 	import { createPage } from '../../remote/admin-pages.remote.js';
 	import PageFields from './PageFields.svelte';
 
-	let { config, onclose }: { config: CmsConfig; onclose: () => void } = $props();
+	interface Props {
+		config: CmsConfig;
+		/** Which page of the list is open. */
+		listPage: number;
+		onclose: () => void;
+	}
+
+	let { config, listPage, onclose }: Props = $props();
 
 	// Each time the dialog opens, it gets a form without old values or errors.
 	const uid = $props.id();
@@ -17,7 +24,7 @@
 		if (!(await form.submit()) || !create.result) return;
 		toast.success('Page created');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
-		await goto(editorPath(create.result.id));
+		await goto(editorPath(create.result.id, listPage));
 	});
 </script>
 

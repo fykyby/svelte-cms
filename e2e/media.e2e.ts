@@ -116,6 +116,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
 	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 
 	const html = await (await request.get('/picture')).text();
@@ -250,6 +251,7 @@ test('links to a file in a block', async ({ page }) => {
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
 	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 
 	await page.goto('/download', { waitUntil: 'networkidle' });

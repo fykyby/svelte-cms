@@ -2,14 +2,17 @@
 	import { Button, EmptyState, Table } from '@fykyby/svelte-ui';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
+	import { page } from '$app/state';
+	import { readPageNumber } from '../../core/pagination.js';
 	import type { RedirectSummary } from '../../core/redirects.js';
 	import { listRedirects } from '../../remote/admin-redirects.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import ListPagination from '../ListPagination.svelte';
 	import DeleteRedirectDialog from './DeleteRedirectDialog.svelte';
 	import RedirectDialog from './RedirectDialog.svelte';
 	import RedirectRow from './RedirectRow.svelte';
 
-	const redirects = $derived(await listRedirects());
+	const list = $derived(await listRedirects({ page: readPageNumber(page.url) }));
 
 	let dialog = $state.raw<
 		{ type: 'create' } | { type: 'edit' | 'delete'; redirect: RedirectSummary } | undefined
@@ -24,7 +27,7 @@
 {/snippet}
 
 <AdminPage title="Redirects" {actions}>
-	{#if redirects.length}
+	{#if list.total}
 		<div class="overflow-hidden rounded-card glass">
 			<Table.Root>
 				<Table.Header>
@@ -35,7 +38,7 @@
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each redirects as redirect (redirect.id)}
+					{#each list.items as redirect (redirect.id)}
 						<RedirectRow
 							{redirect}
 							onedit={() => (dialog = { type: 'edit', redirect })}
@@ -45,6 +48,7 @@
 				</Table.Body>
 			</Table.Root>
 		</div>
+		<ListPagination {list} />
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><SignpostIcon /></EmptyState.Icon>

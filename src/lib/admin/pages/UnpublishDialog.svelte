@@ -2,14 +2,14 @@
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import type { PageSummary } from '../../core/page-settings.js';
-	import { unpublishPage } from '../../remote/admin-pages.remote.js';
+	import { listPages, unpublishPage } from '../../remote/admin-pages.remote.js';
 
 	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
 
 	const unpublish = unpublishPage.for(untrack(() => page.id));
 
 	const form = unpublish.enhance(async (form) => {
-		if (!(await form.submit()) || !unpublish.result) return;
+		if (!(await form.submit().updates(listPages)) || !unpublish.result) return;
 		toast.success(`${page.path} is no longer live`);
 		onclose();
 	});

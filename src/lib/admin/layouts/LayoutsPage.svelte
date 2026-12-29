@@ -21,13 +21,16 @@
 				{#each layouts as { name, label, status } (name)}
 					<Table.Row>
 						<Table.Cell class="w-full max-w-0">
-							<Link.Root
-								href={layoutEditorPath(name)}
-								variant="subtle"
-								class="block truncate font-medium"
-							>
-								{label}
-							</Link.Root>
+							<!-- As tall as the button in the rows of other tables. -->
+							<div class="flex min-h-10 items-center">
+								<Link.Root
+									href={layoutEditorPath(name)}
+									variant="subtle"
+									class="truncate font-medium"
+								>
+									{label}
+								</Link.Root>
+							</div>
 						</Table.Cell>
 						<Table.Cell class="text-right"><StatusBadge {status} /></Table.Cell>
 					</Table.Row>

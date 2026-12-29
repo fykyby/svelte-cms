@@ -1,16 +1,24 @@
 import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { block, defineConfig, layout } from './config.js';
-import { ContentError, readPage, validateLayout, validatePage } from './content.js';
+import {
+	ContentError,
+	readDraftBlocks,
+	readDraftLayout,
+	readPage,
+	validateDraft,
+	validateLayout,
+	validatePage
+} from './content.js';
 import { defineBlock, defineLayout, type BlockProps } from './definitions.js';
-import { text } from './fields.js';
+import { link, text } from './fields.js';
 import { isReservedPath, normalizePath } from './paths.js';
 
 const hero = defineBlock({
 	name: 'hero',
 	label: 'Hero',
 	version: 2,
-	fields: { title: text({ required: true }), note: text() }
+	fields: { title: text({ required: true }), note: text(), href: link() }
 });
 const main = defineLayout({ name: 'main', label: 'Main', fields: { siteName: text() } });
 
@@ -41,7 +49,11 @@ describe('validatePage', () => {
 	it('gives blocks an id and the version of their definition', () => {
 		const [stored] = validatePage(config, page([{ type: 'hero', data: { title: 'Hi' } }])).blocks;
 
-		expect(stored).toMatchObject({ type: 'hero', version: 2, data: { title: 'Hi', note: '' } });
+		expect(stored).toMatchObject({
+			type: 'hero',
+			version: 2,
+			data: { title: 'Hi', note: '', href: '' }
+		});
 		expect(stored?.id).toBeTruthy();
 	});
 
@@ -60,7 +72,7 @@ describe('validatePage', () => {
 
 	it('says which block and field is wrong', () => {
 		expect(() => validatePage(config, page([{ type: 'hero', data: { title: '' } }]))).toThrow(
-			'Block 1 (hero) is not valid. title: This field is required'
+			'Block 1 (Hero) is not valid. title: This field is required'
 		);
 	});
 
@@ -78,10 +90,68 @@ describe('validatePage', () => {
 	});
 });
 
-describe('validateLayout', () => {
-	it('fills in defaults and refuses unknown layouts', () => {
-		expect(validateLayout(config, 'main', {})).toEqual({ version: 1, data: { siteName: '' } });
-		expect(() => validateLayout(config, 'gone', {})).toThrow(ContentError);
+describe('drafts', () => {
+	const stored = (data: Record<string, unknown>, type = 'hero') => ({
+		id: 'a',
+		type,
+		version: 1,
+		data
+	});
+
+	it('can have mistakes, but no values of another type', () => {
+		const data = { title: '', note: 5, href: 'example.com', unknown: 1 };
+		expect(readDraftBlocks(config, [stored(data)])).toEqual([
+			{ id: 'a', type: 'hero', version: 2, data: { title: '', note: '', href: 'example.com' } }
+		]);
+	});
+
+	it('keep blocks that are gone, and refuse new ones and repeated ids', () => {
+		const gone = stored({ title: 'Old' }, 'gone');
+		expect(readDraftBlocks(config, [gone], [gone])).toEqual([gone]);
+		expect(() => readDraftBlocks(config, [gone])).toThrow('no block named');
+		const twice = [stored({}), stored({})];
+		expect(() => readDraftBlocks(config, twice)).toThrow('same id');
+	});
+
+	it('only go live without mistakes', () => {
+		const draft = (data: Record<string, unknown>) => ({ ...page([]), blocks: [stored(data)] });
+
+		expect(() => validateDraft(config, draft({ title: '' }))).toThrow('This field is required');
+		expect(() => validateDraft(config, draft({ title: 'Hi', href: 'javascript:x' }))).toThrow(
+			'not allowed'
+		);
+		// Saved before the definition changed: one field was removed, and two were added.
+		const { blocks } = validateDraft(config, draft({ title: 'Hi', removed: 1 }));
+		expect(blocks[0]).toMatchObject({ version: 2, data: { title: 'Hi', note: '', href: '' } });
+	});
+});
+
+describe('layouts', () => {
+	const strict = defineLayout({
+		name: 'strict',
+		label: 'Strict',
+		version: 3,
+		fields: { siteName: text({ required: true }), href: link() }
+	});
+	const config = defineConfig({ blocks: [], layouts: [layout(strict, Main)] });
+
+	it('can be saved with mistakes, but not published', () => {
+		const draft = readDraftLayout(config, 'strict', { href: 'example.com', unknown: 1 });
+		expect(draft).toEqual({ version: 3, data: { siteName: '', href: 'example.com' } });
+		expect(() => validateLayout(config, 'strict', draft)).toThrow('Layout (Strict) is not valid');
+	});
+
+	it('can go live when they are older than the config', () => {
+		const draft = { version: 1, data: { siteName: 'Site', removed: 1 } };
+		expect(validateLayout(config, 'strict', draft)).toEqual({
+			version: 3,
+			data: { siteName: 'Site', href: '' }
+		});
+	});
+
+	it('are refused if they are not in the config', () => {
+		expect(() => readDraftLayout(config, 'gone', {})).toThrow(ContentError);
+		expect(() => validateLayout(config, 'gone', { version: 1, data: {} })).toThrow(ContentError);
 	});
 });
 
@@ -105,7 +175,7 @@ describe('readPage', () => {
 			title: 'Home',
 			description: '',
 			layout: { name: 'main', data: { siteName: '' } },
-			blocks: [{ id: 'hero', type: 'hero', data: { title: 'Hi', note: '' } }]
+			blocks: [{ id: 'hero', type: 'hero', data: { title: 'Hi', note: '', href: '' } }]
 		});
 	});
 

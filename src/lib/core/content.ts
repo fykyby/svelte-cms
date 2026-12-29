@@ -1,6 +1,14 @@
 import * as v from 'valibot';
 import { findBlock, findLayout, type CmsConfig } from './config.js';
-import { fieldsSchema, findMediaIds, showFields, type Fields, type MediaFiles } from './fields.js';
+import type { BlockDefinition, LayoutDefinition } from './definitions.js';
+import {
+	fieldsSchema,
+	findMediaIds,
+	readFields,
+	showFields,
+	type Fields,
+	type MediaFiles
+} from './fields.js';
 
 /** A block as it is saved. `version` is the definition's version at that time. */
 export interface StoredBlock {
@@ -55,11 +63,18 @@ export function validatePageSettings(
 }
 
 /**
- * Checks a page before it is saved. Throws a `ContentError` that says what is wrong.
- *
- * `saved` is the blocks the page has now. One that is no longer in the config is kept as it is,
- * so that its content is still there if the block comes back.
+ * Prepares blocks for a draft. Their fields can still be empty or wrong, but only have the types
+ * that the config says. `saved` is the blocks the draft has now.
  */
+export function readDraftBlocks(
+	config: CmsConfig,
+	blocks: PageInput['blocks'],
+	saved: StoredBlock[] = []
+): StoredBlock[] {
+	return storeBlocks(config, blocks, saved, ({ fields }, data) => readFields(fields, data));
+}
+
+/** Checks a page completely. Throws a `ContentError` that says what is wrong. */
 export function validatePage(
 	config: CmsConfig,
 	input: PageInput,
@@ -67,7 +82,33 @@ export function validatePage(
 ): StoredPage {
 	validatePageSettings(config, input);
 
-	const blocks = input.blocks.map(({ id, type, data }, index): StoredBlock => {
+	const { title, description = '', layout } = input;
+	const blocks = storeBlocks(config, input.blocks, saved, ({ fields, label }, data, index) =>
+		validateFields(fields, data, `Block ${index + 1} (${label})`)
+	);
+	return { title, description, layout, blocks };
+}
+
+/**
+ * Checks if a draft can go live. It may be older than the config, so it is read the same way as in
+ * the editor first.
+ */
+export function validateDraft(config: CmsConfig, draft: StoredPage): StoredPage {
+	const blocks = readDraftBlocks(config, draft.blocks, draft.blocks);
+	return validatePage(config, { ...draft, blocks }, draft.blocks);
+}
+
+/**
+ * A saved block that is no longer in the config is kept as it is, so that its content is still
+ * there if the block comes back.
+ */
+function storeBlocks(
+	config: CmsConfig,
+	input: PageInput['blocks'],
+	saved: StoredBlock[],
+	readData: (definition: BlockDefinition, data: unknown, index: number) => Record<string, unknown>
+): StoredBlock[] {
+	const blocks = input.map(({ id, type, data }, index): StoredBlock => {
 		const definition = findBlock(config, type)?.definition;
 		if (!definition) {
 			const unchanged = saved.find((block) => block.id === id && block.type === type);
@@ -79,31 +120,37 @@ export function validatePage(
 			id: id ?? crypto.randomUUID(),
 			type,
 			version: definition.version,
-			data: validateFields(definition.fields, data, `Block ${index + 1} (${type})`)
+			data: readData(definition, data, index)
 		};
 	});
 
 	if (new Set(blocks.map(({ id }) => id)).size !== blocks.length) {
 		throw new ContentError('Two blocks on the page have the same id');
 	}
-
-	const { title, description = '', layout } = input;
-	return { title, description, layout, blocks };
+	return blocks;
 }
 
-/** Checks a layout's content before it is saved. */
-export function validateLayout(
+/** Prepares a layout's content for a draft. Like a page's, it can still have mistakes. */
+export function readDraftLayout(
 	config: CmsConfig,
 	name: string,
 	data: Record<string, unknown>
 ): StoredLayout {
+	const { version, fields } = requireLayout(config, name);
+	return { version, data: readFields(fields, data) };
+}
+
+/** Checks if a layout's draft can go live. Throws a `ContentError` that says what is wrong. */
+export function validateLayout(config: CmsConfig, name: string, draft: StoredLayout): StoredLayout {
+	const { version, fields, label } = requireLayout(config, name);
+	const data = validateFields(fields, readFields(fields, draft.data), `Layout (${label})`);
+	return { version, data };
+}
+
+function requireLayout(config: CmsConfig, name: string): LayoutDefinition {
 	const definition = findLayout(config, name)?.definition;
 	if (!definition) throw new ContentError(`There is no layout named "${name}"`);
-
-	return {
-		version: definition.version,
-		data: validateFields(definition.fields, data, `Layout (${name})`)
-	};
+	return definition;
 }
 
 /** The ids of the files a page needs, its layout's included. */
