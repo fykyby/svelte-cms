@@ -1,2 +1,7 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @import '@fykyby/svelte-ui/theme.css';
+@import '../lib/styles.css';
+
+/* The showcase's own code. Without src/lib, as Tailwind doesn't scan installed packages either. */
+@source './';
+@source '../cms';

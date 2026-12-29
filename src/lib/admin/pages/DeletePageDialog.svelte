@@ -1,0 +1,36 @@
+<script lang="ts">
+	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
+	import { untrack } from 'svelte';
+	import type { PageSummary } from '../../core/page-settings.js';
+	import { deletePage } from '../../remote/admin-pages.remote.js';
+
+	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
+
+	const remove = deletePage.for(untrack(() => page.id));
+
+	const form = remove.enhance(async (form) => {
+		if (!(await form.submit())) return;
+		toast.success('Page deleted');
+		onclose();
+	});
+</script>
+
+<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>Delete “{page.title}”?</AlertDialog.Title>
+			<AlertDialog.Description>
+				The page at {page.path} and its content are removed. You can't undo this.
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<form {...form}>
+			<input {...remove.fields.id.as('hidden', page.id)} />
+			<AlertDialog.Footer>
+				<AlertDialog.Cancel disabled={!!remove.pending}>Cancel</AlertDialog.Cancel>
+				<Button.Root type="submit" variant="destructive" loading={!!remove.pending}>
+					Delete page
+				</Button.Root>
+			</AlertDialog.Footer>
+		</form>
+	</AlertDialog.Content>
+</AlertDialog.Root>

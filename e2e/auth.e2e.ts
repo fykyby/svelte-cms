@@ -34,7 +34,7 @@ test.describe.serial('admin login', () => {
 
 		await page.getByLabel('Password').fill(admin.password);
 		await page.getByRole('button', { name: 'Create account' }).click();
-		await expect(page.getByRole('heading', { name: 'Welcome, Ada' })).toBeVisible();
+		await expect(page.getByText(admin.email)).toBeVisible();
 		await expect(page).toHaveURL('/_/admin');
 
 		// This page was opened while there were no users yet.
@@ -58,18 +58,23 @@ test.describe.serial('admin login', () => {
 
 		await page.getByLabel('Password').fill(admin.password);
 		await page.getByRole('button', { name: 'Log in' }).click();
-		await expect(page.getByRole('heading', { name: 'Welcome, Ada' })).toBeVisible();
+		await expect(page.getByText(admin.email)).toBeVisible();
 
 		const session = (await context.cookies()).find(({ name }) => name.includes('session_token'));
 		expect(session).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
 
 		await page.reload();
-		await expect(page.getByRole('heading', { name: 'Welcome, Ada' })).toBeVisible();
+		await expect(page.getByText(admin.email)).toBeVisible();
 		await page.goto('/_/admin/login');
 		await expect(page).toHaveURL('/_/admin');
 
 		await page.waitForLoadState('networkidle');
-		await page.getByRole('button', { name: 'Log out' }).click();
+		await page.getByRole('button', { name: admin.email }).click();
+		await page.getByRole('menuitem', { name: 'Toggle theme' }).click();
+		await expect(page.locator('html')).toHaveClass(/dark/);
+
+		await page.getByRole('button', { name: admin.email }).click();
+		await page.getByRole('menuitem', { name: 'Log out' }).click();
 		await expect(page).toHaveURL('/_/admin/login');
 
 		// The old cookie must not work any more either.
@@ -87,7 +92,9 @@ test.describe.serial('admin login', () => {
 		await expect(page.getByLabel('Password')).toHaveValue('');
 
 		await logIn(page, admin.email, admin.password);
-		await expect(page.getByRole('heading', { name: 'Welcome, Ada' })).toBeVisible();
+		await expect(page.getByText(admin.email)).toBeVisible();
+
+		await page.context().storageState({ path: 'test-results/admin-session.json' });
 	});
 
 	test("doesn't expose Better Auth's own endpoints", async ({ request, baseURL }) => {

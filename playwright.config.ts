@@ -11,7 +11,17 @@ const origin = 'http://localhost:4173';
 
 export default defineConfig({
 	testDir: 'e2e',
-	testMatch: '**/*.e2e.ts',
+	projects: [
+		{ name: 'site', testMatch: 'site.e2e.ts' },
+		{ name: 'auth', testMatch: 'auth.e2e.ts' },
+		{
+			name: 'admin',
+			testMatch: ['pages.e2e.ts', 'styles.e2e.ts'],
+			// The login tests create the admin and save their session.
+			dependencies: ['auth'],
+			use: { storageState: 'test-results/admin-session.json' }
+		}
+	],
 	use: { baseURL: origin },
 	webServer: {
 		command:

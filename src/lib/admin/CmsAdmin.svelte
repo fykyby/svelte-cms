@@ -1,26 +1,30 @@
 <script lang="ts">
 	import { error } from '@sveltejs/kit';
+	import type { CmsConfig } from '../core/config.js';
+	import AdminShell from './AdminShell.svelte';
 	import LoginPage from './auth/LoginPage.svelte';
 	import SignUpPage from './auth/SignUpPage.svelte';
-	import AdminHome from './AdminHome.svelte';
+	import PagesPage from './pages/PagesPage.svelte';
 
 	interface Props {
+		config: CmsConfig;
 		/** The path inside the admin panel, from its route's params. */
 		path: string;
 	}
 
-	let { path }: Props = $props();
-
-	const pages: Record<string, typeof LoginPage> = {
-		'': AdminHome,
-		login: LoginPage,
-		'sign-up': SignUpPage
-	};
-	const Page = $derived(Object.hasOwn(pages, path) ? pages[path] : error(404, 'Page not found'));
+	let { config, path }: Props = $props();
 </script>
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<Page />
+{#if path === 'login'}
+	<LoginPage />
+{:else if path === 'sign-up'}
+	<SignUpPage />
+{:else if path === ''}
+	<AdminShell><PagesPage {config} /></AdminShell>
+{:else}
+	{error(404, 'Page not found')}
+{/if}

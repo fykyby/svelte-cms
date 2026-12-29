@@ -10,6 +10,7 @@
 - **Blocks are full page sections** (hero, CTA), edited with forms in the admin. No nesting and no visual editor. Smaller components are only used in code, to build blocks.
 - **A block is a field definition plus a Svelte component, in separate files.** The fields drive the prop types, admin form and validation. The definition must not import its component: that makes the types circular.
 - **Layouts work like blocks**: fields plus a component. Their content (header, footer) is saved once and shared by every page that uses the layout. They don't contain blocks.
+- **A page's path isn't part of its draft.** Changing it moves the live page at once. The title, layout and blocks wait until the page is published.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
@@ -26,7 +27,8 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Read data with `query` and `await` it in the component. Write with `form`, or `command` when there is no form. Don't use `load` functions, form actions or `+server.ts` when a remote function can do it.
 - Show loading and errors with `<svelte:boundary>`.
 - **Every remote function is a public endpoint.** Validate its input with a schema, and check the user's session inside each admin function. Hiding a page doesn't protect its functions.
-- Admin queries get the user from `getServices().auth.getAdmin(headers)`. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
+- Start every admin query and form with `await requireAdmin()`. It sends anyone who isn't logged in to the login page. Use `form` for admin writes, not `command`, which can't redirect. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
+- To show what is wrong with a form, throw a `ContentError` in the service and turn it into a form issue in the remote function, as `admin-pages.remote.ts` does.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
 - After a write, refresh only the queries it changed.
@@ -50,6 +52,7 @@ src/lib/
 - `server/index.ts` imports `$app/server`, which keeps it out of the browser. SvelteKit doesn't protect a `server` folder by its name once the package is installed, so apps must only reach server code through that entry.
 - Inside `src/lib`, import with relative paths ending in `.js`. Paths ending in `.ts` work here but break in the built package.
 - `src/cms` holds the showcase's blocks and layouts. `e2e` has the end-to-end tests, and unit tests sit next to the code.
+- Tailwind doesn't scan installed packages, so apps import `@fykyby/svelte-cms/styles.css`, which tells it to. The showcase does the same, and `src/routes/layout.css` leaves `src/lib` out of its own scan so that missing styles show up here too.
 - Export only what apps need. Everything exported is public API.
 
 ## Commands

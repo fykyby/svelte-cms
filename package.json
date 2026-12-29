@@ -24,7 +24,8 @@
 		"./server": {
 			"types": "./dist/server/index.d.ts",
 			"svelte": "./dist/server/index.js"
-		}
+		},
+		"./styles.css": "./dist/styles.css"
 	},
 	"scripts": {
 		"dev": "vite dev",
@@ -88,6 +89,7 @@
 	},
 	"dependencies": {
 		"@fykyby/svelte-ui": "^1.1.1",
+		"@lucide/svelte": "^1.93.0",
 		"better-auth": "^1.7.25",
 		"drizzle-orm": "^0.45.4",
 		"postgres": "^4.1.1",

@@ -39,12 +39,20 @@ export class ContentError extends Error {
 	override name = 'ContentError';
 }
 
+/** Checks what a page needs apart from its blocks. */
+export function validatePageSettings(
+	config: CmsConfig,
+	{ title, layout }: Pick<PageInput, 'title' | 'layout'>
+): void {
+	if (!title.trim()) throw new ContentError('The page needs a title');
+	if (!findLayout(config, layout)) {
+		throw new ContentError(`There is no layout named "${layout}"`);
+	}
+}
+
 /** Checks a page before it is saved. Throws a `ContentError` that says what is wrong. */
 export function validatePage(config: CmsConfig, input: PageInput): StoredPage {
-	if (!input.title.trim()) throw new ContentError('The page needs a title');
-	if (!findLayout(config, input.layout)) {
-		throw new ContentError(`There is no layout named "${input.layout}"`);
-	}
+	validatePageSettings(config, input);
 
 	const blocks = input.blocks.map(({ id, type, data }, index): StoredBlock => {
 		const definition = findBlock(config, type)?.definition;

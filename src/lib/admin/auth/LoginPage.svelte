@@ -3,7 +3,7 @@
 	import { signInSchema } from '../../core/credentials.js';
 	import { checkAuthPage, signIn } from '../../remote/auth.remote.js';
 	import AuthCard from './AuthCard.svelte';
-	import FormField from './FormField.svelte';
+	import FormField from '../FormField.svelte';
 
 	await checkAuthPage('login');
 

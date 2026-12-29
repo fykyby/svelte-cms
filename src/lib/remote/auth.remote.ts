@@ -2,20 +2,12 @@ import { invalid, redirect } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, getRequestEvent, query } from '$app/server';
 import { signInSchema, signUpSchema } from '../core/credentials.js';
-import { ADMIN_PATH } from '../core/paths.js';
+import { ADMIN_PATH, LOGIN_PATH, SIGN_UP_PATH } from '../core/paths.js';
 import { getServices } from '../server/context.js';
-
-const LOGIN_PATH = `${ADMIN_PATH}/login`;
-const SIGN_UP_PATH = `${ADMIN_PATH}/sign-up`;
+import { requireAdmin } from '../server/guard.js';
 
 /** The signed-in admin. Sends everyone else to log in, or to sign up if there are no users yet. */
-export const getAdmin = query(async () => {
-	const { auth } = await getServices();
-	const admin = await auth.getAdmin(getRequestEvent().request.headers);
-
-	if (!admin) redirect(303, (await auth.hasUsers()) ? LOGIN_PATH : SIGN_UP_PATH);
-	return admin;
-});
+export const getAdmin = query(() => requireAdmin());
 
 /** Sends visitors of the login and sign-up pages to the one they need, or to the admin panel. */
 export const checkAuthPage = query(v.picklist(['login', 'sign-up']), async (page) => {

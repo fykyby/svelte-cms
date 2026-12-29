@@ -27,7 +27,7 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 		});
 		await layouts.publish('main');
 
-		await pages.saveDraft('/', {
+		const home = await pages.saveDraft('/', {
 			title: 'Svelte CMS',
 			layout: 'main',
 			blocks: [
@@ -50,9 +50,9 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 				}
 			]
 		});
-		await pages.publish('/');
+		await pages.publish(home);
 
-		await pages.saveDraft('/about', {
+		const about = await pages.saveDraft('/about', {
 			title: 'About',
 			layout: 'main',
 			blocks: [
@@ -67,7 +67,7 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 				}
 			]
 		});
-		await pages.publish('/about');
+		await pages.publish(about);
 
 		// Never published, so visitors get a 404.
 		await pages.saveDraft('/draft', {

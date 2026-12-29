@@ -1,0 +1,10 @@
+/*
+ * Styles of the admin panel. Import it in the app's main CSS file, after the UI kit's theme:
+ *
+ *   @import 'tailwindcss';
+ *   @import '@fykyby/svelte-ui/theme.css';
+ *   @import '@fykyby/svelte-cms/styles.css';
+ *
+ * Tailwind skips installed packages, so this tells it to scan this one.
+ */
+@source './';
