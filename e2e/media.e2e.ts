@@ -1,0 +1,345 @@
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+
+/** Noise doesn't compress, so this is also a large upload. */
+const photo = (width: number, height: number) =>
+	sharp({
+		create: {
+			width,
+			height,
+			channels: 3,
+			background: '#808080',
+			noise: { type: 'gaussian', mean: 128, sigma: 40 }
+		}
+	})
+		.jpeg({ quality: 95 })
+		.toBuffer();
+
+const thumbnail = (page: Page, name: string) =>
+	page.getByRole('list', { name: 'Library' }).getByRole('button', { name, exact: true });
+
+async function openMedia(page: Page) {
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+}
+
+async function upload(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]) {
+	await page.getByLabel(/Drop (images|files) here/).setInputFiles(files);
+}
+
+test('converts images, and says which uploads failed', async ({ page, request }) => {
+	await openMedia(page);
+	const large = await photo(2000, 1500);
+	expect(large.byteLength).toBeGreaterThan(1024 * 1024);
+
+	await upload(page, [
+		{ name: 'upload-large.jpg', mimeType: 'image/jpeg', buffer: large },
+		{ name: 'upload-broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('nonsense') },
+		{ name: 'upload-small.png', mimeType: 'image/png', buffer: await photo(300, 200) },
+		{ name: 'upload-empty.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) }
+	]);
+
+	await expect(thumbnail(page, 'upload-large')).toBeVisible({ timeout: 15_000 });
+	await expect(thumbnail(page, 'upload-small')).toBeVisible();
+	const uploads = page.getByRole('list', { name: 'Uploads' }).getByRole('listitem');
+	await expect(uploads).toHaveCount(2);
+	await expect(uploads.filter({ hasText: 'broken' })).toContainText('could not be read');
+	await expect(uploads.filter({ hasText: 'upload-empty' })).toContainText('empty');
+	await page.getByRole('button', { name: 'Dismiss upload-broken.jpg' }).click();
+	await expect(uploads).toHaveCount(1);
+
+	const srcset = await thumbnail(page, 'upload-large').locator('img').getAttribute('srcset');
+	expect(srcset?.match(/ \d+w/g)).toEqual([' 320w', ' 640w', ' 960w', ' 1280w', ' 2000w']);
+	const response = await request.get(srcset?.split(' ')[0] ?? '');
+	expect(response.headers()['content-type']).toBe('image/webp');
+	expect((await sharp(await response.body()).metadata()).width).toBe(320);
+});
+
+test('names, finds and deletes an image', async ({ page, request }) => {
+	await openMedia(page);
+	await upload(page, [
+		{ name: 'edit-me.jpg', mimeType: 'image/jpeg', buffer: await photo(400, 300) }
+	]);
+	await thumbnail(page, 'edit-me').click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText('400 × 300');
+	await dialog.getByLabel('Name').fill('Harbour 100%');
+	await dialog.getByLabel('Alt text').fill('Boats in the evening');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(thumbnail(page, 'Harbour 100%')).toBeVisible();
+
+	const search = page.getByRole('searchbox');
+	for (const text of ['harbour', '100%', 'BOATS']) {
+		await search.fill(text);
+		await expect(page.getByRole('list', { name: 'Library' }).getByRole('listitem')).toHaveCount(1);
+		await expect(thumbnail(page, 'Harbour 100%')).toBeVisible();
+	}
+	await search.fill('100_');
+	await expect(page.getByText('No files found.')).toBeVisible();
+	await search.fill('');
+
+	const src = (await thumbnail(page, 'Harbour 100%').locator('img').getAttribute('src')) ?? '';
+	expect((await request.get(src)).status()).toBe(200);
+	await thumbnail(page, 'Harbour 100%').click();
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByText("It isn't used anywhere")).toBeVisible();
+	await page.getByRole('button', { name: 'Delete image' }).click();
+	await expect(thumbnail(page, 'Harbour 100%')).toBeHidden();
+	expect((await request.get(src)).status()).toBe(404);
+});
+
+test('shows an image in a block, also after it was deleted', async ({ page, request }) => {
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Picture');
+	await page.getByLabel('Path').fill('/picture');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero' }).click();
+	const hero = page.getByRole('region', { name: 'Hero', exact: true });
+	await hero.getByLabel('Title').fill('With a picture');
+
+	const field = hero.getByRole('group', { name: 'Image' });
+	await field.getByRole('button', { name: 'Choose image' }).click();
+	await upload(page, [
+		{ name: 'in-a-block.jpg', mimeType: 'image/jpeg', buffer: await photo(800, 400) }
+	]);
+	await thumbnail(page, 'in-a-block').click();
+	await expect(field).toContainText('in-a-block');
+	await field.getByRole('button', { name: 'Remove' }).click();
+	await expect(field.getByRole('button', { name: 'Choose image' })).toBeVisible();
+	await field.getByRole('button', { name: 'Choose image' }).click();
+	await thumbnail(page, 'in-a-block').click();
+
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+
+	const html = await (await request.get('/picture')).text();
+	expect(html).toMatch(/<img[^>]*srcset="\/_\/media\/[\da-f-]+\/320\.webp 320w/);
+	expect(html).toMatch(/<img[^>]*width="800"/);
+
+	await openMedia(page);
+	await thumbnail(page, 'in-a-block').click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByText('It is used on /picture')).toBeVisible();
+	await page.getByRole('button', { name: 'Delete image' }).click();
+	await expect(thumbnail(page, 'in-a-block')).toBeHidden();
+
+	const after = await request.get('/picture');
+	expect(after.status()).toBe(200);
+	expect(await after.text()).toContain('With a picture');
+	expect(await after.text()).not.toContain('/_/media/');
+
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/picture' }).click();
+	await expect(field).toContainText('This image was deleted.');
+});
+
+test('refuses uploads and changes once the session is gone', async ({ page, context }) => {
+	const session = await context.cookies();
+	const buffer = await photo(200, 200);
+	await openMedia(page);
+	await upload(page, [{ name: 'guarded.jpg', mimeType: 'image/jpeg', buffer }]);
+	await expect(thumbnail(page, 'guarded')).toBeVisible();
+
+	const actions = {
+		upload: () => upload(page, [{ name: 'intruder.jpg', mimeType: 'image/jpeg', buffer }]),
+		edit: async () => {
+			await thumbnail(page, 'guarded').click();
+			await context.clearCookies();
+			await page.getByLabel('Name').fill('intruder');
+			await page.getByRole('button', { name: 'Save' }).click();
+		},
+		delete: async () => {
+			await thumbnail(page, 'guarded').click();
+			await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+			await page.getByRole('button', { name: 'Delete image' }).waitFor();
+			await context.clearCookies();
+			await page.getByRole('button', { name: 'Delete image' }).click();
+		}
+	};
+
+	for (const [name, action] of Object.entries(actions)) {
+		await test.step(name, async () => {
+			await openMedia(page);
+			if (name === 'upload') await context.clearCookies();
+			await action();
+			await expect(page).toHaveURL('/_/admin/login');
+			await context.addCookies(session);
+		});
+	}
+
+	await openMedia(page);
+	await expect(thumbnail(page, 'guarded')).toBeVisible();
+	await expect(thumbnail(page, 'intruder')).toBeHidden();
+});
+
+const html = Buffer.from('<script>document.title = "taken over"</script>');
+
+test('keeps other files as they are, and only lets them be downloaded', async ({
+	page,
+	request
+}) => {
+	await openMedia(page);
+	await upload(page, [{ name: 'Cennik żółty.html', mimeType: 'text/html', buffer: html }]);
+	await thumbnail(page, 'Cennik żółty.html').click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText('HTML, ');
+	await expect(dialog.getByLabel('Alt text')).toBeHidden();
+	await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible();
+
+	const link = dialog.getByRole('link', { name: 'Download' });
+	const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+	expect(download.suggestedFilename()).toBe('Cennik żółty.html');
+
+	const url = (await link.getAttribute('href')) ?? '';
+	expect(url).toMatch(/^\/_\/media\/[\da-f-]+\/Cennik-zolty\.html$/);
+	const response = await request.get(url);
+	expect(await response.body()).toEqual(html);
+	expect(response.headers()['content-disposition']).toMatch(/^attachment;/);
+	expect(response.headers()['content-security-policy']).toContain('sandbox');
+	expect(response.headers()['cache-control']).toBe('no-cache');
+
+	await dialog.getByLabel('Name').fill('Price list');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await thumbnail(page, 'Price list').click();
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await page.getByRole('button', { name: 'Delete file' }).click();
+	await expect(thumbnail(page, 'Price list')).toBeHidden();
+	expect((await request.get(url)).status()).toBe(404);
+});
+
+test('links to a file in a block', async ({ page }) => {
+	await openMedia(page);
+	await upload(page, [
+		{ name: 'brochure.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') },
+		{ name: 'pick-photo.jpg', mimeType: 'image/jpeg', buffer: await photo(200, 200) }
+	]);
+	await thumbnail(page, 'brochure.pdf').click();
+	const link = page.getByRole('dialog').getByRole('link', { name: 'Download' });
+	const url = (await link.getAttribute('href')) ?? '';
+
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Download');
+	await page.getByLabel('Path').fill('/download');
+	await page.getByRole('button', { name: 'Create page' }).click();
+
+	// Only images can be chosen for an image.
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero' }).click();
+	const hero = page.getByRole('region', { name: 'Hero', exact: true });
+	await hero.getByLabel('Title').fill('Downloads');
+	await hero.getByRole('button', { name: 'Choose image' }).click();
+	await expect(thumbnail(page, 'pick-photo')).toBeVisible();
+	await expect(thumbnail(page, 'brochure.pdf')).toBeHidden();
+	await page.keyboard.press('Escape');
+	await hero.getByRole('button', { name: 'Add to Buttons' }).click();
+	await hero.getByLabel('Label').fill('Same file');
+	await hero.getByLabel('Link', { exact: true }).fill(url);
+
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Call to action' }).click();
+	const cta = page.getByRole('region', { name: 'Call to action', exact: true });
+	await cta.getByLabel('Title').fill('Read more');
+	await cta.getByRole('button', { name: 'Choose file' }).click();
+	await thumbnail(page, 'brochure.pdf').click();
+	await expect(cta.getByRole('group', { name: 'Download' })).toContainText('brochure.pdf');
+
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+
+	await page.goto('/download', { waitUntil: 'networkidle' });
+	for (const name of ['brochure.pdf', 'Same file']) {
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			page.getByRole('link', { name }).click()
+		]);
+		expect(download.suggestedFilename()).toBe('brochure.pdf');
+		await expect(page).toHaveURL('/download');
+		await expect(page.getByRole('heading', { name: 'Downloads' })).toBeVisible();
+	}
+});
+
+test('downloads the largest size of an image, and copies its link', async ({
+	page,
+	context,
+	request
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await openMedia(page);
+	await upload(page, [
+		{ name: 'card photo.jpg', mimeType: 'image/jpeg', buffer: await photo(1500, 1000) }
+	]);
+	await expect(thumbnail(page, 'card photo')).toBeVisible();
+
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('link', { name: 'Download card photo' }).click()
+	]);
+	expect(download.suggestedFilename()).toBe('card photo.webp');
+	expect((await sharp(await download.path()).metadata()).width).toBe(1500);
+
+	await page.getByRole('button', { name: 'Copy link to card photo' }).click();
+	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(download.url());
+	const response = await request.get(download.url());
+	expect(response.headers()['content-disposition']).toMatch(/^attachment;/);
+
+	await page.getByRole('button', { name: 'Delete card photo' }).click();
+	await page.getByRole('button', { name: 'Delete image' }).click();
+	await expect(thumbnail(page, 'card photo')).toBeHidden();
+});
+
+test('replaces a file, and keeps its links working', async ({ page, request }) => {
+	await openMedia(page);
+	const text = (name: string, content: string) => ({
+		name,
+		mimeType: 'text/plain',
+		buffer: Buffer.from(content)
+	});
+	await upload(page, [
+		text('prices-2025.txt', 'old'),
+		{ name: 'replace-photo.jpg', mimeType: 'image/jpeg', buffer: await photo(400, 200) }
+	]);
+	const download = page.getByRole('link', { name: 'Download prices-2025.txt' });
+	const url = (await download.getAttribute('href')) ?? '';
+
+	await page
+		.getByLabel('Replacement for prices-2025.txt')
+		.setInputFiles(text('prices-2026.txt', 'new'));
+	await expect(page.getByText('File replaced')).toBeVisible();
+	await expect(thumbnail(page, 'prices-2026.txt')).toBeVisible();
+	await expect(thumbnail(page, 'prices-2025.txt')).toBeHidden();
+	const response = await request.get(url);
+	expect(await response.text()).toBe('new');
+	expect(response.headers()['content-disposition']).toContain('prices-2026.txt');
+
+	const image = thumbnail(page, 'replace-photo').locator('img');
+	const before = (await image.getAttribute('src')) ?? '';
+	const input = page.getByLabel('Replacement for replace-photo');
+	await input.setInputFiles(text('not-a-photo.txt', 'text'));
+	await expect(page.getByText('Replace it with a JPEG')).toBeVisible();
+	expect((await request.get(before)).status()).toBe(200);
+
+	await input.setInputFiles({
+		name: 'other.jpg',
+		mimeType: 'image/jpeg',
+		buffer: await photo(600, 600)
+	});
+	await expect(page.getByText('Image replaced')).toBeVisible();
+	await expect(thumbnail(page, 'replace-photo')).toContainText('600 × 600');
+	expect(await image.getAttribute('src')).not.toBe(before);
+	expect((await request.get(before)).status()).toBe(404);
+});
+
+test('the header is as tall without buttons', async ({ page }) => {
+	const heights = [];
+	for (const path of ['', '/layouts', '/media', '/redirects']) {
+		await page.goto(`/_/admin${path}`, { waitUntil: 'networkidle' });
+		heights.push((await page.locator('header').boundingBox())?.height);
+	}
+	expect(new Set(heights).size).toBe(1);
+});

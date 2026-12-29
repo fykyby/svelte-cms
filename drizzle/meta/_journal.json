@@ -15,6 +15,27 @@
       "when": 1798554602035,
       "tag": "0001_redirects",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798558841908,
+      "tag": "0002_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798559752975,
+      "tag": "0003_media-files",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798560443633,
+      "tag": "0004_media-folder",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { integer, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { StoredLayout, StoredPage } from '../../core/content.js';
 import { cmsSchema } from './cms-schema.js';
 
@@ -17,6 +17,26 @@ export const pages = cmsSchema.table('pages', {
 		.defaultNow()
 		.$onUpdate(() => new Date())
 		.notNull()
+});
+
+/** The media library. The files themselves are in the storage. */
+export const media = cmsSchema.table('media', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	/** The first part of the storage keys. Replacing the file changes it, but not the id. */
+	folder: uuid('folder').notNull(),
+	name: text('name').notNull(),
+	alt: text('alt').notNull().default(''),
+	type: text('type').notNull().default('image/webp'),
+	/** Only for images: the largest size, and the widths there is a file for. */
+	width: integer('width'),
+	height: integer('height'),
+	widths: integer('widths').array(),
+	/** Only for other files: the last part of the storage key, and the name for downloads. */
+	keyName: text('key_name'),
+	fileName: text('file_name'),
+	/** Bytes of all files together. */
+	size: integer('size').notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
 /** Used for paths without a live page. */

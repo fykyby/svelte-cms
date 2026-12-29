@@ -7,6 +7,7 @@
 	import EditorPage from './editor/EditorPage.svelte';
 	import LayoutEditorPage from './layouts/LayoutEditorPage.svelte';
 	import LayoutsPage from './layouts/LayoutsPage.svelte';
+	import MediaPage from './media/MediaPage.svelte';
 	import PagesPage from './pages/PagesPage.svelte';
 	import RedirectsPage from './redirects/RedirectsPage.svelte';
 
@@ -38,6 +39,8 @@
 	<AdminShell><LayoutsPage /></AdminShell>
 {:else if layoutName}
 	<AdminShell><LayoutEditorPage {config} name={layoutName} /></AdminShell>
+{:else if path === 'media'}
+	<AdminShell><MediaPage /></AdminShell>
 {:else if path === 'redirects'}
 	<AdminShell><RedirectsPage /></AdminShell>
 {:else}

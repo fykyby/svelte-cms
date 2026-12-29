@@ -1,0 +1,88 @@
+<script lang="ts">
+	import { Button, CopyButton, toast, Tooltip } from '@fykyby/svelte-ui';
+	import DownloadIcon from '@lucide/svelte/icons/download';
+	import ReplaceIcon from '@lucide/svelte/icons/replace';
+	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import type { Component } from 'svelte';
+	import { page } from '$app/state';
+	import { formatBytes, IMAGE_TYPES, MAX_UPLOAD_BYTES, type MediaItem } from '../../core/media.js';
+	import UploadTask from './UploadTask.svelte';
+
+	let { item, ondelete }: { item: MediaItem; ondelete: () => void } = $props();
+
+	let input: HTMLInputElement;
+	let replacement = $state.raw<File>();
+
+	function replace() {
+		const file = input.files?.[0];
+		// Choosing the same file again has to be a change, too.
+		input.value = '';
+		if (!file) return;
+		if (file.size > MAX_UPLOAD_BYTES) {
+			toast.error(`Use a file of up to ${formatBytes(MAX_UPLOAD_BYTES)}`);
+		} else replacement = file;
+	}
+
+	function finish() {
+		replacement = undefined;
+		toast.success(item.image ? 'Image replaced' : 'File replaced');
+	}
+
+	function fail(message: string) {
+		replacement = undefined;
+		toast.error(message);
+	}
+</script>
+
+{#snippet action(label: string, Icon: Component, attributes: Record<string, unknown>)}
+	<Tooltip.Root>
+		<Tooltip.Trigger>
+			{#snippet child({ props })}
+				<Button.Root
+					{...props}
+					{...attributes}
+					variant="ghost"
+					size="icon-sm"
+					aria-label="{label} {item.name}"
+				>
+					<Icon />
+				</Button.Root>
+			{/snippet}
+		</Tooltip.Trigger>
+		<Tooltip.Content>{label}</Tooltip.Content>
+	</Tooltip.Root>
+{/snippet}
+
+<div class="flex flex-wrap justify-between">
+	{@render action('Download', DownloadIcon, { href: item.url, download: '' })}
+	<Tooltip.Root>
+		<Tooltip.Trigger>
+			{#snippet child({ props })}
+				<CopyButton.Root
+					{...props}
+					value={new URL(item.url, page.url.href).href}
+					size="icon-sm"
+					aria-label="Copy link to {item.name}"
+				/>
+			{/snippet}
+		</Tooltip.Trigger>
+		<Tooltip.Content>Copy link</Tooltip.Content>
+	</Tooltip.Root>
+	{@render action('Replace', ReplaceIcon, {
+		loading: !!replacement,
+		onclick: () => input.click()
+	})}
+	{@render action('Delete', TrashIcon, { onclick: ondelete })}
+</div>
+
+<input
+	bind:this={input}
+	type="file"
+	accept={item.image ? IMAGE_TYPES.join(',') : undefined}
+	aria-label="Replacement for {item.name}"
+	onchange={replace}
+	hidden
+/>
+{#if replacement}
+	<UploadTask file={replacement} replaces={item.id} onsuccess={finish} onfailure={fail} />
+{/if}

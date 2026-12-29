@@ -4,7 +4,11 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH } from '../core/paths.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import { isRedirected, provideServices } from './context.js';
+import { isMediaRequest, serveMedia } from './media/serve.js';
 
+export { localFiles } from './media/local-files.js';
+export { s3, type S3Options } from './media/s3.js';
+export type { MediaStorage } from './media/storage.js';
 export type { CmsOptions, Services };
 
 export interface Cms {
@@ -30,6 +34,11 @@ export function createCms(options: CmsOptions): Cms {
 
 	return {
 		handle: async ({ event, resolve }) => {
+			if (isMediaRequest(event.url)) {
+				const { media } = await services();
+				return serveMedia({ method: event.request.method, url: event.url }, media);
+			}
+
 			provideServices(event.locals, services);
 
 			if (event.route.id?.startsWith(ADMIN_PATH)) {

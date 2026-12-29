@@ -1,0 +1,316 @@
+import { and, count, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import type { CmsConfig } from '../../core/config.js';
+import { ContentError } from '../../core/content.js';
+import {
+	IMAGE_TYPES,
+	MEDIA_FILES_PATH,
+	type CmsFile,
+	type CmsImage,
+	type MediaItem,
+	type MediaList,
+	type MediaUsage
+} from '../../core/media.js';
+import type { Database } from '../db/index.js';
+import { layouts, media, pages } from '../db/schema.js';
+import { convertImage } from '../media/convert.js';
+import { toAttachment, toContentType, toKeyName } from '../media/names.js';
+import type { FileHeaders, MediaStorage } from '../media/storage.js';
+
+export type MediaService = ReturnType<typeof createMediaService>;
+
+type MediaRow = typeof media.$inferSelect;
+
+interface Upload {
+	name: string;
+	type: string;
+	bytes: Uint8Array<ArrayBuffer>;
+}
+
+/** What an upload becomes: its files, and what the database says about them. */
+interface Prepared {
+	files: { key: string; file: Uint8Array<ArrayBuffer> }[];
+	headers: FileHeaders;
+	values: Omit<MediaRow, 'id' | 'alt' | 'createdAt'>;
+}
+
+/** A file to send to the browser. */
+export interface ServedFile extends FileHeaders {
+	body: ReadableStream;
+	size?: number;
+	/** Whether the address always has this same file. */
+	immutable: boolean;
+}
+
+const WEBP = 'image/webp';
+const IMAGE_KEY = /\/\d+\.webp$/;
+
+/** Browsers without `srcset` get the largest size up to this width. */
+const FALLBACK_WIDTH = 1280;
+
+export function createMediaService(db: Database, config: CmsConfig, storage: MediaStorage) {
+	return {
+		/** Images are converted, and their original isn't kept. Other files are saved as they are. */
+		async upload(upload: Upload): Promise<string> {
+			const id = crypto.randomUUID();
+			await store(await prepare(upload), async (values) => {
+				await db.insert(media).values({ id, ...values });
+			});
+			return id;
+		},
+
+		/** Puts another file in the place of one, everywhere it is used. Its links keep working. */
+		async replace(id: string, upload: Upload): Promise<string> {
+			const [old] = await db.select().from(media).where(eq(media.id, id));
+			if (!old) throw new ContentError('This file no longer exists');
+			if (old.widths && !isImage(upload)) {
+				// Blocks that show it would have no image anymore.
+				throw new ContentError('Replace it with a JPEG, PNG, WebP, AVIF or TIFF image');
+			}
+
+			await store(await prepare(upload), async (values) => {
+				// A name that was chosen in the library stays. That of the old file doesn't.
+				const name = old.name === old.fileName ? values.name : old.name;
+				const updated = await db
+					.update(media)
+					.set({ ...values, name })
+					.where(and(eq(media.id, id), eq(media.folder, old.folder)))
+					.returning({ id: media.id });
+				if (!updated.length) {
+					throw new ContentError('Someone else just changed this file. Try again');
+				}
+			});
+			await deleteFiles(listKeys(old));
+			return id;
+		},
+
+		/** The newest files, or those whose name or alt text contains the search. */
+		async list({
+			search,
+			imagesOnly,
+			limit
+		}: {
+			search: string;
+			imagesOnly: boolean;
+			limit: number;
+		}): Promise<MediaList> {
+			const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+			const filter = and(
+				search ? or(ilike(media.name, pattern), ilike(media.alt, pattern)) : undefined,
+				imagesOnly ? isNotNull(media.widths) : undefined
+			);
+
+			const [rows, [counted]] = await Promise.all([
+				db
+					.select()
+					.from(media)
+					.where(filter)
+					.orderBy(desc(media.createdAt), desc(media.id))
+					.limit(limit),
+				db.select({ total: count() }).from(media).where(filter)
+			]);
+
+			return { items: rows.map(toItem), total: counted?.total ?? 0 };
+		},
+
+		async get(id: string): Promise<MediaItem | undefined> {
+			const [row] = await db.select().from(media).where(eq(media.id, id));
+			return row && toItem(row);
+		},
+
+		/** Files by their id. Those that were deleted are missing. */
+		async getFiles(ids: string[]): Promise<Map<string, CmsFile>> {
+			if (!ids.length) return new Map();
+			const rows = await db.select().from(media).where(inArray(media.id, ids));
+			return new Map(rows.map((row) => [row.id, toFile(row)]));
+		},
+
+		async update(id: string, { name, alt }: { name: string; alt: string }): Promise<void> {
+			const updated = await db
+				.update(media)
+				.set({ name, alt })
+				.where(eq(media.id, id))
+				.returning({ id: media.id });
+			if (!updated.length) throw new ContentError('This file no longer exists');
+		},
+
+		/** Where a file is used. Its id is unique, so it can be searched for as text. */
+		async findUsage(id: string): Promise<MediaUsage> {
+			const uses = (content: typeof pages | typeof layouts): SQL =>
+				sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
+
+			const [usedPages, usedLayouts] = await Promise.all([
+				db.select({ path: pages.path }).from(pages).where(uses(pages)).orderBy(pages.path),
+				db.select({ name: layouts.name }).from(layouts).where(uses(layouts))
+			]);
+			const names = new Set(usedLayouts.map(({ name }) => name));
+
+			return {
+				pages: usedPages.map(({ path }) => path),
+				layouts: config.layouts
+					.filter(({ definition }) => names.has(definition.name))
+					.map(({ definition }) => definition.label)
+			};
+		},
+
+		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
+		async delete(id: string): Promise<void> {
+			const [row] = await db.delete(media).where(eq(media.id, id)).returning();
+			if (row) await deleteFiles(listKeys(row));
+		},
+
+		/** What the CMS serves at a path: a size of an image, or the download of a file. */
+		async read(path: string): Promise<ServedFile | { redirect: string } | undefined> {
+			// The path says enough about images, which pages can have many of.
+			if (IMAGE_KEY.test(path)) {
+				const body = await storage.get(path);
+				return body && { body, contentType: WEBP, immutable: true };
+			}
+
+			// The name is only there to be read, so that links also work once the file is replaced.
+			const [id = ''] = path.split('/');
+			const [row] = await db.select().from(media).where(eq(media.id, id));
+			if (!row) return;
+
+			const key = largestKey(row);
+			// Images are stored without the header that makes them a download.
+			const address = row.widths ? undefined : storage.publicUrl?.(key);
+			if (address) return { redirect: address };
+
+			const body = await storage.get(key);
+			return (
+				body && {
+					body,
+					size: row.widths ? undefined : row.size,
+					...downloadHeaders(row.type, downloadName(row)),
+					immutable: false
+				}
+			);
+		}
+	};
+
+	/** Saves the files, then the row that leads to them. */
+	async function store(
+		{ files, headers, values }: Prepared,
+		save: (values: Prepared['values']) => Promise<void>
+	): Promise<void> {
+		try {
+			await Promise.all(files.map(({ key, file }) => storage.put(key, file, headers)));
+			await save(values);
+		} catch (error) {
+			// Nothing would lead to these files anymore.
+			await deleteFiles(files.map(({ key }) => key));
+			throw error;
+		}
+	}
+
+	/** Files that are left behind only take up space, so failing here doesn't fail the rest. */
+	async function deleteFiles(keys: string[]): Promise<void> {
+		try {
+			await storage.delete(keys);
+		} catch (error) {
+			console.error('CMS: these files could not be deleted from the storage', keys, error);
+		}
+	}
+
+	function toImageUrl(key: string): string {
+		return storage.publicUrl?.(key) ?? `${MEDIA_FILES_PATH}/${key}`;
+	}
+
+	function toImage({ folder, widths, width, height, alt }: MediaRow): CmsImage | undefined {
+		if (!widths || !width || !height) return;
+		const fallback = widths.findLast((size) => size <= FALLBACK_WIDTH) ?? width;
+
+		return {
+			src: toImageUrl(imageKey(folder, fallback)),
+			srcset: widths.map((size) => `${toImageUrl(imageKey(folder, size))} ${size}w`).join(', '),
+			width,
+			height,
+			alt
+		};
+	}
+
+	function toFile(row: MediaRow): CmsFile {
+		const { id, name, type, size } = row;
+		const url = `${MEDIA_FILES_PATH}/${id}/${toKeyName(downloadName(row))}`;
+		return { url, name, type, size, image: toImage(row) };
+	}
+
+	function toItem(row: MediaRow): MediaItem {
+		return { id: row.id, ...toFile(row) };
+	}
+}
+
+function isImage({ type }: Upload): boolean {
+	return IMAGE_TYPES.includes(type);
+}
+
+function prepare(upload: Upload): Promise<Prepared> | Prepared {
+	return isImage(upload) ? prepareImage(upload) : prepareFile(upload);
+}
+
+async function prepareImage({ name, bytes }: Upload): Promise<Prepared> {
+	const { width, height, sizes } = await convertImage(bytes);
+	const folder = crypto.randomUUID();
+
+	return {
+		files: sizes.map((size) => ({ key: imageKey(folder, size.width), file: size.file })),
+		headers: { contentType: WEBP },
+		values: {
+			folder,
+			name: name.replace(/\.[^.]+$/, '').slice(0, 200) || 'Image',
+			type: WEBP,
+			width,
+			height,
+			widths: sizes.map((size) => size.width),
+			keyName: null,
+			fileName: null,
+			size: sizes.reduce((total, { file }) => total + file.byteLength, 0)
+		}
+	};
+}
+
+function prepareFile({ name, type, bytes }: Upload): Prepared {
+	const folder = crypto.randomUUID();
+	const keyName = toKeyName(name);
+	const contentType = toContentType(type);
+	const fileName = name.slice(0, 200) || 'File';
+
+	return {
+		files: [{ key: `${folder}/${keyName}`, file: bytes }],
+		headers: downloadHeaders(contentType, fileName),
+		values: {
+			folder,
+			name: fileName,
+			type: contentType,
+			width: null,
+			height: null,
+			widths: null,
+			keyName,
+			fileName,
+			size: bytes.byteLength
+		}
+	};
+}
+
+function imageKey(folder: string, width: number): string {
+	return `${folder}/${width}.webp`;
+}
+
+/** The keys of a file, or of all sizes of an image from small to large. */
+function listKeys({ folder, widths, keyName }: MediaRow): string[] {
+	return widths?.map((width) => imageKey(folder, width)) ?? [`${folder}/${keyName}`];
+}
+
+function largestKey(row: MediaRow): string {
+	return listKeys(row).at(-1) ?? '';
+}
+
+/** Images don't keep the name of their file, as it is another file by now. */
+function downloadName({ name, fileName }: MediaRow): string {
+	return fileName ?? `${name}.webp`;
+}
+
+/** Always a download: a file could contain scripts, which would run as part of the site. */
+function downloadHeaders(contentType: string, fileName: string): FileHeaders {
+	return { contentType, contentDisposition: toAttachment(fileName) };
+}

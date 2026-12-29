@@ -3,13 +3,19 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
 	array,
 	fieldsSchema,
+	file,
+	findMediaIds,
+	image,
 	link,
 	readFields,
 	select,
+	showFields,
 	text,
 	textarea,
-	type FieldValues
+	type FieldValues,
+	type StoredValues
 } from './fields.js';
+import type { CmsFile, CmsImage } from './media.js';
 
 const fields = {
 	title: text({ required: true }),
@@ -100,5 +106,64 @@ describe('readFields', () => {
 
 	it('ignores inherited properties', () => {
 		expect(readFields({ constructor: text() }, {})).toEqual({ constructor: '' });
+	});
+});
+
+describe('image', () => {
+	const A = '0b9f6f0e-6a53-4b6c-9d0a-0f4b7a3e2c11';
+	const B = '7c1de0b2-52a4-4f0f-8a55-3d1f6d2f9b22';
+	const picture: CmsImage = { src: '/a.webp', srcset: '', width: 2, height: 1, alt: 'A' };
+	const stored: CmsFile = {
+		url: '/a.webp',
+		name: 'A',
+		type: 'image/webp',
+		size: 9,
+		image: picture
+	};
+	const report: CmsFile = { url: '/b.pdf', name: 'B.pdf', type: 'application/pdf', size: 5 };
+	const gallery = { cover: image(), items: array({ photo: image(), title: text() }) };
+
+	it('is saved as an id, and shown as the attributes of an image', () => {
+		expectTypeOf<StoredValues<typeof gallery>['cover']>().toEqualTypeOf<string>();
+		expectTypeOf<FieldValues<typeof gallery>['cover']>().toEqualTypeOf<CmsImage | undefined>();
+
+		const data = { cover: A, items: [{ photo: B, title: 'Gone' }, { photo: A }] };
+		expect(readFields(gallery, data).cover).toBe(A);
+		expect(showFields(gallery, data, new Map([[A, stored]]))).toEqual({
+			cover: picture,
+			items: [
+				{ photo: undefined, title: 'Gone' },
+				{ photo: picture, title: '' }
+			]
+		});
+	});
+
+	it('ignores files that are not images, which a file field shows', () => {
+		const fields = { cover: image(), download: file() };
+		expectTypeOf<FieldValues<typeof fields>['download']>().toEqualTypeOf<CmsFile | undefined>();
+
+		const files = new Map([
+			[A, stored],
+			[B, report]
+		]);
+		expect(showFields(fields, { cover: B, download: B }, files)).toEqual({ download: report });
+		expect(showFields(fields, { download: A }, files).download).toBe(stored);
+		expect(findMediaIds(fields, { cover: A, download: B })).toEqual([A, B]);
+	});
+
+	it('finds every image, in lists too', () => {
+		const data = { cover: A, items: [{ photo: B }, { photo: '' }, 'nonsense', {}] };
+		expect(findMediaIds(gallery, data)).toEqual([A, B]);
+		expect(findMediaIds(gallery, undefined)).toEqual([]);
+	});
+
+	it('only accepts an id, and nothing if it is optional', () => {
+		const accepts = (field: ReturnType<typeof image>, value: unknown) =>
+			v.safeParse(fieldsSchema({ field }), { field: value }).success;
+
+		expect(accepts(image(), A)).toBe(true);
+		expect(accepts(image(), '')).toBe(true);
+		expect(accepts(image(), '/a.webp')).toBe(false);
+		expect(accepts(image({ required: true }), '')).toBe(false);
 	});
 });

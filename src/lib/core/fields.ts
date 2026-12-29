@@ -1,16 +1,23 @@
 import * as v from 'valibot';
+import type { CmsFile, CmsImage } from './media.js';
 
 interface FieldOptions {
 	/** Shown above the field in the admin panel. Defaults to one made from the field's key. */
 	label?: string;
 }
 
-interface BaseField<Value> {
+/** Files of the media library by their id, for the fields that show them. */
+export type MediaFiles = ReadonlyMap<string, CmsFile>;
+
+/** `Value` is what is saved and edited, `Shown` is what components get. */
+interface BaseField<Value, Shown = Value> {
 	label?: string;
 	/** Strict check, used when content is saved. */
 	schema: v.GenericSchema<unknown, Value>;
-	/** Lenient read, used when content is shown. Anything unusable becomes the default value. */
+	/** Lenient read, used by the editor. Anything unusable becomes the default value. */
 	read: (value: unknown) => Value;
+	/** Lenient read, used when content is shown. */
+	show: (value: unknown, files: MediaFiles) => Shown;
 }
 
 export interface TextField extends BaseField<string> {
@@ -23,16 +30,30 @@ export interface SelectField<Option extends string = string> extends BaseField<O
 	options: readonly Option[];
 }
 
-export interface ArrayField<Value = unknown> extends BaseField<Value[]> {
+/** Saves the id of a file in the media library. */
+interface MediaField<Kind extends string, Shown> extends BaseField<string, Shown | undefined> {
+	kind: Kind;
+	required: boolean;
+}
+
+export type ImageField = MediaField<'image', CmsImage>;
+export type FileField = MediaField<'file', CmsFile>;
+
+export interface ArrayField<Value = unknown, Shown = unknown> extends BaseField<Value[], Shown[]> {
 	kind: 'array';
 	fields: Fields;
 }
 
-export type Field = TextField | SelectField | ArrayField;
+export type Field = TextField | SelectField | ImageField | FileField | ArrayField;
 export type Fields = Record<string, Field>;
 
-/** The data a set of fields describes. */
+/** What components get for a set of fields. */
 export type FieldValues<F extends Fields> = {
+	[Key in keyof F]: ReturnType<F[Key]['show']>;
+};
+
+/** What is saved for a set of fields. */
+export type StoredValues<F extends Fields> = {
 	[Key in keyof F]: ReturnType<F[Key]['read']>;
 };
 
@@ -51,12 +72,15 @@ function textField(
 		v.check((value) => value === '' || isAllowed(value), 'This value is not allowed')
 	);
 
+	const read = (value: unknown) => (typeof value === 'string' && isAllowed(value) ? value : '');
+
 	return {
 		kind,
 		label,
 		required,
 		schema: required ? schema : v.optional(schema, ''),
-		read: (value) => (typeof value === 'string' && isAllowed(value) ? value : '')
+		read,
+		show: read
 	};
 }
 
@@ -84,27 +108,70 @@ export function select<const Option extends string>(
 	{ label }: FieldOptions = {}
 ): SelectField<Option> {
 	const [fallback] = options;
+	const read = (value: unknown) => options.find((option) => option === value) ?? fallback;
 
 	return {
 		kind: 'select',
 		label,
 		options,
 		schema: v.optional(v.picklist(options), () => fallback),
-		read: (value) => options.find((option) => option === value) ?? fallback
+		read,
+		show: read
 	};
+}
+
+function mediaField<Kind extends string, Shown>(
+	kind: Kind,
+	{ label, required = false }: TextOptions,
+	message: string,
+	pick: (file: CmsFile | undefined) => Shown | undefined
+): MediaField<Kind, Shown> {
+	const read = (value: unknown) => (typeof value === 'string' ? value : '');
+	const schema = v.pipe(
+		v.string(),
+		v.check((value) => !required || value !== '', message),
+		v.check((value) => value === '' || v.is(v.pipe(v.string(), v.uuid()), value), message)
+	);
+
+	return {
+		kind,
+		label,
+		required,
+		schema: required ? schema : v.optional(schema, ''),
+		read,
+		show: (value, files) => pick(files.get(read(value)))
+	};
+}
+
+/**
+ * An image from the media library. Components get its attributes, so `<img {...image} sizes="…">`
+ * works. It is undefined if none is chosen, and also when it was deleted, even if it is required.
+ */
+export function image(options: TextOptions = {}): ImageField {
+	return mediaField('image', options, 'Choose an image', (file) => file?.image);
+}
+
+/**
+ * Any file from the media library, images included. Components get its `url`, `name`, `type` and
+ * `size`. Like an image, it can always be undefined.
+ */
+export function file(options: TextOptions = {}): FileField {
+	return mediaField('file', options, 'Choose a file', (file) => file);
 }
 
 /** A list of items that all have the same fields. */
 export function array<F extends Fields>(
 	fields: F,
 	{ label }: FieldOptions = {}
-): ArrayField<FieldValues<F>> {
+): ArrayField<StoredValues<F>, FieldValues<F>> {
 	return {
 		kind: 'array',
 		label,
 		fields,
 		schema: v.optional(v.array(fieldsSchema(fields)), () => []),
-		read: (value) => (Array.isArray(value) ? value.map((item) => readFields(fields, item)) : [])
+		read: (value) => (Array.isArray(value) ? value.map((item) => readFields(fields, item)) : []),
+		show: (value, files) =>
+			Array.isArray(value) ? value.map((item) => showFields(fields, item, files)) : []
 	};
 }
 
@@ -130,25 +197,54 @@ export function findFieldIssues(fields: Fields, data: unknown): Record<string, s
 /** Strict schema for a set of fields. Unknown keys are an error, to catch typos. */
 export function fieldsSchema<F extends Fields>(
 	fields: F
-): v.GenericSchema<unknown, FieldValues<F>> {
+): v.GenericSchema<unknown, StoredValues<F>> {
 	const entries = Object.fromEntries(
 		Object.entries(fields).map(([key, field]) => [key, field.schema])
 	);
 
 	// Building the entries from a loop loses the type of each key.
-	return v.strictObject(entries) as unknown as v.GenericSchema<unknown, FieldValues<F>>;
+	return v.strictObject(entries) as unknown as v.GenericSchema<unknown, StoredValues<F>>;
 }
 
 /** Reads saved data that may be older than the fields: fills gaps and drops what was removed. */
-export function readFields<F extends Fields>(fields: F, data: unknown): FieldValues<F> {
+export function readFields<F extends Fields>(fields: F, data: unknown): StoredValues<F> {
+	return mapFields(fields, data, (field, value) => field.read(value)) as StoredValues<F>;
+}
+
+/** Like `readFields`, but gives what components need instead of what is saved. */
+export function showFields<F extends Fields>(
+	fields: F,
+	data: unknown,
+	files: MediaFiles
+): FieldValues<F> {
+	return mapFields(fields, data, (field, value) => field.show(value, files)) as FieldValues<F>;
+}
+
+/** The ids of the files in a set of values, lists included. */
+export function findMediaIds(fields: Fields, data: unknown): string[] {
+	return Object.values(
+		mapFields(fields, data, (field, value) => {
+			if (field.kind === 'image' || field.kind === 'file')
+				return [field.read(value)].filter(Boolean);
+			if (field.kind !== 'array' || !Array.isArray(value)) return [];
+			return value.flatMap((item) => findMediaIds(field.fields, item));
+		})
+	).flat();
+}
+
+function mapFields<T>(
+	fields: Fields,
+	data: unknown,
+	map: (field: Field, value: unknown) => T
+): Record<string, T> {
 	const source = isRecord(data) ? data : {};
 
 	return Object.fromEntries(
 		Object.entries(fields).map(([key, field]) => [
 			key,
-			field.read(Object.hasOwn(source, key) ? source[key] : undefined)
+			map(field, Object.hasOwn(source, key) ? source[key] : undefined)
 		])
-	) as FieldValues<F>;
+	);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

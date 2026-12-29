@@ -21,7 +21,8 @@
 </svelte:head>
 
 <!-- Stays at the top while the page scrolls. The header and the content have the same padding, so
-     their edges line up. On small screens, buttons that don't fit go under the title. -->
+     their edges line up. The title is as tall as a button, so that a header
+     without buttons has the same height. On small screens, buttons that don't fit go under it. -->
 <header
 	class="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-glass-edge glass px-6 py-3 glass-docked"
 >
@@ -33,7 +34,7 @@
 			<ArrowLeftIcon />
 		</Button.Root>
 	{/if}
-	<div class="flex min-w-28 flex-1 items-center gap-3">
+	<div class="flex min-h-10 min-w-28 flex-1 items-center gap-3">
 		<Heading.Root level={1} class="truncate text-title-3">{title}</Heading.Root>
 		{@render status?.()}
 	</div>

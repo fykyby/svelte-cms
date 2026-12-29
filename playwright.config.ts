@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -16,7 +18,13 @@ export default defineConfig({
 		{ name: 'auth', testMatch: 'auth.e2e.ts' },
 		{
 			name: 'admin',
-			testMatch: ['pages.e2e.ts', 'editor.e2e.ts', 'redirects.e2e.ts', 'styles.e2e.ts'],
+			testMatch: [
+				'pages.e2e.ts',
+				'editor.e2e.ts',
+				'media.e2e.ts',
+				'redirects.e2e.ts',
+				'styles.e2e.ts'
+			],
 			// The login tests create the admin and save their session.
 			dependencies: ['auth'],
 			use: { storageState: 'test-results/admin-session.json' }
@@ -38,6 +46,9 @@ export default defineConfig({
 		env: {
 			DATABASE_URL: database.href,
 			ORIGIN: origin,
+			MEDIA_DIRECTORY: join(tmpdir(), 'svelte-cms-media-test'),
+			S3_BUCKET: '',
+			BODY_SIZE_LIMIT: '101M',
 			BETTER_AUTH_SECRET: 'only-for-tests-and-long-enough-to-be-accepted'
 		}
 	}

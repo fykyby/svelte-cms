@@ -12,6 +12,7 @@ What to build, in order. The decisions behind it are in `CLAUDE.md`.
 - [x] Page editor at `/_/admin/pages/<id>`: add, remove, drag and edit blocks, save, publish and unpublish
 - [x] Layout editor at `/_/admin/layouts/<name>`: edit, save and publish the header and footer
 - [x] Redirects at `/_/admin/redirects`, offered when the path of a live page changes
+- [x] Media library at `/_/admin/media` with local or S3 storage, for any type of file, with `image()` and `file()` fields
 
 ## 2. Admin panel
 
@@ -25,7 +26,7 @@ What to build, in order. The decisions behind it are in `CLAUDE.md`.
 
 ## 4. Content
 
-- [ ] Media library and an image field
+- [ ] Media: crop or focal point, SVG logos
 - [ ] Rich text field
 - [ ] Custom data types, such as blog posts
 

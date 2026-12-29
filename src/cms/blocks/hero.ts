@@ -1,4 +1,4 @@
-import { array, defineBlock, link, select, text, textarea } from '#lib/index.ts';
+import { array, defineBlock, image, link, select, text, textarea } from '#lib/index.ts';
 
 export const hero = defineBlock({
 	name: 'hero',
@@ -7,6 +7,7 @@ export const hero = defineBlock({
 		eyebrow: text(),
 		title: text({ required: true }),
 		description: textarea(),
+		image: image(),
 		spacing: select(['default', 'compact']),
 		buttons: array({
 			label: text({ required: true }),

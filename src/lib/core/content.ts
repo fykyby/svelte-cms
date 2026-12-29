@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { findBlock, findLayout, type CmsConfig } from './config.js';
-import { fieldsSchema, readFields, type Fields } from './fields.js';
+import { fieldsSchema, findMediaIds, showFields, type Fields, type MediaFiles } from './fields.js';
 
 /** A block as it is saved. `version` is the definition's version at that time. */
 export interface StoredBlock {
@@ -106,6 +106,23 @@ export function validateLayout(
 	};
 }
 
+/** The ids of the files a page needs, its layout's included. */
+export function findPageMedia(
+	config: CmsConfig,
+	page: StoredPage,
+	layout: StoredLayout | undefined
+): string[] {
+	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
+	const ids = [
+		...findMediaIds(layoutFields, layout?.data),
+		...page.blocks.flatMap(({ type, data }) =>
+			findMediaIds(findBlock(config, type)?.definition.fields ?? {}, data)
+		)
+	];
+
+	return [...new Set(ids)];
+}
+
 /**
  * Prepares saved content for rendering. The config may have changed since it was saved, so this
  * never throws: missing fields get defaults, and blocks that no longer exist are left out.
@@ -113,17 +130,18 @@ export function validateLayout(
 export function readPage(
 	config: CmsConfig,
 	page: StoredPage,
-	layout: StoredLayout | undefined
+	layout: StoredLayout | undefined,
+	files: MediaFiles = new Map()
 ): PageContent {
 	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
 
 	return {
 		title: page.title,
 		description: page.description ?? '',
-		layout: { name: page.layout, data: readFields(layoutFields, layout?.data) },
+		layout: { name: page.layout, data: showFields(layoutFields, layout?.data, files) },
 		blocks: page.blocks.flatMap(({ id, type, data }) => {
 			const definition = findBlock(config, type)?.definition;
-			return definition ? [{ id, type, data: readFields(definition.fields, data) }] : [];
+			return definition ? [{ id, type, data: showFields(definition.fields, data, files) }] : [];
 		})
 	};
 }

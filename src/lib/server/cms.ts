@@ -2,7 +2,10 @@ import type { CmsConfig } from '../core/config.js';
 import type { AuthOptions } from './auth.js';
 import { connect } from './db/index.js';
 import { createAuthService, type AuthService } from './services/auth.js';
+import { localFiles } from './media/local-files.js';
+import type { MediaStorage } from './media/storage.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
+import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
 
@@ -10,12 +13,15 @@ export interface CmsOptions extends AuthOptions {
 	config: CmsConfig;
 	/** Postgres connection string. The CMS creates and updates its own tables there. */
 	databaseUrl: string;
+	/** Where uploaded files are kept: `localFiles(…)` or `s3(…)`. Defaults to a `media` folder. */
+	storage?: MediaStorage;
 }
 
 export interface Services {
 	auth: AuthService;
 	pages: PageService;
 	layouts: LayoutService;
+	media: MediaService;
 	redirects: RedirectService;
 }
 
@@ -51,10 +57,13 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 
 	const { db } = await getConnection(options.databaseUrl);
 
+	const media = createMediaService(db, options.config, options.storage ?? localFiles('media'));
+
 	return {
 		auth: createAuthService(db, options),
-		pages: createPageService(db, options.config),
+		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),
+		media,
 		redirects: createRedirectService(db)
 	};
 }

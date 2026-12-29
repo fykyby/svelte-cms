@@ -1,5 +1,8 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
+/** An empty line in `.env` counts as not set. */
+const optional = (value: string | undefined) => value || undefined;
+
 export const variables = defineEnvVars({
 	DATABASE_URL: { description: 'The database connection string.' },
 	ORIGIN: {
@@ -8,5 +11,25 @@ export const variables = defineEnvVars({
 	BETTER_AUTH_SECRET: {
 		description:
 			'Secret used to sign tokens. For production use 32 characters generated with high entropy. See [Better Auth installation](https://www.better-auth.com/docs/installation).'
+	},
+	MEDIA_DIRECTORY: {
+		description: 'The folder for uploaded files. Defaults to `media`.',
+		schema: optional
+	},
+	S3_BUCKET: {
+		description: 'Keeps uploaded files in this S3 bucket instead of a folder.',
+		schema: optional
+	},
+	S3_ACCESS_KEY_ID: { schema: optional },
+	S3_SECRET_ACCESS_KEY: { schema: optional },
+	S3_REGION: { description: 'Defaults to `us-east-1`.', schema: optional },
+	S3_ENDPOINT: {
+		description: 'For services other than AWS, such as Cloudflare R2 or MinIO.',
+		schema: optional
+	},
+	S3_PUBLIC_URL: {
+		description:
+			'Where visitors can load the bucket, such as a CDN. Without it, files go through the app.',
+		schema: optional
 	}
 });

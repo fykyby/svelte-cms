@@ -1,0 +1,65 @@
+import { ContentError } from '../../core/content.js';
+
+const WIDTHS = [320, 640, 960, 1280, 1920, 2560];
+/** WebP can't be higher than 16383 pixels. This also keeps very long screenshots small. */
+const MAX_HEIGHT = 5120;
+const MAX_PIXELS = 100_000_000;
+const QUALITY = 80;
+
+/** What `sharp` calls the types that can be uploaded. AVIF is a kind of HEIF. */
+const FORMATS = new Set(['jpeg', 'png', 'webp', 'heif', 'tiff']);
+
+export interface ConvertedImage {
+	/** Of the largest size. */
+	width: number;
+	height: number;
+	/** From small to large. Images are never enlarged, so small ones have fewer sizes. */
+	sizes: { width: number; file: Uint8Array<ArrayBuffer> }[];
+}
+
+/**
+ * Turns an image into WebP files of several widths. Metadata is left out, as photos often contain
+ * the place where they were taken.
+ */
+export async function convertImage(original: Uint8Array): Promise<ConvertedImage> {
+	// Loaded when it is needed: it is large, and most requests only read pages.
+	const { default: sharp } = await import('sharp');
+
+	try {
+		const source = sharp(original, { limitInputPixels: MAX_PIXELS });
+		const { format } = await source.metadata();
+		if (!FORMATS.has(format)) throw new ContentError('Use a JPEG, PNG, WebP, AVIF or TIFF image');
+
+		// Every size is made from the same pixels, so the original is only decoded once.
+		const { data, info } = await source
+			.autoOrient()
+			.resize({ width: WIDTHS.at(-1), height: MAX_HEIGHT, fit: 'inside', withoutEnlargement: true })
+			.toColourspace('srgb')
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+
+		const { width, height, channels } = info;
+		const sizes: ConvertedImage['sizes'] = [];
+		for (const size of pickWidths(width)) {
+			const file = await sharp(data, { raw: { width, height, channels } })
+				.resize({ width: size })
+				.webp({ quality: QUALITY })
+				.toBuffer();
+			sizes.push({ width: size, file: new Uint8Array(file) });
+		}
+
+		return { width, height, sizes };
+	} catch (error) {
+		if (error instanceof ContentError) throw error;
+		// `sharp` only has messages, such as "Input buffer contains unsupported image format".
+		if (error instanceof Error && error.message.includes('pixel limit')) {
+			throw new ContentError('Use an image of up to 100 megapixels', { cause: error });
+		}
+		throw new ContentError('This file could not be read as an image', { cause: error });
+	}
+}
+
+/** The image's own width, and the standard ones that are clearly smaller. */
+export function pickWidths(width: number): number[] {
+	return [...WIDTHS.filter((standard) => standard < width * 0.9), width];
+}

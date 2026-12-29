@@ -14,6 +14,11 @@
 - **Redirects** are only used for paths without a live page. The admin offers one when the path of a live page changes. They are permanent (301), but sent with `no-cache`, as a page can move back. For links inside the app, `getPage` returns the target and `CmsPage` follows it, so that the Back button works.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
+- **Uploaded images are converted to WebP in several widths, and the original isn't kept.** New widths can only be made from the largest one, 2560 pixels. These files never change, so browsers can keep them forever.
+- **The media library takes any file.** Files other than JPEG, PNG, WebP, AVIF and TIFF are kept as they are, SVG and GIF included, and are always sent as downloads: opened on the site's own address, an HTML or SVG file could run scripts there.
+- **Replacing a file keeps its id**, so it changes everywhere it is used, and at once. The new file goes into a new storage folder. A download link has the id, not the folder, so it keeps working. An image can only be replaced with an image.
+- **The app picks where files are kept**: `localFiles(…)` or `s3(…)`, passed to `createCms` as `storage`. The `handle` hook serves them under `/_/media`. If the storage has a public address, images load from there and downloads redirect to it.
+- **`image()` and `file()` fields save the id from the media library.** Components get the attributes of an `<img>`, or a file's `url`, `name`, `type` and `size`. Both are undefined if the file was deleted, even if the field is required.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
 - **The CMS is its own backend and owns its database tables.** It connects, creates its tables in the `cms` Postgres schema and runs its migrations by itself. The app only passes a connection string, a secret and its origin to `createCms`, and never queries the tables. Package code must not read the app's env variables.
 - **Blocks save the version of their definition**, so migrations for changed blocks can be added later.
@@ -40,7 +45,8 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
-- After a write, refresh only the queries it changed.
+- After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server.
+- A field's `read` gives what is saved, for the editor. Its `show` gives what components get.
 - Keep `@sveltejs/kit` in `peerDependencies`. SvelteKit ignores a package's `.remote.ts` files without it.
 
 ## Code structure
@@ -50,7 +56,7 @@ Write production-quality code that can grow: clear module boundaries, strict typ
 ```
 src/lib/
   core/      fields, block, layout and config definitions; runs anywhere
-  server/    database schema, auth and services (pages, layouts, redirects)
+  server/    database schema, auth and services (pages, layouts, redirects), image storage
   remote/    *.remote.ts files, one per feature
   site/      components that render pages
   admin/     admin panel, one folder per feature
@@ -71,6 +77,10 @@ src/lib/
 - `npm run db:seed` saves the showcase's example pages, replacing them if they exist
 - `npm run db:generate -- --name <what-changed>` after changing the database schema. It writes the migration and embeds it in the package; databases update when the CMS next connects. Never edit a migration that has been released.
 - `npm run auth:schema` after changing the Better Auth options, then `db:generate`
+
+## Uploads
+
+SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` (such as `101M`, as the media library takes files of up to 100 MB) in production. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded.
 
 ## UI
 

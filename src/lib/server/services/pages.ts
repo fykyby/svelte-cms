@@ -2,6 +2,7 @@ import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
+	findPageMedia,
 	readPage,
 	validatePage,
 	validatePageSettings,
@@ -14,6 +15,7 @@ import { findPathProblem, normalizePath } from '../../core/paths.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
 import { isUniqueViolation, PathError } from './errors.js';
+import type { MediaService } from './media.js';
 
 export type PageService = ReturnType<typeof createPageService>;
 
@@ -36,7 +38,11 @@ const summary = {
 	status
 };
 
-export function createPageService(db: Database, config: CmsConfig) {
+export function createPageService(
+	db: Database,
+	config: CmsConfig,
+	media: Pick<MediaService, 'getFiles'>
+) {
 	return {
 		/** The live page at a path, with its layout's content. */
 		async getPublished(path: string): Promise<PageContent | undefined> {
@@ -46,7 +52,11 @@ export function createPageService(db: Database, config: CmsConfig) {
 				.leftJoin(layouts, eq(layouts.name, sql`${pages.published} ->> 'layout'`))
 				.where(eq(pages.path, normalizePath(path)));
 
-			return row?.page ? readPage(config, row.page, row.layout ?? undefined) : undefined;
+			if (!row?.page) return;
+
+			const layout = row.layout ?? undefined;
+			const files = await media.getFiles(findPageMedia(config, row.page, layout));
+			return readPage(config, row.page, layout, files);
 		},
 
 		/** Every page, as its draft describes it. */

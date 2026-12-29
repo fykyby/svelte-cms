@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { Sidebar } from '@fykyby/svelte-ui';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
+	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import { MEDIA_PATH } from '../core/media.js';
 	import { ADMIN_PATH, LAYOUTS_PATH, REDIRECTS_PATH } from '../core/paths.js';
 	import { getAdmin } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
@@ -26,6 +28,12 @@
 			href: LAYOUTS_PATH,
 			icon: PanelsTopLeftIcon,
 			isActive: path.startsWith(LAYOUTS_PATH)
+		},
+		{
+			label: 'Media',
+			href: MEDIA_PATH,
+			icon: ImagesIcon,
+			isActive: path === MEDIA_PATH
 		},
 		{
 			label: 'Redirects',

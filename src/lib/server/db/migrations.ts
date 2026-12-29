@@ -7,5 +7,17 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0001_redirects',
 		sql: 'CREATE TABLE "cms"."redirects" (\n\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t"from" text NOT NULL,\n\t"to" text NOT NULL,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT "redirects_from_unique" UNIQUE("from")\n);\n'
+	},
+	{
+		name: '0002_media',
+		sql: 'CREATE TABLE "cms"."media" (\n\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t"name" text NOT NULL,\n\t"alt" text DEFAULT \'\' NOT NULL,\n\t"width" integer NOT NULL,\n\t"height" integer NOT NULL,\n\t"widths" integer[] NOT NULL,\n\t"size" integer NOT NULL,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL\n);\n'
+	},
+	{
+		name: '0003_media-files',
+		sql: 'ALTER TABLE "cms"."media" ALTER COLUMN "width" DROP NOT NULL;\nALTER TABLE "cms"."media" ALTER COLUMN "height" DROP NOT NULL;\nALTER TABLE "cms"."media" ALTER COLUMN "widths" DROP NOT NULL;\nALTER TABLE "cms"."media" ADD COLUMN "type" text DEFAULT \'image/webp\' NOT NULL;\nALTER TABLE "cms"."media" ADD COLUMN "key_name" text;\nALTER TABLE "cms"."media" ADD COLUMN "file_name" text;'
+	},
+	{
+		name: '0004_media-folder',
+		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "folder" uuid;\nUPDATE "cms"."media" SET "folder" = "id";\nALTER TABLE "cms"."media" ALTER COLUMN "folder" SET NOT NULL;\n'
 	}
 ];

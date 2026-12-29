@@ -1,4 +1,4 @@
-import { array, defineBlock, link, select, text, textarea } from '#lib/index.ts';
+import { array, defineBlock, file, link, select, text, textarea } from '#lib/index.ts';
 
 export const cta = defineBlock({
 	name: 'cta',
@@ -10,6 +10,7 @@ export const cta = defineBlock({
 		buttons: array({
 			label: text({ required: true }),
 			href: link({ label: 'Link', required: true })
-		})
+		}),
+		download: file()
 	}
 });

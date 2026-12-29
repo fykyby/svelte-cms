@@ -4,6 +4,7 @@
 	import { toLabel } from '../../core/labels.js';
 	import type { FieldIssues } from './editor-state.svelte.js';
 	import ListControl from './ListControl.svelte';
+	import MediaControl from './MediaControl.svelte';
 
 	interface Props {
 		field: FieldDefinition;
@@ -36,6 +37,8 @@
 
 {#if field.kind === 'array'}
 	<ListControl fields={field.fields} {label} bind:items={list.items} {issues} {path} />
+{:else if field.kind === 'image' || field.kind === 'file'}
+	<MediaControl kind={field.kind} {label} bind:value={text.value} issues={issues[path]} />
 {:else}
 	<Field.Root>
 		<Field.Label>{label}</Field.Label>

@@ -1,0 +1,74 @@
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import { ContentError } from '../../core/content.js';
+import { convertImage, pickWidths } from './convert.js';
+
+const picture = (width: number, height: number) =>
+	sharp({ create: { width, height, channels: 3, background: '#3366cc' } });
+
+describe('pickWidths', () => {
+	it.each([
+		[100, [100]],
+		[330, [330]],
+		[1000, [320, 640, 1000]],
+		[2560, [320, 640, 960, 1280, 1920, 2560]]
+	])('gives an image of %i pixels the right sizes', (width, widths) => {
+		expect(pickWidths(width)).toEqual(widths);
+	});
+});
+
+describe('convertImage', () => {
+	it('makes WebP files of every size, and none larger than 2560', async () => {
+		const { width, height, sizes } = await convertImage(
+			await picture(3000, 1500).jpeg().toBuffer()
+		);
+
+		expect([width, height]).toEqual([2560, 1280]);
+		expect(sizes.map((size) => size.width)).toEqual([320, 640, 960, 1280, 1920, 2560]);
+		for (const size of sizes) {
+			const metadata = await sharp(size.file).metadata();
+			expect(metadata).toMatchObject({ format: 'webp', width: size.width, height: size.width / 2 });
+		}
+	});
+
+	it('turns photos upright and leaves out their metadata', async () => {
+		const photo = await picture(400, 200)
+			.withExif({ IFD0: { Copyright: 'Someone' } })
+			.withMetadata({ orientation: 6 })
+			.jpeg()
+			.toBuffer();
+		const { width, height, sizes } = await convertImage(photo);
+
+		expect([width, height]).toEqual([200, 400]);
+		const metadata = await sharp(sizes[0]?.file).metadata();
+		expect(metadata.exif).toBeUndefined();
+		expect(metadata.orientation).toBeUndefined();
+	});
+
+	it('keeps transparency', async () => {
+		const image = sharp({
+			create: { width: 50, height: 50, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+		});
+		const { sizes } = await convertImage(await image.png().toBuffer());
+
+		expect((await sharp(sizes[0]?.file).metadata()).hasAlpha).toBe(true);
+	});
+
+	it('reads AVIF', async () => {
+		const { width } = await convertImage(await picture(64, 64).avif().toBuffer());
+		expect(width).toBe(64);
+	});
+
+	it.each([
+		['text', () => Buffer.from('not an image')],
+		['an empty file', () => Buffer.alloc(0)],
+		['a cut off file', async () => (await picture(900, 900).png().toBuffer()).subarray(0, 200)],
+		['a GIF', () => picture(10, 10).gif().toBuffer()],
+		[
+			'an SVG',
+			() => Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"></svg>')
+		]
+	])('refuses %s', async (_, file) => {
+		await expect(convertImage(await file())).rejects.toThrow(ContentError);
+	});
+});
