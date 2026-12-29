@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { Button, DropdownMenu, EmptyState, toast } from '@fykyby/svelte-ui';
+	import { Button, EmptyState, toast } from '@fykyby/svelte-ui';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
-	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+	import GlobeIcon from '@lucide/svelte/icons/globe';
+	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import LayersIcon from '@lucide/svelte/icons/layers';
+	import SaveIcon from '@lucide/svelte/icons/save';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { untrack } from 'svelte';
 	import { page as route } from '$app/state';
@@ -17,12 +19,12 @@
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
 	import PublishDialog from '../pages/PublishDialog.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
-	import VisitItem from '../pages/VisitItem.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import AddBlock from './AddBlock.svelte';
 	import BlockForm from './BlockForm.svelte';
 	import BlockList from './BlockList.svelte';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
+	import Toolbar from '../Toolbar.svelte';
 	import { EditorState } from './editor-state.svelte.js';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
@@ -42,13 +44,6 @@
 		| { type: 'remove'; index: number; label: string }
 	>();
 	const close = () => (dialog = undefined);
-
-	/** Whether everything fits into the header, without the menu. A draft has fewer buttons. */
-	const wide = $derived(
-		page.status === 'draft'
-			? { show: 'hidden @xl:inline-flex', hide: '@xl:hidden' }
-			: { show: 'hidden @4xl:inline-flex', hide: '@4xl:hidden' }
-	);
 
 	/** Small screens show either the list of blocks or the form of one. */
 	let formOpen = $state(false);
@@ -96,47 +91,17 @@
 
 <UnsavedGuard unsaved={editor.unsaved} />
 
-<!-- Sent with the Save button in the header. -->
+<!-- Sent with the Save button in the toolbar. -->
 <form {...form} id={uid} hidden>
 	<input {...save.fields.id.as('hidden', page.id)} />
 	<input {...save.fields.blocks.as('hidden', editor.content)} />
 </form>
 
 {#snippet actions()}
-	<DropdownMenu.Root>
-		<DropdownMenu.Trigger>
-			{#snippet child({ props })}
-				<Button.Root
-					{...props}
-					variant="outline"
-					size="icon"
-					aria-label="More actions"
-					class={wide.hide}
-				>
-					<EllipsisIcon />
-				</Button.Root>
-			{/snippet}
-		</DropdownMenu.Trigger>
-		<DropdownMenu.Content align="end" class="w-48">
-			{#if page.status !== 'draft'}<VisitItem path={page.path} />{/if}
-			<DropdownMenu.Item onSelect={() => (dialog = { type: 'settings' })}>
-				<SettingsIcon /> Settings
-			</DropdownMenu.Item>
-		</DropdownMenu.Content>
-	</DropdownMenu.Root>
-	{#if page.status !== 'draft'}
-		<Button.Root href={page.path} target="_blank" variant="outline" class={wide.show}>
-			<ExternalLinkIcon data-icon="inline-start" /> Visit page
-		</Button.Root>
-	{/if}
-	<Button.Root variant="outline" class={wide.show} onclick={() => (dialog = { type: 'settings' })}>
-		<SettingsIcon data-icon="inline-start" /> Settings
+	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
+	<Button.Root disabled={editor.unsaved || page.status === 'published'} onclick={askToPublish}>
+		<GlobeIcon data-icon="inline-start" /> Publish
 	</Button.Root>
-	{#if page.status !== 'draft'}
-		<Button.Root variant="outline" onclick={() => (dialog = { type: 'unpublish' })}>
-			Unpublish
-		</Button.Root>
-	{/if}
 	<Button.Root
 		type="submit"
 		form={uid}
@@ -144,12 +109,21 @@
 		loading={!!save.pending}
 		disabled={!editor.unsaved}
 	>
-		Save
+		<SaveIcon data-icon="inline-start" /> Save
 	</Button.Root>
-	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<Button.Root disabled={editor.unsaved || page.status === 'published'} onclick={askToPublish}>
-		Publish
+	{#if page.status !== 'draft'}
+		<Button.Root variant="outline" onclick={() => (dialog = { type: 'unpublish' })}>
+			<GlobeOffIcon data-icon="inline-start" /> Unpublish
+		</Button.Root>
+	{/if}
+	<Button.Root variant="outline" onclick={() => (dialog = { type: 'settings' })}>
+		<SettingsIcon data-icon="inline-start" /> Settings
 	</Button.Root>
+	{#if page.status !== 'draft'}
+		<Button.Root href={page.path} target="_blank" variant="outline">
+			<ExternalLinkIcon data-icon="inline-start" /> Visit page
+		</Button.Root>
+	{/if}
 {/snippet}
 
 {#snippet status()}
@@ -157,11 +131,12 @@
 {/snippet}
 
 <AdminPage
-	title="Page - {page.path}"
+	title="Page {page.path}"
 	back={{ href: pageListPath(readListQuery(route.url)), label: 'Back to pages' }}
 	{status}
-	{actions}
 >
+	<Toolbar {actions} />
+
 	{#if current}
 		<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
 			<div class={['lg:contents', formOpen && 'max-lg:hidden']}>

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { Card } from '@fykyby/svelte-ui';
 	import type { Snippet } from 'svelte';
-	import { formatBytes, getExtension, type MediaItem } from '../../core/media.js';
+	import type { MediaItem } from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
 	import ListPagination from '../ListPagination.svelte';
 	import SearchInput from '../SearchInput.svelte';
+	import Toolbar from '../Toolbar.svelte';
+	import MediaDetails from './MediaDetails.svelte';
 	import MediaThumbnail from './MediaThumbnail.svelte';
 
 	interface Props {
@@ -12,12 +14,14 @@
 		/** Which page of the list is open. New files are on the first one. */
 		page?: number;
 		onselect: (item: MediaItem) => void;
+		/** Buttons next to the search. */
+		toolbar?: Snippet;
 		/** Buttons on the card of each file. */
 		actions?: Snippet<[MediaItem]>;
 	}
 
 	/** Searches and lists files. Used by the Media page and the picker. */
-	let { imagesOnly = false, page = $bindable(1), onselect, actions }: Props = $props();
+	let { imagesOnly = false, page = $bindable(1), onselect, toolbar, actions }: Props = $props();
 
 	const noun = $derived(imagesOnly ? 'images' : 'files');
 
@@ -40,8 +44,12 @@
 </script>
 
 <div bind:this={element} class="grid scroll-mt-22 grid-cols-1 gap-6">
-	{#if list.total || search}
-		<SearchInput label="Search {noun}" bind:text onsearch={find} />
+	{#if list.total || search || toolbar}
+		<Toolbar actions={toolbar}>
+			{#if list.total || search}
+				<SearchInput label="Search {noun}" bind:text onsearch={find} />
+			{/if}
+		</Toolbar>
 	{/if}
 
 	{#if list.items.length}
@@ -52,11 +60,11 @@
 			{#each list.items as item (item.id)}
 				<li>
 					<!-- The button has the card's corners, as the card would cut off its focus ring. -->
-					<Card.Root class="gap-0 overflow-visible py-0">
+					<Card.Root class="h-full gap-0 overflow-visible py-0">
 						<button
 							type="button"
 							class={[
-								'grid w-full grid-cols-1 rounded-t-card text-left focus-ring',
+								'grid w-full flex-1 grid-cols-1 content-start rounded-t-card text-left focus-ring',
 								!actions && 'rounded-b-card'
 							]}
 							aria-label={item.name}
@@ -68,15 +76,7 @@
 								class="w-full rounded-t-card transition-opacity duration-200 ease-glass hover:opacity-80"
 							/>
 							<span class="truncate px-4 pt-3 text-subhead">{item.name}</span>
-							<span class="truncate px-4 pb-3 text-footnote text-muted-foreground">
-								{#if item.image}
-									{item.image.width} × {item.image.height}
-								{:else}
-									{[getExtension(item).toUpperCase(), formatBytes(item.size)]
-										.filter(Boolean)
-										.join(', ')}
-								{/if}
-							</span>
+							<span class="px-4 pt-2 pb-4"><MediaDetails {item} /></span>
 						</button>
 						{#if actions}
 							<div class="border-t p-2">{@render actions(item)}</div>

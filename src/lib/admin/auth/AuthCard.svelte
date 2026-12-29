@@ -12,7 +12,7 @@
 </script>
 
 <svelte:head>
-	<title>{title}</title>
+	<title>{title} - CMS</title>
 </svelte:head>
 
 <main class="grid min-h-dvh place-items-center p-6">

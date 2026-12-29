@@ -9,6 +9,7 @@
 	import AdminPage from '../AdminPage.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
+	import Toolbar from '../Toolbar.svelte';
 	import DeleteRedirectDialog from './DeleteRedirectDialog.svelte';
 	import RedirectDialog from './RedirectDialog.svelte';
 	import RedirectRow from './RedirectRow.svelte';
@@ -28,8 +29,10 @@
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Redirects" {actions}>
-	{#if list.total || query.search}<ListSearch label="Search redirects" />{/if}
+<AdminPage title="Redirects">
+	<Toolbar {actions}>
+		{#if list.total || query.search}<ListSearch label="Search redirects" />{/if}
+	</Toolbar>
 
 	{#if list.total}
 		<div class="overflow-hidden rounded-card glass">

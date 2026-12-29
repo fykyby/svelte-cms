@@ -62,8 +62,10 @@ test('names, finds and deletes an image', async ({ page, request }) => {
 	await upload(page, [
 		{ name: 'edit-me.jpg', mimeType: 'image/jpeg', buffer: await photo(400, 300) }
 	]);
+	await expect(thumbnail(page, 'edit-me')).toContainText(/WebP\s*\d+ KB\s*400 × 300/);
 	await thumbnail(page, 'edit-me').click();
 	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText('KB for all sizes');
 	await expect(dialog).toContainText('400 × 300');
 	await dialog.getByLabel('Name').fill('Harbour 100%');
 	await dialog.getByLabel('Alt text').fill('Boats in the evening');
@@ -277,7 +279,7 @@ test('keeps other files as they are, and only lets them be downloaded', async ({
 
 	await thumbnail(page, 'Cennik żółty.html').click();
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('HTML, ');
+	await expect(dialog).toContainText('HTML');
 	await expect(dialog.getByLabel('Alt text')).toBeHidden();
 	await dialog.getByLabel('Name').fill('Price list');
 	await dialog.getByRole('button', { name: 'Save' }).click();

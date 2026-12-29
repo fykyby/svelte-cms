@@ -19,7 +19,8 @@ async function createPage(page: Page, title: string, path: string) {
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
 	await page.getByRole('button', { name: 'Create page' }).click();
-	await expect(page.getByRole('heading', { name: `Page - ${path}`, level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Page ${path}`, level: 1 })).toBeVisible();
+	await expect(page).toHaveTitle(`Page ${path} - CMS`);
 }
 
 async function addBlock(page: Page, name: string, title: string) {
@@ -283,16 +284,37 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	);
 	await expect(live.getByRole('heading', { name: 'Unsaved' })).toBeVisible();
 
-	// What doesn't fit into the header goes into a menu.
-	const menu = page.getByRole('button', { name: 'More actions' });
-	await expect(menu).toBeHidden();
+	const left = async (name: string) =>
+		(await page.getByRole('button', { name, exact: true }).boundingBox())?.x ?? NaN;
+	expect(await left('Publish')).toBeLessThan(await left('Save'));
+	expect(await left('Save')).toBeLessThan(await left('Settings'));
+
+	// Every button is still there on a phone.
 	await page.setViewportSize({ width: 390, height: 800 });
-	await expect(visit).toBeHidden();
-	await expect(page.getByRole('button', { name: 'Settings' })).toBeHidden();
-	await menu.click();
-	await expect(page.getByRole('menuitem', { name: 'Visit page' })).toBeVisible();
-	await page.getByRole('menuitem', { name: 'Settings' }).click();
-	await expect(dialog.getByLabel('Path')).toHaveValue('/editor-renamed');
+	for (const name of ['Settings', 'Unpublish', 'Save', 'Publish']) {
+		await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+	}
+	await expect(visit).toBeInViewport({ ratio: 1 });
+});
+
+test('the header keeps its height, and cuts off a long title', async ({ page }) => {
+	const height = async () => (await page.locator('header').boundingBox())?.height;
+	await page.goto('/_/admin/layouts', { waitUntil: 'networkidle' });
+	const usual = await height();
+
+	await createPage(page, 'Long', `/editor-long-${'very-'.repeat(40)}end`);
+	const title = page.getByRole('heading', { level: 1 });
+	const isCut = () => title.evaluate((element) => element.scrollWidth > element.clientWidth);
+	for (const width of [1280, 390]) {
+		await page.setViewportSize({ width, height: 800 });
+		expect(await height()).toBe(usual);
+		expect(await isCut()).toBe(true);
+		const badge = await page.locator('header').getByText('Draft').boundingBox();
+		expect((badge?.x ?? 0) + (badge?.width ?? 0)).toBeCloseTo(width - 24, 0);
+		await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+		await expect(page.locator('header').getByText('Draft')).toBeInViewport({ ratio: 1 });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+	}
 });
 
 test('asks before leaving with unsaved changes', async ({ page }) => {

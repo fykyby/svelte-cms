@@ -10,6 +10,7 @@
 	import AdminPage from '../AdminPage.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
+	import Toolbar from '../Toolbar.svelte';
 	import CreatePageDialog from './CreatePageDialog.svelte';
 	import DeletePageDialog from './DeletePageDialog.svelte';
 	import EditPageDialog from './EditPageDialog.svelte';
@@ -37,8 +38,10 @@
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Pages" {actions}>
-	{#if list.total || query.search}<ListSearch label="Search pages" />{/if}
+<AdminPage title="Pages">
+	<Toolbar {actions}>
+		{#if list.total || query.search}<ListSearch label="Search pages" />{/if}
+	</Toolbar>
 
 	{#if list.total}
 		<div class="overflow-hidden rounded-card glass">

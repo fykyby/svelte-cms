@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Button, Card, toast } from '@fykyby/svelte-ui';
+	import GlobeIcon from '@lucide/svelte/icons/globe';
+	import SaveIcon from '@lucide/svelte/icons/save';
 	import { untrack } from 'svelte';
 	import { findLayout, type CmsConfig } from '../../core/config.js';
 	import { findFieldIssues, readFields } from '../../core/fields.js';
@@ -11,6 +13,7 @@
 	import { showMistakes, submitDraft } from '../editor/submit-draft.js';
 	import UnsavedGuard from '../editor/UnsavedGuard.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
+	import Toolbar from '../Toolbar.svelte';
 	import PublishLayoutDialog from './PublishLayoutDialog.svelte';
 
 	let { config, layout }: { config: CmsConfig; layout: LayoutDraft } = $props();
@@ -49,13 +52,20 @@
 
 <UnsavedGuard {unsaved} />
 
-<!-- Sent with the Save button in the header. -->
+<!-- Sent with the Save button in the toolbar. -->
 <form {...saveForm} id={uid} hidden>
 	<input {...save.fields.name.as('hidden', layout.name)} />
 	<input {...save.fields.data.as('hidden', content)} />
 </form>
 
 {#snippet actions()}
+	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
+	<Button.Root
+		disabled={unsaved || layout.status === 'published' || layout.status === 'empty'}
+		onclick={askToPublish}
+	>
+		<GlobeIcon data-icon="inline-start" /> Publish
+	</Button.Root>
 	<Button.Root
 		type="submit"
 		form={uid}
@@ -63,14 +73,7 @@
 		loading={!!save.pending}
 		disabled={!unsaved}
 	>
-		Save
-	</Button.Root>
-	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<Button.Root
-		disabled={unsaved || layout.status === 'published' || layout.status === 'empty'}
-		onclick={askToPublish}
-	>
-		Publish
+		<SaveIcon data-icon="inline-start" /> Save
 	</Button.Root>
 {/snippet}
 
@@ -79,11 +82,12 @@
 {/snippet}
 
 <AdminPage
-	title="Layout - {layout.label}"
+	title="Layout {layout.label}"
 	back={{ href: LAYOUTS_PATH, label: 'Back to layouts' }}
 	{status}
-	{actions}
 >
+	<Toolbar {actions} />
+
 	<section bind:this={formPane} aria-label={layout.label}>
 		<Card.Root>
 			<div class="px-(--card-padding)">

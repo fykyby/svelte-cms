@@ -35,7 +35,7 @@
 	}
 </script>
 
-{#snippet actions()}
+{#snippet toolbar()}
 	<Button.Root onclick={() => (uploading = true)}>
 		{#if queue.unfinished.length}
 			<Spinner.Root label="" data-icon="inline-start" /> Uploading {queue.unfinished.length}
@@ -45,11 +45,12 @@
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Media" {actions}>
+<AdminPage title="Media">
 	<!-- Its own, so that apps don't need one for the admin. -->
 	<Tooltip.Provider>
 		<MediaLibrary
 			bind:page={listPage}
+			{toolbar}
 			onselect={(item: MediaItem) => (dialog = { type: 'edit', item })}
 		>
 			{#snippet actions(item: MediaItem)}

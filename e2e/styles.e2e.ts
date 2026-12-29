@@ -21,9 +21,13 @@ test('keeps the header at the top and in line with the content', async ({ page }
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 
 	const create = await page.getByRole('button', { name: 'New page' }).boundingBox();
+	const search = await page.locator('[data-slot="input-group"]').boundingBox();
 	const table = await page.getByRole('table').boundingBox();
-	if (!create || !table) throw new Error('The button or the table is not visible');
-	expect(create.x + create.width).toBeCloseTo(table.x + table.width, 0);
+	if (!create || !search || !table) throw new Error('Something is not visible');
+	expect(search.x + search.width).toBeCloseTo(table.x + table.width, 0);
+	expect(search.width).toBeLessThan(table.width / 2);
+	expect(search.y + search.height / 2).toBeCloseTo(create.y + create.height / 2, 0);
+	expect(create.x).toBeCloseTo(table.x, 0);
 
 	await page.mouse.move(700, 200);
 	await page.mouse.wheel(0, 200);

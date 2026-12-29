@@ -1,13 +1,9 @@
 <script lang="ts">
 	import { Alert, Button, Dialog, Field, Textarea, toast } from '@fykyby/svelte-ui';
-	import {
-		formatBytes,
-		getExtension,
-		updateMediaSchema,
-		type MediaItem
-	} from '../../core/media.js';
+	import { updateMediaSchema, type MediaItem } from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
 	import FormField from '../FormField.svelte';
+	import MediaDetails from './MediaDetails.svelte';
 
 	interface Props {
 		item: MediaItem;
@@ -46,11 +42,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{item.image ? 'Image' : 'File'}</Dialog.Title>
 			<Dialog.Description>
-				{#if item.image}
-					{item.image.width} × {item.image.height}, {formatBytes(item.size)} for all sizes
-				{:else}
-					{getExtension(item).toUpperCase() || 'File'}, {formatBytes(item.size)}
-				{/if}
+				<MediaDetails {item} explain />
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if item.image}

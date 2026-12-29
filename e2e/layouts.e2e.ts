@@ -17,7 +17,7 @@ async function openLayout(page: Page) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Layouts' }).click();
 	await page.getByRole('link', { name: 'Main' }).click();
-	await expect(page.getByRole('heading', { name: 'Layout - Main', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Layout Main', level: 1 })).toBeVisible();
 }
 
 test('changes the header and footer of every page', async ({ page, request }) => {

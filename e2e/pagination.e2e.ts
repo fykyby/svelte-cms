@@ -91,7 +91,7 @@ test('the editor leads back to the page of the list it was opened from', async (
 	const back = page.getByRole('link', { name: 'Back to pages' });
 	await page.goto('/_/admin?page=2', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/zz-list-30' }).click();
-	await expect(page.getByRole('heading', { name: 'Page - /zz-list-30' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Page /zz-list-30' })).toBeVisible();
 	await page.reload({ waitUntil: 'networkidle' });
 	await back.click();
 	await expect(page).toHaveURL('/_/admin?page=2');

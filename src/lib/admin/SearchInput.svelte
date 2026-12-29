@@ -21,7 +21,7 @@
 	onDestroy(() => clearTimeout(timer));
 </script>
 
-<InputGroup.Root>
+<InputGroup.Root class="max-w-sm flex-1">
 	<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
 	<InputGroup.Input
 		type="search"
