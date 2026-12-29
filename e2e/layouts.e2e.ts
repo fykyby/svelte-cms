@@ -20,6 +20,21 @@ async function openLayout(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Layout Main', level: 1 })).toBeVisible();
 }
 
+test('only the form scrolls, and the buttons stay in view', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 520 });
+	await openLayout(page);
+	await page.getByLabel('Copyright').scrollIntoViewIfNeeded();
+	await expect(page.getByLabel('Site name')).not.toBeInViewport();
+	await expect(save(page)).toBeInViewport({ ratio: 1 });
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollHeight - document.documentElement.clientHeight
+		)
+	).toBe(0);
+	const panel = await page.getByRole('region', { name: 'Main' }).boundingBox();
+	expect((panel?.y ?? 0) + (panel?.height ?? 0)).toBe(520 - 24);
+});
+
 test('changes the header and footer of every page', async ({ page, request }) => {
 	const html = async (path: string) => (await request.get(path)).text();
 	await openLayout(page);

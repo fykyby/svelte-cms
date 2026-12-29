@@ -25,5 +25,9 @@ export async function submitDraft(form: DraftForm): Promise<boolean> {
 export async function showMistakes(container: () => HTMLElement | undefined): Promise<void> {
 	toast.error('Some fields need your attention');
 	await tick();
-	container()?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	const wrong = container()?.querySelector<HTMLElement>('[aria-invalid="true"]');
+	wrong?.focus();
+	// Dates and times are a group, of which only the parts can have focus.
+	if (document.activeElement !== wrong)
+		wrong?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
 }

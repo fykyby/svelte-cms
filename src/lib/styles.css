@@ -8,3 +8,11 @@
  * Tailwind skips installed packages, so this tells it to scan this one.
  */
 @source './';
+
+/* Where an editor fills the window and its panels scroll. The page scrolls in smaller windows, as a
+   panel would be too small to work in. */
+@custom-variant cms-fill {
+	@media (width >= 64rem) and (height >= 30rem) {
+		@slot;
+	}
+}

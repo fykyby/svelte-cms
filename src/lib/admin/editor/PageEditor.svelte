@@ -32,6 +32,7 @@
 	import BlockList from './BlockList.svelte';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import ToolbarButton from '../ToolbarButton.svelte';
 	import { EditorState, type OwnBlock } from './editor-state.svelte.js';
 	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
@@ -68,8 +69,6 @@
 	/** Mistakes show after the first try to publish, not while someone is still typing. */
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
-	/** The buttons take several rows on small screens, which leaves less room for the list. */
-	let toolbarHeight = $state(40);
 
 	const form = save.enhance(async (form) => {
 		const { content } = editor;
@@ -161,33 +160,32 @@
 {#snippet actions()}
 	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
 	<Button.Root disabled={editor.unsaved || page.status === 'published'} onclick={askToPublish}>
-		<GlobeIcon data-icon="inline-start" /> Publish
+		<GlobeIcon class="max-sm:hidden" data-icon="inline-start" /> Publish
 	</Button.Root>
-	<Button.Root
+	<ToolbarButton
+		label="Save"
+		Icon={SaveIcon}
 		type="submit"
 		form={uid}
-		variant="outline"
 		loading={!!save.pending}
 		disabled={!editor.unsaved}
-	>
-		<SaveIcon data-icon="inline-start" /> Save
-	</Button.Root>
+	/>
 	{#if page.status !== 'draft'}
-		<Button.Root variant="outline" onclick={() => (dialog = { type: 'unpublish' })}>
-			<GlobeOffIcon data-icon="inline-start" /> Unpublish
-		</Button.Root>
+		<ToolbarButton
+			label="Unpublish"
+			Icon={GlobeOffIcon}
+			onclick={() => (dialog = { type: 'unpublish' })}
+		/>
 	{/if}
-	<Button.Root variant="outline" onclick={() => (dialog = { type: 'settings' })}>
-		<SettingsIcon data-icon="inline-start" /> Settings
-	</Button.Root>
+	<ToolbarButton
+		label="Settings"
+		Icon={SettingsIcon}
+		onclick={() => (dialog = { type: 'settings' })}
+	/>
 	{#if page.status !== 'draft'}
-		<Button.Root href={page.path} target="_blank" variant="outline">
-			<ExternalLinkIcon data-icon="inline-start" /> Visit page
-		</Button.Root>
+		<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={page.path} target="_blank" />
 	{/if}
-	<Button.Root variant="outline" onclick={() => (dialog = { type: 'delete' })}>
-		<TrashIcon data-icon="inline-start" /> Delete
-	</Button.Root>
+	<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = { type: 'delete' })} />
 {/snippet}
 
 {#snippet status()}
@@ -198,15 +196,20 @@
 	<AddBlock {config} class={current && 'w-full'} onadd={add} onaddshared={addShared} />
 {/snippet}
 
-<AdminPage title="Page {page.path}" back={{ href: listPath, label: 'Back to pages' }} {status}>
-	<div bind:clientHeight={toolbarHeight}><Toolbar {actions} /></div>
+<AdminPage title="Page {page.path}" back={{ href: listPath, label: 'Back to pages' }} {status} fill>
+	<Toolbar {actions} docked />
 
 	{#if current}
 		<div
-			style:--toolbar-height="{toolbarHeight}px"
-			class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]"
+			class={[
+				'grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]',
+				// Gets the height that is left, for the list and the form to scroll in.
+				'cms-fill:min-h-0 cms-fill:flex-1 cms-fill:basis-0 cms-fill:grid-rows-[minmax(0,1fr)]',
+				// So does the list when it is on its own. In a very low window it keeps room for a few blocks.
+				!formOpen && 'max-lg:min-h-64 max-lg:flex-1 max-lg:basis-0 max-lg:grid-rows-[minmax(0,1fr)]'
+			]}
 		>
-			<div class={['lg:contents', formOpen && 'max-lg:hidden']}>
+			<div class={['flex min-h-0 flex-col', formOpen && 'max-lg:hidden']}>
 				<BlockList
 					{editor}
 					{shared}
@@ -216,10 +219,13 @@
 					onremove={askToRemove}
 				/>
 			</div>
-			<div bind:this={formPane} class={['grid grid-cols-1 gap-3', !formOpen && 'max-lg:hidden']}>
+			<div
+				bind:this={formPane}
+				class={['flex min-h-0 flex-col gap-3', !formOpen && 'max-lg:hidden']}
+			>
 				<Button.Root
 					variant="outline"
-					class="justify-self-start lg:hidden"
+					class="self-start lg:hidden"
 					onclick={() => (formOpen = false)}
 				>
 					<ArrowLeftIcon data-icon="inline-start" /> All blocks

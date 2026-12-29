@@ -23,6 +23,7 @@ export default defineConfig({
 				'editor.e2e.ts',
 				'media.e2e.ts',
 				'redirects.e2e.ts',
+				'rich-text.e2e.ts',
 				'shared-blocks.e2e.ts',
 				'styles.e2e.ts'
 			],

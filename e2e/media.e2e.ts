@@ -218,6 +218,38 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	await expect(field).toContainText('This image was deleted.');
 });
 
+test('the picker has fewer columns than the page, and a search as wide as its files', async ({
+	page
+}) => {
+	const list = page.getByRole('list', { name: 'Library' });
+	const columns = () =>
+		list.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+	await openMedia(page);
+	await upload(page, [
+		{ name: 'columns.jpg', mimeType: 'image/jpeg', buffer: await photo(200, 100) }
+	]);
+	await expect(thumbnail(page, 'columns')).toBeVisible();
+	expect(await columns()).toBe(4);
+
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Columns');
+	await page.getByLabel('Path').fill('/columns');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose image' }).click();
+	await expect(list).toBeVisible();
+	expect(await columns()).toBe(3);
+
+	const search = page.locator('[data-slot="input-group"]', { has: page.getByRole('searchbox') });
+	const width = async (locator: typeof list) => (await locator.boundingBox())?.width;
+	expect(await width(search)).toBe(await width(list));
+	await page.setViewportSize({ width: 390, height: 780 });
+	expect(await columns()).toBe(2);
+	expect(await width(search)).toBe(await width(list));
+});
+
 test('refuses uploads and changes once the session is gone', async ({ page, context }) => {
 	const session = await context.cookies();
 	const buffer = await photo(200, 200);

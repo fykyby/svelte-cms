@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Card, toast } from '@fykyby/svelte-ui';
+	import { Button, toast } from '@fykyby/svelte-ui';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import SaveIcon from '@lucide/svelte/icons/save';
 	import { untrack, type Snippet } from 'svelte';
@@ -8,7 +8,9 @@
 	import AdminPage from '../AdminPage.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import ToolbarButton from '../ToolbarButton.svelte';
 	import FieldsForm from './FieldsForm.svelte';
+	import FormPanel from './FormPanel.svelte';
 	import { showMistakes, submitDraft, type DraftForm } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
 
@@ -99,17 +101,16 @@
 		disabled={unsaved || savedStatus === 'published' || savedStatus === 'empty'}
 		onclick={askToPublish}
 	>
-		<GlobeIcon data-icon="inline-start" /> Publish
+		<GlobeIcon class="max-sm:hidden" data-icon="inline-start" /> Publish
 	</Button.Root>
-	<Button.Root
+	<ToolbarButton
+		label="Save"
+		Icon={SaveIcon}
 		type="submit"
 		form={uid}
-		variant="outline"
 		loading={!!save.pending}
 		disabled={!unsaved}
-	>
-		<SaveIcon data-icon="inline-start" /> Save
-	</Button.Root>
+	/>
 	{@render moreActions?.()}
 {/snippet}
 
@@ -117,20 +118,18 @@
 	<span role="status"><StatusBadge status={unsaved ? 'unsaved' : savedStatus} /></span>
 {/snippet}
 
-<AdminPage {title} {back} {status}>
-	<Toolbar {actions} />
+<AdminPage {title} {back} {status} fill>
+	<Toolbar {actions} docked />
 
-	<section bind:this={formPane} aria-label={label}>
-		<Card.Root>
-			<div class="px-(--card-padding)">
-				{#if Object.keys(fields).length}
-					<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
-				{:else}
-					<p class="text-muted-foreground">{empty}</p>
-				{/if}
-			</div>
-		</Card.Root>
-	</section>
+	<div bind:this={formPane} class="flex flex-col cms-fill:min-h-0 cms-fill:flex-1 cms-fill:basis-0">
+		<FormPanel {label}>
+			{#if Object.keys(fields).length}
+				<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
+			{:else}
+				<p class="text-muted-foreground">{empty}</p>
+			{/if}
+		</FormPanel>
+	</div>
 </AdminPage>
 
 {#if publishing}

@@ -91,7 +91,11 @@
 	},
 	"dependencies": {
 		"@fykyby/svelte-ui": "^1.1.1",
+		"@internationalized/date": "^3.12.4",
 		"@lucide/svelte": "^1.93.0",
+		"@tiptap/core": "^3.35.3",
+		"@tiptap/pm": "^3.35.3",
+		"@tiptap/starter-kit": "^3.35.3",
 		"aws4fetch": "^1.0.20",
 		"better-auth": "^1.7.25",
 		"drizzle-orm": "^0.45.4",

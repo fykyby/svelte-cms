@@ -1,5 +1,16 @@
 import * as v from 'valibot';
+import { isRecord, isSafeLink } from './guards.js';
 import type { CmsFile, CmsImage } from './media.js';
+import {
+	findImageIds,
+	firstLine,
+	hasContent,
+	isRichText,
+	readRichText,
+	showRichText,
+	type RichTextContent,
+	type StoredRichText
+} from './rich-text.js';
 
 interface FieldOptions {
 	/** Shown above the field in the admin panel. Defaults to one made from the field's key. */
@@ -28,6 +39,22 @@ export interface TextField extends BaseField<string> {
 	required: boolean;
 }
 
+export interface BoolField extends BaseField<boolean> {
+	kind: 'bool';
+}
+
+/** Saves null if it is empty, as JSON has no undefined. */
+export interface NumberField extends BaseField<number | null, number | undefined> {
+	kind: 'number';
+	required: boolean;
+}
+
+/** Saves a date as `2026-05-31` and a time as `09:30`. Empty if none is chosen. */
+export interface DateField extends BaseField<string> {
+	kind: 'date' | 'time';
+	required: boolean;
+}
+
 export interface SelectField<Option extends string = string> extends BaseField<Option> {
 	kind: 'select';
 	options: readonly Option[];
@@ -42,12 +69,30 @@ interface MediaField<Kind extends string, Shown> extends BaseField<string, Shown
 export type ImageField = MediaField<'image', CmsImage>;
 export type FileField = MediaField<'file', CmsFile>;
 
+export interface RichTextField extends BaseField<StoredRichText, RichTextContent> {
+	kind: 'richText';
+	required: boolean;
+	/** Whether it can have images. */
+	images: boolean;
+}
+
 export interface ArrayField<Value = unknown, Shown = unknown> extends BaseField<Value[], Shown[]> {
 	kind: 'array';
 	fields: Fields;
+	min: number;
+	max?: number;
 }
 
-export type Field = TextField | SelectField | ImageField | FileField | ArrayField;
+export type Field =
+	| TextField
+	| BoolField
+	| NumberField
+	| DateField
+	| SelectField
+	| ImageField
+	| FileField
+	| RichTextField
+	| ArrayField;
 export type Fields = Record<string, Field>;
 
 /** What components get for a set of fields. */
@@ -97,12 +142,69 @@ export function textarea(options: TextOptions = {}): TextField {
 	return textField('textarea', options);
 }
 
-/** Rules out `javascript:` and other URLs that could run code. */
-const SAFE_LINK = /^(\/|#|\?|https?:\/\/|mailto:|tel:)/i;
-
 /** A path on the site, an anchor, a web address, or a `mailto:` or `tel:` link. */
 export function link(options: TextOptions = {}): TextField {
-	return textField('link', options, (value) => SAFE_LINK.test(value));
+	return textField('link', options, isSafeLink);
+}
+
+/** On or off. Off by default. */
+export function bool({ label }: FieldOptions = {}): BoolField {
+	const read = (value: unknown) => value === true;
+
+	return { kind: 'bool', label, schema: v.optional(v.boolean(), false), read, show: read };
+}
+
+/**
+ * A number, with or without decimals. Components get undefined if it is empty, which can also happen
+ * when it is required: content may be older than the field.
+ */
+export function number({ label, required = false }: TextOptions = {}): NumberField {
+	const read = (value: unknown) =>
+		typeof value === 'number' && Number.isFinite(value) ? value : null;
+	const schema = v.pipe(
+		v.nullable(v.pipe(v.number(), v.finite())),
+		v.check((value) => !required || value !== null, 'This field is required')
+	);
+
+	return {
+		kind: 'number',
+		label,
+		required,
+		schema: required ? schema : v.optional(schema, null),
+		read,
+		show: (value) => read(value) ?? undefined
+	};
+}
+
+/** Unlike other text, drafts don't keep a value that isn't valid: its input couldn't show it. */
+function dateField(
+	kind: DateField['kind'],
+	options: TextOptions,
+	isValid: (value: string) => boolean
+): DateField {
+	const { label, required, schema } = textField('text', options, isValid);
+	const read = (value: unknown) => (typeof value === 'string' && isValid(value) ? value : '');
+
+	return { kind, label, required, schema, read, show: read };
+}
+
+/** Rules out days that don't exist, like February 30. */
+function isDate(value: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const parsed = new Date(`${value}T00:00:00Z`);
+	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** A day without a time or time zone, as `2026-05-31`. Components get an empty string if none is chosen. */
+export function date(options: TextOptions = {}): DateField {
+	return dateField('date', options, isDate);
+}
+
+/** A time of day in 24 hours, as `09:30`. Components get an empty string if none is chosen. */
+export function time(options: TextOptions = {}): DateField {
+	return dateField('time', options, (value) => TIME.test(value));
 }
 
 /** One of a fixed list of options. The first one is the default. */
@@ -162,30 +264,94 @@ export function file(options: TextOptions = {}): FileField {
 	return mediaField('file', options, 'Choose a file', (file) => file);
 }
 
-/** A list of items that all have the same fields. */
+interface RichTextOptions extends TextOptions {
+	/** Lets editors put images from the media library between the text. Off by default. */
+	images?: boolean;
+}
+
+/**
+ * Text with headings, lists, quotes and links. Show it with the `RichText` component. Its `content` is
+ * empty if there is no text.
+ */
+export function richText({
+	label,
+	required = false,
+	images = false
+}: RichTextOptions = {}): RichTextField {
+	const read = (value: unknown) => readRichText(value, { images });
+	const schema = v.pipe(
+		v.unknown(),
+		v.check(
+			(value) => isRichText(value, { images }),
+			'This text has something that is not allowed'
+		),
+		v.transform(read),
+		v.check((document) => !required || hasContent(document), 'This field is required')
+	);
+
+	return {
+		kind: 'richText',
+		label,
+		required,
+		images,
+		schema: required ? schema : v.optional(schema, () => read(undefined)),
+		read,
+		show: (value, files) => showRichText(read(value), files)
+	};
+}
+
+interface ArrayOptions extends FieldOptions {
+	/** The fewest items it can be published with. */
+	min?: number;
+	/** The most items it can be published with. */
+	max?: number;
+}
+
+const countItems = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
+
+/**
+ * A list of items that all have the same fields. `min` and `max` are checked when it is published,
+ * so components can still get fewer or more from content that is older than the limits.
+ */
 export function array<F extends Fields>(
 	fields: F,
-	{ label }: FieldOptions = {}
+	{ label, min = 0, max }: ArrayOptions = {}
 ): ArrayField<StoredValues<F>, FieldValues<F>> {
+	const schema = v.pipe(
+		v.array(fieldsSchema(fields)),
+		v.minLength(min, `Add at least ${countItems(min)}`),
+		v.maxLength(max ?? Infinity, `Use at most ${countItems(max ?? Infinity)}`)
+	);
+
 	return {
 		kind: 'array',
 		label,
 		fields,
-		schema: v.optional(v.array(fieldsSchema(fields)), () => []),
+		min,
+		max,
+		schema: v.optional(schema, () => []),
 		read: (value) => (Array.isArray(value) ? value.map((item) => readFields(fields, item)) : []),
 		show: (value, files) =>
 			Array.isArray(value) ? value.map((item) => showFields(fields, item, files)) : []
 	};
 }
 
-/** The first text in a set of values, to tell blocks or list items of the same kind apart. */
+/**
+ * The first text in a set of values, to tell blocks or list items of the same kind apart. Without
+ * any text, it is the first number, date or time.
+ */
 export function summarize(fields: Fields, data: Record<string, unknown>): string | undefined {
-	for (const [key, { kind }] of Object.entries(fields)) {
-		const value = data[key];
-		if ((kind === 'text' || kind === 'textarea') && typeof value === 'string' && value.trim()) {
-			return value;
-		}
-	}
+	const find = (kinds: Field['kind'][]) =>
+		Object.entries(fields)
+			.filter(([, { kind }]) => kinds.includes(kind))
+			.map(([key, field]) =>
+				field.kind === 'richText' ? firstLine(field.read(data[key])) : data[key]
+			)
+			.filter((value) => typeof value === 'string' || typeof value === 'number')
+			.map(String)
+			.find((value) => value.trim());
+
+	return find(['text', 'textarea']) ?? find(['richText']) ?? find(['number', 'date', 'time']);
 }
 
 /** What is wrong with a set of values: messages by the path of their field, like `buttons.0.label`. */
@@ -229,6 +395,7 @@ export function findMediaIds(fields: Fields, data: unknown): string[] {
 		mapFields(fields, data, (field, value) => {
 			if (field.kind === 'image' || field.kind === 'file')
 				return [field.read(value)].filter(Boolean);
+			if (field.kind === 'richText') return findImageIds(field.read(value));
 			if (field.kind !== 'array' || !Array.isArray(value)) return [];
 			return value.flatMap((item) => findMediaIds(field.fields, item));
 		})
@@ -248,8 +415,4 @@ function mapFields<T>(
 			map(field, Object.hasOwn(source, key) ? source[key] : undefined)
 		])
 	);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

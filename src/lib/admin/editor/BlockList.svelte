@@ -45,12 +45,11 @@
 	}
 </script>
 
-<!-- Fits in the window below the header and the toolbar, so that the button to add a block is always
-     visible. The 8.5rem are the header and the space around both. In a very low window it keeps room
-     for a few blocks, and the page scrolls instead. -->
+<!-- Never higher than the room it gets, so that the button to add a block is always visible. Next to a
+     form that scrolls with the page, it has a fixed height and stays below the toolbar. -->
 <nav
 	aria-label="Blocks"
-	class="flex max-h-[max(16rem,calc(100svh-8.5rem-var(--toolbar-height)))] flex-col gap-2 rounded-chrome glass p-2 lg:sticky lg:top-22"
+	class="flex min-h-0 flex-col gap-2 rounded-chrome glass p-2 lg:sticky lg:top-36 lg:max-h-64 cms-fill:static cms-fill:max-h-none"
 >
 	<!-- Scrolls around the list, not in it: dragging needs the list itself to move. -->
 	<div class="min-h-0 overflow-y-auto overscroll-contain rounded-inset">

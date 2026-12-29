@@ -2,16 +2,22 @@ import * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
 	array,
+	bool,
+	date,
 	fieldsSchema,
 	file,
+	findFieldIssues,
 	findMediaIds,
 	image,
 	link,
+	number,
 	readFields,
 	select,
 	showFields,
+	summarize,
 	text,
 	textarea,
+	time,
 	type FieldValues,
 	type StoredValues
 } from './fields.js';
@@ -80,6 +86,109 @@ describe('link', () => {
 		// It stays in drafts, to be corrected, but components never get it.
 		expect(link().read(value)).toBe(value);
 		expect(link().show(value, new Map())).toBe('');
+	});
+});
+
+describe('bool', () => {
+	it('is off unless it is exactly true', () => {
+		expect(v.parse(fieldsSchema({ on: bool() }), {})).toEqual({ on: false });
+		expect(v.safeParse(bool().schema, 'true').success).toBe(false);
+		for (const value of [undefined, null, 1, 'true']) expect(bool().read(value)).toBe(false);
+		expect(bool().show(true, new Map())).toBe(true);
+	});
+});
+
+describe('number', () => {
+	const accepts = (field: ReturnType<typeof number>, value: unknown) =>
+		v.safeParse(field.schema, value).success;
+
+	it('is saved as null and shown as undefined when it is empty', () => {
+		expectTypeOf<StoredValues<{ a: ReturnType<typeof number> }>['a']>().toEqualTypeOf<
+			number | null
+		>();
+		expect(v.parse(fieldsSchema({ price: number() }), {})).toEqual({ price: null });
+		for (const value of [undefined, null, '5', NaN, Infinity]) {
+			expect(number().read(value)).toBe(null);
+			expect(number().show(value, new Map())).toBe(undefined);
+		}
+	});
+
+	it('takes zero, negative numbers and decimals, also when it is required', () => {
+		for (const value of [0, -1, 2.5]) {
+			expect(accepts(number({ required: true }), value)).toBe(true);
+			expect(number().read(value)).toBe(value);
+		}
+	});
+
+	it('refuses anything else', () => {
+		for (const value of ['5', NaN, Infinity]) expect(accepts(number(), value)).toBe(false);
+		expect(accepts(number(), null)).toBe(true);
+		expect(accepts(number({ required: true }), null)).toBe(false);
+	});
+});
+
+describe('date and time', () => {
+	it.each([
+		['2026-05-31', date],
+		['2028-02-29', date],
+		['00:00', time],
+		['23:59', time]
+	])('accepts "%s"', (value, field) => {
+		expect(v.safeParse(field({ required: true }).schema, value).success).toBe(true);
+		expect(field().read(value)).toBe(value);
+	});
+
+	it.each([
+		['2026-02-30', date],
+		['2026-13-01', date],
+		['31.05.2026', date],
+		['2026-05-31T10:00', date],
+		['24:00', time],
+		['9:30', time],
+		['09:30:00', time]
+	])('refuses "%s", and drops it from drafts', (value, field) => {
+		expect(v.safeParse(field().schema, value).success).toBe(false);
+		expect(field().read(value)).toBe('');
+		expect(field().show(value, new Map())).toBe('');
+	});
+
+	it('can only be empty when it is optional', () => {
+		for (const field of [date, time]) {
+			expect(v.safeParse(field().schema, '').success).toBe(true);
+			expect(v.safeParse(field({ required: true }).schema, '').success).toBe(false);
+		}
+	});
+});
+
+describe('array limits', () => {
+	const items = (count: number) => Array.from({ length: count }, () => ({ label: 'x' }));
+	const fields = { list: array({ label: text() }, { min: 1, max: 2 }) };
+
+	it('are checked when it is published', () => {
+		expect(findFieldIssues(fields, { list: items(1) })).toEqual({});
+		expect(findFieldIssues(fields, { list: items(2) })).toEqual({});
+		expect(findFieldIssues(fields, { list: [] })).toEqual({ list: ['Add at least 1 item'] });
+		expect(findFieldIssues(fields, {})).toEqual({ list: ['Add at least 1 item'] });
+		expect(findFieldIssues(fields, { list: items(3) })).toEqual({
+			list: ['Use at most 2 items']
+		});
+	});
+
+	it('never change content that is older than them', () => {
+		expect(readFields(fields, { list: items(3) }).list).toHaveLength(3);
+		expect(showFields(fields, { list: items(3) }, new Map()).list).toHaveLength(3);
+		expect(readFields(fields, {}).list).toEqual([]);
+	});
+});
+
+describe('summarize', () => {
+	const fields = { on: bool(), seats: number(), day: date(), title: text() };
+
+	it('prefers text to numbers and dates', () => {
+		expect(summarize(fields, { seats: 0, day: '2026-05-31', title: 'Hi' })).toBe('Hi');
+		expect(summarize(fields, { seats: 0, day: '2026-05-31', title: ' ' })).toBe('0');
+		expect(summarize(fields, { seats: null, day: '2026-05-31', title: '' })).toBe('2026-05-31');
+		expect(summarize(fields, { on: true, seats: null, day: '', title: '' })).toBe(undefined);
 	});
 });
 

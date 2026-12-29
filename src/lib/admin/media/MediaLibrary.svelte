@@ -43,18 +43,25 @@
 	}
 </script>
 
-<div bind:this={element} class="grid scroll-mt-22 grid-cols-1 gap-6">
+<!-- A container, as the picker is much narrower than the window. -->
+<div bind:this={element} class="@container grid scroll-mt-22 grid-cols-1 gap-6">
 	{#if list.total || search || toolbar}
 		<Toolbar actions={toolbar}>
 			{#if list.total || search}
-				<SearchInput label="Search {noun}" bind:text onsearch={find} />
+				<!-- As wide as the files, unless it shares its row with buttons. -->
+				<SearchInput
+					label="Search {noun}"
+					class={toolbar ? undefined : 'max-w-none'}
+					bind:text
+					onsearch={find}
+				/>
 			{/if}
 		</Toolbar>
 	{/if}
 
 	{#if list.items.length}
 		<ul
-			class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6"
+			class="grid grid-cols-2 gap-4 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6"
 			aria-label="Library"
 		>
 			{#each list.items as item (item.id)}

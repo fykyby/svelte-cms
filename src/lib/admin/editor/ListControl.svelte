@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Collapsible } from '@fykyby/svelte-ui';
+	import { Button, Collapsible, Field } from '@fykyby/svelte-ui';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
@@ -14,6 +14,8 @@
 
 	interface Props {
 		fields: Fields;
+		/** The most items there can be. */
+		max?: number;
 		label: string;
 		/** Edited in place. */
 		items: Record<string, unknown>[];
@@ -21,7 +23,7 @@
 		path: string;
 	}
 
-	let { fields, label, items = $bindable(), issues, path }: Props = $props();
+	let { fields, max, label, items = $bindable(), issues, path }: Props = $props();
 
 	const sortable = new Sortable((from, to) => moveItem(items, from, to));
 
@@ -30,6 +32,7 @@
 	const unfolded = new SvelteSet<object>();
 	let list = $state<HTMLElement>();
 
+	const full = $derived(max !== undefined && items.length >= max);
 	const isWrong = (index: number) =>
 		Object.keys(issues).some((key) => key.startsWith(`${path}.${index}.`));
 
@@ -59,18 +62,29 @@
 <Collapsible.Root bind:open role="group" aria-label={label}>
 	<div class="flex items-center justify-between gap-3">
 		<Collapsible.Trigger
-			class="group flex h-10 min-w-0 items-center gap-2 rounded-control pr-3 text-subhead font-medium focus-ring"
+			class="group flex h-10 min-w-0 items-center gap-2 rounded-control pr-3 text-subhead font-medium focus-ring invalid-ring"
+			aria-invalid={issues[path] ? 'true' : undefined}
 		>
 			<ChevronRightIcon
 				class="size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-glass group-data-[state=open]:rotate-90"
 			/>
 			<span class="truncate">{label}</span>
-			<span class="font-normal text-muted-foreground tabular-nums">{items.length}</span>
+			<span class="font-normal text-muted-foreground tabular-nums">
+				{items.length}{max === undefined ? '' : ` of ${max}`}
+			</span>
 		</Collapsible.Trigger>
-		<Button.Root variant="outline" size="sm" aria-label="Add to {label}" onclick={add}>
+		<Button.Root
+			variant="outline"
+			size="sm"
+			aria-label="Add to {label}"
+			disabled={full}
+			onclick={add}
+		>
 			<PlusIcon data-icon="inline-start" /> Add
 		</Button.Root>
 	</div>
+	<!-- Outside the content, so that it also shows while the list is folded. -->
+	<Field.Error errors={issues[path]} class="pt-2" />
 
 	<Collapsible.Content>
 		{#if items.length}

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Button } from '@fykyby/svelte-ui';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
@@ -8,6 +7,7 @@
 	import type { SharedBlockDraft } from '../../core/shared-blocks.js';
 	import { saveSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
+	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteSharedBlockDialog from './DeleteSharedBlockDialog.svelte';
 	import PublishSharedBlockDialog from './PublishSharedBlockDialog.svelte';
 	import RenameSharedBlockDialog from './RenameSharedBlockDialog.svelte';
@@ -49,12 +49,8 @@
 		<input {...save.fields.id.as('hidden', block.id)} />
 	{/snippet}
 	{#snippet actions()}
-		<Button.Root variant="outline" onclick={() => (dialog = 'rename')}>
-			<PencilIcon data-icon="inline-start" /> Rename
-		</Button.Root>
-		<Button.Root variant="outline" onclick={() => (dialog = 'delete')}>
-			<TrashIcon data-icon="inline-start" /> Delete
-		</Button.Root>
+		<ToolbarButton label="Rename" Icon={PencilIcon} onclick={() => (dialog = 'rename')} />
+		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
 	{/snippet}
 	{#snippet publishDialog(onclose)}
 		<PublishSharedBlockDialog {block} {onclose} />

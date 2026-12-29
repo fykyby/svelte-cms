@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { drag } from './drag.js';
 
 /** The form of the selected block. */
@@ -141,7 +141,7 @@ test('reorders blocks by dragging and with the keyboard', async ({ page }) => {
 test('finds blocks by their name', async ({ page }) => {
 	await createPage(page, 'Search', '/editor-search');
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await expect(page.getByRole('option')).toHaveCount(2);
+	await expect(page.getByRole('option')).toHaveCount(4);
 
 	const search = page.getByPlaceholder('Search blocks');
 	await search.fill('action');
@@ -189,6 +189,85 @@ test('edits a list inside a block', async ({ page }) => {
 	await expect(list.getByRole('listitem')).toContainText(['Second', 'First']);
 });
 
+test('edits numbers, dates, times, switches and a list with limits', async ({ page, request }) => {
+	await createPage(page, 'Event', '/editor-event');
+	await addBlock(page, 'Event', 'Meetup');
+	const event = form(page, 'Event');
+	const part = (group: string, name: string) =>
+		event.getByRole('group', { name: group }).getByRole('spinbutton', { name });
+	const list = event.getByRole('group', { name: 'Program' });
+	const add = list.getByRole('button', { name: 'Add to Program' });
+
+	// The date and the list are required, and the date comes first.
+	await save(page).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await publish(page).click();
+	await expect(event.getByText('This field is required')).toBeVisible();
+	await expect(event.getByText('Add at least 1 item')).toBeVisible();
+	await expect(part('Date', 'month')).toBeFocused();
+
+	await page.keyboard.type('05312026');
+	await event.getByLabel('Takes place online').click();
+	await event.getByLabel('Price in euros').fill('12.5');
+	await add.click();
+	await part('Time', 'hour').click();
+	await page.keyboard.type('0930AM');
+	await list.getByLabel('Title').fill('Welcome');
+	await expect(event.getByRole('alert')).toHaveCount(0);
+
+	await add.click();
+	await add.click();
+	await expect(list).toContainText('3 of 3');
+	await expect(add).toBeDisabled();
+	for (const name of ['Program 3', 'Program 2']) {
+		await list.getByRole('button', { name: `Remove ${name}` }).click();
+	}
+	await expect(add).toBeEnabled();
+
+	await save(page).click();
+	await expect(save(page)).toBeDisabled();
+	await publishPage(page);
+	await expect(page.getByText('is live')).toBeVisible();
+	const html = await (await request.get('/editor-event')).text();
+	expect(html).toContain('May 31, 2026 · Online · €12.50');
+	expect(html).toContain('datetime="09:30"');
+
+	// Everything is still there, and an emptied field is saved as empty.
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(part('Date', 'year')).toHaveText('2026');
+	await expect(event.getByLabel('Takes place online')).toBeChecked();
+	await expect(save(page)).toBeDisabled();
+	await event.getByLabel('Price in euros').fill('');
+	await part('Date', 'day').press('Backspace');
+	await part('Date', 'day').press('Backspace');
+	await save(page).click();
+	await expect(save(page)).toBeDisabled();
+	await publish(page).click();
+	await expect(event.getByText('This field is required')).toHaveCount(1);
+	await expect(event.getByLabel('Price in euros')).toHaveValue('');
+});
+
+test.describe('in a Polish browser', () => {
+	test.use({ locale: 'pl-PL' });
+
+	test('dates start with the day, and times have 24 hours', async ({ page }) => {
+		await createPage(page, 'Polish', '/editor-polish');
+		await addBlock(page, 'Event', 'Spotkanie');
+		const event = form(page, 'Event');
+		const parts = (name: string) => event.getByRole('group', { name }).getByRole('spinbutton');
+
+		await parts('Date').first().click();
+		await page.keyboard.type('31052026');
+		await expect(parts('Date')).toHaveText(['31', '05', '2026']);
+
+		await event.getByRole('button', { name: 'Add to Program' }).click();
+		await parts('Time').first().click();
+		await page.keyboard.type('1430');
+		await expect(parts('Time')).toHaveText(['14', '30']);
+		await expect(event.getByRole('listitem', { name: 'Program 1' })).toContainText('14:30');
+	});
+});
+
 test('the block list fits in the window, and scrolls while dragging', async ({ page }) => {
 	const titles = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
 	const addButton = blocks(page).getByRole('button', { name: 'Add block' });
@@ -218,7 +297,6 @@ test('the block list fits in the window, and scrolls while dragging', async ({ p
 	await page.mouse.up();
 	await expect(items).toContainText([...titles.slice(1), 'One']);
 
-	// On a phone the buttons above it take more rows.
 	await page.setViewportSize({ width: 390, height: 640 });
 	await page.getByRole('button', { name: 'All blocks' }).click();
 	await expect(addButton).toBeInViewport({ ratio: 1 });
@@ -227,6 +305,89 @@ test('the block list fits in the window, and scrolls while dragging', async ({ p
 	// Too low for a list that is still useful, so the page scrolls.
 	await page.setViewportSize({ width: 1280, height: 250 });
 	await expect.poll(async () => (await blocks(page).boundingBox())?.height).toBe(256);
+});
+
+test('only the form scrolls if it is too long', async ({ page }) => {
+	const article = form(page, 'Article');
+	const body = article.getByRole('textbox', { name: 'Body' });
+	const bold = article.getByRole('button', { name: 'Bold', exact: true });
+	const buttons = ['Publish', 'Save', 'Settings', 'Delete'].map((name) =>
+		page.getByRole('button', { name, exact: true })
+	);
+	const fixed = [
+		...buttons,
+		blocks(page).getByRole('button', { name: 'Add block' }),
+		article.getByRole('button', { name: 'Remove Article' })
+	];
+	const pageScrolls = () =>
+		page.evaluate(
+			() => document.documentElement.scrollHeight > document.documentElement.clientHeight
+		);
+	const bottom = async (locator: Locator) => {
+		const box = await locator.boundingBox();
+		return (box?.y ?? 0) + (box?.height ?? 0);
+	};
+
+	await page.setViewportSize({ width: 1280, height: 1400 });
+	await createPage(page, 'Long form', '/editor-long-form');
+	await addBlock(page, 'Call to action', 'Short');
+	// A short form isn't stretched.
+	expect(await bottom(form(page, 'Call to action'))).toBeLessThan(1300);
+	await page.setViewportSize({ width: 1280, height: 720 });
+	expect(await pageScrolls()).toBe(false);
+
+	await addBlock(page, 'Article', '');
+	await body.click();
+	for (let line = 0; line < 40; line += 1) await page.keyboard.press('Enter');
+	await page.keyboard.type('The end');
+	await expect(body.getByText('The end')).toBeInViewport();
+	for (const item of [...fixed, bold]) await expect(item).toBeInViewport({ ratio: 1 });
+	expect(await bottom(article)).toBe(720 - 24);
+	// The toolbar of the text is at the very top of what scrolls.
+	const remove = article.getByRole('button', { name: 'Remove Article' });
+	const toolbarTop = (await article.getByRole('toolbar').boundingBox())?.y ?? 0;
+	expect(toolbarTop - (await bottom(remove))).toBeLessThan(20);
+	expect(await pageScrolls()).toBe(false);
+
+	// The first mistake is above what is in view.
+	const hero = form(page, 'Hero');
+	await addBlock(page, 'Hero', '');
+	await save(page).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await hero.getByRole('button', { name: 'Add to Buttons' }).scrollIntoViewIfNeeded();
+	await expect(hero.getByLabel('Title')).not.toBeInViewport();
+	await publish(page).click();
+	await expect(hero.getByLabel('Title')).toBeFocused();
+	await expect(hero.getByLabel('Title')).toBeInViewport({ ratio: 1 });
+	await row(page, 'Article').getByRole('button', { name: 'The end' }).click();
+
+	// Another form starts at its top.
+	await body.getByText('The end').scrollIntoViewIfNeeded();
+	await expect(article.getByLabel('Title')).not.toBeInViewport();
+	await row(page, 'Call to action').getByRole('button', { name: 'Short' }).click();
+	await row(page, 'Article').getByRole('button', { name: 'The end' }).click();
+	await expect(article.getByLabel('Title')).toBeInViewport({ ratio: 1 });
+
+	// The page scrolls if the window is too small for that, but the buttons stay.
+	for (const [width, height] of [
+		[1280, 460],
+		[390, 780],
+		[360, 640]
+	] as const) {
+		await page.setViewportSize({ width, height });
+		await expect.poll(pageScrolls).toBe(true);
+		await body.getByText('The end').scrollIntoViewIfNeeded();
+		await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+		const tops = [];
+		for (const button of buttons) {
+			await expect(button).toBeInViewport({ ratio: 1 });
+			tops.push((await button.boundingBox())?.y);
+		}
+		expect(new Set(tops).size).toBe(1);
+		await expect(bold).toBeInViewport({ ratio: 1 });
+		const toolbar = await article.getByRole('toolbar').boundingBox();
+		expect(toolbar?.y).toBeGreaterThanOrEqual(await bottom(publish(page)));
+	}
 });
 
 test('works on a phone', async ({ page }) => {
@@ -329,8 +490,9 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	expect(await left('Publish')).toBeLessThan(await left('Save'));
 	expect(await left('Save')).toBeLessThan(await left('Settings'));
 
-	// Every button is still there on a phone.
-	await page.setViewportSize({ width: 390, height: 800 });
+	// Every button is still there on a small phone, next to each other.
+	await page.setViewportSize({ width: 360, height: 800 });
+	expect((await visit.boundingBox())?.y).toBe((await publish(page).boundingBox())?.y);
 	for (const name of ['Settings', 'Unpublish', 'Save', 'Publish']) {
 		await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
 	}
@@ -382,6 +544,7 @@ test('deletes a page, and leads back to the list', async ({ page, request }) => 
 	await save(page).click();
 	await expect(save(page)).toBeDisabled();
 	await publishPage(page);
+	await expect(page.getByText('is live')).toBeVisible();
 	expect((await request.get('/editor-delete')).status()).toBe(200);
 
 	// From a search, to see that the list is still the same afterwards.

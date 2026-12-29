@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { InputGroup } from '@fykyby/svelte-ui';
+	import { cn, InputGroup } from '@fykyby/svelte-ui';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { onDestroy } from 'svelte';
 	import { MAX_SEARCH_LENGTH } from '../core/pagination.js';
@@ -9,9 +9,10 @@
 		text: string;
 		/** Called shortly after the typing stops. */
 		onsearch: (search: string) => void;
+		class?: string;
 	}
 
-	let { label, text = $bindable(), onsearch }: Props = $props();
+	let { label, text = $bindable(), onsearch, class: className }: Props = $props();
 
 	let timer: ReturnType<typeof setTimeout>;
 	function searchSoon() {
@@ -21,7 +22,7 @@
 	onDestroy(() => clearTimeout(timer));
 </script>
 
-<InputGroup.Root class="max-w-sm flex-1">
+<InputGroup.Root class={cn('max-w-sm flex-1', className)}>
 	<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
 	<InputGroup.Input
 		type="search"
