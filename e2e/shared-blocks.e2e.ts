@@ -1,0 +1,203 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The other tests look for "Hero" and "Call to action" when they add a block, so the names of shared
+// blocks here must not have those in them.
+
+const blocks = (page: Page) => page.getByRole('navigation', { name: 'Blocks' });
+const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const row = (page: Page, name: string) =>
+	page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
+
+async function createPage(page: Page, path: string) {
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Shared');
+	await page.getByLabel('Path').fill(path);
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await expect(page.getByRole('heading', { name: `Page ${path}`, level: 1 })).toBeVisible();
+}
+
+async function addBlock(page: Page, search: string, option: string | RegExp) {
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByPlaceholder('Search blocks').fill(search);
+	await page.getByRole('option', { name: option }).click();
+}
+
+async function share(page: Page, title: string, name: string) {
+	await addBlock(page, 'Hero', 'Hero');
+	await panel(page, 'Hero').getByLabel('Title').fill(title);
+	await button(page, 'Share Hero').click();
+	await page.getByRole('dialog').getByLabel('Name').fill(name);
+	await page.getByRole('dialog').getByRole('button', { name: 'Share block' }).click();
+	await expect(panel(page, name)).toBeVisible();
+}
+
+async function save(page: Page) {
+	await button(page, 'Save').click();
+	await expect(button(page, 'Save')).toBeDisabled();
+}
+
+async function publishPage(page: Page) {
+	await button(page, 'Publish').click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+}
+
+async function openShared(page: Page, name: string) {
+	await page.goto(`/_/admin/shared-blocks?search=${encodeURIComponent(name)}`, {
+		waitUntil: 'networkidle'
+	});
+	await page.getByRole('link', { name, exact: true }).click();
+	await expect(page.getByRole('heading', { name: `Shared block ${name}` })).toBeVisible();
+}
+
+test('changes a block on every page that has it', async ({ page, request }) => {
+	const name = 'Newsletter on two sites';
+	const paths = ['/shared-one', '/shared-two'];
+	const html = async (path: string) => (await request.get(path)).text();
+
+	await createPage(page, '/shared-one');
+	await share(page, 'First text', name);
+	await expect(blocks(page).getByRole('listitem', { name })).toContainText('Shared Hero');
+	await expect(panel(page, name)).toContainText('goes live together with the first page');
+	await save(page);
+	// Never published, so it goes live with the page.
+	await publishPage(page);
+	expect(await html('/shared-one')).toContain('First text');
+
+	await createPage(page, '/shared-two');
+	await addBlock(page, 'two sites', new RegExp(name));
+	await save(page);
+	await publishPage(page);
+	expect(await html('/shared-two')).toContain('First text');
+
+	await panel(page, name).getByRole('link', { name: 'Edit shared block' }).click();
+	await page.getByLabel('Title').fill('Second text');
+	await save(page);
+	await expect(page.getByText('Unpublished changes')).toBeVisible();
+	for (const path of paths) expect(await html(path)).toContain('First text');
+
+	// Publishing a page doesn't change the block on the others.
+	await page.goto('/_/admin?search=shared-one', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/shared-one' }).click();
+	await button(page, 'Settings').click();
+	await page.getByRole('dialog').getByLabel('Title').fill('Renamed');
+	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await publishPage(page);
+	expect(await html('/shared-one')).toContain('First text');
+
+	await openShared(page, name);
+	await button(page, 'Publish').click();
+	await expect(page.getByRole('alertdialog')).toContainText('all 2 live pages');
+	await page.getByRole('button', { name: 'Publish block' }).click();
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+	for (const path of paths) {
+		expect(await html(path)).toContain('Second text');
+		expect(await html(path)).not.toContain('First text');
+	}
+});
+
+test('detaches a block, and only deletes it once no page has it', async ({ page, request }) => {
+	const name = 'Detached note';
+	await createPage(page, '/shared-detach');
+	await share(page, 'Copied text', name);
+	await save(page);
+
+	const remove = async () => {
+		await page.goto('/_/admin/shared-blocks?search=Detached', { waitUntil: 'networkidle' });
+		await button(page, `Actions for ${name}`).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await page.getByRole('button', { name: 'Delete block' }).click();
+	};
+	await remove();
+	await expect(page.getByRole('alert')).toContainText('still used on /shared-detach');
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(row(page, name)).toContainText('Hero');
+
+	await page.goto('/_/admin?search=shared-detach', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/shared-detach' }).click();
+	await button(page, `Detach ${name}`).click();
+	await expect(panel(page, 'Hero').getByLabel('Title')).toHaveValue('Copied text');
+	await save(page);
+	await publishPage(page);
+
+	await remove();
+	await expect(page.getByText('Shared block deleted')).toBeVisible();
+	await expect(row(page, name)).toBeHidden();
+	expect(await (await request.get('/shared-detach')).text()).toContain('Copied text');
+});
+
+test('deletes a block from its editor', async ({ page }) => {
+	const name = 'Short lived';
+	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New shared block' }).click();
+	await page.getByRole('dialog').getByLabel('Name').fill(name);
+	await page.getByRole('button', { name: 'Create block' }).click();
+	await expect(page.getByRole('heading', { name: `Shared block ${name}` })).toBeVisible();
+
+	// Unsaved changes are kept when it isn't deleted, and nobody asks about them when it is.
+	await page.getByLabel('Title').fill('Unsaved');
+	await button(page, 'Delete').click();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByLabel('Title')).toHaveValue('Unsaved');
+
+	await button(page, 'Delete').click();
+	await page.getByRole('button', { name: 'Delete block' }).click();
+	await expect(page).toHaveURL('/_/admin/shared-blocks');
+	await expect(page.getByRole('heading', { name: 'Shared blocks', level: 1 })).toBeVisible();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+	await expect(row(page, name)).toBeHidden();
+});
+
+test('creates and renames a block, and explains mistakes', async ({ page }) => {
+	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
+	const dialog = page.getByRole('dialog');
+	const create = async (name: string) => {
+		await page.getByRole('button', { name: 'New shared block' }).click();
+		await dialog.getByLabel('Name').fill(name);
+		await dialog.getByRole('button', { name: 'Create block' }).click();
+	};
+
+	await create('Opening times');
+	await expect(page.getByRole('heading', { name: 'Shared block Opening times' })).toBeVisible();
+	await button(page, 'Publish').click();
+	await expect(page.getByText('This field is required')).toBeVisible();
+
+	await button(page, 'Rename').click();
+	await dialog.getByLabel('Name').fill('Opening hours');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { name: 'Shared block Opening hours' })).toBeVisible();
+
+	await page.getByRole('link', { name: 'Back to shared blocks' }).click();
+	await create('Opening hours');
+	await expect(dialog).toContainText('There is already a shared block named "Opening hours"');
+	await page.keyboard.press('Escape');
+
+	// A page can't go live with it while it has mistakes.
+	await createPage(page, '/shared-mistake');
+	await addBlock(page, 'Opening', /Opening hours/);
+	await save(page);
+	await button(page, 'Publish').click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
+	await expect(page.getByRole('alert')).toContainText('Shared block “Opening hours” is not valid');
+});
+
+test('refuses visitors and changes once the session is gone', async ({ page, context }) => {
+	const session = await context.cookies();
+	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New shared block' }).click();
+	await page.getByRole('dialog').getByLabel('Name').fill('Intruding');
+	await context.clearCookies();
+	await page.getByRole('button', { name: 'Create block' }).click();
+	await expect(page).toHaveURL('/_/admin/login');
+	await page.goto('/_/admin/shared-blocks');
+	await expect(page).toHaveURL('/_/admin/login');
+
+	await context.addCookies(session);
+	await page.goto('/_/admin/shared-blocks?search=Intruding');
+	await expect(page.getByText(/No shared blocks/)).toBeVisible();
+	await page.goto('/_/admin/shared-blocks/missing');
+	await expect(page.getByText('Shared block not found')).toBeVisible();
+});

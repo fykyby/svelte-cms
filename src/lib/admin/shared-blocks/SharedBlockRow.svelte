@@ -1,0 +1,51 @@
+<script lang="ts">
+	import { Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { sharedBlockPath } from '../../core/paths.js';
+	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
+	import StatusBadge from '../StatusBadge.svelte';
+
+	interface Props {
+		block: SharedBlockSummary;
+		/** What kind of block it is. */
+		type: string;
+		onrename: () => void;
+		ondelete: () => void;
+	}
+
+	let { block, type, onrename, ondelete }: Props = $props();
+</script>
+
+<Table.Row>
+	<!-- `max-w-0` lets a long name be cut off instead of widening the table. -->
+	<Table.Cell class="w-full max-w-0">
+		<Link.Root href={sharedBlockPath(block.id)} variant="subtle" class="block truncate font-medium">
+			{block.name}
+		</Link.Root>
+		<!-- Small screens have no room for the columns. -->
+		<div class="mt-2 sm:hidden"><StatusBadge status={block.status} /></div>
+	</Table.Cell>
+	<Table.Cell class="max-sm:hidden">{type}</Table.Cell>
+	<Table.Cell class="text-right tabular-nums max-sm:hidden">{block.pages}</Table.Cell>
+	<Table.Cell class="max-sm:hidden"><StatusBadge status={block.status} /></Table.Cell>
+	<Table.Cell>
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<Button.Root {...props} variant="ghost" size="icon" aria-label="Actions for {block.name}">
+						<EllipsisIcon />
+					</Button.Root>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="end" class="w-48">
+				<DropdownMenu.Item onSelect={onrename}><PencilIcon /> Rename</DropdownMenu.Item>
+				<DropdownMenu.Separator />
+				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
+					<TrashIcon /> Delete
+				</DropdownMenu.Item>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	</Table.Cell>
+</Table.Row>

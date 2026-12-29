@@ -3,6 +3,8 @@ import type { CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
 	findPageMedia,
+	findSharedIds,
+	insertShared,
 	readDraftBlocks,
 	readPage,
 	validateDraft,
@@ -22,6 +24,7 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import type { MediaService } from './media.js';
+import { getLiveShared, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
 
 export type PageService = ReturnType<typeof createPageService>;
 
@@ -50,7 +53,7 @@ export function createPageService(
 	media: Pick<MediaService, 'getFiles'>
 ) {
 	return {
-		/** The live page at a path, with its layout's content. */
+		/** The live page at a path, with the content of its layout and shared blocks. */
 		async getPublished(path: string): Promise<PageContent | undefined> {
 			const [row] = await db
 				.select({ page: pages.published, layout: layouts.published })
@@ -61,8 +64,10 @@ export function createPageService(
 			if (!row?.page) return;
 
 			const layout = row.layout ?? undefined;
-			const files = await media.getFiles(findPageMedia(config, row.page, layout));
-			return readPage(config, row.page, layout, files);
+			const shared = await getLiveShared(db, findSharedIds(row.page.blocks));
+			const page = insertShared(row.page, shared);
+			const files = await media.getFiles(findPageMedia(config, page, layout));
+			return readPage(config, page, layout, files);
 		},
 
 		/** The pages by their path, as their drafts describe them. Searches paths and titles. */
@@ -88,7 +93,8 @@ export function createPageService(
 			if (!row) return;
 
 			const { draft, ...page } = row;
-			return { ...page, blocks: draft.blocks };
+			const sharedBlocks = await getSharedInfo(db, findSharedIds(draft.blocks));
+			return { ...page, blocks: draft.blocks, sharedBlocks };
 		},
 
 		/** Adds an empty draft. */
@@ -127,29 +133,35 @@ export function createPageService(
 
 		/** Replaces the blocks of the draft, mistakes included. The live page doesn't change. */
 		async saveBlocks(id: string, blocks: PageInput['blocks']): Promise<void> {
-			await changeDraft(id, (draft) => ({
-				draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks) }
-			}));
+			await changeDraft(id, async (draft, tx) => {
+				await holdShared(tx, findSharedIds(blocks));
+				return { draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks) } };
+			});
 		},
 
 		/** Creates the page at a path, or replaces its draft. The live page doesn't change. */
 		async saveDraft(path: string, input: PageInput): Promise<string> {
 			const draft = validatePage(config, input);
 
-			const [page] = await db
-				.insert(pages)
-				.values({ path: checkPath(path), draft })
-				.onConflictDoUpdate({ target: pages.path, set: { draft, updatedAt: new Date() } })
-				.returning({ id: pages.id });
+			return db.transaction(async (tx) => {
+				await holdShared(tx, findSharedIds(draft.blocks));
 
-			if (!page) throw new Error('Saving the page returned nothing');
-			return page.id;
+				const [page] = await tx
+					.insert(pages)
+					.values({ path: checkPath(path), draft })
+					.onConflictDoUpdate({ target: pages.path, set: { draft, updatedAt: new Date() } })
+					.returning({ id: pages.id });
+
+				if (!page) throw new Error('Saving the page returned nothing');
+				return page.id;
+			});
 		},
 
-		/** Makes the draft live, if nothing in it is wrong. */
+		/** Makes the draft live, if nothing in it is wrong, along with its shared blocks that never were. */
 		async publish(id: string): Promise<void> {
-			await changeDraft(id, (saved) => {
+			await changeDraft(id, async (saved, tx) => {
 				const draft = validateDraft(config, saved);
+				await publishNewShared(tx, config, findSharedIds(draft.blocks));
 				return { draft, published: draft, publishedAt: new Date() };
 			});
 		},
@@ -167,7 +179,10 @@ export function createPageService(
 
 	async function changeDraft(
 		id: string,
-		change: (draft: StoredPage) => Partial<typeof pages.$inferInsert>
+		change: (
+			draft: StoredPage,
+			tx: Pick<Database, 'select' | 'update'>
+		) => Promise<Partial<typeof pages.$inferInsert>>
 	): Promise<void> {
 		await db.transaction(async (tx) => {
 			// Locked, so that settings saved at the same time aren't overwritten.
@@ -178,7 +193,10 @@ export function createPageService(
 				.for('update');
 			if (!page) throw new ContentError('This page no longer exists');
 
-			await tx.update(pages).set(change(page.draft)).where(eq(pages.id, id));
+			await tx
+				.update(pages)
+				.set(await change(page.draft, tx))
+				.where(eq(pages.id, id));
 		});
 	}
 

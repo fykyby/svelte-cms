@@ -19,5 +19,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0004_media-folder',
 		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "folder" uuid;\nUPDATE "cms"."media" SET "folder" = "id";\nALTER TABLE "cms"."media" ALTER COLUMN "folder" SET NOT NULL;\n'
+	},
+	{
+		name: '0005_shared-blocks',
+		sql: 'CREATE TABLE "cms"."shared_blocks" (\n\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t"name" text NOT NULL,\n\t"draft" jsonb NOT NULL,\n\t"published" jsonb,\n\t"published_at" timestamp with time zone,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL,\n\t"updated_at" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT "shared_blocks_name_unique" UNIQUE("name")\n);\n'
 	}
 ];

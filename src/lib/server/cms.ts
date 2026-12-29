@@ -9,6 +9,7 @@ import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
+import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
 
 export interface CmsOptions extends AuthOptions {
 	config: CmsConfig;
@@ -29,6 +30,7 @@ export interface Services {
 	layouts: LayoutService;
 	media: MediaService;
 	redirects: RedirectService;
+	sharedBlocks: SharedBlockService;
 }
 
 type Connection = ReturnType<typeof connect>;
@@ -77,7 +79,8 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),
 		media,
-		redirects: createRedirectService(db)
+		redirects: createRedirectService(db),
+		sharedBlocks: createSharedBlockService(db, options.config)
 	};
 }
 

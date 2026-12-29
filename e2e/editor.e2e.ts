@@ -376,6 +376,34 @@ test('asks before leaving with unsaved changes', async ({ page }) => {
 	await expect(page).toHaveURL('/_/admin');
 });
 
+test('deletes a page, and leads back to the list', async ({ page, request }) => {
+	await createPage(page, 'Short lived', '/editor-delete');
+	await addBlock(page, 'Hero', 'Going away');
+	await save(page).click();
+	await expect(save(page)).toBeDisabled();
+	await publishPage(page);
+	expect((await request.get('/editor-delete')).status()).toBe(200);
+
+	// From a search, to see that the list is still the same afterwards.
+	await page.goto('/_/admin?search=editor-delete', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/editor-delete' }).click();
+
+	// Unsaved changes are kept when it isn't deleted, and nobody asks about them when it is.
+	const title = form(page, 'Hero').getByLabel('Title');
+	await title.fill('Unsaved');
+	const remove = page.getByRole('button', { name: 'Delete', exact: true });
+	await remove.click();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(title).toHaveValue('Unsaved');
+
+	await remove.click();
+	await page.getByRole('button', { name: 'Delete page' }).click();
+	await expect(page).toHaveURL('/_/admin?search=editor-delete');
+	await expect(page.getByText('No pages found')).toBeVisible();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+	expect((await request.get('/editor-delete')).status()).toBe(404);
+});
+
 test('saves nothing once the session is gone, and keeps the changes', async ({ page, context }) => {
 	const session = await context.cookies();
 	await createPage(page, 'Expired', '/editor-expired');

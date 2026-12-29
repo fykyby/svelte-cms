@@ -13,6 +13,8 @@
 	import MediaPage from './media/MediaPage.svelte';
 	import PagesPage from './pages/PagesPage.svelte';
 	import RedirectsPage from './redirects/RedirectsPage.svelte';
+	import SharedBlockEditorPage from './shared-blocks/SharedBlockEditorPage.svelte';
+	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
 	import SettingsPage from './settings/SettingsPage.svelte';
 
 	interface Props {
@@ -24,6 +26,7 @@
 	let { config, path }: Props = $props();
 
 	const pageId = $derived(/^pages\/([^/]+)$/.exec(path)?.[1]);
+	const sharedBlockId = $derived(/^shared-blocks\/([^/]+)$/.exec(path)?.[1]);
 	const layoutName = $derived(/^layouts\/(.+)$/.exec(path)?.[1]);
 </script>
 
@@ -45,6 +48,10 @@
 	<AdminShell><PagesPage {config} /></AdminShell>
 {:else if pageId}
 	<AdminShell><EditorPage {config} id={pageId} /></AdminShell>
+{:else if path === 'shared-blocks'}
+	<AdminShell><SharedBlocksPage {config} /></AdminShell>
+{:else if sharedBlockId}
+	<AdminShell><SharedBlockEditorPage {config} id={sharedBlockId} /></AdminShell>
 {:else if path === 'layouts'}
 	<AdminShell><LayoutsPage /></AdminShell>
 {:else if layoutName}

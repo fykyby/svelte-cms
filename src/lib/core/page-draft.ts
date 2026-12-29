@@ -1,11 +1,16 @@
 import * as v from 'valibot';
-import type { StoredBlock } from './content.js';
+import type { PageBlock } from './content.js';
 import { pageIdSchema, type PageSummary } from './page-settings.js';
+import type { SharedBlockInfo } from './shared-blocks.js';
 
 /** A page as the editor loads it. Its blocks are as saved, so they may be older than the config. */
 export interface PageDraft extends PageSummary {
-	blocks: StoredBlock[];
+	blocks: PageBlock[];
+	/** The shared blocks among them. */
+	sharedBlocks: SharedBlockInfo[];
 }
+
+const blockId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64));
 
 /** What the editor sends. The blocks' data can have mistakes until the page is published. */
 export const savePageSchema = v.object({
@@ -15,11 +20,10 @@ export const savePageSchema = v.object({
 		v.string(),
 		v.parseJson(),
 		v.array(
-			v.object({
-				id: v.pipe(v.string(), v.nonEmpty(), v.maxLength(64)),
-				type: v.string(),
-				data: v.record(v.string(), v.unknown())
-			})
+			v.union([
+				v.object({ id: blockId, shared: v.pipe(v.string(), v.uuid()) }),
+				v.object({ id: blockId, type: v.string(), data: v.record(v.string(), v.unknown()) })
+			])
 		)
 	)
 });

@@ -7,25 +7,33 @@
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import SaveIcon from '@lucide/svelte/icons/save';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { untrack } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
 	import type { CmsConfig } from '../../core/config.js';
+	import { isShared } from '../../core/content.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import { pageListPath } from '../../core/paths.js';
+	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { savePage } from '../../remote/admin-pages.remote.js';
+	import { getSharedContent } from '../../remote/admin-shared-blocks.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import DeletePageDialog from '../pages/DeletePageDialog.svelte';
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
 	import PublishDialog from '../pages/PublishDialog.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
+	import ShareBlockDialog from '../shared-blocks/ShareBlockDialog.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import AddBlock from './AddBlock.svelte';
 	import BlockForm from './BlockForm.svelte';
 	import BlockList from './BlockList.svelte';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import Toolbar from '../Toolbar.svelte';
-	import { EditorState } from './editor-state.svelte.js';
+	import { EditorState, type OwnBlock } from './editor-state.svelte.js';
+	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
 
@@ -36,11 +44,21 @@
 	const save = savePage.for(untrack(() => page.id));
 
 	const uid = $props.id();
+	const listPath = $derived(pageListPath(readListQuery(route.url)));
 	const current = $derived(editor.blocks[editor.index]);
-	const definition = $derived(current && editor.definition(current.type));
+
+	/** Shared blocks that were added since the page was last saved. */
+	let addedShared = $state.raw<SharedBlockInfo[]>([]);
+	const shared = $derived(
+		new Map([...addedShared, ...page.sharedBlocks].map((block) => [block.id, block]))
+	);
+	const currentShared = $derived(
+		current && isShared(current) ? shared.get(current.shared) : undefined
+	);
 
 	let dialog = $state.raw<
-		| { type: 'settings' | 'publish' | 'unpublish' }
+		| { type: 'settings' | 'publish' | 'unpublish' | 'delete' }
+		| { type: 'share'; block: OwnBlock }
 		| { type: 'remove'; index: number; label: string }
 	>();
 	const close = () => (dialog = undefined);
@@ -79,9 +97,37 @@
 		openForm();
 	}
 
-	function askToRemove(index: number) {
-		const type = editor.blocks[index]?.type ?? '';
-		dialog = { type: 'remove', index, label: editor.definition(type)?.label ?? type };
+	function addShared(block: SharedBlockInfo) {
+		addedShared = [...addedShared, block];
+		editor.addShared(block.id);
+		openForm();
+	}
+
+	/** The page uses the shared block that was just made from one of its own. */
+	function useShared(id: string, block: SharedBlockInfo) {
+		addedShared = [...addedShared, block];
+		editor.share(id, block.id);
+	}
+
+	let detaching = $state(false);
+
+	/** Copies the content of a shared block to the page. */
+	async function detach(id: string, sharedId: string) {
+		detaching = true;
+		try {
+			const { type, data } = await getSharedContent({ id: sharedId });
+			editor.detach(id, type, data);
+		} catch {
+			toast.error('The shared block could not be copied');
+		} finally {
+			detaching = false;
+		}
+	}
+
+	const askToRemoveCurrent = (label: string) => askToRemove(editor.index, label);
+
+	function askToRemove(index: number, label: string) {
+		dialog = { type: 'remove', index, label };
 	}
 
 	function remove() {
@@ -89,9 +135,22 @@
 		editor.remove(dialog.index);
 		formOpen = false;
 	}
+
+	/** There is nothing left to save then, so leaving must not ask about unsaved changes. */
+	let deleted = $state(false);
+
+	function finishDelete(isDeleted: boolean) {
+		close();
+		if (!isDeleted) return;
+
+		deleted = true;
+		// The Back button shouldn't lead to a page that is gone.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		void goto(listPath, { replaceState: true });
+	}
 </script>
 
-<UnsavedGuard unsaved={editor.unsaved} />
+<UnsavedGuard unsaved={editor.unsaved && !deleted} />
 
 <!-- Sent with the Save button in the toolbar. -->
 <form {...form} id={uid} hidden>
@@ -126,17 +185,20 @@
 			<ExternalLinkIcon data-icon="inline-start" /> Visit page
 		</Button.Root>
 	{/if}
+	<Button.Root variant="outline" onclick={() => (dialog = { type: 'delete' })}>
+		<TrashIcon data-icon="inline-start" /> Delete
+	</Button.Root>
 {/snippet}
 
 {#snippet status()}
 	<span role="status"><StatusBadge status={editor.unsaved ? 'unsaved' : page.status} /></span>
 {/snippet}
 
-<AdminPage
-	title="Page {page.path}"
-	back={{ href: pageListPath(readListQuery(route.url)), label: 'Back to pages' }}
-	{status}
->
+{#snippet addButton()}
+	<AddBlock {config} class={current && 'w-full'} onadd={add} onaddshared={addShared} />
+{/snippet}
+
+<AdminPage title="Page {page.path}" back={{ href: listPath, label: 'Back to pages' }} {status}>
 	<div bind:clientHeight={toolbarHeight}><Toolbar {actions} /></div>
 
 	{#if current}
@@ -145,7 +207,14 @@
 			class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]"
 		>
 			<div class={['lg:contents', formOpen && 'max-lg:hidden']}>
-				<BlockList {config} {editor} {showIssues} onopen={openForm} onremove={askToRemove} />
+				<BlockList
+					{editor}
+					{shared}
+					{showIssues}
+					{addButton}
+					onopen={openForm}
+					onremove={askToRemove}
+				/>
 			</div>
 			<div bind:this={formPane} class={['grid grid-cols-1 gap-3', !formOpen && 'max-lg:hidden']}>
 				<Button.Root
@@ -156,12 +225,23 @@
 					<ArrowLeftIcon data-icon="inline-start" /> All blocks
 				</Button.Root>
 				{#key current.id}
-					<BlockForm
-						bind:block={editor.blocks[editor.index]}
-						{definition}
-						issues={(showIssues && editor.issues[current.id]) || {}}
-						onremove={() => askToRemove(editor.index)}
-					/>
+					{#if isShared(current)}
+						<SharedBlockPanel
+							shared={currentShared}
+							definition={currentShared && editor.definition(currentShared.type)}
+							{detaching}
+							ondetach={() => detach(current.id, current.shared)}
+							onremove={askToRemoveCurrent}
+						/>
+					{:else}
+						<BlockForm
+							bind:block={() => current, (block) => (editor.blocks[editor.index] = block)}
+							definition={editor.definition(current.type)}
+							issues={(showIssues && editor.issues[current.id]) || {}}
+							onshare={() => (dialog = { type: 'share', block: current })}
+							onremove={askToRemoveCurrent}
+						/>
+					{/if}
 				{/key}
 			</div>
 		</div>
@@ -172,7 +252,7 @@
 				<EmptyState.Title level={2}>This page is empty</EmptyState.Title>
 				<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
 			</EmptyState.Header>
-			<EmptyState.Actions><AddBlock {config} onadd={add} /></EmptyState.Actions>
+			<EmptyState.Actions>{@render addButton()}</EmptyState.Actions>
 		</EmptyState.Root>
 	{/if}
 </AdminPage>
@@ -183,6 +263,10 @@
 	<PublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'unpublish'}
 	<UnpublishDialog {page} onclose={close} />
+{:else if dialog?.type === 'delete'}
+	<DeletePageDialog {page} onclose={finishDelete} />
+{:else if dialog?.type === 'share'}
+	<ShareBlockDialog block={dialog.block} onshare={useShared} onclose={close} />
 {:else if dialog?.type === 'remove'}
 	<ConfirmDialog
 		title="Remove “{dialog.label}”?"

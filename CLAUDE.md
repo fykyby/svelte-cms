@@ -9,6 +9,7 @@
 - **Blocks are full page sections** (hero, CTA), edited with forms in the admin. No nesting and no visual editor. Smaller components are only used in code, to build blocks.
 - **A block is a field definition plus a Svelte component, in separate files.** The fields drive the prop types, admin form and validation. The definition must not import its component: that makes the types circular.
 - **Layouts work like blocks**: fields plus a component. Their content (header, footer) is saved once and shared by every page that uses the layout. They don't contain blocks. A layout's optional `title` function decides how page titles look, such as with the site's name after them.
+- **Any block can be shared.** Editors make a named shared block from one on a page, or in its own list. Pages only store its id, so its content is the same everywhere. It has its own draft and Publish button. Publishing a page never changes a shared block that is already live, but one that was never published goes live with the first page that has it. It can't be deleted while a page's draft or live version has it, and detaching it copies its live content to the page.
 - **A page's path isn't part of its draft.** Changing it moves the live page at once. The title, meta description, layout and blocks wait until the page is published.
 - **Redirects** are only used for paths without a live page. The admin offers one when the path of a live page changes. They are permanent (301), but sent with `no-cache`, as a page can move back. For links inside the app, `getPage` returns the target and `CmsPage` follows it, so that the Back button works.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
@@ -40,7 +41,7 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Forms with the same `.for(key)` are shared, and stop updating once the component that created them is gone. If two components can show the same form, use `$props.id()` as the key. Don't call `.for()` in a `$derived`. SvelteKit fills in a missing `id` field with the key, so don't name an optional field `id`.
 - The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
 - Every admin page uses `AdminPage`, which has the sticky header. The header always has the same height and has no action buttons: they go on the left of a `Toolbar` above the content, with the search on the right. The titles of editors start with what is edited, like `Page /about`, and `AdminPage` adds ` - CMS` in the browser's tab. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
-- The layout editor reuses the page editor's `FieldsForm`, `UnsavedGuard` and `submitDraft`. Layouts come from the config, so they can't be created, deleted or unpublished in the admin.
+- Layouts and shared blocks are edited with the same `ContentEditor`. Layouts come from the config, so they can't be created, deleted or unpublished in the admin.
 - The settings are a list of rows, each with a dialog to change it. Don't put their forms on the page itself.
 - The block list of the page editor always fits in the window, with the button to add a block. Its blocks scroll inside it.
 - The page editor sends its blocks as JSON in one form field, as their fields depend on the config. Pages and layouts can be saved with mistakes, but not published: the browser and the server check them with the same schemas.
@@ -63,7 +64,7 @@ Write production-quality code that can grow: clear module boundaries, strict typ
 ```
 src/lib/
   core/      fields, block, layout and config definitions; runs anywhere
-  server/    database schema, auth and services (pages, layouts, redirects), image storage, email
+  server/    database schema, auth and services (pages, layouts, shared blocks, redirects), image storage, email
   remote/    *.remote.ts files, one per feature
   site/      components that render pages
   admin/     admin panel, one folder per feature

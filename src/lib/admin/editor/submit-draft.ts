@@ -1,7 +1,7 @@
 import { toast } from '@fykyby/svelte-ui';
 import { tick } from 'svelte';
 
-interface DraftForm {
+export interface DraftForm {
 	submit: () => Promise<boolean>;
 	fields: { allIssues: () => { message: string }[] | undefined };
 }

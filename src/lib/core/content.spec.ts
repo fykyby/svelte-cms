@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { block, defineConfig, layout } from './config.js';
 import {
 	ContentError,
+	findSharedIds,
+	insertShared,
 	readDraftBlocks,
 	readDraftLayout,
+	readDraftShared,
 	readPage,
 	validateDraft,
 	validateLayout,
-	validatePage
+	validatePage,
+	validateShared
 } from './content.js';
 import { defineBlock, defineLayout, type BlockProps } from './definitions.js';
 import { link, text } from './fields.js';
@@ -123,6 +127,38 @@ describe('drafts', () => {
 		// Saved before the definition changed: one field was removed, and two were added.
 		const { blocks } = validateDraft(config, draft({ title: 'Hi', removed: 1 }));
 		expect(blocks[0]).toMatchObject({ version: 2, data: { title: 'Hi', note: '', href: '' } });
+	});
+});
+
+describe('shared blocks', () => {
+	const own = { id: 'a', type: 'hero', version: 2, data: { title: 'Own' } };
+	const reference = { id: 'b', shared: 'shared-1' };
+	const content = { type: 'hero', version: 2, data: { title: 'Shared' } };
+
+	it('are saved on a page as a reference only', () => {
+		const input = [own, { ...reference, data: { title: 'Ignored' } }, { shared: 'shared-1' }];
+		const [, second, third] = readDraftBlocks(config, input);
+		expect(second).toEqual(reference);
+		expect(third).toEqual({ id: expect.any(String) as string, shared: 'shared-1' });
+		expect(validateDraft(config, { ...page([]), blocks: [reference] }).blocks).toEqual([reference]);
+		expect(findSharedIds(input)).toEqual(['shared-1']);
+	});
+
+	it('show their content on the page, and are left out until they are live', () => {
+		const stored = { ...page([]), blocks: [own, reference] };
+		const complete = insertShared(stored, new Map([['shared-1', content]]));
+		expect(readPage(config, complete, undefined).blocks).toMatchObject([
+			{ id: 'a', data: { title: 'Own' } },
+			{ id: 'b', data: { title: 'Shared', note: '' } }
+		]);
+		expect(insertShared(stored, new Map()).blocks).toEqual([own]);
+	});
+
+	it('can be saved with mistakes, but not published', () => {
+		const draft = readDraftShared(config, 'hero', { title: '', unknown: 1 });
+		expect(draft).toEqual({ type: 'hero', version: 2, data: { title: '', note: '', href: '' } });
+		expect(() => validateShared(config, 'News', draft)).toThrow('Shared block “News” is not valid');
+		expect(() => readDraftShared(config, 'gone', {})).toThrow('no block named');
 	});
 });
 

@@ -1,6 +1,7 @@
 import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { block, defineConfig } from '../../core/config.js';
+import { isShared } from '../../core/content.js';
 import { defineBlock } from '../../core/definitions.js';
 import { array, text } from '../../core/fields.js';
 import { EditorState } from './editor-state.svelte.js';
@@ -25,18 +26,23 @@ const saved = (id: string, data: Record<string, unknown> = { title: id }, type =
 });
 const ids = (editor: EditorState) => editor.blocks.map(({ id }) => id);
 
+function own(editor: EditorState, index: number) {
+	const block = editor.blocks[index];
+	if (!block || isShared(block)) throw new Error('No block with its own content');
+	return block;
+}
+
 describe('EditorState', () => {
 	it('fills in new fields without counting them as a change', () => {
 		const editor = new EditorState(config, [saved('a')]);
 
-		expect(editor.blocks[0]?.data).toEqual({ title: 'a', note: '', buttons: [] });
+		expect(own(editor, 0).data).toEqual({ title: 'a', note: '', buttons: [] });
 		expect(editor.unsaved).toBe(false);
 	});
 
 	it('knows when something is unsaved', () => {
 		const editor = new EditorState(config, [saved('a')]);
-		const [first] = editor.blocks;
-		if (!first) throw new Error('No block');
+		const first = own(editor, 0);
 
 		first.data.title = 'Changed';
 		expect(editor.unsaved).toBe(true);
@@ -97,5 +103,29 @@ describe('EditorState', () => {
 
 		expect(editor.issues).toEqual({});
 		expect(JSON.parse(editor.content)).toEqual([{ id: 'a', type: 'gone', data: { anything: 1 } }]);
+	});
+
+	it('shares a block and detaches it, in the same place', () => {
+		const editor = new EditorState(config, [saved('a', { title: '' }), saved('b')]);
+		expect(Object.keys(editor.issues)).toEqual(['a']);
+
+		editor.share('a', 'shared-1');
+		expect(JSON.parse(editor.content)).toMatchObject([
+			{ id: 'a', shared: 'shared-1' },
+			{ id: 'b', type: 'hero' }
+		]);
+		// Mistakes in it are up to the editor of the shared block.
+		expect(editor.issues).toEqual({});
+		expect(editor.unsaved).toBe(true);
+
+		editor.detach('a', 'hero', { title: 'Copied' });
+		expect(own(editor, 0)).toEqual({
+			id: 'a',
+			type: 'hero',
+			data: { title: 'Copied', note: '', buttons: [] }
+		});
+
+		editor.addShared('shared-1');
+		expect(editor.index).toBe(2);
 	});
 });

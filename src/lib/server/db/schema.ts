@@ -1,5 +1,5 @@
 import { integer, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { StoredLayout, StoredPage } from '../../core/content.js';
+import type { SharedContent, StoredLayout, StoredPage } from '../../core/content.js';
 import { cmsSchema } from './cms-schema.js';
 
 export { cmsSchema };
@@ -46,6 +46,20 @@ export const redirects = cmsSchema.table('redirects', {
 	/** A path on the site, or a full web address. */
 	to: text('to').notNull(),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+/** Blocks whose content is the same on every page that has them. */
+export const sharedBlocks = cmsSchema.table('shared_blocks', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	name: text('name').notNull().unique(),
+	draft: jsonb('draft').$type<SharedContent>().notNull(),
+	published: jsonb('published').$type<SharedContent>(),
+	publishedAt: timestamp('published_at', { withTimezone: true }),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull()
 });
 
 /** Content of each layout, shared by every page that uses it. */

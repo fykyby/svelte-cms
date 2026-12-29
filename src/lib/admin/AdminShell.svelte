@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Sidebar } from '@fykyby/svelte-ui';
+	import BlocksIcon from '@lucide/svelte/icons/blocks';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
@@ -7,7 +8,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { MEDIA_PATH } from '../core/media.js';
-	import { ADMIN_PATH, LAYOUTS_PATH, REDIRECTS_PATH } from '../core/paths.js';
+	import { ADMIN_PATH, LAYOUTS_PATH, REDIRECTS_PATH, SHARED_BLOCKS_PATH } from '../core/paths.js';
 	import { getAdmin } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
@@ -22,6 +23,12 @@
 			href: ADMIN_PATH,
 			icon: FileTextIcon,
 			isActive: path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/pages/`)
+		},
+		{
+			label: 'Shared blocks',
+			href: SHARED_BLOCKS_PATH,
+			icon: BlocksIcon,
+			isActive: path.startsWith(SHARED_BLOCKS_PATH)
 		},
 		{
 			label: 'Layouts',
