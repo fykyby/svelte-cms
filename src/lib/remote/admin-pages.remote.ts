@@ -43,7 +43,7 @@ export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) 
 
 	await orInvalid(pages.updateSettings(id, settings), issue.path);
 	await refreshPage(id);
-	return { id };
+	return { id, path: settings.path };
 });
 
 /** Saves the draft's blocks. The live page doesn't change. */

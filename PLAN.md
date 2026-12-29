@@ -11,6 +11,7 @@ What to build, in order. The decisions behind it are in `CLAUDE.md`.
 - [x] Admin sidebar and page list: create, delete, publish, and set the title, path and layout
 - [x] Page editor at `/_/admin/pages/<id>`: add, remove, drag and edit blocks, save, publish and unpublish
 - [x] Layout editor at `/_/admin/layouts/<name>`: edit, save and publish the header and footer
+- [x] Redirects at `/_/admin/redirects`, offered when the path of a live page changes
 
 ## 2. Admin panel
 
@@ -18,7 +19,6 @@ What to build, in order. The decisions behind it are in `CLAUDE.md`.
 
 ## 3. Drafts and layouts
 
-- [ ] Redirect from a page's old path when it changes
 - [ ] Preview a draft
 - [ ] SEO: share image
 - [ ] Warn when a page was changed in another tab. The last one to save wins for now.

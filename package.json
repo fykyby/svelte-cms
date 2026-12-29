@@ -40,7 +40,8 @@
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright install chromium && playwright test",
-		"db:generate": "drizzle-kit generate && node scripts/embed-migrations.ts && prettier --write src/lib/server/db/migrations.ts",
+		"db:generate": "drizzle-kit generate",
+		"postdb:generate": "node scripts/embed-migrations.ts && prettier --write src/lib/server/db/migrations.ts",
 		"db:seed": "node --env-file-if-exists=.env scripts/seed.ts",
 		"db:studio": "drizzle-kit studio",
 		"auth:schema": "auth generate --config scripts/auth.config.ts --output src/lib/server/db/auth.schema.ts --yes && node scripts/move-auth-schema.ts && prettier --write src/lib/server/db/auth.schema.ts"

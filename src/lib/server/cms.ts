@@ -4,6 +4,7 @@ import { connect } from './db/index.js';
 import { createAuthService, type AuthService } from './services/auth.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createPageService, type PageService } from './services/pages.js';
+import { createRedirectService, type RedirectService } from './services/redirects.js';
 
 export interface CmsOptions extends AuthOptions {
 	config: CmsConfig;
@@ -15,6 +16,7 @@ export interface Services {
 	auth: AuthService;
 	pages: PageService;
 	layouts: LayoutService;
+	redirects: RedirectService;
 }
 
 type Connection = ReturnType<typeof connect>;
@@ -52,7 +54,8 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	return {
 		auth: createAuthService(db, options),
 		pages: createPageService(db, options.config),
-		layouts: createLayoutService(db, options.config)
+		layouts: createLayoutService(db, options.config),
+		redirects: createRedirectService(db)
 	};
 }
 

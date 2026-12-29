@@ -4,7 +4,9 @@ import type { Services } from './cms.js';
 /** A symbol, so it can't clash with what the app keeps in `locals`. */
 const KEY = Symbol.for('@fykyby/svelte-cms/services');
 
-type Locals = { [KEY]?: () => Promise<Services> };
+const REDIRECTED = Symbol.for('@fykyby/svelte-cms/redirected');
+
+type Locals = { [KEY]?: () => Promise<Services>; [REDIRECTED]?: boolean };
 
 export function provideServices(locals: object, open: () => Promise<Services>): void {
 	(locals as Locals)[KEY] = open;
@@ -19,4 +21,13 @@ export function getServices(): Promise<Services> {
 	}
 
 	return open();
+}
+
+/** Notes that this request is redirected by the CMS, for its `handle` hook. */
+export function markRedirected(): void {
+	(getRequestEvent().locals as Locals)[REDIRECTED] = true;
+}
+
+export function isRedirected(locals: object): boolean {
+	return !!(locals as Locals)[REDIRECTED];
 }

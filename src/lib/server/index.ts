@@ -3,7 +3,7 @@ import '$app/server';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH } from '../core/paths.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
-import { provideServices } from './context.js';
+import { isRedirected, provideServices } from './context.js';
 
 export type { CmsOptions, Services };
 
@@ -36,7 +36,14 @@ export function createCms(options: CmsOptions): Cms {
 				await (await services()).auth.renewSession(event);
 			}
 
-			return resolve(event);
+			const response = await resolve(event);
+
+			// Browsers keep permanent redirects. Once a page moves back, that would send visitors in circles.
+			if (response.status === 301 && isRedirected(event.locals)) {
+				response.headers.set('cache-control', 'no-cache');
+			}
+
+			return response;
 		},
 		services,
 		close: async () => {

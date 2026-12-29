@@ -19,6 +19,15 @@ export const pages = cmsSchema.table('pages', {
 		.notNull()
 });
 
+/** Used for paths without a live page. */
+export const redirects = cmsSchema.table('redirects', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	from: text('from').notNull().unique(),
+	/** A path on the site, or a full web address. */
+	to: text('to').notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
+
 /** Content of each layout, shared by every page that uses it. */
 export const layouts = cmsSchema.table('layouts', {
 	name: text('name').primaryKey(),

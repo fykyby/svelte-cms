@@ -51,6 +51,7 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 	await page.getByLabel('Title').fill('Get in touch');
 	await page.getByLabel('Path').fill('/get-in-touch');
 	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'No redirect' }).click();
 	await expect(row(page, '/get-in-touch')).toContainText('Unpublished changes');
 	expect(await status('/contact')).toBe(404);
 	expect(await (await request.get('/get-in-touch')).text()).toContain(

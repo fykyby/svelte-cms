@@ -16,7 +16,7 @@ export default defineConfig({
 		{ name: 'auth', testMatch: 'auth.e2e.ts' },
 		{
 			name: 'admin',
-			testMatch: ['pages.e2e.ts', 'editor.e2e.ts', 'styles.e2e.ts'],
+			testMatch: ['pages.e2e.ts', 'editor.e2e.ts', 'redirects.e2e.ts', 'styles.e2e.ts'],
 			// The login tests create the admin and save their session.
 			dependencies: ['auth'],
 			use: { storageState: 'test-results/admin-session.json' }

@@ -13,14 +13,9 @@ import type { PageSettings, PageStatus, PageSummary } from '../../core/page-sett
 import { findPathProblem, normalizePath } from '../../core/paths.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
+import { isUniqueViolation, PathError } from './errors.js';
 
 export type PageService = ReturnType<typeof createPageService>;
-
-export class PathTakenError extends ContentError {
-	constructor(path: string) {
-		super(`There is already a page at "${path}"`);
-	}
-}
 
 /** Pages saved before they had a description must not count as changed once it is saved empty. */
 const comparable = (content: typeof pages.draft | typeof pages.published) =>
@@ -81,7 +76,7 @@ export function createPageService(db: Database, config: CmsConfig) {
 				.onConflictDoNothing({ target: pages.path })
 				.returning({ id: pages.id });
 
-			if (!page) throw new PathTakenError(normalizePath(path));
+			if (!page) throw pathTaken(normalizePath(path));
 			return page.id;
 		},
 
@@ -100,7 +95,7 @@ export function createPageService(db: Database, config: CmsConfig) {
 					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, layout })}::jsonb`
 				});
 			} catch (error) {
-				if (isUniqueViolation(error)) throw new PathTakenError(newPath);
+				if (isUniqueViolation(error)) throw pathTaken(newPath);
 				throw error;
 			}
 		},
@@ -171,7 +166,6 @@ function checkPath(path: string): string {
 	return normalizePath(path);
 }
 
-function isUniqueViolation(error: unknown): boolean {
-	const cause = error instanceof Error ? error.cause : undefined;
-	return typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === '23505';
+function pathTaken(path: string): PathError {
+	return new PathError(`There is already a page at "${path}"`);
 }

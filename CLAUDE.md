@@ -11,6 +11,7 @@
 - **A block is a field definition plus a Svelte component, in separate files.** The fields drive the prop types, admin form and validation. The definition must not import its component: that makes the types circular.
 - **Layouts work like blocks**: fields plus a component. Their content (header, footer) is saved once and shared by every page that uses the layout. They don't contain blocks. A layout's optional `title` function decides how page titles look, such as with the site's name after them.
 - **A page's path isn't part of its draft.** Changing it moves the live page at once. The title, meta description, layout and blocks wait until the page is published.
+- **Redirects** are only used for paths without a live page. The admin offers one when the path of a live page changes. They are permanent (301), but sent with `no-cache`, as a page can move back. For links inside the app, `getPage` returns the target and `CmsPage` follows it, so that the Back button works.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
@@ -28,10 +29,10 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Show loading and errors with `<svelte:boundary>`.
 - **Every remote function is a public endpoint.** Validate its input with a schema, and check the user's session inside each admin function. Hiding a page doesn't protect its functions.
 - Start every admin query and form with `await requireAdmin()`. It sends anyone who isn't logged in to the login page. Use `form` for admin writes, not `command`, which can't redirect. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
-- To show what is wrong with a form, throw a `ContentError` in the service and turn it into a form issue in the remote function, as `admin-pages.remote.ts` does.
+- To show what is wrong with a form, throw a `ContentError` in the service (a `PathError` if it belongs to the path field) and turn it into a form issue in the remote function, as `admin-pages.remote.ts` does.
 - `form.submit()` also returns true when the server redirects to the login page. Return something from every admin form, and check `result` before telling the user that it was saved.
 - Saving and publishing are separate: Publish puts the saved draft live, so it is only available when everything is saved. Unpublishing keeps the draft.
-- Forms with the same `.for(key)` are shared, and stop updating once the component that created them is gone. If two components can show the same form, use `$props.id()` as the key. Don't call `.for()` in a `$derived`.
+- Forms with the same `.for(key)` are shared, and stop updating once the component that created them is gone. If two components can show the same form, use `$props.id()` as the key. Don't call `.for()` in a `$derived`. SvelteKit fills in a missing `id` field with the key, so don't name an optional field `id`.
 - The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
 - Every admin page uses `AdminPage`, which has the sticky header. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
 - The layout editor reuses the page editor's `FieldsForm`, `UnsavedGuard` and `submitDraft`. Layouts come from the config, so they can't be created, deleted or unpublished in the admin.
@@ -49,7 +50,7 @@ Write production-quality code that can grow: clear module boundaries, strict typ
 ```
 src/lib/
   core/      fields, block, layout and config definitions; runs anywhere
-  server/    database schema, auth and services (pages, layouts)
+  server/    database schema, auth and services (pages, layouts, redirects)
   remote/    *.remote.ts files, one per feature
   site/      components that render pages
   admin/     admin panel, one folder per feature

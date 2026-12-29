@@ -8,6 +8,7 @@
 	import LayoutEditorPage from './layouts/LayoutEditorPage.svelte';
 	import LayoutsPage from './layouts/LayoutsPage.svelte';
 	import PagesPage from './pages/PagesPage.svelte';
+	import RedirectsPage from './redirects/RedirectsPage.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -37,6 +38,8 @@
 	<AdminShell><LayoutsPage /></AdminShell>
 {:else if layoutName}
 	<AdminShell><LayoutEditorPage {config} name={layoutName} /></AdminShell>
+{:else if path === 'redirects'}
+	<AdminShell><RedirectsPage /></AdminShell>
 {:else}
 	{error(404, 'Page not found')}
 {/if}

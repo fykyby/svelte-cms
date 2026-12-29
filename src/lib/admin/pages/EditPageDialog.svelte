@@ -4,6 +4,7 @@
 	import type { CmsConfig } from '../../core/config.js';
 	import { editPageSchema, type PageSummary } from '../../core/page-settings.js';
 	import { editPage } from '../../remote/admin-pages.remote.js';
+	import MovedPageDialog from './MovedPageDialog.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -16,27 +17,40 @@
 
 	const edit = editPage.for(untrack(() => page.id));
 
+	/** Set once the path has changed, to offer a redirect. */
+	let moved = $state.raw<{ from: string; to: string }>();
+
 	const form = edit.preflight(editPageSchema).enhance(async (form) => {
+		// Saving also updates `page`.
+		const { path: from, status } = page;
 		if (!(await form.submit()) || !edit.result) return;
 		toast.success('Settings saved');
-		onclose();
+
+		// Visitors only know the paths of live pages.
+		const to = edit.result.path;
+		if (status !== 'draft' && to !== from) moved = { from, to };
+		else onclose();
 	});
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Page settings</Dialog.Title>
-			<Dialog.Description>
-				Apart from the path, changes go live when you publish the page.
-			</Dialog.Description>
-		</Dialog.Header>
-		<form {...form} class="grid gap-6" novalidate>
-			<input {...edit.fields.id.as('hidden', page.id)} />
-			<PageFields fields={edit.fields} {config} {page} />
-			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!edit.pending}>Save</Button.Root>
-			</Dialog.Footer>
-		</form>
-	</Dialog.Content>
-</Dialog.Root>
+{#if moved}
+	<MovedPageDialog id={page.id} {...moved} {onclose} />
+{:else}
+	<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
+		<Dialog.Content class="sm:max-w-md">
+			<Dialog.Header>
+				<Dialog.Title>Page settings</Dialog.Title>
+				<Dialog.Description>
+					Apart from the path, changes go live when you publish the page.
+				</Dialog.Description>
+			</Dialog.Header>
+			<form {...form} class="grid gap-6" novalidate>
+				<input {...edit.fields.id.as('hidden', page.id)} />
+				<PageFields fields={edit.fields} {config} {page} />
+				<Dialog.Footer>
+					<Button.Root type="submit" loading={!!edit.pending}>Save</Button.Root>
+				</Dialog.Footer>
+			</form>
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}

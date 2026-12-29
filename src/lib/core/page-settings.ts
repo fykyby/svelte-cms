@@ -3,20 +3,22 @@ import { findPathProblem, normalizePath } from './paths.js';
 
 export const pageIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
+export const pathSchema = v.pipe(
+	v.string('Enter a path'),
+	v.trim(),
+	v.nonEmpty('Enter a path. The home page is "/"'),
+	v.maxLength(1024, 'Use a shorter path'),
+	v.check(
+		(path) => findPathProblem(path) === undefined,
+		({ input }) => findPathProblem(input) ?? ''
+	),
+	v.transform(normalizePath)
+);
+
 /** What is set for a page apart from its blocks. */
 export const pageSettingsSchema = v.object({
 	title: v.pipe(v.string('Enter a title'), v.trim(), v.nonEmpty('Enter a title')),
-	path: v.pipe(
-		v.string('Enter a path'),
-		v.trim(),
-		v.nonEmpty('Enter a path. The home page is "/"'),
-		v.maxLength(1024, 'Use a shorter path'),
-		v.check(
-			(path) => findPathProblem(path) === undefined,
-			({ input }) => findPathProblem(input) ?? ''
-		),
-		v.transform(normalizePath)
-	),
+	path: pathSchema,
 	description: v.optional(
 		v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')),
 		''

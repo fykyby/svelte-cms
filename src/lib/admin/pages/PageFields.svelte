@@ -30,7 +30,7 @@
 <FormField
 	label="Path"
 	description={page
-		? 'A new path works right away. The old one stops working.'
+		? 'A new path works right away, and the old one stops working.'
 		: 'Such as /about, or / for the home page.'}
 	{...fields.path.as('text', page?.path)}
 	issues={fields.path.issues()}

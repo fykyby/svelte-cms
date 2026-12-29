@@ -4,6 +4,7 @@ export const LOGIN_PATH = `${ADMIN_PATH}/login`;
 export const SIGN_UP_PATH = `${ADMIN_PATH}/sign-up`;
 
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
+export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 
 /** Where a layout is edited. */
 export function layoutEditorPath(name: string): string {
