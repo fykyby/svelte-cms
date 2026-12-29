@@ -1,15 +1,18 @@
 import type { CmsConfig } from '../core/config.js';
+import type { AuthOptions } from './auth.js';
 import { connect } from './db/index.js';
+import { createAuthService, type AuthService } from './services/auth.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createPageService, type PageService } from './services/pages.js';
 
-export interface CmsOptions {
+export interface CmsOptions extends AuthOptions {
 	config: CmsConfig;
 	/** Postgres connection string. The CMS creates and updates its own tables there. */
 	databaseUrl: string;
 }
 
 export interface Services {
+	auth: AuthService;
 	pages: PageService;
 	layouts: LayoutService;
 }
@@ -39,12 +42,18 @@ function getConnection(url: string): Connection {
 	return connection;
 }
 
-export async function openServices({ config, databaseUrl }: CmsOptions): Promise<Services> {
-	if (!databaseUrl) throw new Error('The CMS needs a database: `databaseUrl` is empty');
+export async function openServices(options: CmsOptions): Promise<Services> {
+	for (const name of ['databaseUrl', 'secret', 'origin'] as const) {
+		if (!options[name]) throw new Error(`createCms: \`${name}\` is empty`);
+	}
 
-	const { db } = await getConnection(databaseUrl);
+	const { db } = await getConnection(options.databaseUrl);
 
-	return { pages: createPageService(db, config), layouts: createLayoutService(db, config) };
+	return {
+		auth: createAuthService(db, options),
+		pages: createPageService(db, options.config),
+		layouts: createLayoutService(db, options.config)
+	};
 }
 
 export async function closeConnection(url: string): Promise<void> {

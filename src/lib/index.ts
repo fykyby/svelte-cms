@@ -6,4 +6,5 @@ export {
 	type LayoutProps
 } from './core/definitions.js';
 export { array, link, select, text, textarea } from './core/fields.js';
+export { default as CmsAdmin } from './admin/CmsAdmin.svelte';
 export { default as CmsPage } from './site/CmsPage.svelte';

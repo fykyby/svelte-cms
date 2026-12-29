@@ -13,7 +13,8 @@ try {
 		'/scripts/showcase-content.ts'
 	)) as typeof import('./showcase-content.ts');
 
-	await seed(process.env.DATABASE_URL ?? '');
+	const { DATABASE_URL = '', BETTER_AUTH_SECRET = '', ORIGIN = '' } = process.env;
+	await seed({ databaseUrl: DATABASE_URL, secret: BETTER_AUTH_SECRET, origin: ORIGIN });
 	console.log('Showcase content saved');
 } finally {
 	await server.close();

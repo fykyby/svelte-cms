@@ -5,5 +5,5 @@ import * as schema from '../src/lib/server/db/schema.ts';
 
 export const auth = createAuth(drizzle.mock({ schema }), {
 	secret: 'only-used-to-generate-the-schema',
-	baseURL: 'http://localhost'
+	origin: 'http://localhost'
 });

@@ -1,6 +1,6 @@
 ## Project
 
-`@fykyby/svelte-cms` is a CMS/backend library for SvelteKit, installed as a package. The consuming app defines blocks and layouts in code, mounts the admin panel at a URL, and adds a catch-all route that renders pages from CMS data.
+`@fykyby/svelte-cms` is a CMS/backend library for SvelteKit, installed as a package. The consuming app defines blocks and layouts in code, adds the admin panel's route at `/_/admin`, and adds a catch-all route that renders pages from CMS data.
 
 - `src/lib` is the package. `src/routes` is a showcase app that uses it the way a consumer would.
 - `PLAN.md` has the build steps, API sketches and open questions. Read it before CMS work, and update it when a step is done or a decision changes.
@@ -13,9 +13,11 @@
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
-- **The CMS is its own backend and owns its database tables.** It connects, creates its tables in the `cms` Postgres schema and runs its migrations by itself. The app only passes a connection string to `createCms`, and never queries the tables. Package code must not read the app's env variables.
+- **The CMS is its own backend and owns its database tables.** It connects, creates its tables in the `cms` Postgres schema and runs its migrations by itself. The app only passes a connection string, a secret and its origin to `createCms`, and never queries the tables. Package code must not read the app's env variables.
 - **Blocks save the version of their definition**, so migrations for changed blocks can be added later.
 - **A package can't add routes.** The app adds small route files that call into the package.
+- **The admin panel lives at `/_/admin`.** Paths starting with `/_` are reserved for the CMS, and pages can't use them. Put anything else the CMS needs to serve under `/_` too.
+- **The first visitor creates the admin account** when there are no users. After that, nobody can sign up.
 
 ## Data loading
 
@@ -24,6 +26,9 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Read data with `query` and `await` it in the component. Write with `form`, or `command` when there is no form. Don't use `load` functions, form actions or `+server.ts` when a remote function can do it.
 - Show loading and errors with `<svelte:boundary>`.
 - **Every remote function is a public endpoint.** Validate its input with a schema, and check the user's session inside each admin function. Hiding a page doesn't protect its functions.
+- Admin queries get the user from `getServices().auth.getAdmin(headers)`. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
+- Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
+- Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
 - After a write, refresh only the queries it changed.
 - Keep `@sveltejs/kit` in `peerDependencies`. SvelteKit ignores a package's `.remote.ts` files without it.
 

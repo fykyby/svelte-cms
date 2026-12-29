@@ -1,4 +1,4 @@
-// Creates the database in DATABASE_URL if it doesn't exist, for the end-to-end tests.
+// Gives the end-to-end tests an empty database. Only touches one whose name ends in `_test`.
 import postgres from 'postgres';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
@@ -7,11 +7,11 @@ const name = decodeURIComponent(url.pathname.slice(1));
 if (!name.endsWith('_test')) throw new Error(`"${name}" is not a test database`);
 
 url.pathname = '/postgres';
-const sql = postgres(url.href, { max: 1 });
+const sql = postgres(url.href, { max: 1, onnotice: () => {} });
 
 try {
-	const [existing] = await sql`select 1 from pg_database where datname = ${name}`;
-	if (!existing) await sql`create database ${sql(name)}`;
+	await sql`drop database if exists ${sql(name)} with (force)`;
+	await sql`create database ${sql(name)}`;
 } finally {
 	await sql.end();
 }

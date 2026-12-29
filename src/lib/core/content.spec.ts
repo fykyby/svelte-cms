@@ -4,7 +4,7 @@ import { block, defineConfig, layout } from './config.js';
 import { ContentError, readPage, validateLayout, validatePage } from './content.js';
 import { defineBlock, defineLayout, type BlockProps } from './definitions.js';
 import { text } from './fields.js';
-import { normalizePath } from './paths.js';
+import { isReservedPath, normalizePath } from './paths.js';
 
 const hero = defineBlock({
 	name: 'hero',
@@ -115,5 +115,15 @@ describe('normalizePath', () => {
 		['blog//post', '/blog/post']
 	])('turns "%s" into "%s"', (input, expected) => {
 		expect(normalizePath(input)).toBe(expected);
+	});
+});
+
+describe('isReservedPath', () => {
+	it.each(['/_', '_/admin', '/_app/x', '//_/admin'])('reserves "%s"', (path) => {
+		expect(isReservedPath(path)).toBe(true);
+	});
+
+	it.each(['/', '/about', '/about/_team'])('leaves "%s" to pages', (path) => {
+		expect(isReservedPath(path)).toBe(false);
 	});
 });

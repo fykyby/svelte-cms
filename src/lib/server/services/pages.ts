@@ -7,7 +7,7 @@ import {
 	type PageContent,
 	type PageInput
 } from '../../core/content.js';
-import { normalizePath } from '../../core/paths.js';
+import { isReservedPath, normalizePath } from '../../core/paths.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
 
@@ -28,6 +28,10 @@ export function createPageService(db: Database, config: CmsConfig) {
 
 		/** Creates the page at a path, or replaces its draft. The live page doesn't change. */
 		async saveDraft(path: string, input: PageInput): Promise<void> {
+			if (isReservedPath(path)) {
+				throw new ContentError(`"${normalizePath(path)}" is reserved: paths can't start with "/_"`);
+			}
+
 			const draft = validatePage(config, input);
 
 			await db

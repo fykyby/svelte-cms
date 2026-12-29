@@ -1,9 +1,9 @@
-import { createCms } from '../src/lib/server/index.ts';
+import { createCms, type CmsOptions } from '../src/lib/server/index.ts';
 import config from '../src/cms/config.ts';
 
 /** Saves and publishes the example content. Replaces these pages if they already exist. */
-export async function seed(databaseUrl: string): Promise<void> {
-	const cms = createCms({ config, databaseUrl });
+export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
+	const cms = createCms({ config, ...options });
 
 	try {
 		const { layouts, pages } = await cms.services();
