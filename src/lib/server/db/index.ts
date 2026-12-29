@@ -1,10 +1,21 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import * as schema from './schema';
-import { DATABASE_URL } from '$app/env/private';
+import { migrate } from './migrate.js';
+import * as schema from './schema.js';
 
-if (!DATABASE_URL) throw new Error('DATABASE_URL is not set');
+export type Database = PostgresJsDatabase<typeof schema>;
 
-const client = postgres(DATABASE_URL);
+/** Connects to the CMS database and brings its tables up to date. */
+export async function connect(url: string): Promise<{ db: Database; close: () => Promise<void> }> {
+	// Postgres sends a notice for every "if not exists", which would fill the log.
+	const client = postgres(url, { onnotice: () => {} });
 
-export const db = drizzle(client, { schema });
+	try {
+		await migrate(client);
+	} catch (error) {
+		await client.end();
+		throw error;
+	}
+
+	return { db: drizzle(client, { schema }), close: () => client.end() };
+}

@@ -13,7 +13,8 @@
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
-- **The app passes its database connection to the CMS.** Package code must not read the app's env variables.
+- **The CMS is its own backend and owns its database tables.** It connects, creates its tables in the `cms` Postgres schema and runs its migrations by itself. The app only passes a connection string to `createCms`, and never queries the tables. Package code must not read the app's env variables.
+- **Blocks save the version of their definition**, so migrations for changed blocks can be added later.
 - **A package can't add routes.** The app adds small route files that call into the package.
 
 ## Data loading
@@ -41,14 +42,18 @@ src/lib/
 
 - `core` imports nothing from the other folders. `site` and `admin` get data only through `remote`, never from `server`.
 - Remote functions stay thin: validate, check access, call a service. Queries and business rules live in `server` services, which can be tested without a request.
-- Files in `server` import `$app/server`. SvelteKit doesn't protect a `server` folder by its name once the package is installed.
+- `server/index.ts` imports `$app/server`, which keeps it out of the browser. SvelteKit doesn't protect a `server` folder by its name once the package is installed, so apps must only reach server code through that entry.
+- Inside `src/lib`, import with relative paths ending in `.js`. Paths ending in `.ts` work here but break in the built package.
+- `src/cms` holds the showcase's blocks and layouts. `e2e` has the end-to-end tests, and unit tests sit next to the code.
 - Export only what apps need. Everything exported is public API.
 
 ## Commands
 
 - `npm run check`, `npm run lint`, `npm run format`
-- `npm run test:unit -- --run`, `npm run test:e2e` (builds the app first)
-- `npm run auth:schema` after changing the Better Auth config, then `npm run db:push`. If Better Auth's tables are missing from the schema, every page returns a 500 and the log shows no reason.
+- `npm run test:unit -- --run`, `npm run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added)
+- `npm run db:seed` saves the showcase's example pages, replacing them if they exist
+- `npm run db:generate -- --name <what-changed>` after changing the database schema. It writes the migration and embeds it in the package; databases update when the CMS next connects. Never edit a migration that has been released.
+- `npm run auth:schema` after changing the Better Auth options, then `db:generate`
 
 ## UI
 

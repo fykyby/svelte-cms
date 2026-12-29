@@ -1,0 +1,54 @@
+import type { CmsConfig } from '../core/config.js';
+import { connect } from './db/index.js';
+import { createLayoutService, type LayoutService } from './services/layouts.js';
+import { createPageService, type PageService } from './services/pages.js';
+
+export interface CmsOptions {
+	config: CmsConfig;
+	/** Postgres connection string. The CMS creates and updates its own tables there. */
+	databaseUrl: string;
+}
+
+export interface Services {
+	pages: PageService;
+	layouts: LayoutService;
+}
+
+type Connection = ReturnType<typeof connect>;
+
+/**
+ * Open connections by database URL. They are kept on `globalThis` because the dev server runs this
+ * module again after an edit, and each run would otherwise open another connection pool.
+ */
+const store = globalThis as { [key: symbol]: Map<string, Connection> | undefined };
+const connections = (store[Symbol.for('@fykyby/svelte-cms/connections')] ??= new Map<
+	string,
+	Connection
+>());
+
+/** Connects on first use. A failed attempt isn't kept, so the next request tries again. */
+function getConnection(url: string): Connection {
+	let connection = connections.get(url);
+
+	if (!connection) {
+		connection = connect(url);
+		connections.set(url, connection);
+		connection.catch(() => connections.delete(url));
+	}
+
+	return connection;
+}
+
+export async function openServices({ config, databaseUrl }: CmsOptions): Promise<Services> {
+	if (!databaseUrl) throw new Error('The CMS needs a database: `databaseUrl` is empty');
+
+	const { db } = await getConnection(databaseUrl);
+
+	return { pages: createPageService(db, config), layouts: createLayoutService(db, config) };
+}
+
+export async function closeConnection(url: string): Promise<void> {
+	const connection = connections.get(url);
+	connections.delete(url);
+	await (await connection)?.close();
+}
