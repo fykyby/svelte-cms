@@ -47,6 +47,8 @@ export interface MediaItem extends CmsFile {
 export interface MediaUsage {
 	pages: string[];
 	layouts: string[];
+	/** Their names. Pages only save the id of a shared block, so they aren't listed for it. */
+	sharedBlocks: string[];
 }
 
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });

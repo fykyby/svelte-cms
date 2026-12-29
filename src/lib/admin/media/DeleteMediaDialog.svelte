@@ -10,7 +10,11 @@
 	const usage = $derived(await getMediaUsage(item.id));
 	/** An image can be on hundreds of pages. */
 	const MAX_PLACES = 5;
-	const all = $derived([...usage.layouts.map((label) => `the ${label} layout`), ...usage.pages]);
+	const all = $derived([
+		...usage.layouts.map((label) => `the ${label} layout`),
+		...usage.sharedBlocks.map((name) => `the shared block “${name}”`),
+		...usage.pages
+	]);
 	const places = $derived(
 		all.length > MAX_PLACES
 			? [...all.slice(0, MAX_PLACES), `and ${all.length - MAX_PLACES} more`]
@@ -35,7 +39,7 @@
 			<AlertDialog.Title>Delete “{item.name}”?</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if places.length}
-					It is used on {places.join(', ')}, and will disappear from there at once. You can't undo
+					It is used in {places.join(', ')}, and will disappear from there at once. You can't undo
 					this.
 				{:else}
 					It isn't used anywhere. You can't undo this.

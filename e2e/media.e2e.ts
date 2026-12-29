@@ -106,7 +106,7 @@ test('asks before another image takes the place of one', async ({ page }) => {
 	await page.getByLabel('Path').fill('/swap');
 	await page.getByRole('button', { name: 'Create page' }).click();
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await page.getByRole('option', { name: 'Hero' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
 
 	const field = page.getByRole('group', { name: 'Image' });
 	const picker = page.getByRole('dialog', { name: 'Choose an image' });
@@ -170,7 +170,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	await page.getByLabel('Path').fill('/picture');
 	await page.getByRole('button', { name: 'Create page' }).click();
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await page.getByRole('option', { name: 'Hero' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
 	const hero = page.getByRole('region', { name: 'Hero', exact: true });
 	await hero.getByLabel('Title').fill('With a picture');
 
@@ -204,7 +204,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	await openMedia(page);
 	await thumbnail(page, 'in-a-block').click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-	await expect(page.getByText('It is used on /picture')).toBeVisible();
+	await expect(page.getByText('It is used in /picture')).toBeVisible();
 	await page.getByRole('button', { name: 'Delete image' }).click();
 	await expect(thumbnail(page, 'in-a-block')).toBeHidden();
 
@@ -307,7 +307,7 @@ test('links to a file in a block', async ({ page }) => {
 
 	// Only images can be chosen for an image.
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await page.getByRole('option', { name: 'Hero' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
 	const hero = page.getByRole('region', { name: 'Hero', exact: true });
 	await hero.getByLabel('Title').fill('Downloads');
 	await hero.getByRole('button', { name: 'Choose image' }).click();
@@ -319,7 +319,7 @@ test('links to a file in a block', async ({ page }) => {
 	await hero.getByLabel('Link', { exact: true }).fill(url);
 
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await page.getByRole('option', { name: 'Call to action' }).click();
+	await page.getByRole('option', { name: 'Call to action', exact: true }).click();
 	const cta = page.getByRole('region', { name: 'Call to action', exact: true });
 	await cta.getByLabel('Title').fill('Read more');
 	await cta.getByRole('button', { name: 'Choose file' }).click();

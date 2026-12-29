@@ -12,7 +12,7 @@ import {
 } from '../../core/media.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import type { Database } from '../db/index.js';
-import { layouts, media, pages } from '../db/schema.js';
+import { layouts, media, pages, sharedBlocks } from '../db/schema.js';
 import { convertImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
@@ -143,12 +143,17 @@ export function createMediaService(
 
 		/** Where a file is used. Its id is unique, so it can be searched for as text. */
 		async findUsage(id: string): Promise<MediaUsage> {
-			const uses = (content: typeof pages | typeof layouts): SQL =>
+			const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks): SQL =>
 				sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
 
-			const [usedPages, usedLayouts] = await Promise.all([
+			const [usedPages, usedLayouts, usedShared] = await Promise.all([
 				db.select({ path: pages.path }).from(pages).where(uses(pages)).orderBy(pages.path),
-				db.select({ name: layouts.name }).from(layouts).where(uses(layouts))
+				db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
+				db
+					.select({ name: sharedBlocks.name })
+					.from(sharedBlocks)
+					.where(uses(sharedBlocks))
+					.orderBy(sharedBlocks.name)
 			]);
 			const names = new Set(usedLayouts.map(({ name }) => name));
 
@@ -156,7 +161,8 @@ export function createMediaService(
 				pages: usedPages.map(({ path }) => path),
 				layouts: config.layouts
 					.filter(({ definition }) => names.has(definition.name))
-					.map(({ definition }) => definition.label)
+					.map(({ definition }) => definition.label),
+				sharedBlocks: usedShared.map(({ name }) => name)
 			};
 		},
 

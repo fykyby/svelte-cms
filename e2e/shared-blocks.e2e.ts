@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 // The other tests look for "Hero" and "Call to action" when they add a block, so the names of shared
 // blocks here must not have those in them.
@@ -182,6 +183,35 @@ test('creates and renames a block, and explains mistakes', async ({ page }) => {
 	await button(page, 'Publish').click();
 	await page.getByRole('button', { name: 'Publish page' }).click();
 	await expect(page.getByRole('alert')).toContainText('Shared block “Opening hours” is not valid');
+});
+
+test('is named when a file it has is about to be deleted', async ({ page }) => {
+	const picture = {
+		create: { width: 200, height: 100, channels: 3, background: '#808080' }
+	} as const;
+	const library = page.getByRole('list', { name: 'Library' });
+	const image = library.getByRole('button', { name: 'in-shared', exact: true });
+	const name = 'Banner with a picture';
+	await createPage(page, '/shared-picture');
+	await share(page, 'Banner', name);
+
+	await openShared(page, name);
+	await page.getByRole('button', { name: 'Choose image' }).click();
+	await page.getByLabel(/Drop images here/).setInputFiles({
+		name: 'in-shared.png',
+		mimeType: 'image/png',
+		buffer: await sharp(picture).png().toBuffer()
+	});
+	await image.click();
+	await expect(page.getByRole('group', { name: 'Image' })).toContainText('in-shared');
+	await save(page);
+
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	await image.click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByRole('alertdialog')).toContainText(
+		`It is used in the shared block “${name}”, and`
+	);
 });
 
 test('refuses visitors and changes once the session is gone', async ({ page, context }) => {
