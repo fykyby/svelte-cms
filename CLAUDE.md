@@ -60,7 +60,7 @@ src/lib/
 - Remote functions stay thin: validate, check access, call a service. Queries and business rules live in `server` services, which can be tested without a request.
 - `server/index.ts` imports `$app/server`, which keeps it out of the browser. SvelteKit doesn't protect a `server` folder by its name once the package is installed, so apps must only reach server code through that entry.
 - Inside `src/lib`, import with relative paths ending in `.js`. Paths ending in `.ts` work here but break in the built package.
-- `src/cms` holds the showcase's blocks and layouts. `e2e` has the end-to-end tests, and unit tests sit next to the code.
+- `src/cms` holds the showcase's blocks and layouts. Components that are only used in code, to build them, go in `src/cms/components`. `e2e` has the end-to-end tests, and unit tests sit next to the code.
 - Tailwind doesn't scan installed packages, so apps import `@fykyby/svelte-cms/styles.css`, which tells it to. The showcase does the same, and `src/routes/layout.css` leaves `src/lib` out of its own scan so that missing styles show up here too.
 - Export only what apps need. Everything exported is public API.
 

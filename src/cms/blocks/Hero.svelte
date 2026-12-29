@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Hero } from '@fykyby/svelte-ui';
 	import type { BlockProps } from '#lib/index.ts';
-	import ActionButtons from './ActionButtons.svelte';
+	import ActionButtons from '../components/ActionButtons.svelte';
 	import type { hero } from './hero.ts';
 
 	let { eyebrow, title, description, spacing, buttons }: BlockProps<typeof hero> = $props();

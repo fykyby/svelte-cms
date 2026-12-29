@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Cta } from '@fykyby/svelte-ui';
 	import type { BlockProps } from '#lib/index.ts';
-	import ActionButtons from './ActionButtons.svelte';
+	import ActionButtons from '../components/ActionButtons.svelte';
 	import type { cta } from './cta.ts';
 
 	let { title, description, style, buttons }: BlockProps<typeof cta> = $props();
