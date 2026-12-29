@@ -3,7 +3,6 @@
 `@fykyby/svelte-cms` is a CMS/backend library for SvelteKit, installed as a package. The consuming app defines blocks and layouts in code, adds the admin panel's route at `/_/admin`, and adds a catch-all route that renders pages from CMS data.
 
 - `src/lib` is the package. `src/routes` is a showcase app that uses it the way a consumer would.
-- `PLAN.md` has the build steps, API sketches and open questions. Read it before CMS work, and update it when a step is done or a decision changes.
 
 ## CMS decisions
 
