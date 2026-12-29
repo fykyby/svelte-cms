@@ -5,17 +5,19 @@
 
 	let { layout, onclose }: { layout: LayoutSummary; onclose: () => void } = $props();
 
+	let open = $state(true);
+
 	const uid = $props.id();
 	const publish = publishLayout.for(uid);
 
 	const form = publish.enhance(async (form) => {
 		if (!(await form.submit()) || !publish.result) return;
 		toast.success(`${layout.label} is live`);
-		onclose();
+		open = false;
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Publish {layout.label}?</AlertDialog.Title>

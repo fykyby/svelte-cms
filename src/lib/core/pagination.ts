@@ -2,6 +2,7 @@ import * as v from 'valibot';
 
 /** How many items the lists in the admin show at once. Fills whole rows of 2, 3, 4 or 6. */
 export const PER_PAGE = 24;
+export const MAX_SEARCH_LENGTH = 200;
 const MAX_PAGE = 1_000_000;
 
 /** One page of a longer list. */
@@ -14,13 +15,27 @@ export interface Paginated<T> {
 }
 
 export const listSchema = v.object({
+	/** Empty for the whole list. */
+	search: v.pipe(v.string(), v.trim(), v.maxLength(MAX_SEARCH_LENGTH)),
 	page: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_PAGE))
 });
 
-/** The page in an address like `?page=2`. Anything unusable is the first page. */
-export function readPageNumber(url: {
+/** Which part of a list is shown. */
+export type ListQuery = v.InferOutput<typeof listSchema>;
+
+/** Reads an address like `?search=about&page=2`. An unusable page is the first one. */
+export function readListQuery(url: {
 	searchParams: { get(name: string): string | null };
-}): number {
+}): ListQuery {
+	const search = (url.searchParams.get('search') ?? '').slice(0, MAX_SEARCH_LENGTH).trim();
 	const page = Number(url.searchParams.get('page'));
-	return v.is(listSchema, { page }) ? page : 1;
+	return { search, page: v.is(listSchema.entries.page, page) ? page : 1 };
+}
+
+/** The opposite: what goes after the path in an address. Empty for the start of the whole list. */
+export function writeListQuery({ search, page }: ListQuery): string {
+	const params = [];
+	if (search) params.push(`search=${encodeURIComponent(search)}`);
+	if (page > 1) params.push(`page=${page}`);
+	return params.length ? `?${params.join('&')}` : '';
 }

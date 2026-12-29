@@ -45,7 +45,9 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
-- Lists that can grow are loaded one page at a time: `paginate` on the server, `ListPagination` in the admin. Tables keep the page in the address, as `?page=2`. Never load a whole list to show it.
+- Lists that can grow are loaded one page at a time: `paginate` on the server, `ListPagination` in the admin. Tables keep the search and page in the address, as `?search=about&page=2`, and so does the page editor, for the way back. Never load a whole list to show it.
+- A dialog closes itself with `open = false`, and calls `onclose` from `onOpenChangeComplete`. The parent removes it only then, as it would otherwise be gone before it fades out.
+- Confirm what only changes the browser's state with `ConfirmDialog`.
 - After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search or the open page of a list, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server.
 - A field's `read` gives what is saved, for the editor. Its `show` gives what components get. Drafts can have text that isn't allowed, like a `javascript:` link, so `show` must leave it out.
 - Keep `@sveltejs/kit` in `peerDependencies`. SvelteKit ignores a package's `.remote.ts` files without it.
@@ -81,7 +83,7 @@ src/lib/
 
 ## Uploads
 
-SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` (such as `101M`, as the media library takes files of up to 100 MB) in production. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded.
+SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default, `MAX_UPLOAD_SIZE` in the showcase), and `BODY_SIZE_LIMIT` has to be a little higher. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded.
 
 ## UI
 

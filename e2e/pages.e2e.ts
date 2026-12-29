@@ -147,12 +147,46 @@ test('refuses every change once the session is gone', async ({ page, context }) 
 	await expect(row(page, '/intruder')).toBeHidden();
 });
 
+test('dialogs fade out when they close', async ({ page }) => {
+	await openAdmin(page);
+	const closing = () =>
+		page.evaluate(
+			() =>
+				new Promise<string[]>((resolve) => {
+					const seen = new Set<string>();
+					const start = performance.now();
+					const look = () => {
+						const dialog = document.querySelector('[role=dialog], [role=alertdialog]');
+						if (dialog) seen.add(dialog.getAttribute('data-state') ?? '');
+						if ((dialog || !seen.size) && performance.now() - start < 4000) {
+							requestAnimationFrame(look);
+						} else resolve([...seen]);
+					};
+					look();
+				})
+		);
+
+	for (const open of [
+		() => page.getByRole('button', { name: 'New page' }).click(),
+		async () => {
+			await page.getByRole('button', { name: 'Actions for /about', exact: true }).click();
+			await page.getByRole('menuitem', { name: 'Delete' }).click();
+		}
+	]) {
+		await open();
+		await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
+		const states = closing();
+		await page.keyboard.press('Escape');
+		expect(await states).toContain('closed');
+	}
+});
+
 test('refuses to list pages for visitors', async ({ page, playwright, baseURL }) => {
 	await openAdmin(page);
 	const sent = page.waitForRequest((request) => request.url().includes('createPage'));
 	await createPage(page, 'Copy', '/about');
 	// The first page of the list, written the way SvelteKit sends arguments.
-	const payload = Buffer.from('[{"page":1},1]').toString('base64url');
+	const payload = Buffer.from('[{"search":1,"page":2},"",1]').toString('base64url');
 	const url = (await sent).url().replace(/createPage.*/, `listPages?payload=${payload}`);
 
 	const list = async (storageState?: string) => {

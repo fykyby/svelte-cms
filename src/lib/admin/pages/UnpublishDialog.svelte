@@ -6,16 +6,18 @@
 
 	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
 
+	let open = $state(true);
+
 	const unpublish = unpublishPage.for(untrack(() => page.id));
 
 	const form = unpublish.enhance(async (form) => {
 		if (!(await form.submit().updates(listPages)) || !unpublish.result) return;
 		toast.success(`${page.path} is no longer live`);
-		onclose();
+		open = false;
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Unpublish {page.path}?</AlertDialog.Title>

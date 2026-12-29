@@ -10,14 +10,14 @@ import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
-export const listRedirects = query(listSchema, async ({ page }) => {
+export const listRedirects = query(listSchema, async (options) => {
 	await requireAdmin();
-	return (await getServices()).redirects.list(page);
+	return (await getServices()).redirects.list(options);
 });
 
 /*
- * Send the forms for one redirect with `.updates(listRedirects)`. Only the browser knows which page
- * of the list is open.
+ * Send the forms for one redirect with `.updates(listRedirects)`. Only the browser knows which
+ * search and page of the list is open.
  */
 
 /** Creates a redirect, or changes the one with the id. */

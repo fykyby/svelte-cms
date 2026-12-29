@@ -5,17 +5,19 @@
 
 	let { redirect, onclose }: { redirect: RedirectSummary; onclose: () => void } = $props();
 
+	let open = $state(true);
+
 	const uid = $props.id();
 	const remove = deleteRedirect.for(uid);
 
 	const form = remove.enhance(async (form) => {
 		if (!(await form.submit().updates(listRedirects)) || !remove.result) return;
 		toast.success('Redirect deleted');
-		onclose();
+		open = false;
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete this redirect?</AlertDialog.Title>

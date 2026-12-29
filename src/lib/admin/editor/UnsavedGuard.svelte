@@ -7,6 +7,7 @@
 	let { unsaved }: { unsaved: boolean } = $props();
 
 	let destination = $state.raw<URL>();
+	let open = $state(false);
 	let leaving = false;
 
 	const loggedOut = $derived(destination?.pathname === LOGIN_PATH);
@@ -15,35 +16,38 @@
 		if (!unsaved || leaving) return;
 		cancel();
 		// When the tab closes or loads another site, the browser asks by itself.
-		if (!willUnload && to) destination = to.url;
+		if (willUnload || !to) return;
+		destination = to.url;
+		open = true;
 	});
 
-	async function leave() {
-		if (!destination) return;
+	function leave() {
 		leaving = true;
+		open = false;
+	}
+
+	function finish() {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- already a full address
-		await goto(destination);
+		if (leaving && destination) void goto(destination);
 	}
 </script>
 
-{#if destination}
-	<AlertDialog.Root open onOpenChange={(open) => !open && (destination = undefined)}>
-		<AlertDialog.Content>
-			<AlertDialog.Header>
-				{#if loggedOut}
-					<AlertDialog.Title>You're logged out</AlertDialog.Title>
-					<AlertDialog.Description>
-						To keep your unsaved changes, stay here, log in from another tab, then save again.
-					</AlertDialog.Description>
-				{:else}
-					<AlertDialog.Title>Leave without saving?</AlertDialog.Title>
-					<AlertDialog.Description>Your changes will be lost.</AlertDialog.Description>
-				{/if}
-			</AlertDialog.Header>
-			<AlertDialog.Footer>
-				<AlertDialog.Cancel>Stay here</AlertDialog.Cancel>
-				<Button.Root variant="destructive" onclick={leave}>Leave</Button.Root>
-			</AlertDialog.Footer>
-		</AlertDialog.Content>
-	</AlertDialog.Root>
-{/if}
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			{#if loggedOut}
+				<AlertDialog.Title>You're logged out</AlertDialog.Title>
+				<AlertDialog.Description>
+					To keep your unsaved changes, stay here, log in from another tab, then save again.
+				</AlertDialog.Description>
+			{:else}
+				<AlertDialog.Title>Leave without saving?</AlertDialog.Title>
+				<AlertDialog.Description>Your changes will be lost.</AlertDialog.Description>
+			{/if}
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>Stay here</AlertDialog.Cancel>
+			<Button.Root variant="destructive" onclick={leave}>Leave</Button.Root>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

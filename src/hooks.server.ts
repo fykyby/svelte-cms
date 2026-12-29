@@ -1,6 +1,7 @@
 import {
 	BETTER_AUTH_SECRET,
 	DATABASE_URL,
+	MAX_UPLOAD_SIZE,
 	MEDIA_DIRECTORY,
 	ORIGIN,
 	S3_ACCESS_KEY_ID,
@@ -18,6 +19,7 @@ export const { handle } = createCms({
 	databaseUrl: DATABASE_URL,
 	secret: BETTER_AUTH_SECRET,
 	origin: ORIGIN,
+	maxUploadSize: MAX_UPLOAD_SIZE,
 	storage: S3_BUCKET
 		? s3({
 				bucket: S3_BUCKET,

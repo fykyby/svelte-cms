@@ -4,11 +4,12 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../../core/config.js';
-	import { readPageNumber } from '../../core/pagination.js';
+	import { readListQuery } from '../../core/pagination.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { listPages } from '../../remote/admin-pages.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import ListPagination from '../ListPagination.svelte';
+	import ListSearch from '../ListSearch.svelte';
 	import CreatePageDialog from './CreatePageDialog.svelte';
 	import DeletePageDialog from './DeletePageDialog.svelte';
 	import EditPageDialog from './EditPageDialog.svelte';
@@ -18,7 +19,9 @@
 
 	let { config }: { config: CmsConfig } = $props();
 
-	const list = $derived(await listPages({ page: readPageNumber(page.url) }));
+	const query = $derived(readListQuery(page.url));
+	const list = $derived(await listPages(query));
+	const opened = $derived({ search: query.search, page: list.page });
 
 	let dialog = $state.raw<
 		| { type: 'create' }
@@ -35,6 +38,8 @@
 {/snippet}
 
 <AdminPage title="Pages" {actions}>
+	{#if list.total || query.search}<ListSearch label="Search pages" />{/if}
+
 	{#if list.total}
 		<div class="overflow-hidden rounded-card glass">
 			<Table.Root>
@@ -49,7 +54,7 @@
 					{#each list.items as item (item.id)}
 						<PageRow
 							page={item}
-							listPage={list.page}
+							list={opened}
 							onedit={() => (dialog = { type: 'edit', page: item })}
 							onpublish={() => (dialog = { type: 'publish', page: item })}
 							onunpublish={() => (dialog = { type: 'unpublish', page: item })}
@@ -59,7 +64,9 @@
 				</Table.Body>
 			</Table.Root>
 		</div>
-		<ListPagination {list} />
+		<ListPagination {list} search={query.search} />
+	{:else if query.search}
+		<p class="text-center text-subhead text-muted-foreground">No pages found.</p>
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><FileTextIcon /></EmptyState.Icon>
@@ -72,7 +79,7 @@
 </AdminPage>
 
 {#if dialog?.type === 'create'}
-	<CreatePageDialog {config} listPage={list.page} onclose={close} />
+	<CreatePageDialog {config} list={opened} onclose={close} />
 {:else if dialog?.type === 'edit'}
 	<EditPageDialog {config} page={dialog.page} onclose={close} />
 {:else if dialog?.type === 'publish'}

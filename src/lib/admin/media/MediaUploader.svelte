@@ -2,11 +2,14 @@
 	import { Button, FileUpload, Spinner } from '@fykyby/svelte-ui';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { formatBytes, IMAGE_TYPES, MAX_UPLOAD_BYTES } from '../../core/media.js';
+	import { describeUploadLimit, formatBytes, IMAGE_TYPES } from '../../core/media.js';
+	import { getUploadLimit } from '../../remote/admin-media.remote.js';
 	import type { UploadQueue } from './upload-queue.svelte.js';
 
 	/** Where files are dropped or chosen, and the list of those that are on their way. */
 	let { queue, imagesOnly = false }: { queue: UploadQueue; imagesOnly?: boolean } = $props();
+
+	const limit = $derived(await getUploadLimit());
 
 	/** Only for the drop area, which would list them a second time. */
 	let chosen = $state.raw<File[]>([]);
@@ -17,9 +20,7 @@
 	}
 
 	const rejection = (file: File) =>
-		file.size > MAX_UPLOAD_BYTES
-			? `Use a file of up to ${formatBytes(MAX_UPLOAD_BYTES)}`
-			: 'Use a JPEG, PNG, WebP, AVIF or TIFF image';
+		file.size > limit ? describeUploadLimit(limit) : 'Use a JPEG, PNG, WebP, AVIF or TIFF image';
 </script>
 
 <div class="grid grid-cols-1 gap-3">
@@ -27,11 +28,11 @@
 		bind:files={chosen}
 		multiple
 		accept={imagesOnly ? IMAGE_TYPES.join(',') : undefined}
-		maxSize={MAX_UPLOAD_BYTES}
+		maxSize={limit}
 		label="Drop {imagesOnly ? 'images' : 'files'} here, or click to choose"
 		description="{imagesOnly
 			? 'JPEG, PNG, WebP, AVIF or TIFF'
-			: 'Images and any other files'}, up to {formatBytes(MAX_UPLOAD_BYTES)} each"
+			: 'Images and any other files'}, up to {formatBytes(limit)} each"
 		onAccept={(files: File[]) => add(files)}
 		onReject={(files: File[]) => files.forEach((file) => add([file], rejection(file)))}
 	/>

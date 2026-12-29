@@ -10,7 +10,7 @@
 	import type { CmsConfig } from '../../core/config.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
-	import { readPageNumber } from '../../core/pagination.js';
+	import { readListQuery } from '../../core/pagination.js';
 	import { pageListPath } from '../../core/paths.js';
 	import { savePage } from '../../remote/admin-pages.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -22,8 +22,8 @@
 	import AddBlock from './AddBlock.svelte';
 	import BlockForm from './BlockForm.svelte';
 	import BlockList from './BlockList.svelte';
+	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import { EditorState } from './editor-state.svelte.js';
-	import RemoveBlockDialog from './RemoveBlockDialog.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
 
@@ -91,7 +91,6 @@
 		if (dialog?.type !== 'remove') return;
 		editor.remove(dialog.index);
 		formOpen = false;
-		close();
 	}
 </script>
 
@@ -159,7 +158,7 @@
 
 <AdminPage
 	title="Page - {page.path}"
-	back={{ href: pageListPath(readPageNumber(route.url)), label: 'Back to pages' }}
+	back={{ href: pageListPath(readListQuery(route.url)), label: 'Back to pages' }}
 	{status}
 	{actions}
 >
@@ -205,5 +204,12 @@
 {:else if dialog?.type === 'unpublish'}
 	<UnpublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'remove'}
-	<RemoveBlockDialog label={dialog.label} onconfirm={remove} onclose={close} />
+	<ConfirmDialog
+		title="Remove “{dialog.label}”?"
+		description="The block and its content are removed from the page once you save."
+		action="Remove block"
+		destructive
+		onconfirm={remove}
+		onclose={close}
+	/>
 {/if}

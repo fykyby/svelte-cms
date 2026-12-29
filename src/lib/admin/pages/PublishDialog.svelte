@@ -6,6 +6,8 @@
 
 	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
 
+	let open = $state(true);
+
 	const uid = $props.id();
 	const publish = publishPage.for(uid);
 	// It changes as soon as the page is live, a moment before this closes.
@@ -14,11 +16,11 @@
 	const form = publish.enhance(async (form) => {
 		if (!(await form.submit().updates(listPages)) || !publish.result) return;
 		toast.success(`${page.path} is live`);
-		onclose();
+		open = false;
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Publish {page.path}?</AlertDialog.Title>

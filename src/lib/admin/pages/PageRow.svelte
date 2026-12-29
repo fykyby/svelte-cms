@@ -5,6 +5,7 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import type { ListQuery } from '../../core/pagination.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import StatusBadge from '../StatusBadge.svelte';
@@ -12,25 +13,21 @@
 
 	interface Props {
 		page: PageSummary;
-		/** Which page of the list this is on. */
-		listPage: number;
+		/** What the list shows, for the way back from the editor. */
+		list: ListQuery;
 		onedit: () => void;
 		onpublish: () => void;
 		onunpublish: () => void;
 		ondelete: () => void;
 	}
 
-	let { page, listPage, onedit, onpublish, onunpublish, ondelete }: Props = $props();
+	let { page, list, onedit, onpublish, onunpublish, ondelete }: Props = $props();
 </script>
 
 <Table.Row>
 	<!-- `max-w-0` lets a long path be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0">
-		<Link.Root
-			href={editorPath(page.id, listPage)}
-			variant="subtle"
-			class="block truncate font-medium"
-		>
+		<Link.Root href={editorPath(page.id, list)} variant="subtle" class="block truncate font-medium">
 			{page.path}
 		</Link.Root>
 		<!-- Small screens have no room for the column. -->

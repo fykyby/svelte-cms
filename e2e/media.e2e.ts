@@ -90,6 +90,77 @@ test('names, finds and deletes an image', async ({ page, request }) => {
 	expect((await request.get(src)).status()).toBe(404);
 });
 
+test('asks before another image takes the place of one', async ({ page }) => {
+	await openMedia(page);
+	const buffer = await photo(40, 30);
+	await upload(page, [
+		{ name: 'swap-old.jpg', mimeType: 'image/jpeg', buffer },
+		{ name: 'swap-new.jpg', mimeType: 'image/jpeg', buffer }
+	]);
+	await expect(page.getByText('Upload finished')).toBeVisible();
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Swap');
+	await page.getByLabel('Path').fill('/swap');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero' }).click();
+
+	const field = page.getByRole('group', { name: 'Image' });
+	const picker = page.getByRole('dialog', { name: 'Choose an image' });
+	const question = page.getByRole('alertdialog');
+	const pick = (name: string) => picker.getByRole('button', { name, exact: true }).click();
+	await field.getByRole('button', { name: 'Choose image' }).click();
+	await pick('swap-old');
+	await expect(picker).toBeHidden();
+	await expect(field).toContainText('swap-old');
+
+	// The same one again changes nothing, so there is nothing to ask.
+	await field.getByRole('button', { name: 'Change' }).click();
+	await pick('swap-old');
+	await expect(picker).toBeHidden();
+
+	await field.getByRole('button', { name: 'Change' }).click();
+	await pick('swap-new');
+	await expect(question).toContainText('“swap-new” will be used here instead');
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toBeHidden();
+	await expect(picker).toBeVisible();
+	await pick('swap-new');
+	await question.getByRole('button', { name: 'Change image' }).click();
+	await expect(question).toBeHidden();
+	await expect(picker).toBeHidden();
+	await expect(field).toContainText('swap-new');
+});
+
+test('refuses files over the limit of the app, in the browser and on the server', async ({
+	page
+}) => {
+	const large = [
+		{ name: 'too-large.txt', mimeType: 'text/plain', buffer: Buffer.alloc(9 * 1024 * 1024, 'a') }
+	];
+	const failed = page.getByRole('list', { name: 'Uploads' }).getByRole('listitem');
+	await openMedia(page);
+	await upload(page, large);
+	await expect(page.getByText('up to 8 MB each')).toBeVisible();
+	await expect(failed).toContainText('Use a file of up to 8 MB');
+
+	// The browser now believes that more is allowed.
+	await page.route('**/getUploadLimit*', async (route) => {
+		const response = await route.fetch();
+		const body = (await response.text()).replace(String(8 * 1024 ** 2), String(50 * 1024 ** 2));
+		await route.fulfill({ response, body });
+	});
+	await page.goto('/_/admin/redirects', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: 'Media' }).click();
+	await expect(page.getByRole('button', { name: 'Upload files' })).toBeVisible();
+	const request = page.waitForRequest((request) => request.url().includes('uploadMedia'));
+	await upload(page, large);
+	await expect(page.getByText('up to 50 MB each')).toBeVisible();
+	await request;
+	await expect(failed).toContainText('Use a file of up to 8 MB');
+});
+
 test('shows an image in a block, also after it was deleted', async ({ page, request }) => {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
@@ -108,7 +179,12 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	]);
 	await thumbnail(page, 'in-a-block').click();
 	await expect(field).toContainText('in-a-block');
+	const question = page.getByRole('alertdialog');
 	await field.getByRole('button', { name: 'Remove' }).click();
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(field).toContainText('in-a-block');
+	await field.getByRole('button', { name: 'Remove' }).click();
+	await question.getByRole('button', { name: 'Remove image' }).click();
 	await expect(field.getByRole('button', { name: 'Choose image' })).toBeVisible();
 	await field.getByRole('button', { name: 'Choose image' }).click();
 	await thumbnail(page, 'in-a-block').click();

@@ -1,3 +1,5 @@
+import { writeListQuery, type ListQuery } from './pagination.js';
+
 /** Where the admin panel lives. The app has to add its route there. */
 export const ADMIN_PATH = '/_/admin';
 export const LOGIN_PATH = `${ADMIN_PATH}/login`;
@@ -11,18 +13,14 @@ export function layoutEditorPath(name: string): string {
 	return `${LAYOUTS_PATH}/${encodeURIComponent(name)}`;
 }
 
-/** The list of pages, opened at one of its own pages. */
-export function pageListPath(listPage: number): string {
-	return ADMIN_PATH + listQuery(listPage);
+/** The list of pages, opened at a search and one of its own pages. */
+export function pageListPath(list: ListQuery): string {
+	return ADMIN_PATH + writeListQuery(list);
 }
 
-/** Where a page is edited. Keeps which page of the list was open, for the way back. */
-export function editorPath(id: string, listPage: number): string {
-	return `${ADMIN_PATH}/pages/${id}${listQuery(listPage)}`;
-}
-
-function listQuery(listPage: number): string {
-	return listPage > 1 ? `?page=${listPage}` : '';
+/** Where a page is edited. Keeps what the list showed, for the way back. */
+export function editorPath(id: string, list: ListQuery): string {
+	return `${ADMIN_PATH}/pages/${id}${writeListQuery(list)}`;
 }
 
 /** Turns `about/`, `/about` and `about` into `/about`. An empty path is the home page, `/`. */

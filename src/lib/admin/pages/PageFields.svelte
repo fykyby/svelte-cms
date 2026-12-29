@@ -42,7 +42,7 @@
 	issues={fields.title.issues()}
 />
 <Field.Root>
-	<Field.Label>Meta description</Field.Label>
+	<Field.Label>Description</Field.Label>
 	<Textarea.Root {...fields.description.as('text', page?.description)} />
 	<Field.Description>
 		Optional. A sentence or two for search results, about 150 characters.

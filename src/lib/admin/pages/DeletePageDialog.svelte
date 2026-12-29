@@ -6,16 +6,18 @@
 
 	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
 
+	let open = $state(true);
+
 	const remove = deletePage.for(untrack(() => page.id));
 
 	const form = remove.enhance(async (form) => {
 		if (!(await form.submit().updates(listPages)) || !remove.result) return;
 		toast.success('Page deleted');
-		onclose();
+		open = false;
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete {page.path}?</AlertDialog.Title>

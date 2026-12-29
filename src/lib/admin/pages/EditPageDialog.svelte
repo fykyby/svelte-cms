@@ -15,10 +15,14 @@
 
 	let { config, page, onclose }: Props = $props();
 
+	let open = $state(true);
+
 	const edit = editPage.for(untrack(() => page.id));
 
 	/** Set once the path has changed, to offer a redirect. */
 	let moved = $state.raw<{ from: string; to: string }>();
+	/** The offer comes after the settings have faded out. */
+	let offering = $state(false);
 
 	const form = edit.preflight(editPageSchema).enhance(async (form) => {
 		// Saving also updates `page`.
@@ -29,14 +33,19 @@
 		// Visitors only know the paths of live pages.
 		const to = edit.result.path;
 		if (status !== 'draft' && to !== from) moved = { from, to };
-		else onclose();
+		open = false;
 	});
+
+	function finish() {
+		if (moved) offering = true;
+		else onclose();
+	}
 </script>
 
-{#if moved}
+{#if offering && moved}
 	<MovedPageDialog id={page.id} {...moved} {onclose} />
 {:else}
-	<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
+	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="sm:max-w-md">
 			<Dialog.Header>
 				<Dialog.Title>Page settings</Dialog.Title>

@@ -1,7 +1,8 @@
-import { and, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
+	describeUploadLimit,
 	IMAGE_TYPES,
 	MEDIA_FILES_PATH,
 	type CmsFile,
@@ -9,23 +10,20 @@ import {
 	type MediaItem,
 	type MediaUsage
 } from '../../core/media.js';
-import type { Paginated } from '../../core/pagination.js';
+import type { ListQuery, Paginated } from '../../core/pagination.js';
 import type { Database } from '../db/index.js';
 import { layouts, media, pages } from '../db/schema.js';
 import { convertImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
+import { contains } from '../search.js';
 import type { FileHeaders, MediaStorage } from '../media/storage.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
 
 type MediaRow = typeof media.$inferSelect;
 
-interface Upload {
-	name: string;
-	type: string;
-	bytes: Uint8Array<ArrayBuffer>;
-}
+type Upload = Pick<File, 'name' | 'type' | 'size' | 'arrayBuffer'>;
 
 /** What an upload becomes: its files, and what the database says about them. */
 interface Prepared {
@@ -48,10 +46,24 @@ const IMAGE_KEY = /\/\d+\.webp$/;
 /** Browsers without `srcset` get the largest size up to this width. */
 const FALLBACK_WIDTH = 1280;
 
-export function createMediaService(db: Database, config: CmsConfig, storage: MediaStorage) {
+export function createMediaService(
+	db: Database,
+	config: CmsConfig,
+	storage: MediaStorage,
+	maxUploadBytes: number
+) {
+	/** Checked before the file is read into memory. */
+	function checkSize({ size }: Upload) {
+		if (size > maxUploadBytes) throw new ContentError(describeUploadLimit(maxUploadBytes));
+	}
+
 	return {
+		/** The largest file that can be uploaded. */
+		maxUploadBytes,
+
 		/** Images are converted, and their original isn't kept. Other files are saved as they are. */
 		async upload(upload: Upload): Promise<string> {
+			checkSize(upload);
 			const id = crypto.randomUUID();
 			await store(await prepare(upload), async (values) => {
 				await db.insert(media).values({ id, ...values });
@@ -61,6 +73,7 @@ export function createMediaService(db: Database, config: CmsConfig, storage: Med
 
 		/** Puts another file in the place of one, everywhere it is used. Its links keep working. */
 		async replace(id: string, upload: Upload): Promise<string> {
+			checkSize(upload);
 			const [old] = await db.select().from(media).where(eq(media.id, id));
 			if (!old) throw new ContentError('This file no longer exists');
 			if (old.widths && !isImage(upload)) {
@@ -89,14 +102,9 @@ export function createMediaService(db: Database, config: CmsConfig, storage: Med
 			search,
 			imagesOnly,
 			page
-		}: {
-			search: string;
-			imagesOnly: boolean;
-			page: number;
-		}): Promise<Paginated<MediaItem>> {
-			const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+		}: ListQuery & { imagesOnly: boolean }): Promise<Paginated<MediaItem>> {
 			const filter = and(
-				search ? or(ilike(media.name, pattern), ilike(media.alt, pattern)) : undefined,
+				contains(search, media.name, media.alt),
 				imagesOnly ? isNotNull(media.widths) : undefined
 			);
 
@@ -248,8 +256,13 @@ function prepare(upload: Upload): Promise<Prepared> | Prepared {
 	return isImage(upload) ? prepareImage(upload) : prepareFile(upload);
 }
 
-async function prepareImage({ name, bytes }: Upload): Promise<Prepared> {
-	const { width, height, sizes } = await convertImage(bytes);
+async function readBytes(upload: Upload) {
+	return new Uint8Array(await upload.arrayBuffer());
+}
+
+async function prepareImage(upload: Upload): Promise<Prepared> {
+	const { name } = upload;
+	const { width, height, sizes } = await convertImage(await readBytes(upload));
 	const folder = crypto.randomUUID();
 
 	return {
@@ -269,7 +282,9 @@ async function prepareImage({ name, bytes }: Upload): Promise<Prepared> {
 	};
 }
 
-function prepareFile({ name, type, bytes }: Upload): Prepared {
+async function prepareFile(upload: Upload): Promise<Prepared> {
+	const { name, type } = upload;
+	const bytes = await readBytes(upload);
 	const folder = crypto.randomUUID();
 	const keyName = toKeyName(name);
 	const contentType = toContentType(type);

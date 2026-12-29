@@ -3,16 +3,18 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import { page } from '$app/state';
-	import { readPageNumber } from '../../core/pagination.js';
+	import { readListQuery } from '../../core/pagination.js';
 	import type { RedirectSummary } from '../../core/redirects.js';
 	import { listRedirects } from '../../remote/admin-redirects.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import ListPagination from '../ListPagination.svelte';
+	import ListSearch from '../ListSearch.svelte';
 	import DeleteRedirectDialog from './DeleteRedirectDialog.svelte';
 	import RedirectDialog from './RedirectDialog.svelte';
 	import RedirectRow from './RedirectRow.svelte';
 
-	const list = $derived(await listRedirects({ page: readPageNumber(page.url) }));
+	const query = $derived(readListQuery(page.url));
+	const list = $derived(await listRedirects(query));
 
 	let dialog = $state.raw<
 		{ type: 'create' } | { type: 'edit' | 'delete'; redirect: RedirectSummary } | undefined
@@ -27,6 +29,8 @@
 {/snippet}
 
 <AdminPage title="Redirects" {actions}>
+	{#if list.total || query.search}<ListSearch label="Search redirects" />{/if}
+
 	{#if list.total}
 		<div class="overflow-hidden rounded-card glass">
 			<Table.Root>
@@ -48,7 +52,9 @@
 				</Table.Body>
 			</Table.Root>
 		</div>
-		<ListPagination {list} />
+		<ListPagination {list} search={query.search} />
+	{:else if query.search}
+		<p class="text-center text-subhead text-muted-foreground">No redirects found.</p>
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><SignpostIcon /></EmptyState.Icon>

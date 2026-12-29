@@ -4,6 +4,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import type { MediaItem } from '../../core/media.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
+	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import MediaPicker from '../media/MediaPicker.svelte';
 	import MediaThumbnail from '../media/MediaThumbnail.svelte';
 
@@ -19,12 +20,8 @@
 
 	const item = $derived(value ? await getMedia(value) : undefined);
 	const Icon = $derived(kind === 'image' ? ImageIcon : FileIcon);
-	let picking = $state(false);
-
-	function select(chosen: MediaItem) {
-		value = chosen.id;
-		picking = false;
-	}
+	let dialog = $state.raw<'pick' | 'remove'>();
+	const close = () => (dialog = undefined);
 </script>
 
 <Field.Root role="group" aria-label={label}>
@@ -50,12 +47,14 @@
 					variant="outline"
 					size="sm"
 					aria-invalid={issues?.length ? 'true' : undefined}
-					onclick={() => (picking = true)}
+					onclick={() => (dialog = 'pick')}
 				>
 					{value ? 'Change' : `Choose ${kind}`}
 				</Button.Root>
 				{#if value}
-					<Button.Root variant="ghost" size="sm" onclick={() => (value = '')}>Remove</Button.Root>
+					<Button.Root variant="ghost" size="sm" onclick={() => (dialog = 'remove')}>
+						Remove
+					</Button.Root>
 				{/if}
 			</div>
 		</div>
@@ -63,6 +62,20 @@
 	<Field.Error errors={issues} />
 </Field.Root>
 
-{#if picking}
-	<MediaPicker imagesOnly={kind === 'image'} onselect={select} onclose={() => (picking = false)} />
+{#if dialog === 'pick'}
+	<MediaPicker
+		imagesOnly={kind === 'image'}
+		current={value}
+		onselect={(item: MediaItem) => (value = item.id)}
+		onclose={close}
+	/>
+{:else if dialog === 'remove'}
+	<ConfirmDialog
+		title="Remove the {kind}?"
+		description="This only empties the field. The media library doesn't change."
+		action="Remove {kind}"
+		destructive
+		onconfirm={() => (value = '')}
+		onclose={close}
+	/>
 {/if}

@@ -43,6 +43,7 @@ export default defineConfig({
 			MEDIA_DIRECTORY: join(tmpdir(), 'svelte-cms-media-test'),
 			S3_BUCKET: '',
 			BODY_SIZE_LIMIT: '101M',
+			MAX_UPLOAD_SIZE: '8M',
 			BETTER_AUTH_SECRET: 'only-for-tests-and-long-enough-to-be-accepted'
 		}
 	}

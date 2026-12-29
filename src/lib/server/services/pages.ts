@@ -14,11 +14,12 @@ import {
 } from '../../core/content.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
-import type { Paginated } from '../../core/pagination.js';
+import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { findPathProblem, normalizePath } from '../../core/paths.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
 import { paginate } from '../pagination.js';
+import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import type { MediaService } from './media.js';
 
@@ -64,10 +65,17 @@ export function createPageService(
 			return readPage(config, row.page, layout, files);
 		},
 
-		/** The pages by their path, as their drafts describe them. */
-		list(page: number): Promise<Paginated<PageSummary>> {
-			return paginate(page, db.$count(pages), ({ limit, offset }) =>
-				db.select(summary).from(pages).orderBy(asc(pages.path)).limit(limit).offset(offset)
+		/** The pages by their path, as their drafts describe them. Searches paths and titles. */
+		list({ search, page }: ListQuery): Promise<Paginated<PageSummary>> {
+			const filter = contains(search, pages.path, summary.title);
+			return paginate(page, db.$count(pages, filter), ({ limit, offset }) =>
+				db
+					.select(summary)
+					.from(pages)
+					.where(filter)
+					.orderBy(asc(pages.path))
+					.limit(limit)
+					.offset(offset)
 			);
 		},
 

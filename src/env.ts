@@ -16,6 +16,11 @@ export const variables = defineEnvVars({
 		description: 'The folder for uploaded files. Defaults to `media`.',
 		schema: optional
 	},
+	MAX_UPLOAD_SIZE: {
+		description:
+			'The largest file for the media library, like `20M`. Defaults to `100M`. `BODY_SIZE_LIMIT` has to be a little higher.',
+		schema: optional
+	},
 	S3_BUCKET: {
 		description: 'Keeps uploaded files in this S3 bucket instead of a folder.',
 		schema: optional

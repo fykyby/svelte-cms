@@ -5,6 +5,8 @@
 
 	let { item, onclose }: { item: MediaItem; onclose: () => void } = $props();
 
+	let open = $state(true);
+
 	const usage = $derived(await getMediaUsage(item.id));
 	/** An image can be on hundreds of pages. */
 	const MAX_PLACES = 5;
@@ -23,11 +25,11 @@
 	const form = remove.enhance(async (form) => {
 		if (!(await form.submit().updates(listMedia)) || !remove.result) return;
 		toast.success(item.image ? 'Image deleted' : 'File deleted');
-		onclose();
+		open = false;
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete “{item.name}”?</AlertDialog.Title>

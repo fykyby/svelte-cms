@@ -3,10 +3,16 @@
 	import MediaUploader from './MediaUploader.svelte';
 	import type { UploadQueue } from './upload-queue.svelte.js';
 
-	let { queue, onclose }: { queue: UploadQueue; onclose: () => void } = $props();
+	interface Props {
+		queue: UploadQueue;
+		open: boolean;
+		onclose: () => void;
+	}
+
+	let { queue, open = $bindable(), onclose }: Props = $props();
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
+<Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>Upload files</Dialog.Title>

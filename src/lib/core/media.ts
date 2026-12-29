@@ -11,7 +11,6 @@ export const MEDIA_PATH = `${ADMIN_PATH}/media`;
  * GIFs would lose their animation.
  */
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/tiff'];
-export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 /** An image as blocks get it. The names match the attributes of `<img>`. */
 export interface CmsImage {
@@ -53,7 +52,6 @@ export interface MediaUsage {
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
 export const listMediaSchema = v.object({
-	search: v.pipe(v.string(), v.trim(), v.maxLength(200)),
 	imagesOnly: v.boolean(),
 	...listSchema.entries
 });
@@ -61,11 +59,8 @@ export const listMediaSchema = v.object({
 export const uploadMediaSchema = v.object({
 	/** The id of the file that this one takes the place of. */
 	replaces: v.optional(mediaIdSchema.entries.id),
-	file: v.pipe(
-		v.file('Choose a file'),
-		v.minSize(1, 'This file is empty'),
-		v.maxSize(MAX_UPLOAD_BYTES, `Use a file of up to ${formatBytes(MAX_UPLOAD_BYTES)}`)
-	)
+	/** How large it can be depends on the app, so the media service checks that. */
+	file: v.pipe(v.file('Choose a file'), v.minSize(1, 'This file is empty'))
 });
 
 export const updateMediaSchema = v.object({
@@ -79,6 +74,10 @@ export const updateMediaSchema = v.object({
 	/** Only images have it. */
 	alt: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')), '')
 });
+
+export function describeUploadLimit(bytes: number): string {
+	return `Use a file of up to ${formatBytes(bytes)}`;
+}
 
 export function formatBytes(bytes: number): string {
 	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;

@@ -2,6 +2,7 @@
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
 	import type { CmsConfig } from '../../core/config.js';
+	import type { ListQuery } from '../../core/pagination.js';
 	import { pageSettingsSchema } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { createPage } from '../../remote/admin-pages.remote.js';
@@ -9,12 +10,16 @@
 
 	interface Props {
 		config: CmsConfig;
-		/** Which page of the list is open. */
-		listPage: number;
+		/** What the list shows, for the way back. */
+		list: ListQuery;
 		onclose: () => void;
 	}
 
-	let { config, listPage, onclose }: Props = $props();
+	let { config, list, onclose }: Props = $props();
+
+	let open = $state(true);
+	/** The id of the new page. */
+	let created: string | undefined;
 
 	// Each time the dialog opens, it gets a form without old values or errors.
 	const uid = $props.id();
@@ -23,12 +28,18 @@
 	const form = create.preflight(pageSettingsSchema).enhance(async (form) => {
 		if (!(await form.submit()) || !create.result) return;
 		toast.success('Page created');
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
-		await goto(editorPath(create.result.id, listPage));
+		created = create.result.id;
+		open = false;
 	});
+
+	function finish() {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		if (created) void goto(editorPath(created, list));
+		else onclose();
+	}
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
+<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>New page</Dialog.Title>

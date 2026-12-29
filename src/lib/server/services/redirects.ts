@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { ContentError } from '../../core/content.js';
-import type { Paginated } from '../../core/pagination.js';
+import type { ListQuery, Paginated } from '../../core/pagination.js';
 import {
 	isLoop,
 	parseTarget,
@@ -10,6 +10,7 @@ import {
 import type { Database } from '../db/index.js';
 import { pages, redirects } from '../db/schema.js';
 import { paginate } from '../pagination.js';
+import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
 
 export type RedirectService = ReturnType<typeof createRedirectService>;
@@ -26,9 +27,10 @@ export function createRedirectService(db: Database) {
 			return row && parseTarget(row.to)?.href;
 		},
 
-		/** The redirects by the path they are for. */
-		list(page: number): Promise<Paginated<RedirectSummary>> {
-			return paginate(page, db.$count(redirects), ({ limit, offset }) =>
+		/** The redirects by the path they are for. Searches both ends. */
+		list({ search, page }: ListQuery): Promise<Paginated<RedirectSummary>> {
+			const filter = contains(search, redirects.from, redirects.to);
+			return paginate(page, db.$count(redirects, filter), ({ limit, offset }) =>
 				db
 					.select({
 						id: redirects.id,
@@ -38,6 +40,7 @@ export function createRedirectService(db: Database) {
 					})
 					.from(redirects)
 					.leftJoin(pages, and(eq(pages.path, redirects.from), isNotNull(pages.published)))
+					.where(filter)
 					.orderBy(asc(redirects.from))
 					.limit(limit)
 					.offset(offset)

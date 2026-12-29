@@ -103,6 +103,52 @@ test('the editor leads back to the page of the list it was opened from', async (
 	await expect(page).toHaveURL('/_/admin');
 });
 
+test('searches pages, and the editor leads back to the search', async ({ page }) => {
+	const search = page.getByRole('searchbox');
+	const rows = page.locator('tbody tr');
+	await page.goto('/_/admin?page=2', { waitUntil: 'networkidle' });
+	await search.pressSequentially('ZZ-list', { delay: 30 });
+	await expect(page).toHaveURL('/_/admin?search=ZZ-list');
+	await expect(rows).toHaveCount(PER_PAGE);
+	await expect(search).toBeFocused();
+	await next(page).click();
+	await expect(page).toHaveURL('/_/admin?search=ZZ-list&page=2');
+	await expect(rows).toHaveCount(names.length - PER_PAGE);
+
+	await page.getByRole('link', { name: '/zz-list-30' }).click();
+	await page.getByRole('link', { name: 'Back to pages' }).click();
+	await expect(page).toHaveURL('/_/admin?search=ZZ-list&page=2');
+	await expect(search).toHaveValue('ZZ-list');
+	await expect(rows).toHaveCount(names.length - PER_PAGE);
+
+	// Titles count, too. A search without results can be changed.
+	await search.fill('listed');
+	await expect(page).toHaveURL('/_/admin?search=listed');
+	await expect(rows).toHaveCount(PER_PAGE);
+	await search.fill('zz_list');
+	await expect(page.getByText('No pages found.')).toBeVisible();
+	await search.fill('zz-list-07');
+	await expect(rows).toHaveCount(1);
+
+	// The sidebar leads to the whole list.
+	await page.getByRole('link', { name: 'Pages', exact: true }).click();
+	await expect(page).toHaveURL('/_/admin');
+	await expect(search).toHaveValue('');
+	await expect(rows).toHaveCount(PER_PAGE);
+});
+
+test('searches both ends of redirects', async ({ page }) => {
+	const search = page.getByRole('searchbox');
+	const rows = page.locator('tbody tr');
+	await page.goto('/_/admin/redirects', { waitUntil: 'networkidle' });
+	await search.fill('list-05');
+	await expect(rows).toHaveCount(1);
+	await search.fill('/ABOUT');
+	await expect(rows).toHaveCount(PER_PAGE);
+	await search.fill('nothing like this');
+	await expect(page.getByText('No redirects found.')).toBeVisible();
+});
+
 test('updates the open page of the list after a change', async ({ page }) => {
 	await page.goto('/_/admin/redirects?page=999', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Actions for /zz-list-30-old' }).click();

@@ -12,6 +12,8 @@
 
 	let { redirect, onclose }: Props = $props();
 
+	let open = $state(true);
+
 	// Each time the dialog opens, it gets a form without old values or errors.
 	const uid = $props.id();
 	const save = saveRedirect.for(uid);
@@ -19,11 +21,11 @@
 	const form = save.preflight(saveRedirectSchema).enhance(async (form) => {
 		if (!(await form.submit().updates(listRedirects)) || !save.result) return;
 		toast.success(redirect ? 'Redirect saved' : 'Redirect created');
-		onclose();
+		open = false;
 	});
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
+<Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>{redirect ? 'Edit redirect' : 'New redirect'}</Dialog.Title>

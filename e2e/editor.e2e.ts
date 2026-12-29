@@ -260,13 +260,14 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	const dialog = page.getByRole('dialog');
 	await page.getByRole('button', { name: 'Settings' }).click();
 	await dialog.getByLabel('Title').fill('Renamed');
-	await dialog.getByLabel('Meta description').fill('About "quotes" & more');
+	await dialog.getByLabel('Description').fill('About "quotes" & more');
 	await dialog.getByLabel('Path').fill('/editor-renamed');
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: '/editor-renamed', level: 1 })).toBeVisible();
 	await expect(form(page, 'Hero').getByLabel('Title')).toHaveValue('Unsaved');
 	await expect(page.getByText('Unsaved changes')).toBeVisible();
 
+	await expect(dialog).toBeHidden();
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
 	await publishPage(page);

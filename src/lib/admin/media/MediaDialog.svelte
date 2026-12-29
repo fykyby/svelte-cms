@@ -12,10 +12,24 @@
 	interface Props {
 		item: MediaItem;
 		onclose: () => void;
+		/** Called instead of `onclose` when someone wants to delete the file. */
 		ondelete: () => void;
 	}
 
 	let { item, onclose, ondelete }: Props = $props();
+
+	let open = $state(true);
+	let deleting = false;
+
+	function askToDelete() {
+		deleting = true;
+		open = false;
+	}
+
+	function finish() {
+		if (deleting) ondelete();
+		else onclose();
+	}
 
 	const uid = $props.id();
 	const update = updateMedia.for(uid);
@@ -23,11 +37,11 @@
 	const form = update.preflight(updateMediaSchema).enhance(async (form) => {
 		if (!(await form.submit().updates(listMedia)) || !update.result) return;
 		toast.success(item.image ? 'Image saved' : 'File saved');
-		onclose();
+		open = false;
 	});
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onclose()}>
+<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>{item.image ? 'Image' : 'File'}</Dialog.Title>
@@ -75,7 +89,7 @@
 				</Field.Root>
 			{/if}
 			<Dialog.Footer>
-				<Button.Root variant="outline" onclick={ondelete}>Delete</Button.Root>
+				<Button.Root variant="outline" onclick={askToDelete}>Delete</Button.Root>
 				<Button.Root type="submit" loading={!!update.pending}>Save</Button.Root>
 			</Dialog.Footer>
 		</form>

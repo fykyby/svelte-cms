@@ -11,8 +11,9 @@
 	import UploadTasks from './UploadTasks.svelte';
 	import { UploadQueue } from './upload-queue.svelte.js';
 
-	let dialog = $state.raw<{ type: 'upload' } | { type: 'edit' | 'delete'; item: MediaItem }>();
+	let dialog = $state.raw<{ type: 'edit' | 'delete'; item: MediaItem }>();
 	const close = () => (dialog = undefined);
+	let uploading = $state(false);
 	let listPage = $state(1);
 
 	function askToDelete() {
@@ -22,25 +23,20 @@
 	// Here and not in the dialog, so that closing it doesn't stop the uploads.
 	const queue = new UploadQueue();
 
-	function closeUpload() {
-		queue.clearFailed();
-		close();
-	}
-
 	function finishUpload() {
 		toast.success('Upload finished');
 		listPage = 1;
-		if (dialog?.type === 'upload') close();
+		uploading = false;
 	}
 
 	/** The dialog shows what went wrong, if it is open. */
 	function reportFailure(file: File) {
-		if (dialog?.type !== 'upload') toast.error(`${file.name} could not be uploaded`);
+		if (!uploading) toast.error(`${file.name} could not be uploaded`);
 	}
 </script>
 
 {#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'upload' })}>
+	<Button.Root onclick={() => (uploading = true)}>
 		{#if queue.unfinished.length}
 			<Spinner.Root label="" data-icon="inline-start" /> Uploading {queue.unfinished.length}
 		{:else}
@@ -65,9 +61,8 @@
 
 <UploadTasks {queue} onfinish={finishUpload} onfailure={reportFailure} />
 
-{#if dialog?.type === 'upload'}
-	<UploadDialog {queue} onclose={closeUpload} />
-{:else if dialog?.type === 'edit'}
+<UploadDialog {queue} bind:open={uploading} onclose={() => queue.clearFailed()} />
+{#if dialog?.type === 'edit'}
 	<MediaDialog item={dialog.item} onclose={close} ondelete={askToDelete} />
 {:else if dialog?.type === 'delete'}
 	<DeleteMediaDialog item={dialog.item} onclose={close} />

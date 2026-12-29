@@ -10,9 +10,9 @@ import { requireAdmin } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 /** Pages, drafts included. */
-export const listPages = query(listSchema, async ({ page }) => {
+export const listPages = query(listSchema, async (options) => {
 	await requireAdmin();
-	return (await getServices()).pages.list(page);
+	return (await getServices()).pages.list(options);
 });
 
 /** A page's draft, for the editor. */
@@ -30,7 +30,7 @@ export const getPageDraft = query(v.string(), async (id) => {
  * so the admin panel must check that there is a `result` before it says that something was saved.
  *
  * Send those that can be used next to the list with `.updates(listPages)`. Only the browser knows
- * which of its pages is open.
+ * which search and page of it is open.
  */
 
 export const createPage = form(pageSettingsSchema, async (settings, issue) => {

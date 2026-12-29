@@ -16,6 +16,12 @@ export const listMedia = query(listMediaSchema, async (options) => {
 	return (await getServices()).media.list(options);
 });
 
+/** How many bytes a file can have. The app decides. */
+export const getUploadLimit = query(async () => {
+	await requireAdmin();
+	return (await getServices()).media.maxUploadBytes;
+});
+
 /** A file, or null if it was deleted: blocks can still have its id. */
 export const getMedia = query(v.string(), async (id) => {
 	await requireAdmin();
@@ -36,9 +42,7 @@ export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) =>
 	await requireAdmin();
 	const { media } = await getServices();
 
-	const bytes = new Uint8Array(await file.arrayBuffer());
-	const upload = { name: file.name, type: file.type, bytes };
-	const id = await orInvalid(replaces ? media.replace(replaces, upload) : media.upload(upload));
+	const id = await orInvalid(replaces ? media.replace(replaces, file) : media.upload(file));
 	await Promise.all([requested(listMedia, MAX_REFRESHES).refreshAll(), getMedia(id).refresh()]);
 	return { id };
 });

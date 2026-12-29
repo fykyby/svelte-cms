@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { Card, InputGroup } from '@fykyby/svelte-ui';
-	import SearchIcon from '@lucide/svelte/icons/search';
-	import { onDestroy, type Snippet } from 'svelte';
+	import { Card } from '@fykyby/svelte-ui';
+	import type { Snippet } from 'svelte';
 	import { formatBytes, getExtension, type MediaItem } from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
 	import ListPagination from '../ListPagination.svelte';
+	import SearchInput from '../SearchInput.svelte';
 	import MediaThumbnail from './MediaThumbnail.svelte';
 
 	interface Props {
@@ -27,35 +27,21 @@
 
 	const list = $derived(await listMedia({ search, imagesOnly, page }));
 
-	let timer: ReturnType<typeof setTimeout>;
-	function searchSoon() {
-		clearTimeout(timer);
-		timer = setTimeout(() => {
-			search = text.trim();
-			page = 1;
-		}, 250);
+	function find(text: string) {
+		search = text;
+		page = 1;
 	}
+
 	function open(number: number) {
 		page = number;
 		// The buttons are at the bottom, but the new page starts at the top.
 		element.scrollIntoView();
 	}
-	onDestroy(() => clearTimeout(timer));
 </script>
 
 <div bind:this={element} class="grid scroll-mt-22 grid-cols-1 gap-6">
 	{#if list.total || search}
-		<InputGroup.Root>
-			<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
-			<InputGroup.Input
-				type="search"
-				placeholder="Search {noun}"
-				aria-label="Search {noun}"
-				maxlength={200}
-				bind:value={text}
-				oninput={searchSoon}
-			/>
-		</InputGroup.Root>
+		<SearchInput label="Search {noun}" bind:text onsearch={find} />
 	{/if}
 
 	{#if list.items.length}

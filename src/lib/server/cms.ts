@@ -4,6 +4,7 @@ import { connect } from './db/index.js';
 import { createAuthService, type AuthService } from './services/auth.js';
 import { localFiles } from './media/local-files.js';
 import type { MediaStorage } from './media/storage.js';
+import { readUploadLimit } from './media/upload-limit.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
@@ -15,6 +16,11 @@ export interface CmsOptions extends AuthOptions {
 	databaseUrl: string;
 	/** Where uploaded files are kept: `localFiles(…)` or `s3(…)`. Defaults to a `media` folder. */
 	storage?: MediaStorage;
+	/**
+	 * The largest file that can be uploaded: bytes, or text like `20M`. Defaults to `100M`. In
+	 * production, `BODY_SIZE_LIMIT` has to be a little higher.
+	 */
+	maxUploadSize?: string | number;
 }
 
 export interface Services {
@@ -55,9 +61,16 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		if (!options[name]) throw new Error(`createCms: \`${name}\` is empty`);
 	}
 
+	const maxUploadBytes = readUploadLimit(options.maxUploadSize);
+
 	const { db } = await getConnection(options.databaseUrl);
 
-	const media = createMediaService(db, options.config, options.storage ?? localFiles('media'));
+	const media = createMediaService(
+		db,
+		options.config,
+		options.storage ?? localFiles('media'),
+		maxUploadBytes
+	);
 
 	return {
 		auth: createAuthService(db, options),

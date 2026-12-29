@@ -13,6 +13,8 @@
 
 	let { id, from, to, onclose }: Props = $props();
 
+	let open = $state(true);
+
 	const uid = $props.id();
 	const redirect = redirectMovedPage.for(uid);
 
@@ -20,12 +22,12 @@
 		if (await form.submit()) {
 			if (!redirect.result) return;
 			toast.success('Redirect created');
-			onclose();
+			open = false;
 		} else toast.error(form.fields.allIssues()?.[0]?.message ?? 'The redirect was not created');
 	});
 </script>
 
-<AlertDialog.Root open onOpenChange={(open) => !open && onclose()}>
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Redirect the old path?</AlertDialog.Title>

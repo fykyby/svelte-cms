@@ -5,11 +5,13 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { Component } from 'svelte';
 	import { page } from '$app/state';
-	import { formatBytes, IMAGE_TYPES, MAX_UPLOAD_BYTES, type MediaItem } from '../../core/media.js';
+	import { describeUploadLimit, IMAGE_TYPES, type MediaItem } from '../../core/media.js';
+	import { getUploadLimit } from '../../remote/admin-media.remote.js';
 	import UploadTask from './UploadTask.svelte';
 
 	let { item, ondelete }: { item: MediaItem; ondelete: () => void } = $props();
 
+	const limit = $derived(await getUploadLimit());
 	let input: HTMLInputElement;
 	let replacement = $state.raw<File>();
 
@@ -18,8 +20,8 @@
 		// Choosing the same file again has to be a change, too.
 		input.value = '';
 		if (!file) return;
-		if (file.size > MAX_UPLOAD_BYTES) {
-			toast.error(`Use a file of up to ${formatBytes(MAX_UPLOAD_BYTES)}`);
+		if (file.size > limit) {
+			toast.error(describeUploadLimit(limit));
 		} else replacement = file;
 	}
 
