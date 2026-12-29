@@ -1,5 +1,14 @@
 import type { Component } from 'svelte';
-import type { BlockDefinition, BlockProps, LayoutDefinition, LayoutProps } from './definitions.js';
+import type {
+	BlockDefinition,
+	BlockProps,
+	CollectionDefinition,
+	LayoutDefinition,
+	LayoutProps
+} from './definitions.js';
+import { toDay } from './days.js';
+import { getFormats, type Format } from './formats.js';
+import { findItemsFields } from './items.js';
 
 /** Once registered, a component's exact props are no longer known. */
 type AnyComponent = Component<Record<string, unknown>>;
@@ -17,6 +26,13 @@ export interface RegisteredLayout {
 export interface CmsConfig {
 	blocks: RegisteredBlock[];
 	layouts: RegisteredLayout[];
+	collections?: CollectionDefinition[];
+	/** The language of the site, such as `en` or `pl`, for its dates and numbers. Defaults to `en`. */
+	locale?: string;
+	/** Where the site is, such as `Europe/Warsaw`: decides when a new day starts. Defaults to `UTC`. */
+	timeZone?: string;
+	/** More ways to show values as text, besides the built-in ones. */
+	formats?: Format[];
 }
 
 /** Pairs a block with its component. The component can only use props the block's fields provide. */
@@ -36,8 +52,19 @@ export function layout<D extends LayoutDefinition>(
 }
 
 export function defineConfig(config: CmsConfig): CmsConfig {
-	assertUniqueNames('block', config.blocks);
-	assertUniqueNames('layout', config.layouts);
+	assertUniqueNames(
+		'block',
+		config.blocks.map(({ definition }) => definition)
+	);
+	assertUniqueNames(
+		'layout',
+		config.layouts.map(({ definition }) => definition)
+	);
+	assertUniqueNames('collection', config.collections ?? []);
+	assertUniqueNames('format', getFormats(config));
+	// Throws if there is no such time zone.
+	toDay(new Date(), config.timeZone);
+	assertCollections(config);
 	return config;
 }
 
@@ -49,13 +76,37 @@ export function findLayout(config: CmsConfig, name: string): RegisteredLayout | 
 	return config.layouts.find(({ definition }) => definition.name === name);
 }
 
-function assertUniqueNames(kind: string, items: { definition: { name: string } }[]) {
+export function findCollection(config: CmsConfig, name: string): CollectionDefinition | undefined {
+	return config.collections?.find((collection) => collection.name === name);
+}
+
+/** Checks that the collections that blocks and layouts use are in the config. */
+function assertCollections(config: CmsConfig) {
+	for (const { definition } of [...config.blocks, ...config.layouts]) {
+		const lists = findItemsFields(definition.fields);
+		const used = lists.map(({ collection }) => collection);
+		if (definition.type === 'block' && definition.item) used.push(definition.item);
+
+		const missing = used.find((collection) => !findCollection(config, collection.name));
+		if (missing) {
+			throw new Error(
+				`CMS config: "${definition.name}" uses the collection "${missing.name}", which isn't in \`collections\``
+			);
+		}
+		// It would go to its next page together with the list on the page itself.
+		if (definition.type === 'layout' && lists.some(({ paginated }) => paginated)) {
+			throw new Error(`CMS config: lists in the layout "${definition.name}" need a \`limit\``);
+		}
+	}
+}
+
+function assertUniqueNames(kind: string, items: { name: string }[]) {
 	const names = new Set<string>();
 
-	for (const { definition } of items) {
-		if (names.has(definition.name)) {
-			throw new Error(`CMS config: two ${kind}s are named "${definition.name}"`);
+	for (const { name } of items) {
+		if (names.has(name)) {
+			throw new Error(`CMS config: two ${kind}s are named "${name}"`);
 		}
-		names.add(definition.name);
+		names.add(name);
 	}
 }

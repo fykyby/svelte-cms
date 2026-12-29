@@ -4,16 +4,22 @@
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { Snippet } from 'svelte';
+	import { findCollection, type CmsConfig } from '../../core/config.js';
+	import { isListConnection, omitConnected } from '../../core/connections.js';
 	import { isShared } from '../../core/content.js';
+	import type { BlockDefinition, CollectionDefinition } from '../../core/definitions.js';
 	import { summarize } from '../../core/fields.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import DragHandle from '../sortable/DragHandle.svelte';
 	import { moveItem } from '../sortable/order.js';
 	import { Sortable } from '../sortable/sortable.svelte.js';
-	import type { EditorBlock, EditorState } from './editor-state.svelte.js';
+	import type { EditorBlock, EditorState, OwnBlock } from './editor-state.svelte.js';
 
 	interface Props {
+		config: CmsConfig;
 		editor: EditorState;
+		/** The one whose items the page shows. */
+		collection: CollectionDefinition | undefined;
 		/** The shared blocks on the page, by their id. */
 		shared: ReadonlyMap<string, SharedBlockInfo>;
 		showIssues: boolean;
@@ -23,16 +29,30 @@
 		onremove: (index: number, label: string) => void;
 	}
 
-	let { editor, shared, showIssues, onopen, addButton, onremove }: Props = $props();
+	let { config, editor, collection, shared, showIssues, onopen, addButton, onremove }: Props =
+		$props();
 
 	const sortable = new Sortable((from, to) => moveItem(editor.blocks, from, to));
+
+	/** Its first text. What is connected is different for each item. */
+	function describeContent({ fields }: BlockDefinition, { data, connections }: OwnBlock) {
+		const typed = summarize(omitConnected(fields, connections), data);
+		if (typed !== undefined) return typed;
+
+		const [first] = Object.values(connections);
+		if (!first) return;
+		if (isListConnection(first)) {
+			return `Filled with ${findCollection(config, first.collection)?.label}`;
+		}
+		return collection && `Shows each ${collection.itemLabel.toLowerCase()}`;
+	}
 
 	function describe(block: EditorBlock) {
 		if (!isShared(block)) {
 			const definition = editor.definition(block.type);
 			return {
 				label: definition?.label ?? block.type,
-				details: definition ? summarize(definition.fields, block.data) : 'No longer available'
+				details: definition ? describeContent(definition, block) : 'No longer available'
 			};
 		}
 

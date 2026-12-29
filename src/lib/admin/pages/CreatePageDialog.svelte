@@ -3,9 +3,10 @@
 	import { goto } from '$app/navigation';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { ListQuery } from '../../core/pagination.js';
-	import { pageSettingsSchema } from '../../core/page-settings.js';
+	import { createPageSchema } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { createPage } from '../../remote/admin-pages.remote.js';
+	import CollectionField from './CollectionField.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -18,6 +19,7 @@
 	let { config, list, onclose }: Props = $props();
 
 	let open = $state(true);
+	let collection = $state<string | null>(null);
 	/** The id of the new page. */
 	let created: string | undefined;
 
@@ -25,7 +27,7 @@
 	const uid = $props.id();
 	const create = createPage.for(uid);
 
-	const form = create.preflight(pageSettingsSchema).enhance(async (form) => {
+	const form = create.preflight(createPageSchema).enhance(async (form) => {
 		if (!(await form.submit()) || !create.result) return;
 		toast.success('Page created');
 		created = create.result.id;
@@ -46,7 +48,10 @@
 			<Dialog.Description>Visitors can't see it until you publish it.</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
-			<PageFields fields={create.fields} {config} />
+			{#if config.collections?.length}
+				<CollectionField field={create.fields.collection} {config} bind:collection />
+			{/if}
+			<PageFields {collection} fields={create.fields} {config} />
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!create.pending}>Create page</Button.Root>
 			</Dialog.Footer>

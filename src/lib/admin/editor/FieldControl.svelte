@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { Field, Input, Select, Switch, Textarea } from '@fykyby/svelte-ui';
+	import type { Snippet } from 'svelte';
+	import { Field, Input, Link, Select, Switch, Textarea } from '@fykyby/svelte-ui';
 	import type { StoredRichText } from '../../core/rich-text.js';
 	import RichTextControl from '../rich-text/RichTextControl.svelte';
 	import type { Field as FieldDefinition } from '../../core/fields.js';
+	import { collectionPath } from '../../core/paths.js';
 	import { toLabel } from '../../core/labels.js';
 	import type { FieldIssues } from './editor-state.svelte.js';
 	import DateControl from './DateControl.svelte';
@@ -12,12 +14,24 @@
 	interface Props {
 		field: FieldDefinition;
 		label: string;
+		/** Only for screen readers, when something else already says what it is. */
+		hideLabel?: boolean;
 		value: unknown;
 		issues: FieldIssues;
 		path: string;
+		/** Buttons next to those of a list. */
+		listActions?: Snippet;
 	}
 
-	let { field, label, value = $bindable(), issues, path }: Props = $props();
+	let {
+		field,
+		label,
+		hideLabel = false,
+		value = $bindable(),
+		issues,
+		path,
+		listActions
+	}: Props = $props();
 
 	// The editor reads its data with the fields, so a value always fits the kind of its field.
 	const text = {
@@ -71,16 +85,35 @@
 		bind:items={list.items}
 		{issues}
 		{path}
+		actions={listActions}
 	/>
 {:else if field.kind === 'image' || field.kind === 'file'}
-	<MediaControl kind={field.kind} {label} bind:value={text.value} issues={issues[path]} />
+	<MediaControl
+		kind={field.kind}
+		{label}
+		{hideLabel}
+		bind:value={text.value}
+		issues={issues[path]}
+	/>
 {:else if field.kind === 'richText'}
 	<RichTextControl
 		{label}
+		{hideLabel}
 		images={field.images}
 		bind:value={richText.value}
 		issues={issues[path]}
 	/>
+{:else if field.kind === 'items'}
+	<div class="grid gap-2">
+		<p class="text-subhead font-medium">{label}</p>
+		<p class="text-subhead text-muted-foreground">
+			Shows what is live in <Link.Root href={collectionPath(field.collection.name)}>
+				{field.collection.label}
+			</Link.Root>, {field.paginated
+				? `${field.perPage} on each page`
+				: `at most ${field.perPage}`}.
+		</p>
+	</div>
 {:else if field.kind === 'bool'}
 	<Field.Root>
 		<div class="flex items-center gap-3">
@@ -91,7 +124,7 @@
 	</Field.Root>
 {:else}
 	<Field.Root>
-		<Field.Label>{label}</Field.Label>
+		<Field.Label class={hideLabel ? 'sr-only' : undefined}>{label}</Field.Label>
 		{#if field.kind === 'textarea'}
 			<Textarea.Root bind:value={text.value} />
 		{:else if field.kind === 'number'}

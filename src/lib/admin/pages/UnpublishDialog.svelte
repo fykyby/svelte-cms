@@ -22,7 +22,8 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Unpublish {page.path}?</AlertDialog.Title>
 			<AlertDialog.Description>
-				Visitors can't open the page until you publish it again. Your saved draft stays.
+				Visitors can't open {page.collection ? 'any item of its collection' : 'the page'} until you publish
+				it again. Your saved draft stays.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>

@@ -19,6 +19,7 @@ export default defineConfig({
 		{
 			name: 'admin',
 			testMatch: [
+				'collections.e2e.ts',
 				'pages.e2e.ts',
 				'editor.e2e.ts',
 				'media.e2e.ts',
@@ -37,6 +38,13 @@ export default defineConfig({
 			testMatch: ['layouts.e2e.ts', 'pagination.e2e.ts'],
 			// They change what the pages in the other tests look like, and fill up the lists.
 			dependencies: ['site', 'admin'],
+			use: { storageState: adminSession }
+		},
+		{
+			// It moves the page that shows the posts, which the other tests open.
+			name: 'collection page',
+			testMatch: 'collection-page.e2e.ts',
+			dependencies: ['last'],
 			use: { storageState: adminSession }
 		}
 	],

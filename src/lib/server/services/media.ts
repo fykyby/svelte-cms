@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
-import type { CmsConfig } from '../../core/config.js';
+import { findCollection, type CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
 	describeUploadLimit,
@@ -12,12 +12,13 @@ import {
 } from '../../core/media.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import type { Database } from '../db/index.js';
-import { layouts, media, pages, sharedBlocks } from '../db/schema.js';
+import { items, layouts, media, pages, sharedBlocks } from '../db/schema.js';
 import { convertImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import type { FileHeaders, MediaStorage } from '../media/storage.js';
+import { describeItem } from './items.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
 
@@ -143,17 +144,23 @@ export function createMediaService(
 
 		/** Where a file is used. Its id is unique, so it can be searched for as text. */
 		async findUsage(id: string): Promise<MediaUsage> {
-			const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks): SQL =>
-				sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
+			const uses = (
+				content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items
+			): SQL => sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
 
-			const [usedPages, usedLayouts, usedShared] = await Promise.all([
+			const [usedPages, usedLayouts, usedShared, usedItems] = await Promise.all([
 				db.select({ path: pages.path }).from(pages).where(uses(pages)).orderBy(pages.path),
 				db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
 				db
 					.select({ name: sharedBlocks.name })
 					.from(sharedBlocks)
 					.where(uses(sharedBlocks))
-					.orderBy(sharedBlocks.name)
+					.orderBy(sharedBlocks.name),
+				db
+					.select({ collection: items.collection, slug: items.slug, draft: items.draft })
+					.from(items)
+					.where(uses(items))
+					.orderBy(items.collection, items.slug)
 			]);
 			const names = new Set(usedLayouts.map(({ name }) => name));
 
@@ -162,7 +169,10 @@ export function createMediaService(
 				layouts: config.layouts
 					.filter(({ definition }) => names.has(definition.name))
 					.map(({ definition }) => definition.label),
-				sharedBlocks: usedShared.map(({ name }) => name)
+				sharedBlocks: usedShared.map(({ name }) => name),
+				items: usedItems
+					.filter(({ collection }) => findCollection(config, collection))
+					.map((item) => describeItem(config, item))
 			};
 		},
 

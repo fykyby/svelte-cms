@@ -31,6 +31,9 @@
 			<AlertDialog.Title>Delete {page.path}?</AlertDialog.Title>
 			<AlertDialog.Description>
 				The page and its content are removed. You can't undo this.
+				{#if page.collection}
+					The items of its collection stay, but visitors can no longer open them.
+				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>

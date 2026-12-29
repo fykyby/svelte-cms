@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { error } from '@sveltejs/kit';
-	import type { CmsConfig } from '../core/config.js';
+	import { findCollection, type CmsConfig } from '../core/config.js';
 	import AdminShell from './AdminShell.svelte';
 	import ConfirmEmailPage from './auth/ConfirmEmailPage.svelte';
 	import ForgotPasswordPage from './auth/ForgotPasswordPage.svelte';
 	import LoginPage from './auth/LoginPage.svelte';
 	import ResetPasswordPage from './auth/ResetPasswordPage.svelte';
 	import SignUpPage from './auth/SignUpPage.svelte';
+	import CollectionsPage from './collections/CollectionsPage.svelte';
+	import ItemEditorPage from './collections/ItemEditorPage.svelte';
+	import ItemsPage from './collections/ItemsPage.svelte';
 	import EditorPage from './editor/EditorPage.svelte';
 	import LayoutEditorPage from './layouts/LayoutEditorPage.svelte';
 	import LayoutsPage from './layouts/LayoutsPage.svelte';
@@ -27,6 +30,10 @@
 
 	const pageId = $derived(/^pages\/([^/]+)$/.exec(path)?.[1]);
 	const sharedBlockId = $derived(/^shared-blocks\/([^/]+)$/.exec(path)?.[1]);
+	const [, collectionName, itemId] = $derived(
+		/^collections\/([^/]+)(?:\/([^/]+))?$/.exec(path) ?? []
+	);
+	const collection = $derived(collectionName && findCollection(config, collectionName));
 	const layoutName = $derived(/^layouts\/(.+)$/.exec(path)?.[1]);
 </script>
 
@@ -45,23 +52,31 @@
 {:else if path === 'confirm-email'}
 	<ConfirmEmailPage />
 {:else if path === ''}
-	<AdminShell><PagesPage {config} /></AdminShell>
+	<AdminShell {config}><PagesPage {config} /></AdminShell>
 {:else if pageId}
-	<AdminShell><EditorPage {config} id={pageId} /></AdminShell>
+	<AdminShell {config}><EditorPage {config} id={pageId} /></AdminShell>
 {:else if path === 'shared-blocks'}
-	<AdminShell><SharedBlocksPage {config} /></AdminShell>
+	<AdminShell {config}><SharedBlocksPage {config} /></AdminShell>
 {:else if sharedBlockId}
-	<AdminShell><SharedBlockEditorPage {config} id={sharedBlockId} /></AdminShell>
+	<AdminShell {config}><SharedBlockEditorPage {config} id={sharedBlockId} /></AdminShell>
+{:else if path === 'collections'}
+	<AdminShell {config}><CollectionsPage /></AdminShell>
+{:else if collection && itemId}
+	<AdminShell {config}><ItemEditorPage {collection} id={itemId} /></AdminShell>
+{:else if collection}
+	<AdminShell {config}>
+		{#key collection}<ItemsPage {collection} />{/key}
+	</AdminShell>
 {:else if path === 'layouts'}
-	<AdminShell><LayoutsPage /></AdminShell>
+	<AdminShell {config}><LayoutsPage /></AdminShell>
 {:else if layoutName}
-	<AdminShell><LayoutEditorPage {config} name={layoutName} /></AdminShell>
+	<AdminShell {config}><LayoutEditorPage {config} name={layoutName} /></AdminShell>
 {:else if path === 'media'}
-	<AdminShell><MediaPage /></AdminShell>
+	<AdminShell {config}><MediaPage /></AdminShell>
 {:else if path === 'redirects'}
-	<AdminShell><RedirectsPage /></AdminShell>
+	<AdminShell {config}><RedirectsPage /></AdminShell>
 {:else if path === 'settings'}
-	<AdminShell><SettingsPage /></AdminShell>
+	<AdminShell {config}><SettingsPage /></AdminShell>
 {:else}
 	{error(404, 'Page not found')}
 {/if}

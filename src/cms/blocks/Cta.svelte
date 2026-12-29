@@ -3,9 +3,10 @@
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import type { BlockProps } from '#lib/index.ts';
 	import ActionButtons from '../components/ActionButtons.svelte';
+	import { sectionProps } from '../section.ts';
 	import type { cta } from './cta.ts';
 
-	let { title, description, style, buttons, download }: BlockProps<typeof cta> = $props();
+	let { title, description, buttons, download, image, settings }: BlockProps<typeof cta> = $props();
 </script>
 
 {#snippet actions()}
@@ -18,9 +19,16 @@
 	{/if}
 {/snippet}
 
+{#snippet media()}
+	<img {...image} sizes="(min-width: 1024px) 50vw, 100vw" class="h-auto w-full rounded-card" />
+{/snippet}
+
 <Cta.Root
-	card={style === 'card'}
+	card={settings.style === 'card'}
+	{...sectionProps(settings)}
+	variant={settings.layout === 'split' ? 'split' : 'default'}
 	{title}
 	description={description || undefined}
 	actions={buttons.length || download ? actions : undefined}
+	media={image ? media : undefined}
 />

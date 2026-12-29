@@ -2,8 +2,8 @@ import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { block, defineConfig } from '../../core/config.js';
 import { isShared } from '../../core/content.js';
-import { defineBlock } from '../../core/definitions.js';
-import { array, text } from '../../core/fields.js';
+import { defineBlock, defineCollection } from '../../core/definitions.js';
+import { array, select, text } from '../../core/fields.js';
 import { EditorState } from './editor-state.svelte.js';
 
 const hero = defineBlock({
@@ -13,7 +13,8 @@ const hero = defineBlock({
 		title: text({ required: true }),
 		note: text(),
 		buttons: array({ label: text({ required: true }) })
-	}
+	},
+	settings: { spaceBelow: select(['normal', 'none']) }
 });
 const Empty = (() => ({})) as unknown as Component<Record<string, unknown>>;
 const config = defineConfig({ blocks: [block(hero, Empty)], layouts: [] });
@@ -23,6 +24,11 @@ const saved = (id: string, data: Record<string, unknown> = { title: id }, type =
 	type,
 	version: 1,
 	data
+});
+const posts = defineCollection({
+	name: 'posts',
+	label: 'Posts',
+	fields: { title: text(), summary: text() }
 });
 const ids = (editor: EditorState) => editor.blocks.map(({ id }) => id);
 
@@ -105,6 +111,32 @@ describe('EditorState', () => {
 		expect(JSON.parse(editor.content)).toEqual([{ id: 'a', type: 'gone', data: { anything: 1 } }]);
 	});
 
+	it('keeps the settings of a place when its block is shared or detached', () => {
+		const editor = new EditorState(config, [saved('a')]);
+		const settings = { spaceBelow: 'none' };
+
+		editor.changeSettings('a', settings);
+		expect(editor.unsaved).toBe(true);
+		expect(JSON.parse(editor.content)).toMatchObject([{ type: 'hero', settings }]);
+
+		editor.share('a', 'shared-1');
+		expect(JSON.parse(editor.content)).toEqual([{ id: 'a', shared: 'shared-1', settings }]);
+
+		editor.detach('a', 'hero', { title: 'Copied' });
+		expect(own(editor, 0).settings).toEqual(settings);
+
+		editor.changeSettings('a', {});
+		expect(editor.content).not.toContain('settings');
+	});
+
+	it('ignores settings that are the default or no longer exist', () => {
+		const settings = { spaceBelow: 'normal', gone: 1 };
+		const editor = new EditorState(config, [{ ...saved('a'), settings }]);
+
+		expect(own(editor, 0).settings).toEqual({});
+		expect(editor.unsaved).toBe(false);
+	});
+
 	it('shares a block and detaches it, in the same place', () => {
 		const editor = new EditorState(config, [saved('a', { title: '' }), saved('b')]);
 		expect(Object.keys(editor.issues)).toEqual(['a']);
@@ -122,10 +154,36 @@ describe('EditorState', () => {
 		expect(own(editor, 0)).toEqual({
 			id: 'a',
 			type: 'hero',
-			data: { title: 'Copied', note: '', buttons: [] }
+			data: { title: 'Copied', note: '', buttons: [] },
+			connections: {},
+			settings: {}
 		});
 
 		editor.addShared('shared-1');
 		expect(editor.index).toBe(2);
+	});
+});
+
+describe('connections', () => {
+	it('connects a new block by name, and keeps what was typed', () => {
+		const editor = new EditorState(config, [], posts);
+		editor.add(hero);
+		const added = own(editor, 0);
+		expect(added.connections).toEqual({ title: { from: 'title' } });
+		expect(editor.issues).toEqual({});
+
+		added.data.title = 'Typed';
+		expect(editor.content).not.toContain('Typed');
+		added.connections = {};
+		expect(editor.content).toContain('Typed');
+
+		added.data.title = '';
+		expect(editor.issues[added.id]).toHaveProperty('title');
+	});
+
+	it('connects nothing on other pages', () => {
+		const editor = new EditorState(config, []);
+		editor.add(hero);
+		expect(own(editor, 0).connections).toEqual({});
 	});
 });

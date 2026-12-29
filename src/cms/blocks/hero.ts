@@ -1,4 +1,5 @@
 import { array, defineBlock, image, link, select, text, textarea } from '#lib/index.ts';
+import { section } from '../section.ts';
 
 export const hero = defineBlock({
 	name: 'hero',
@@ -8,10 +9,10 @@ export const hero = defineBlock({
 		title: text({ required: true }),
 		description: textarea(),
 		image: image(),
-		spacing: select(['default', 'compact']),
 		buttons: array({
 			label: text({ required: true }),
 			href: link({ label: 'Link', required: true })
 		})
-	}
+	},
+	settings: { layout: select(['centered', 'split']), ...section }
 });

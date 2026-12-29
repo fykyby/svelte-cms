@@ -2,22 +2,28 @@
 	import { Button, Command } from '@fykyby/svelte-ui';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { findBlock, type CmsConfig } from '../../core/config.js';
+	import { fitsPage } from '../../core/content.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import SharedBlockItems from './SharedBlockItems.svelte';
 
 	interface Props {
 		config: CmsConfig;
+		/** The collection whose items the page shows. */
+		collection: string | null;
 		onadd: (block: BlockDefinition) => void;
 		onaddshared: (shared: SharedBlockInfo) => void;
 		class?: string;
 	}
 
-	let { config, onadd, onaddshared, class: className }: Props = $props();
+	let { config, collection, onadd, onaddshared, class: className }: Props = $props();
 
 	let open = $state(false);
 	let search = $state('');
 
+	const blocks = $derived(
+		config.blocks.filter(({ definition }) => fitsPage(definition, collection))
+	);
 	const describe = (type: string) => findBlock(config, type)?.definition.label ?? type;
 
 	function addShared(shared: SharedBlockInfo) {
@@ -42,7 +48,7 @@
 	<Command.List>
 		<Command.Empty>No blocks found.</Command.Empty>
 		<Command.Group heading="New">
-			{#each config.blocks as { definition } (definition.name)}
+			{#each blocks as { definition } (definition.name)}
 				<Command.Item
 					value={definition.name}
 					keywords={[definition.label]}

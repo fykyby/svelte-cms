@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
 import { listSchema } from '../core/pagination.js';
 import { savePageSchema } from '../core/page-draft.js';
-import { editPageSchema, pageIdSchema, pageSettingsSchema } from '../core/page-settings.js';
+import { createPageSchema, editPageSchema, pageIdSchema } from '../core/page-settings.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
@@ -33,7 +33,7 @@ export const getPageDraft = query(v.string(), async (id) => {
  * which search and page of it is open.
  */
 
-export const createPage = form(pageSettingsSchema, async (settings, issue) => {
+export const createPage = form(createPageSchema, async (settings, issue) => {
 	await requireAdmin();
 	const { pages } = await getServices();
 

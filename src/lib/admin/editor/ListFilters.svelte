@@ -1,0 +1,136 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { CollectionDefinition } from '../../core/definitions.js';
+	import { text, type Field } from '../../core/fields.js';
+	import {
+		createFilter,
+		findConditions,
+		findFilterFields,
+		needsValue,
+		type FilterCondition,
+		type ListFilter
+	} from '../../core/filters.js';
+	import { toLabel } from '../../core/labels.js';
+	import { getSourceLabel } from '../../core/sources.js';
+	import Choice from './Choice.svelte';
+	import CollapsibleList from './CollapsibleList.svelte';
+	import type { FieldIssues } from './editor-state.svelte.js';
+	import FieldControl from './FieldControl.svelte';
+
+	interface Props {
+		collection: CollectionDefinition;
+		/** Edited in place. */
+		filters: ListFilter[];
+		/** Whether the page shows an item of the same collection. */
+		hasCurrent: boolean;
+		issues: FieldIssues;
+		/** The path of a filter in `issues`. */
+		pathOf: (index: number) => string;
+		footer?: Snippet;
+	}
+
+	let { collection, filters = $bindable(), hasCurrent, issues, pathOf, footer }: Props = $props();
+
+	const noun = $derived(collection.itemLabel.toLowerCase());
+	const keys = $derived(findFilterFields(collection));
+
+	const LABELS: Record<FilterCondition, string> = $derived({
+		is: 'Is',
+		not: 'Is not',
+		same: `Same as this ${noun}`,
+		on: 'Is on',
+		off: 'Is off',
+		upcoming: 'Is today or later',
+		past: 'Is before today',
+		after: 'Is after',
+		before: 'Is before',
+		equals: 'Is equal to',
+		min: 'Is at least',
+		max: 'Is at most',
+		contains: 'Contains',
+		set: 'Is chosen',
+		empty: 'Is empty'
+	});
+
+	function describe({ field: key, is, value }: ListFilter) {
+		const shown =
+			collection.fields[key]?.kind === 'select' ? toLabel(String(value)) : String(value ?? '…');
+		const words = [getSourceLabel(collection, key), LABELS[is].toLowerCase()];
+		return [...words, ...(needsValue(is) ? [shown.trim() || '…'] : [])].join(' ');
+	}
+
+	/** A new filter starts with the first condition of its field. */
+	function start(key: string | undefined): ListFilter | undefined {
+		const field = key === undefined ? undefined : collection.fields[key];
+		const [condition] = field ? findConditions(field, hasCurrent) : [];
+		if (key === undefined || !field || !condition) return;
+		return createFilter(key, field, condition);
+	}
+
+	function add() {
+		const filter = start(keys[0]);
+		if (filter) filters = [...filters, filter];
+	}
+
+	/** The same object stays, as the list knows by it which filters are unfolded. */
+	function change(filter: ListFilter, next: ListFilter | undefined) {
+		if (!next) return;
+		delete filter.value;
+		Object.assign(filter, next);
+	}
+
+	function changeCondition(filter: ListFilter, field: Field, is: FilterCondition) {
+		const next = createFilter(filter.field, field, is);
+		// What was filled in still fits another condition of the same field.
+		const keep = needsValue(is) && needsValue(filter.is);
+		change(filter, keep ? { ...next, value: filter.value } : next);
+	}
+
+	/** Longer texts are also searched for a single line. */
+	const toInput = (field: Field) => (field.kind === 'textarea' ? text() : field);
+</script>
+
+<CollapsibleList
+	label="Filters"
+	itemLabel="Filter"
+	bind:items={filters}
+	summarize={describe}
+	isWrong={(index: number) => !!issues[pathOf(index)]}
+	onadd={add}
+	empty="Shows every {noun} that is live."
+	{footer}
+>
+	{#snippet form(filter: ListFilter, index: number)}
+		{const field = $derived(collection.fields[filter.field])}
+		{#if field}
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<Choice
+					label="Field"
+					value={filter.field}
+					options={keys.map((key) => ({ value: key, label: getSourceLabel(collection, key) }))}
+					onchange={(key: string) => change(filter, start(key))}
+				/>
+				<Choice
+					label="Condition"
+					value={filter.is}
+					options={findConditions(field, hasCurrent).map((is) => ({
+						value: is,
+						label: LABELS[is]
+					}))}
+					onchange={(is: FilterCondition) => changeCondition(filter, field, is)}
+				/>
+				{#if needsValue(filter.is)}
+					<div class="sm:col-span-2">
+						<FieldControl
+							field={toInput(field)}
+							label="Value"
+							bind:value={() => filter.value, (value) => (filter.value = value)}
+							{issues}
+							path={pathOf(index)}
+						/>
+					</div>
+				{/if}
+			</div>
+		{/if}
+	{/snippet}
+</CollapsibleList>

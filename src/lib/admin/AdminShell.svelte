@@ -1,18 +1,26 @@
 <script lang="ts">
 	import { Sidebar } from '@fykyby/svelte-ui';
 	import BlocksIcon from '@lucide/svelte/icons/blocks';
+	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import type { CmsConfig } from '../core/config.js';
 	import { MEDIA_PATH } from '../core/media.js';
-	import { ADMIN_PATH, LAYOUTS_PATH, REDIRECTS_PATH, SHARED_BLOCKS_PATH } from '../core/paths.js';
+	import {
+		ADMIN_PATH,
+		COLLECTIONS_PATH,
+		LAYOUTS_PATH,
+		REDIRECTS_PATH,
+		SHARED_BLOCKS_PATH
+	} from '../core/paths.js';
 	import { getAdmin } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
-	let { children }: { children: Snippet } = $props();
+	let { config, children }: { config: CmsConfig; children: Snippet } = $props();
 
 	const admin = $derived(await getAdmin());
 
@@ -24,6 +32,16 @@
 			icon: FileTextIcon,
 			isActive: path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/pages/`)
 		},
+		...(config.collections?.length
+			? [
+					{
+						label: 'Collections',
+						href: COLLECTIONS_PATH,
+						icon: DatabaseIcon,
+						isActive: path.startsWith(COLLECTIONS_PATH)
+					}
+				]
+			: []),
 		{
 			label: 'Shared blocks',
 			href: SHARED_BLOCKS_PATH,

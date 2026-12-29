@@ -1,5 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { Fields, FieldValues } from './fields.js';
+import { assertItemFields, type ItemValues } from './items.js';
+import { assertSettings } from './settings.js';
 
 interface DefinitionOptions<F extends Fields> {
 	/** Saved with the content, so changing it disconnects content that already exists. */
@@ -11,11 +13,52 @@ interface DefinitionOptions<F extends Fields> {
 	fields: F;
 }
 
-interface Definition<F extends Fields> extends DefinitionOptions<F> {
-	version: number;
+interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
+	/** What one item is called in the admin panel, such as `Post`. Defaults to `Item`. */
+	itemLabel?: string;
+	/**
+	 * What browsers and search engines get for an item's page. Without it, the title is the item's
+	 * first text.
+	 */
+	page?(item: ItemValues<F>): { title: string; description?: string };
 }
 
-export interface BlockDefinition<F extends Fields = Fields> extends Definition<F> {
+export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
+	version: number;
+	itemLabel: string;
+	type: 'collection';
+}
+
+type ItemSource = CollectionDefinition | undefined;
+
+/** The fields of a block without settings. */
+type NoFields = Record<never, never>;
+
+interface BlockOptions<
+	F extends Fields,
+	C extends ItemSource,
+	S extends Fields
+> extends DefinitionOptions<F> {
+	/**
+	 * Gives the component an `item` of this collection. The block can then only be added to the page
+	 * that shows the collection's items, and it can't be shared.
+	 */
+	item?: C;
+	/**
+	 * How the block looks in its place on a page, such as the space around it. Edited in a dialog,
+	 * apart from the content, and also for shared blocks on each page. The component gets them as
+	 * `settings`.
+	 */
+	settings?: S;
+}
+
+export interface BlockDefinition<
+	F extends Fields = Fields,
+	C extends ItemSource = ItemSource,
+	S extends Fields = Fields
+> extends BlockOptions<F, C, S> {
+	version: number;
+	settings: S;
 	type: 'block';
 }
 
@@ -33,8 +76,26 @@ export interface LayoutDefinition<F extends Fields = Fields> extends LayoutOptio
 }
 
 /** Describes a page section. Pair it with a component using `block` in the config. */
-export function defineBlock<F extends Fields>(options: DefinitionOptions<F>): BlockDefinition<F> {
-	return { version: 1, ...options, type: 'block' };
+export function defineBlock<
+	F extends Fields,
+	C extends ItemSource = undefined,
+	S extends Fields = NoFields
+>(options: BlockOptions<F, C, S>): BlockDefinition<F, C, S> {
+	if (options.item && Object.hasOwn(options.fields, 'item')) {
+		throw new Error(`Block "${options.name}": its item takes the place of the field "item"`);
+	}
+	// Without settings, there is nothing in S.
+	const settings = options.settings ?? ({} as S);
+	assertSettings(options.name, options.fields, settings);
+	return { version: 1, ...options, settings, type: 'block' };
+}
+
+/** Describes items that all have the same fields, such as posts. List it in the config. */
+export function defineCollection<F extends Fields>(
+	options: CollectionOptions<F>
+): CollectionDefinition<F> {
+	assertItemFields(options.name, options.fields);
+	return { version: 1, itemLabel: 'Item', ...options, type: 'collection' };
 }
 
 /** Describes what surrounds a page's blocks. Pair it with a component using `layout`. */
@@ -43,7 +104,14 @@ export function defineLayout<F extends Fields>(options: LayoutOptions<F>): Layou
 }
 
 /** Props of a block's component: `BlockProps<typeof hero>`. */
-export type BlockProps<D extends BlockDefinition> = FieldValues<D['fields']>;
+export type BlockProps<D extends BlockDefinition> = FieldValues<D['fields']> &
+	(D extends BlockDefinition<Fields, CollectionDefinition<infer F>>
+		? { item: ItemValues<F> }
+		: unknown) &
+	([keyof D['settings']] extends [never] ? unknown : { settings: FieldValues<D['settings']> });
+
+/** An item of a collection, as components get it: `CollectionItem<typeof posts>`. */
+export type CollectionItem<D extends CollectionDefinition> = ItemValues<D['fields']>;
 
 /** Props of a layout's component. `children` is the page's blocks. */
 export type LayoutProps<D extends LayoutDefinition> = FieldValues<D['fields']> & {

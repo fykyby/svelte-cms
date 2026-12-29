@@ -1,14 +1,35 @@
 import * as v from 'valibot';
-import { findBlock, findLayout, type CmsConfig } from './config.js';
-import type { BlockDefinition, LayoutDefinition } from './definitions.js';
+import {
+	fillConnections,
+	findConnectedLists,
+	findConnectionIssues,
+	findConnectionMedia,
+	listKey,
+	omitConnected,
+	readConnections,
+	type Connections
+} from './connections.js';
+import { findBlock, findCollection, findLayout, type CmsConfig } from './config.js';
+import type { BlockDefinition, CollectionDefinition, LayoutDefinition } from './definitions.js';
 import {
 	fieldsSchema,
 	findMediaIds,
 	readFields,
 	showFields,
+	summarize,
 	type Fields,
 	type MediaFiles
 } from './fields.js';
+import {
+	findItemsFields,
+	showItem,
+	type ItemLists,
+	type ItemsQuery,
+	type ListId,
+	type LiveItem
+} from './items.js';
+import { readSettings } from './settings.js';
+import type { ListParams } from './visitors.js';
 
 /** A block as it is saved. `version` is the definition's version at that time. */
 export interface StoredBlock {
@@ -16,6 +37,10 @@ export interface StoredBlock {
 	type: string;
 	version: number;
 	data: Record<string, unknown>;
+	/** Fields that are filled from a collection instead. */
+	connections?: Connections;
+	/** Those that differ from the defaults. */
+	settings?: Record<string, unknown>;
 }
 
 /** Stands for a shared block, whose content is saved once for all pages. */
@@ -24,12 +49,14 @@ export interface SharedReference {
 	id: string;
 	/** The id of the shared block. */
 	shared: string;
+	/** They belong to the place on the page, too. */
+	settings?: Record<string, unknown>;
 }
 
 export type PageBlock = StoredBlock | SharedReference;
 
 /** The live content of a shared block. Its version is the definition's version at that time. */
-export type SharedContent = Omit<StoredBlock, 'id'>;
+export type SharedContent = Omit<StoredBlock, 'id' | 'connections' | 'settings'>;
 
 export interface StoredPage {
 	title: string;
@@ -49,6 +76,12 @@ export interface StoredLayout {
 	data: Record<string, unknown>;
 }
 
+/** The content of an item of a collection. */
+export interface StoredItem {
+	version: number;
+	data: Record<string, unknown>;
+}
+
 /** A page to save. New blocks have no `id` yet. */
 export interface PageInput {
 	title: string;
@@ -58,7 +91,27 @@ export interface PageInput {
 }
 
 export type BlockInput =
-	{ id?: string; type: string; data: Record<string, unknown> } | { id?: string; shared: string };
+	| {
+			id?: string;
+			type: string;
+			data: Record<string, unknown>;
+			connections?: Record<string, unknown>;
+			settings?: Record<string, unknown>;
+	  }
+	| { id?: string; shared: string; settings?: Record<string, unknown> };
+
+/** The item that a page shows. */
+export interface PageItem extends LiveItem {
+	collection: CollectionDefinition;
+}
+
+/** What a page shows from collections. */
+interface PageItems {
+	lists?: ItemLists;
+	item?: PageItem;
+	/** What the visitor chose for the lists. */
+	params?: ListParams;
+}
 
 /** A page ready to render: every block exists in the config and has all of its fields. */
 export interface PageContent {
@@ -89,10 +142,14 @@ export function insertShared(
 	const blocks = page.blocks.flatMap((block): StoredBlock[] => {
 		if (!isShared(block)) return [block];
 		const content = shared.get(block.shared);
-		return content ? [{ ...content, id: block.id }] : [];
+		return content ? [{ ...content, id: block.id, ...pickSettings(block.settings) }] : [];
 	});
 	return { ...page, blocks };
 }
+
+/** Leaves them out if there are none. */
+const pickSettings = (settings: Record<string, unknown> = {}) =>
+	Object.keys(settings).length ? { settings } : {};
 
 /** Checks what a page needs apart from its blocks. */
 export function validatePageSettings(
@@ -107,28 +164,61 @@ export function validatePageSettings(
 
 /**
  * Prepares blocks for a draft. Their fields can still be empty or wrong, but only have the types
- * that the config says. `saved` is the blocks the draft has now.
+ * that the config says. `saved` is the blocks the draft has now, and `collection` the one whose
+ * items the page shows.
  */
 export function readDraftBlocks(
 	config: CmsConfig,
 	blocks: BlockInput[],
-	saved: PageBlock[] = []
+	saved: PageBlock[] = [],
+	collection?: string | null
 ): PageBlock[] {
-	return storeBlocks(config, blocks, saved, ({ fields }, data) => readFields(fields, data));
+	return storeBlocks(config, blocks, saved, collection, ({ fields }, data) =>
+		readFields(fields, data)
+	);
 }
 
 /** Checks a page completely. Throws a `ContentError` that says what is wrong. */
 export function validatePage(
 	config: CmsConfig,
 	input: PageInput,
-	saved: PageBlock[] = []
+	saved: PageBlock[] = [],
+	collection?: string | null
 ): StoredPage {
 	validatePageSettings(config, input);
 
 	const { title, description = '', layout } = input;
-	const blocks = storeBlocks(config, input.blocks, saved, ({ fields, label }, data, index) =>
-		validateFields(fields, data, `Block ${index + 1} (${label})`)
+	const blocks = storeBlocks(
+		config,
+		input.blocks,
+		saved,
+		collection,
+		({ fields, label }, data, index, connections) => {
+			const subject = `Block ${index + 1} (${label})`;
+			const problems = Object.entries(findConnectionIssues(fields, connections));
+			if (problems.length) {
+				throw invalid(
+					subject,
+					problems.map(([path, messages]) => `${path}: ${messages.join(', ')}`)
+				);
+			}
+			return {
+				// Nothing is typed in connected fields. The item is checked when it is published itself.
+				...readFields(fields, {}),
+				...validateFields(
+					omitConnected(fields, connections),
+					omitConnected(data, connections),
+					subject
+				)
+			};
+		}
 	);
+	for (const [index, block] of blocks.entries()) {
+		const definition = isShared(block) ? undefined : findBlock(config, block.type)?.definition;
+		if (!definition) continue;
+		const { settings: fields, label } = definition;
+		validateFields(fields, readFields(fields, block.settings), `Block ${index + 1} (${label})`);
+	}
 	return { title, description, layout, blocks };
 }
 
@@ -136,9 +226,13 @@ export function validatePage(
  * Checks if a draft can go live. It may be older than the config, so it is read the same way as in
  * the editor first.
  */
-export function validateDraft(config: CmsConfig, draft: StoredPage): StoredPage {
-	const blocks = readDraftBlocks(config, draft.blocks, draft.blocks);
-	return validatePage(config, { ...draft, blocks }, draft.blocks);
+export function validateDraft(
+	config: CmsConfig,
+	draft: StoredPage,
+	collection?: string | null
+): StoredPage {
+	const blocks = readDraftBlocks(config, draft.blocks, draft.blocks, collection);
+	return validatePage(config, { ...draft, blocks }, draft.blocks, collection);
 }
 
 /**
@@ -149,11 +243,23 @@ function storeBlocks(
 	config: CmsConfig,
 	input: BlockInput[],
 	saved: PageBlock[],
-	readData: (definition: BlockDefinition, data: unknown, index: number) => Record<string, unknown>
+	collectionName: string | null | undefined,
+	readData: (
+		definition: BlockDefinition,
+		data: Record<string, unknown>,
+		index: number,
+		connections: Connections
+	) => Record<string, unknown>
 ): PageBlock[] {
+	const collection = collectionName ? findCollection(config, collectionName) : undefined;
+
 	const blocks = input.map((block, index): PageBlock => {
 		// Its content is checked when the shared block itself is published.
-		if (isShared(block)) return { id: block.id ?? crypto.randomUUID(), shared: block.shared };
+		// Which block it is isn't known here, so its settings are only read when a page shows them.
+		if (isShared(block)) {
+			const { id = crypto.randomUUID(), shared, settings } = block;
+			return { id, shared, ...pickSettings(settings) };
+		}
 
 		const { id, type, data } = block;
 		const definition = findBlock(config, type)?.definition;
@@ -165,11 +271,14 @@ function storeBlocks(
 			throw new ContentError(`There is no block named "${type}"`);
 		}
 
+		const connections = readConnections(config, definition.fields, collection, block.connections);
 		return {
 			id: id ?? crypto.randomUUID(),
 			type,
 			version: definition.version,
-			data: readData(definition, data, index)
+			data: readData(definition, omitConnected(data, connections), index, connections),
+			...(Object.keys(connections).length ? { connections } : {}),
+			...pickSettings(readSettings(definition.settings, block.settings))
 		};
 	});
 
@@ -223,10 +332,91 @@ export function validateShared(
 	return { type, version, data: validateFields(fields, readFields(fields, data), subject) };
 }
 
+/** The block of shared content. One that needs an item only works on a page that has one. */
 function requireBlock(config: CmsConfig, type: string): BlockDefinition {
 	const definition = findBlock(config, type)?.definition;
 	if (!definition) throw new ContentError(`There is no block named "${type}"`);
+	if (definition.item) throw new ContentError(`“${definition.label}” can't be shared`);
 	return definition;
+}
+
+/** Prepares an item's content for a draft. Like a page's, it can still have mistakes. */
+export function readDraftItem(
+	config: CmsConfig,
+	collection: string,
+	data: Record<string, unknown>
+): StoredItem {
+	const { version, fields } = requireCollection(config, collection);
+	return { version, data: readFields(fields, data) };
+}
+
+/** Checks if an item's draft can go live. Throws a `ContentError` that says what is wrong. */
+export function validateItem(
+	config: CmsConfig,
+	collection: string,
+	{ data }: StoredItem
+): StoredItem {
+	const { version, fields, itemLabel } = requireCollection(config, collection);
+	return { version, data: validateFields(fields, readFields(fields, data), itemLabel) };
+}
+
+export function requireCollection(config: CmsConfig, name: string): CollectionDefinition {
+	const definition = findCollection(config, name);
+	if (!definition) throw new ContentError(`There is no collection named "${name}"`);
+	return definition;
+}
+
+/** Whether a block works on a page: those that need an item only do on the one for its collection. */
+export function fitsPage(
+	{ item }: BlockDefinition,
+	collection: string | null | undefined
+): boolean {
+	return !item || item.name === collection;
+}
+
+/** Refuses blocks that need an item the page doesn't have. */
+export function checkItemBlocks(
+	config: CmsConfig,
+	blocks: (BlockInput | PageBlock)[],
+	collection: string | null | undefined
+): void {
+	for (const block of blocks) {
+		const definition = isShared(block) ? undefined : findBlock(config, block.type)?.definition;
+		if (definition && !fitsPage(definition, collection)) {
+			throw new ContentError(
+				`“${definition.label}” only works on the page for the items of “${definition.item?.label}”`
+			);
+		}
+	}
+}
+
+/**
+ * What to load for the lists of items on a page, its layout's included. `item` is the one that the
+ * page shows, and `params` what the visitor chose.
+ */
+export function findPageLists(
+	config: CmsConfig,
+	page: CompletePage,
+	item?: PageItem,
+	params?: ListParams
+): Map<ListId, ItemsQuery> {
+	const definitions = [
+		findLayout(config, page.layout)?.definition,
+		...page.blocks.map(({ type }) => findBlock(config, type)?.definition)
+	];
+	const lists = new Map<ListId, ItemsQuery>(
+		definitions
+			.flatMap((definition) => findItemsFields(definition?.fields ?? {}))
+			.map((field) => [field, field])
+	);
+
+	for (const { id, type, connections } of page.blocks) {
+		const fields = findBlock(config, type)?.definition.fields ?? {};
+		for (const [key, query] of findConnectedLists(config, fields, connections, item, params)) {
+			lists.set(listKey(id, key), query);
+		}
+	}
+	return lists;
 }
 
 /** The ids of the files a page needs, its layout's included. */
@@ -238,9 +428,15 @@ export function findPageMedia(
 	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
 	const ids = [
 		...findMediaIds(layoutFields, layout?.data),
-		...page.blocks.flatMap(({ type, data }) =>
-			findMediaIds(findBlock(config, type)?.definition.fields ?? {}, data)
-		)
+		...page.blocks.flatMap(({ type, data, connections, settings }) => {
+			const definition = findBlock(config, type)?.definition;
+			if (!definition) return [];
+			return [
+				...findMediaIds(definition.fields, data),
+				...findMediaIds(definition.settings, settings),
+				...findConnectionMedia(config, definition.fields, connections)
+			];
+		})
 	];
 
 	return [...new Set(ids)];
@@ -248,24 +444,59 @@ export function findPageMedia(
 
 /**
  * Prepares saved content for rendering. The config may have changed since it was saved, so this
- * never throws: missing fields get defaults, and blocks that no longer exist are left out.
+ * never throws: missing fields get defaults, and blocks that no longer exist are left out. So are
+ * blocks that need an item the page doesn't have.
  */
 export function readPage(
 	config: CmsConfig,
 	page: CompletePage,
 	layout: StoredLayout | undefined,
-	files: MediaFiles = new Map()
+	files: MediaFiles = new Map(),
+	{ lists, item, params }: PageItems = {}
 ): PageContent {
 	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
+	const shownItem = item && showItem(item.collection.fields, item, files);
 
 	return {
-		title: page.title,
-		description: page.description ?? '',
-		layout: { name: page.layout, data: showFields(layoutFields, layout?.data, files) },
-		blocks: page.blocks.flatMap(({ id, type, data }) => {
+		...readHead(page, item, shownItem),
+		layout: { name: page.layout, data: showFields(layoutFields, layout?.data, files, lists) },
+		blocks: page.blocks.flatMap(({ id, type, data, connections, settings }) => {
 			const definition = findBlock(config, type)?.definition;
-			return definition ? [{ id, type, data: showFields(definition.fields, data, files) }] : [];
+			if (!definition || !fitsPage(definition, item?.collection.name)) return [];
+
+			const filled = fillConnections(config, { id, data, connections }, definition.fields, {
+				item,
+				lists,
+				params
+			});
+			// Read by the block's own fields, so that it never gets anything they don't allow.
+			const shown = showFields(definition.fields, filled, files, lists);
+			const props = {
+				...shown,
+				...(definition.item ? { item: shownItem } : {}),
+				...(Object.keys(definition.settings).length
+					? { settings: showFields(definition.settings, settings, files) }
+					: {})
+			};
+			return [{ id, type, data: props }];
 		})
+	};
+}
+
+/** The title and description: the item's, if the page shows one. */
+function readHead(
+	{ title, description = '' }: StoredPage,
+	item: PageItem | undefined,
+	shown: Record<string, unknown> | undefined
+): Pick<PageContent, 'title' | 'description'> {
+	if (!item || !shown) return { title, description };
+
+	const { collection, data } = item;
+	// The collection's own type for its items is no longer known here.
+	const head = collection.page?.(shown as Parameters<NonNullable<typeof collection.page>>[0]);
+	return {
+		title: head?.title || summarize(collection.fields, data) || title,
+		description: head?.description || description
 	};
 }
 
@@ -276,5 +507,8 @@ function validateFields(fields: Fields, data: unknown, subject: string): Record<
 	const problems = result.issues.map(
 		(issue) => `${v.getDotPath(issue) ?? 'content'}: ${issue.message}`
 	);
-	throw new ContentError(`${subject} is not valid. ${problems.join('; ')}`);
+	throw invalid(subject, problems);
 }
+
+const invalid = (subject: string, problems: string[]) =>
+	new ContentError(`${subject} is not valid. ${problems.join('; ')}`);

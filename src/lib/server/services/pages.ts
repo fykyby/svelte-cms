@@ -1,28 +1,37 @@
-import { asc, eq, sql, type SQL } from 'drizzle-orm';
-import type { CmsConfig } from '../../core/config.js';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { findCollection, type CmsConfig } from '../../core/config.js';
 import {
+	checkItemBlocks,
 	ContentError,
+	findPageLists,
 	findPageMedia,
 	findSharedIds,
 	insertShared,
 	readDraftBlocks,
 	readPage,
+	requireCollection,
 	validateDraft,
 	validatePage,
 	validatePageSettings,
 	type PageContent,
 	type PageInput,
+	type PageItem,
+	type StoredLayout,
 	type StoredPage
 } from '../../core/content.js';
+import { findMediaIds } from '../../core/fields.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
-import { findPathProblem, normalizePath } from '../../core/paths.js';
+import { normalizePath } from '../../core/paths.js';
+import { findTemplatePathProblem, isTemplatePath, matchTemplatePath } from '../../core/slugs.js';
+import type { ListParams } from '../../core/visitors.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
+import { findLiveItem, loadLists } from './live-items.js';
 import type { MediaService } from './media.js';
 import { getLiveShared, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
 
@@ -41,6 +50,7 @@ end`;
 const summary = {
 	id: pages.id,
 	path: pages.path,
+	collection: pages.collection,
 	title: sql<string>`${pages.draft} ->> 'title'`,
 	description: sql<string>`coalesce(${pages.draft} ->> 'description', '')`,
 	layout: sql<string>`${pages.draft} ->> 'layout'`,
@@ -53,21 +63,44 @@ export function createPageService(
 	media: Pick<MediaService, 'getFiles'>
 ) {
 	return {
-		/** The live page at a path, with the content of its layout and shared blocks. */
-		async getPublished(path: string): Promise<PageContent | undefined> {
-			const [row] = await db
-				.select({ page: pages.published, layout: layouts.published })
-				.from(pages)
-				.leftJoin(layouts, eq(layouts.name, sql`${pages.published} ->> 'layout'`))
-				.where(eq(pages.path, normalizePath(path)));
+		/**
+		 * The live page at a path, with the content of its layout and shared blocks, and its item if
+		 * it shows one. `number` is the page of its lists: there is nothing past their end. `params`
+		 * is what the visitor chose for them.
+		 */
+		async getPublished(
+			path: string,
+			number = 1,
+			params: ListParams = {}
+		): Promise<PageContent | undefined> {
+			const found = await findLivePage(path);
+			if (!found) return;
 
-			if (!row?.page) return;
+			const { layout, item } = found;
+			const shared = await getLiveShared(db, findSharedIds(found.page.blocks));
+			const page = insertShared(found.page, shared);
 
-			const layout = row.layout ?? undefined;
-			const shared = await getLiveShared(db, findSharedIds(row.page.blocks));
-			const page = insertShared(row.page, shared);
-			const files = await media.getFiles(findPageMedia(config, page, layout));
-			return readPage(config, page, layout, files);
+			const queries = findPageLists(config, page, item, params);
+			const lists = await loadLists(db, queries, number);
+			const paginated = [...lists].filter(([id]) => queries.get(id)?.paginated);
+			if (
+				number > 1 &&
+				paginated.length &&
+				paginated.every(([, { pageCount }]) => number > pageCount)
+			) {
+				return;
+			}
+
+			const files = await media.getFiles([
+				...new Set([
+					...findPageMedia(config, page, layout),
+					...(item ? findMediaIds(item.collection.fields, item.data) : []),
+					...[...lists].flatMap(([id, { items }]) =>
+						items.flatMap(({ data }) => findMediaIds(queries.get(id)?.fields ?? {}, data))
+					)
+				])
+			]);
+			return readPage(config, page, layout, files, { lists, item, params });
 		},
 
 		/** The pages by their path, as their drafts describe them. Searches paths and titles. */
@@ -98,17 +131,31 @@ export function createPageService(
 		},
 
 		/** Adds an empty draft. */
-		async create({ path, title, description, layout }: PageSettings): Promise<string> {
+		async create({
+			path,
+			title,
+			description,
+			layout,
+			collection: name
+		}: PageSettings & { collection?: string }): Promise<string> {
 			const draft = validatePage(config, { title, description, layout, blocks: [] });
+			const collection = name || null;
+			if (collection) requireCollection(config, collection);
+			const values = { path: checkPath(path, collection), collection, draft };
 
-			const [page] = await db
-				.insert(pages)
-				.values({ path: checkPath(path), draft })
-				.onConflictDoNothing({ target: pages.path })
-				.returning({ id: pages.id });
+			try {
+				const [page] = await db
+					.insert(pages)
+					.values(values)
+					.onConflictDoNothing({ target: pages.path })
+					.returning({ id: pages.id });
 
-			if (!page) throw pathTaken(normalizePath(path));
-			return page.id;
+				if (!page) throw pathTaken(values.path);
+				return page.id;
+			} catch (error) {
+				if (isUniqueViolation(error)) throw collectionTaken();
+				throw error;
+			}
 		},
 
 		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
@@ -117,7 +164,12 @@ export function createPageService(
 			{ path, title, description, layout }: PageSettings
 		): Promise<void> {
 			validatePageSettings(config, { title, layout });
-			const newPath = checkPath(path);
+			const [page] = await db
+				.select({ collection: pages.collection })
+				.from(pages)
+				.where(eq(pages.id, id));
+			if (!page) throw gone();
+			const newPath = checkPath(path, page.collection);
 
 			try {
 				await updatePage(id, {
@@ -133,34 +185,53 @@ export function createPageService(
 
 		/** Replaces the blocks of the draft, mistakes included. The live page doesn't change. */
 		async saveBlocks(id: string, blocks: PageInput['blocks']): Promise<void> {
-			await changeDraft(id, async (draft, tx) => {
+			await changeDraft(id, async (draft, tx, collection) => {
+				checkItemBlocks(config, blocks, collection);
 				await holdShared(tx, findSharedIds(blocks));
-				return { draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks) } };
+				return {
+					draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks, collection) }
+				};
 			});
 		},
 
-		/** Creates the page at a path, or replaces its draft. The live page doesn't change. */
-		async saveDraft(path: string, input: PageInput): Promise<string> {
-			const draft = validatePage(config, input);
+		/**
+		 * Creates the page at a path, or replaces its draft. The live page doesn't change. With a
+		 * `collection`, it shows the collection's items, and its path ends with `/[slug]`.
+		 */
+		async saveDraft(path: string, input: PageInput & { collection?: string }): Promise<string> {
+			const collection = input.collection ?? null;
+			if (collection) requireCollection(config, collection);
+			const draft = validatePage(config, input, [], collection);
+			checkItemBlocks(config, draft.blocks, collection);
+			const values = { path: checkPath(path, collection), collection, draft };
 
-			return db.transaction(async (tx) => {
-				await holdShared(tx, findSharedIds(draft.blocks));
+			try {
+				return await db.transaction(async (tx) => {
+					await holdShared(tx, findSharedIds(draft.blocks));
 
-				const [page] = await tx
-					.insert(pages)
-					.values({ path: checkPath(path), draft })
-					.onConflictDoUpdate({ target: pages.path, set: { draft, updatedAt: new Date() } })
-					.returning({ id: pages.id });
+					const [page] = await tx
+						.insert(pages)
+						.values(values)
+						.onConflictDoUpdate({
+							target: pages.path,
+							set: { collection, draft, updatedAt: new Date() }
+						})
+						.returning({ id: pages.id });
 
-				if (!page) throw new Error('Saving the page returned nothing');
-				return page.id;
-			});
+					if (!page) throw new Error('Saving the page returned nothing');
+					return page.id;
+				});
+			} catch (error) {
+				if (isUniqueViolation(error)) throw collectionTaken();
+				throw error;
+			}
 		},
 
 		/** Makes the draft live, if nothing in it is wrong, along with its shared blocks that never were. */
 		async publish(id: string): Promise<void> {
-			await changeDraft(id, async (saved, tx) => {
-				const draft = validateDraft(config, saved);
+			await changeDraft(id, async (saved, tx, collection) => {
+				const draft = validateDraft(config, saved, collection);
+				checkItemBlocks(config, draft.blocks, collection);
 				await publishNewShared(tx, config, findSharedIds(draft.blocks));
 				return { draft, published: draft, publishedAt: new Date() };
 			});
@@ -177,25 +248,59 @@ export function createPageService(
 		}
 	};
 
+	/** A page of its own goes before the one for all items of a collection. */
+	async function findLivePage(
+		path: string
+	): Promise<{ page: StoredPage; layout?: StoredLayout; item?: PageItem } | undefined> {
+		const own = await selectLive(
+			and(eq(pages.path, normalizePath(path)), isNull(pages.collection))
+		);
+		if (own) return own;
+
+		const match = matchTemplatePath(path);
+		const template = match && (await selectLive(eq(pages.path, match.template)));
+		const collection = template?.collection && findCollection(config, template.collection);
+		if (!template || !collection) return;
+
+		const item = await findLiveItem(db, collection, match.slug, normalizePath(path));
+		return item && { ...template, item: { ...item, collection } };
+	}
+
+	async function selectLive(filter: SQL | undefined) {
+		const [row] = await db
+			.select({
+				page: pages.published,
+				collection: pages.collection,
+				layout: layouts.published
+			})
+			.from(pages)
+			.leftJoin(layouts, eq(layouts.name, sql`${pages.published} ->> 'layout'`))
+			.where(filter);
+		return row?.page
+			? { page: row.page, collection: row.collection, layout: row.layout ?? undefined }
+			: undefined;
+	}
+
 	async function changeDraft(
 		id: string,
 		change: (
 			draft: StoredPage,
-			tx: Pick<Database, 'select' | 'update'>
+			tx: Pick<Database, 'select' | 'update'>,
+			collection: string | null
 		) => Promise<Partial<typeof pages.$inferInsert>>
 	): Promise<void> {
 		await db.transaction(async (tx) => {
 			// Locked, so that settings saved at the same time aren't overwritten.
 			const [page] = await tx
-				.select({ draft: pages.draft })
+				.select({ draft: pages.draft, collection: pages.collection })
 				.from(pages)
 				.where(eq(pages.id, id))
 				.for('update');
-			if (!page) throw new ContentError('This page no longer exists');
+			if (!page) throw gone();
 
 			await tx
 				.update(pages)
-				.set(await change(page.draft, tx))
+				.set(await change(page.draft, tx, page.collection))
 				.where(eq(pages.id, id));
 		});
 	}
@@ -210,14 +315,32 @@ export function createPageService(
 			.where(eq(pages.id, id))
 			.returning({ id: pages.id });
 
-		if (!updated.length) throw new ContentError('This page no longer exists');
+		if (!updated.length) throw gone();
 	}
 }
 
-function checkPath(path: string): string {
-	const problem = findPathProblem(path);
+function checkPath(path: string, collection: string | null): string {
+	const problem = findTemplatePathProblem(path);
 	if (problem) throw new ContentError(`"${path}" can't be used as a path. ${problem}`);
-	return normalizePath(path);
+
+	const normalized = normalizePath(path);
+	if (collection && !isTemplatePath(normalized)) {
+		throw new PathError('End the path with /[slug], which stands for the slug of each item');
+	}
+	if (!collection && isTemplatePath(normalized)) {
+		throw new PathError(
+			'Only a page that shows the items of a collection can have [slug] in its path'
+		);
+	}
+	return normalized;
+}
+
+function collectionTaken(): ContentError {
+	return new ContentError('This collection already has a page for its items');
+}
+
+function gone(): ContentError {
+	return new ContentError('This page no longer exists');
 }
 
 function pathTaken(path: string): PathError {

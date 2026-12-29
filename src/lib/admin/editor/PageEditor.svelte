@@ -11,7 +11,7 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
-	import type { CmsConfig } from '../../core/config.js';
+	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { isShared } from '../../core/content.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
@@ -30,10 +30,11 @@
 	import AddBlock from './AddBlock.svelte';
 	import BlockForm from './BlockForm.svelte';
 	import BlockList from './BlockList.svelte';
+	import BlockSettingsDialog from './BlockSettingsDialog.svelte';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
-	import { EditorState, type OwnBlock } from './editor-state.svelte.js';
+	import { EditorState, type EditorBlock, type OwnBlock } from './editor-state.svelte.js';
 	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
@@ -41,7 +42,10 @@
 	let { config, page }: { config: CmsConfig; page: PageDraft } = $props();
 
 	// The page is loaded again after each save. What is being edited must survive that.
-	const editor = untrack(() => new EditorState(config, page.blocks));
+	const collection = $derived(
+		page.collection === null ? undefined : findCollection(config, page.collection)
+	);
+	const editor = untrack(() => new EditorState(config, page.blocks, collection));
 	const save = savePage.for(untrack(() => page.id));
 
 	const uid = $props.id();
@@ -59,6 +63,7 @@
 
 	let dialog = $state.raw<
 		| { type: 'settings' | 'publish' | 'unpublish' | 'delete' }
+		| { type: 'block-settings'; block: EditorBlock; definition: BlockDefinition; label: string }
 		| { type: 'share'; block: OwnBlock }
 		| { type: 'remove'; index: number; label: string }
 	>();
@@ -123,6 +128,13 @@
 		}
 	}
 
+	function openSettings(block: EditorBlock) {
+		const info = isShared(block) ? shared.get(block.shared) : undefined;
+		const definition = editor.definition(isShared(block) ? (info?.type ?? '') : block.type);
+		if (!definition) return;
+		dialog = { type: 'block-settings', block, definition, label: info?.name ?? definition.label };
+	}
+
 	const askToRemoveCurrent = (label: string) => askToRemove(editor.index, label);
 
 	function askToRemove(index: number, label: string) {
@@ -182,7 +194,8 @@
 		Icon={SettingsIcon}
 		onclick={() => (dialog = { type: 'settings' })}
 	/>
-	{#if page.status !== 'draft'}
+	<!-- A page for the items of a collection has no address of its own. -->
+	{#if page.status !== 'draft' && !page.collection}
 		<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={page.path} target="_blank" />
 	{/if}
 	<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = { type: 'delete' })} />
@@ -193,7 +206,13 @@
 {/snippet}
 
 {#snippet addButton()}
-	<AddBlock {config} class={current && 'w-full'} onadd={add} onaddshared={addShared} />
+	<AddBlock
+		{config}
+		collection={page.collection}
+		class={current && 'w-full'}
+		onadd={add}
+		onaddshared={addShared}
+	/>
 {/snippet}
 
 <AdminPage title="Page {page.path}" back={{ href: listPath, label: 'Back to pages' }} {status} fill>
@@ -211,7 +230,9 @@
 		>
 			<div class={['flex min-h-0 flex-col', formOpen && 'max-lg:hidden']}>
 				<BlockList
+					{config}
 					{editor}
+					{collection}
 					{shared}
 					{showIssues}
 					{addButton}
@@ -221,7 +242,7 @@
 			</div>
 			<div
 				bind:this={formPane}
-				class={['flex min-h-0 flex-col gap-3', !formOpen && 'max-lg:hidden']}
+				class={['flex min-h-0 flex-col gap-6', !formOpen && 'max-lg:hidden']}
 			>
 				<Button.Root
 					variant="outline"
@@ -235,15 +256,20 @@
 						<SharedBlockPanel
 							shared={currentShared}
 							definition={currentShared && editor.definition(currentShared.type)}
+							settings={current.settings}
 							{detaching}
+							onsettings={() => openSettings(current)}
 							ondetach={() => detach(current.id, current.shared)}
 							onremove={askToRemoveCurrent}
 						/>
 					{:else}
 						<BlockForm
+							{config}
 							bind:block={() => current, (block) => (editor.blocks[editor.index] = block)}
 							definition={editor.definition(current.type)}
+							{collection}
 							issues={(showIssues && editor.issues[current.id]) || {}}
+							onsettings={() => openSettings(current)}
 							onshare={() => (dialog = { type: 'share', block: current })}
 							onremove={askToRemoveCurrent}
 						/>
@@ -271,6 +297,15 @@
 	<UnpublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeletePageDialog {page} onclose={finishDelete} />
+{:else if dialog?.type === 'block-settings'}
+	{const { id, settings } = $derived(dialog.block)}
+	<BlockSettingsDialog
+		label={dialog.label}
+		definition={dialog.definition}
+		{settings}
+		onchange={(settings: Record<string, unknown>) => editor.changeSettings(id, settings)}
+		onclose={close}
+	/>
 {:else if dialog?.type === 'share'}
 	<ShareBlockDialog block={dialog.block} onshare={useShared} onclose={close} />
 {:else if dialog?.type === 'remove'}

@@ -13,6 +13,7 @@
 	const all = $derived([
 		...usage.layouts.map((label) => `the ${label} layout`),
 		...usage.sharedBlocks.map((name) => `the shared block “${name}”`),
+		...usage.items.map((item) => `the ${item}`),
 		...usage.pages
 	]);
 	const places = $derived(

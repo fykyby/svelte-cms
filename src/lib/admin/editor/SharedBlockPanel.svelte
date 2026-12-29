@@ -6,6 +6,7 @@
 	import { sharedBlockPath } from '../../core/paths.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import StatusBadge from '../StatusBadge.svelte';
+	import BlockSettingsButton from './BlockSettingsButton.svelte';
 	import FormPanel from './FormPanel.svelte';
 
 	interface Props {
@@ -13,14 +14,17 @@
 		shared: SharedBlockInfo | undefined;
 		/** Undefined if the block is no longer in the config. */
 		definition: BlockDefinition | undefined;
+		/** Those for this page. */
+		settings: Record<string, unknown>;
 		/** While the content for the copy is loading. */
 		detaching: boolean;
+		onsettings: () => void;
 		ondetach: () => void;
 		onremove: (label: string) => void;
 	}
 
 	/** Takes the place of the form for a shared block, which has its own editor. */
-	let { shared, definition, detaching, ondetach, onremove }: Props = $props();
+	let { shared, definition, settings, detaching, onsettings, ondetach, onremove }: Props = $props();
 
 	const label = $derived(shared?.name ?? 'Deleted shared block');
 </script>
@@ -40,13 +44,17 @@
 					<UnlinkIcon data-icon="inline-start" /> Detach
 				</Button.Root>
 			{/if}
+			{#if definition}
+				<BlockSettingsButton {label} {definition} {settings} onclick={onsettings} />
+			{/if}
 			<Button.Root
 				variant="outline"
 				size="sm"
 				aria-label="Remove {label}"
+				class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
 				onclick={() => onremove(label)}
 			>
-				<TrashIcon data-icon="inline-start" /> Remove
+				<TrashIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Remove</span>
 			</Button.Root>
 		</div>
 	{/snippet}
@@ -67,6 +75,9 @@
 					It goes live together with the first page you publish it on.
 				{/if}
 				Detach it to give this page a copy of its own.
+				{#if Object.keys(definition.settings).length}
+					Its settings are only for this page.
+				{/if}
 			</p>
 			<Link.Root href={sharedBlockPath(shared.id)}>Edit shared block</Link.Root>
 		{/if}

@@ -1,0 +1,98 @@
+import { error } from '@sveltejs/kit';
+import * as v from 'valibot';
+import { form, query, requested } from '$app/server';
+import {
+	createItemSchema,
+	itemIdSchema,
+	listItemsSchema,
+	moveItemSchema,
+	redirectMovedItemSchema,
+	saveItemSchema
+} from '../core/collections.js';
+import { getServices } from '../server/context.js';
+import { orInvalid } from '../server/form-issues.js';
+import { requireAdmin } from '../server/guard.js';
+import { MAX_REFRESHES } from '../server/pagination.js';
+
+export const listCollections = query(async () => {
+	await requireAdmin();
+	return (await getServices()).items.listCollections();
+});
+
+/** Items of a collection, drafts included. */
+export const listItems = query(listItemsSchema, async ({ collection, ...list }) => {
+	await requireAdmin();
+	return (await getServices()).items.list(collection, list);
+});
+
+/** An item's draft, for the editor. */
+export const getItemDraft = query(v.string(), async (id) => {
+	await requireAdmin();
+	const { items } = await getServices();
+	const item = v.is(itemIdSchema, { id }) ? await items.getDraft(id) : undefined;
+
+	if (!item) error(404, 'Item not found');
+	return item;
+});
+
+/*
+ * Send the forms that can be used next to a list with `.updates(listItems)`. Only the browser knows
+ * which search and page of it is open.
+ */
+
+export const createItem = form(createItemSchema, async (input, issue) => {
+	await requireAdmin();
+	const { items } = await getServices();
+
+	return { id: await orInvalid(items.create(input), issue.slug) };
+});
+
+/** Changes the slug. The item moves at once. */
+export const moveItem = form(moveItemSchema, async ({ id, slug }, issue) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).items.move(id, slug), issue.slug);
+	await refreshItem(id);
+	return { id, slug };
+});
+
+/** Saves the draft, mistakes included. The live site doesn't change. */
+export const saveItem = form(saveItemSchema, async ({ id, data }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).items.saveDraft(id, data));
+	await refreshItem(id);
+	return { id };
+});
+
+/** Puts the draft live. Refused if any of its fields are wrong. */
+export const publishItem = form(itemIdSchema, async ({ id }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).items.publish(id));
+	await refreshItem(id);
+	return { id };
+});
+
+/** Takes the item offline. Its draft stays. */
+export const unpublishItem = form(itemIdSchema, async ({ id }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).items.unpublish(id));
+	await refreshItem(id);
+	return { id };
+});
+
+export const deleteItem = form(itemIdSchema, async ({ id }) => {
+	await requireAdmin();
+	await (await getServices()).items.delete(id);
+	await requested(listItems, MAX_REFRESHES).refreshAll();
+	return { id };
+});
+
+/** Redirects the path an item had before to the one it has now. */
+export const redirectMovedItem = form(redirectMovedItemSchema, async ({ id, from }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).redirects.followItem(id, from));
+	return { id };
+});
+
+async function refreshItem(id: string): Promise<void> {
+	await Promise.all([requested(listItems, MAX_REFRESHES).refreshAll(), getItemDraft(id).refresh()]);
+}

@@ -10,6 +10,7 @@ export const RESET_PASSWORD_PATH = `${ADMIN_PATH}/reset-password`;
 
 export const SHARED_BLOCKS_PATH = `${ADMIN_PATH}/shared-blocks`;
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
+export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 /** Confirms a new email. The link in the email adds `?token=…`. */
 export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
@@ -24,6 +25,16 @@ export function sharedBlockPath(id: string): string {
 /** Where a layout is edited. */
 export function layoutEditorPath(name: string): string {
 	return `${LAYOUTS_PATH}/${encodeURIComponent(name)}`;
+}
+
+/** The list of a collection's items, opened at a search and one of its own pages. */
+export function collectionPath(name: string, list: ListQuery = { search: '', page: 1 }): string {
+	return `${COLLECTIONS_PATH}/${encodeURIComponent(name)}${writeListQuery(list)}`;
+}
+
+/** Where an item is edited. Keeps what the list showed, for the way back. */
+export function itemEditorPath(name: string, id: string, list: ListQuery): string {
+	return `${collectionPath(name)}/${id}${writeListQuery(list)}`;
 }
 
 /** The list of pages, opened at a search and one of its own pages. */

@@ -1,5 +1,6 @@
+import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
-import { isLoop, parseTarget } from './redirects.js';
+import { isLoop, parseTarget, resolveTarget, saveRedirectSchema } from './redirects.js';
 
 describe('parseTarget', () => {
 	it.each([
@@ -58,5 +59,47 @@ describe('isLoop', () => {
 			{ from: '/b', to: '/a' }
 		];
 		expect(isLoop({ from: '/x', to: '/a' }, loop)).toBe(false);
+	});
+});
+
+describe('redirects for all items of a collection', () => {
+	const redirects: Record<string, string> = {
+		'/posts/[slug]': '/news/[slug]',
+		'/posts/special': '/about'
+	};
+	const find = (from: string) => redirects[from];
+
+	it('keeps the slug', () => {
+		expect(resolveTarget('/posts/hello', find)).toEqual({
+			href: '/news/hello',
+			path: '/news/hello'
+		});
+	});
+
+	it('goes after a redirect for exactly that path', () => {
+		expect(resolveTarget('/posts/special', find)?.href).toBe('/about');
+	});
+
+	it.each(['/posts', '/posts/a/b', '/other/hello'])('leaves "%s" alone', (path) => {
+		expect(resolveTarget(path, find)).toBeUndefined();
+	});
+
+	it('finds loops', () => {
+		const back = { from: '/news/[slug]', to: '/posts/[slug]' };
+		const forth = { from: '/posts/[slug]', to: '/news/[slug]' };
+		const all = [forth];
+		expect(isLoop(back, all)).toBe(true);
+		expect(isLoop({ from: '/news/one', to: '/posts/one' }, all)).toBe(true);
+		expect(isLoop({ from: '/news/one', to: '/posts/two' }, all)).toBe(false);
+		expect(isLoop(forth, [{ from: '/news/one', to: '/posts/one' }])).toBe(true);
+		expect(isLoop(forth, [])).toBe(false);
+	});
+
+	it('only allows [slug] at the end, and in the target if the path has it', () => {
+		const accepts = (from: string, to: string) => v.is(saveRedirectSchema, { from, to });
+		expect(accepts('/posts/[slug]', '/news/[slug]')).toBe(true);
+		expect(accepts('/posts/[slug]', '/news')).toBe(true);
+		expect(accepts('/posts', '/news/[slug]')).toBe(false);
+		expect(accepts('/[slug]/posts', '/news')).toBe(false);
 	});
 });

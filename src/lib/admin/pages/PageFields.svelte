@@ -12,10 +12,12 @@
 			'path' | 'title' | 'description' | 'layout' | 'issues'
 		>;
 		config: CmsConfig;
+		/** The collection whose items the page shows. */
+		collection: string | null;
 		page?: PageSettings;
 	}
 
-	let { fields, config, page }: Props = $props();
+	let { fields, config, collection, page }: Props = $props();
 
 	const layouts = $derived(
 		config.layouts.map(({ definition: { name, label } }) => ({ value: name, label }))
@@ -31,13 +33,17 @@
 	label="Path"
 	description={page
 		? 'A new path works right away, and the old one stops working.'
-		: 'Such as /about, or / for the home page.'}
+		: collection
+			? 'Such as /posts/[slug]. The slug of each item takes the place of [slug].'
+			: 'Such as /about, or / for the home page.'}
 	{...fields.path.as('text', page?.path)}
 	issues={fields.path.issues()}
 />
 <FormField
 	label="Title"
-	description="Shown in the browser's tab and in search results."
+	description={collection
+		? 'Only for items without a title of their own.'
+		: "Shown in the browser's tab and in search results."}
 	{...fields.title.as('text', page?.title)}
 	issues={fields.title.issues()}
 />
@@ -45,7 +51,11 @@
 	<Field.Label>Description</Field.Label>
 	<Textarea.Root {...fields.description.as('text', page?.description)} />
 	<Field.Description>
-		Optional. A sentence or two for search results, about 150 characters.
+		{#if collection}
+			Optional. Only for items without a description of their own.
+		{:else}
+			Optional. A sentence or two for search results, about 150 characters.
+		{/if}
 	</Field.Description>
 	<Field.Error errors={fields.description.issues()?.map(({ message }) => message)} />
 </Field.Root>

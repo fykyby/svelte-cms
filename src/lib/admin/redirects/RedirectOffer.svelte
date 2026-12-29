@@ -1,24 +1,26 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
-	import { redirectMovedPage } from '../../remote/admin-redirects.remote.js';
+	import { untrack } from 'svelte';
+	import type { redirectMovedItem } from '../../remote/admin-collections.remote.js';
+	import type { redirectMovedPage } from '../../remote/admin-redirects.remote.js';
 
 	interface Props {
+		/** Creates the redirect. */
+		redirect: Omit<typeof redirectMovedPage | typeof redirectMovedItem, 'for'>;
+		/** The page or item that moved. */
 		id: string;
-		/** The path the page had. */
+		/** The path it had. */
 		from: string;
 		/** The path it has now. */
 		to: string;
 		onclose: () => void;
 	}
 
-	let { id, from, to, onclose }: Props = $props();
+	let { redirect, id, from, to, onclose }: Props = $props();
 
 	let open = $state(true);
 
-	const uid = $props.id();
-	const redirect = redirectMovedPage.for(uid);
-
-	const form = redirect.enhance(async (form) => {
+	const form = untrack(() => redirect).enhance(async (form) => {
 		if (await form.submit()) {
 			if (!redirect.result) return;
 			toast.success('Redirect created');

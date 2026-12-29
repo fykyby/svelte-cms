@@ -141,7 +141,7 @@ test('reorders blocks by dragging and with the keyboard', async ({ page }) => {
 test('finds blocks by their name', async ({ page }) => {
 	await createPage(page, 'Search', '/editor-search');
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await expect(page.getByRole('option')).toHaveCount(4);
+	await expect(page.getByRole('option')).toHaveCount(5);
 
 	const search = page.getByPlaceholder('Search blocks');
 	await search.fill('action');
@@ -352,9 +352,10 @@ test('only the form scrolls if it is too long', async ({ page }) => {
 	// The first mistake is above what is in view.
 	const hero = form(page, 'Hero');
 	await addBlock(page, 'Hero', '');
+	await hero.getByRole('button', { name: 'Add to Buttons' }).click();
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
-	await hero.getByRole('button', { name: 'Add to Buttons' }).scrollIntoViewIfNeeded();
+	await hero.getByLabel('Link', { exact: true }).last().scrollIntoViewIfNeeded();
 	await expect(hero.getByLabel('Title')).not.toBeInViewport();
 	await publish(page).click();
 	await expect(hero.getByLabel('Title')).toBeFocused();
@@ -460,7 +461,7 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	await addBlock(page, 'Hero', 'Unsaved');
 
 	const dialog = page.getByRole('dialog');
-	await page.getByRole('button', { name: 'Settings' }).click();
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	await dialog.getByLabel('Title').fill('Renamed');
 	await dialog.getByLabel('Description').fill('About "quotes" & more');
 	await dialog.getByLabel('Path').fill('/editor-renamed');

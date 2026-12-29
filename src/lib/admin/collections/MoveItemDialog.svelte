@@ -1,0 +1,65 @@
+<script lang="ts">
+	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { moveItemSchema, type ItemSummary } from '../../core/collections.js';
+	import { listItems, moveItem, redirectMovedItem } from '../../remote/admin-collections.remote.js';
+	import FormAlerts from '../FormAlerts.svelte';
+	import FormField from '../FormField.svelte';
+	import RedirectOffer from '../redirects/RedirectOffer.svelte';
+
+	let { item, onclose }: { item: ItemSummary; onclose: () => void } = $props();
+
+	let open = $state(true);
+
+	const uid = $props.id();
+	const move = moveItem.for(uid);
+	const redirect = redirectMovedItem.for(uid);
+
+	/** Set once the path of a live item has changed, to offer a redirect. */
+	let moved = $state.raw<{ from: string; to: string }>();
+	/** The offer comes after this dialog has faded out. */
+	let offering = $state(false);
+
+	const form = move.preflight(moveItemSchema).enhance(async (form) => {
+		// Saving also updates `item`.
+		const { path: from, status, slug } = item;
+		if (!(await form.submit().updates(listItems)) || !move.result) return;
+		toast.success('Slug changed');
+
+		if (status !== 'draft' && from && move.result.slug !== slug) {
+			moved = { from, to: from.slice(0, -slug.length) + move.result.slug };
+		}
+		open = false;
+	});
+
+	function finish() {
+		if (moved) offering = true;
+		else onclose();
+	}
+</script>
+
+{#if offering && moved}
+	<RedirectOffer {redirect} id={item.id} {...moved} {onclose} />
+{:else}
+	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
+		<Dialog.Content class="sm:max-w-md">
+			<Dialog.Header>
+				<Dialog.Title>Change slug</Dialog.Title>
+				<Dialog.Description>
+					The last part of its address. A new one works right away, and the old one stops working.
+				</Dialog.Description>
+			</Dialog.Header>
+			<form {...form} class="grid gap-6" novalidate>
+				<FormAlerts issues={move.fields.issues()} />
+				<input {...move.fields.id.as('hidden', item.id)} />
+				<FormField
+					label="Slug"
+					{...move.fields.slug.as('text', item.slug)}
+					issues={move.fields.slug.issues()}
+				/>
+				<Dialog.Footer>
+					<Button.Root type="submit" loading={!!move.pending}>Save</Button.Root>
+				</Dialog.Footer>
+			</form>
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}

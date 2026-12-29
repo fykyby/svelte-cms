@@ -4,18 +4,20 @@
 
 	interface Props {
 		label: string;
+		/** Leaves out the text of the label. */
+		hideLabel?: boolean;
 		/** Whether it can have images. */
 		images: boolean;
 		value: StoredRichText;
 		issues?: string[];
 	}
 
-	let { label, images, value = $bindable(), issues }: Props = $props();
+	let { label, hideLabel = false, images, value = $bindable(), issues }: Props = $props();
 </script>
 
 <!-- Not a `Field`: it would give its id to every input in it, such as the captions of images. -->
 <div role="group" aria-label={label} class="grid grid-cols-1 gap-2">
-	<span class="text-subhead font-medium">{label}</span>
+	{#if !hideLabel}<span class="text-subhead font-medium">{label}</span>{/if}
 	<!-- Tiptap is large, so it only loads for the blocks that need it. -->
 	<svelte:boundary>
 		{const { default: RichTextEditor } = $derived(await import('./RichTextEditor.svelte'))}

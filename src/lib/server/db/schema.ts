@@ -1,5 +1,5 @@
-import { integer, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { SharedContent, StoredLayout, StoredPage } from '../../core/content.js';
+import { integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import { cmsSchema } from './cms-schema.js';
 
 export { cmsSchema };
@@ -8,6 +8,8 @@ export * from './auth.schema.js';
 export const pages = cmsSchema.table('pages', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	path: text('path').notNull().unique(),
+	/** The collection whose items it shows, at a path like `/posts/[slug]`. Each has one such page. */
+	collection: text('collection').unique(),
 	draft: jsonb('draft').$type<StoredPage>().notNull(),
 	/** What visitors see. Empty until the page is published. */
 	published: jsonb('published').$type<StoredPage>(),
@@ -61,6 +63,28 @@ export const sharedBlocks = cmsSchema.table('shared_blocks', {
 		.$onUpdate(() => new Date())
 		.notNull()
 });
+
+/** The items of all collections. */
+export const items = cmsSchema.table(
+	'items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		/** The name of the collection's definition. */
+		collection: text('collection').notNull(),
+		/** Takes the place of `[slug]` in the path of the collection's page. */
+		slug: text('slug').notNull(),
+		draft: jsonb('draft').$type<StoredItem>().notNull(),
+		published: jsonb('published').$type<StoredItem>(),
+		/** When it first went live. Publishing it again doesn't change it. */
+		publishedAt: timestamp('published_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp('updated_at', { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull()
+	},
+	(table) => [unique('items_collection_slug_unique').on(table.collection, table.slug)]
+);
 
 /** Content of each layout, shared by every page that uses it. */
 export const layouts = cmsSchema.table('layouts', {

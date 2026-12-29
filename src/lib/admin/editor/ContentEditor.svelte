@@ -42,7 +42,7 @@
 		publishDialog: Snippet<[onclose: () => void]>;
 	}
 
-	/** Edits content that has a draft and is shared by several pages: a layout or a shared block. */
+	/** Edits the fields of something with a draft: a layout, a shared block or an item. */
 	let {
 		title,
 		back,

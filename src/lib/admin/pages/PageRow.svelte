@@ -44,7 +44,7 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
-				{#if page.status !== 'draft'}<VisitItem path={page.path} />{/if}
+				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
 				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
 				{#if page.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}>

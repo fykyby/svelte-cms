@@ -11,12 +11,14 @@
 	interface Props {
 		kind: 'image' | 'file';
 		label: string;
+		/** Leaves out the text of the label. */
+		hideLabel?: boolean;
 		/** The file's id. Empty if none is chosen. */
 		value: string;
 		issues?: string[];
 	}
 
-	let { kind, label, value = $bindable(), issues }: Props = $props();
+	let { kind, label, hideLabel = false, value = $bindable(), issues }: Props = $props();
 
 	const item = $derived(value ? await getMedia(value) : undefined);
 	const Icon = $derived(kind === 'image' ? ImageIcon : FileIcon);
@@ -25,7 +27,7 @@
 </script>
 
 <Field.Root role="group" aria-label={label}>
-	<span class="text-subhead font-medium">{label}</span>
+	{#if !hideLabel}<span class="text-subhead font-medium">{label}</span>{/if}
 	<div class="flex items-center gap-4">
 		{#if item}
 			<MediaThumbnail {item} sizes="96px" class="size-24 shrink-0 rounded-card border" />

@@ -11,6 +11,7 @@ export interface PageDraft extends PageSummary {
 }
 
 const blockId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64));
+const values = v.record(v.string(), v.unknown());
 
 /** What the editor sends. The blocks' data can have mistakes until the page is published. */
 export const savePageSchema = v.object({
@@ -21,8 +22,18 @@ export const savePageSchema = v.object({
 		v.parseJson(),
 		v.array(
 			v.union([
-				v.object({ id: blockId, shared: v.pipe(v.string(), v.uuid()) }),
-				v.object({ id: blockId, type: v.string(), data: v.record(v.string(), v.unknown()) })
+				v.object({
+					id: blockId,
+					shared: v.pipe(v.string(), v.uuid()),
+					settings: v.optional(values)
+				}),
+				v.object({
+					id: blockId,
+					type: v.string(),
+					data: values,
+					connections: v.optional(values),
+					settings: v.optional(values)
+				})
 			])
 		)
 	)

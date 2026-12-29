@@ -231,3 +231,62 @@ test('refuses visitors and changes once the session is gone', async ({ page, con
 	await page.goto('/_/admin/shared-blocks/missing');
 	await expect(page.getByText('Shared block not found')).toBeVisible();
 });
+
+test('has other settings on each page, which go live with that page', async ({ page }) => {
+	const name = 'Note with settings';
+	const paths = ['/shared-settings-one', '/shared-settings-two'] as const;
+	const space = async (path: string, side: 'paddingTop' | 'paddingBottom') => {
+		const visitor = await page.context().newPage();
+		await visitor.goto(path);
+		const value = await visitor
+			.locator('[data-slot="hero"]')
+			.evaluate((element, side) => parseFloat(getComputedStyle(element)[side]), side);
+		await visitor.close();
+		return value;
+	};
+	const setBelow = async (label: string, value: string) => {
+		await page.getByRole('button', { name: `Settings of ${label}` }).click();
+		await page.getByRole('dialog').getByRole('combobox', { name: 'Space below' }).click();
+		await page.getByRole('option', { name: value }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+		await expect(page.getByRole('dialog')).toBeHidden();
+	};
+
+	await createPage(page, paths[0]);
+	await addBlock(page, 'Hero', 'Hero');
+	await panel(page, 'Hero').getByLabel('Title').fill('Same text');
+	await setBelow('Hero', 'None');
+	await expect(button(page, 'Settings of Hero, 1 changed')).toBeVisible();
+
+	// The place on the page keeps its settings.
+	await button(page, 'Share Hero').click();
+	await page.getByRole('dialog').getByLabel('Name').fill(name);
+	await page.getByRole('dialog').getByRole('button', { name: 'Share block' }).click();
+	await expect(button(page, `Settings of ${name}, 1 changed`)).toBeVisible();
+	await save(page);
+	await publishPage(page);
+
+	await createPage(page, paths[1]);
+	await addBlock(page, 'with settings', new RegExp(name));
+	await expect(button(page, `Settings of ${name}`)).toBeVisible();
+	await save(page);
+	await publishPage(page);
+
+	expect(await space(paths[0], 'paddingBottom')).toBe(0);
+	expect(await space(paths[0], 'paddingTop')).toBeGreaterThan(0);
+	expect(await space(paths[1], 'paddingBottom')).toBeGreaterThan(0);
+
+	// Part of the draft until the page is published.
+	await setBelow(name, 'None');
+	await expect(button(page, 'Save')).toBeEnabled();
+	await save(page);
+	expect(await space(paths[1], 'paddingBottom')).toBeGreaterThan(0);
+	await publishPage(page);
+	expect(await space(paths[1], 'paddingBottom')).toBe(0);
+
+	await button(page, `Detach ${name}`).click();
+	await button(page, 'Settings of Hero, 1 changed').click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+	await expect(button(page, 'Settings of Hero')).toBeVisible();
+});

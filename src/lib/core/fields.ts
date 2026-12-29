@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { isRecord, isSafeLink } from './guards.js';
+import type { ItemList, ItemLists, ItemsQuery } from './items.js';
 import type { CmsFile, CmsImage } from './media.js';
 import {
 	findImageIds,
@@ -31,7 +32,7 @@ interface BaseField<Value, Shown = Value> {
 	 */
 	read: (value: unknown) => Value;
 	/** Lenient read, used when content is shown. Never gives anything that isn't allowed. */
-	show: (value: unknown, files: MediaFiles) => Shown;
+	show: (value: unknown, files: MediaFiles, lists?: ItemLists) => Shown;
 }
 
 export interface TextField extends BaseField<string> {
@@ -76,11 +77,18 @@ export interface RichTextField extends BaseField<StoredRichText, RichTextContent
 	images: boolean;
 }
 
-export interface ArrayField<Value = unknown, Shown = unknown> extends BaseField<Value[], Shown[]> {
+export interface ArrayField<Value = unknown, Shown = unknown> extends BaseField<Value[], Shown> {
 	kind: 'array';
 	fields: Fields;
 	min: number;
 	max?: number;
+	/** Whether it has more pages when it is filled with a collection. */
+	paginate: boolean;
+}
+
+/** The live items of a collection. Saves nothing, as there is nothing to edit. */
+export interface ItemsField<Item = unknown> extends BaseField<null, ItemList<Item>>, ItemsQuery {
+	kind: 'items';
 }
 
 export type Field =
@@ -92,7 +100,8 @@ export type Field =
 	| ImageField
 	| FileField
 	| RichTextField
-	| ArrayField;
+	| ArrayField
+	| ItemsField;
 export type Fields = Record<string, Field>;
 
 /** What components get for a set of fields. */
@@ -305,6 +314,11 @@ interface ArrayOptions extends FieldOptions {
 	min?: number;
 	/** The most items it can be published with. */
 	max?: number;
+	/**
+	 * Gives the component an `ItemList` instead of an array, so that it can link to the other pages
+	 * when editors fill the list with a collection. What they type in is all on one page.
+	 */
+	paginate?: boolean;
 }
 
 const countItems = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
@@ -312,16 +326,29 @@ const countItems = (count: number) => `${count} ${count === 1 ? 'item' : 'items'
 /**
  * A list of items that all have the same fields. `min` and `max` are checked when it is published,
  * so components can still get fewer or more from content that is older than the limits.
+ *
+ * In a block on a page, editors can also fill it with the items of a collection.
  */
 export function array<F extends Fields>(
 	fields: F,
-	{ label, min = 0, max }: ArrayOptions = {}
-): ArrayField<StoredValues<F>, FieldValues<F>> {
+	options: ArrayOptions & { paginate: true }
+): ArrayField<StoredValues<F>, ItemList<FieldValues<F>>>;
+export function array<F extends Fields>(
+	fields: F,
+	options?: ArrayOptions & { paginate?: false }
+): ArrayField<StoredValues<F>, FieldValues<F>[]>;
+export function array<F extends Fields>(
+	fields: F,
+	{ label, min = 0, max, paginate = false }: ArrayOptions = {}
+): ArrayField<StoredValues<F>> {
 	const schema = v.pipe(
 		v.array(fieldsSchema(fields)),
 		v.minLength(min, `Add at least ${countItems(min)}`),
 		v.maxLength(max ?? Infinity, `Use at most ${countItems(max ?? Infinity)}`)
 	);
+
+	const showItems = (value: unknown, files: MediaFiles, lists?: ItemLists) =>
+		Array.isArray(value) ? value.map((item) => showFields(fields, item, files, lists)) : [];
 
 	return {
 		kind: 'array',
@@ -329,10 +356,18 @@ export function array<F extends Fields>(
 		fields,
 		min,
 		max,
+		paginate,
 		schema: v.optional(schema, () => []),
 		read: (value) => (Array.isArray(value) ? value.map((item) => readFields(fields, item)) : []),
-		show: (value, files) =>
-			Array.isArray(value) ? value.map((item) => showFields(fields, item, files)) : []
+		show: (value, files, lists) => {
+			if (!paginate) return showItems(value, files, lists);
+			// Only a list that was filled with a collection says which page it is.
+			if (isRecord(value)) return { ...value, items: showItems(value.items, files, lists) };
+
+			const items = showItems(value, files, lists);
+			const total = items.length;
+			return { items, total, perPage: Math.max(1, total), page: 1, pageCount: 1 };
+		}
 	};
 }
 
@@ -384,9 +419,12 @@ export function readFields<F extends Fields>(fields: F, data: unknown): StoredVa
 export function showFields<F extends Fields>(
 	fields: F,
 	data: unknown,
-	files: MediaFiles
+	files: MediaFiles,
+	lists?: ItemLists
 ): FieldValues<F> {
-	return mapFields(fields, data, (field, value) => field.show(value, files)) as FieldValues<F>;
+	return mapFields(fields, data, (field, value) =>
+		field.show(value, files, lists)
+	) as FieldValues<F>;
 }
 
 /** The ids of the files in a set of values, lists included. */

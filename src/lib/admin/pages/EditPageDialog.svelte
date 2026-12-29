@@ -4,7 +4,8 @@
 	import type { CmsConfig } from '../../core/config.js';
 	import { editPageSchema, type PageSummary } from '../../core/page-settings.js';
 	import { editPage, listPages } from '../../remote/admin-pages.remote.js';
-	import MovedPageDialog from './MovedPageDialog.svelte';
+	import { redirectMovedPage } from '../../remote/admin-redirects.remote.js';
+	import RedirectOffer from '../redirects/RedirectOffer.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -17,6 +18,8 @@
 
 	let open = $state(true);
 
+	const uid = $props.id();
+	const redirect = redirectMovedPage.for(uid);
 	const edit = editPage.for(untrack(() => page.id));
 
 	/** Set once the path has changed, to offer a redirect. */
@@ -43,7 +46,7 @@
 </script>
 
 {#if offering && moved}
-	<MovedPageDialog id={page.id} {...moved} {onclose} />
+	<RedirectOffer {redirect} id={page.id} {...moved} {onclose} />
 {:else}
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="sm:max-w-md">
@@ -55,7 +58,7 @@
 			</Dialog.Header>
 			<form {...form} class="grid gap-6" novalidate>
 				<input {...edit.fields.id.as('hidden', page.id)} />
-				<PageFields fields={edit.fields} {config} {page} />
+				<PageFields collection={page.collection} fields={edit.fields} {config} {page} />
 				<Dialog.Footer>
 					<Button.Root type="submit" loading={!!edit.pending}>Save</Button.Root>
 				</Dialog.Footer>

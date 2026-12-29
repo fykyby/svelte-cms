@@ -16,7 +16,9 @@
 	let created: string | undefined;
 
 	const types = $derived(
-		config.blocks.map(({ definition: { name, label } }) => ({ value: name, label }))
+		config.blocks
+			.filter(({ definition }) => !definition.item)
+			.map(({ definition: { name, label } }) => ({ value: name, label }))
 	);
 	let type = $state(untrack(() => types[0]?.value ?? ''));
 

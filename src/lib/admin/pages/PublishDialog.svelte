@@ -25,7 +25,9 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Publish {page.path}?</AlertDialog.Title>
 			<AlertDialog.Description>
-				{#if isNew}
+				{#if isNew && page.collection}
+					Everyone will be able to open the live items of its collection.
+				{:else if isNew}
 					Everyone will be able to open the page.
 				{:else}
 					The saved draft will take the place of what visitors see now.

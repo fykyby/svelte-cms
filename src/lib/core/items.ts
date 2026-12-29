@@ -1,0 +1,159 @@
+import * as v from 'valibot';
+import type { CollectionDefinition } from './definitions.js';
+import type { ItemFilter } from './filters.js';
+import type { VisitorControls } from './visitors.js';
+import {
+	showFields,
+	type Field,
+	type Fields,
+	type FieldValues,
+	type ItemsField,
+	type MediaFiles
+} from './fields.js';
+
+/** What the CMS adds to the fields of an item. Collections can't have fields with these names. */
+export interface ItemInfo {
+	id: string;
+	slug: string;
+	/** Where visitors can open it. Undefined while its collection has no live page. */
+	url: string | undefined;
+	/** When it first went live. */
+	publishedAt: Date;
+}
+
+/** An item as components get it. */
+export type ItemValues<F extends Fields> = FieldValues<F> & ItemInfo;
+
+/** A live item as it is saved. */
+export interface LiveItem extends ItemInfo {
+	data: Record<string, unknown>;
+}
+
+/** Which items of a collection to load for a list. */
+export interface ItemsQuery {
+	collection: CollectionDefinition;
+	/** The fields of the items that are needed. */
+	fields: Fields;
+	perPage: number;
+	/** Whether the other items are on more pages. */
+	paginated: boolean;
+	/** The key of the field to sort by, instead of when the items went live. */
+	orderBy?: string;
+	order: 'asc' | 'desc';
+	/** Items have to pass all of them. */
+	filters?: ItemFilter[];
+	/** One of the fields with these keys has to contain the text. */
+	search?: { text: string; keys: string[] };
+	/** The id of an item to leave out. */
+	exclude?: string;
+}
+
+/** What components get for an `items` field, and for an `array` with `paginate`. */
+export interface ItemList<Item = unknown> {
+	items: Item[];
+	/** How many there are on all pages together. */
+	total: number;
+	perPage: number;
+	/** The page that is shown, from `?page=2` in the address. */
+	page: number;
+	pageCount: number;
+	/** What visitors can choose, if an editor turned that on. */
+	controls?: VisitorControls;
+}
+
+/** Stands for a list on a page: its `items` field, or the `listKey` of a connected one. */
+export type ListId = ItemsField | string;
+
+/** The items for each list on a page. */
+export type ItemLists = ReadonlyMap<ListId, ItemList<LiveItem>>;
+
+const RESERVED: (keyof ItemInfo)[] = ['id', 'slug', 'url', 'publishedAt'];
+const DEFAULT_PER_PAGE = 12;
+
+interface ItemsOptions<F extends Fields, Key extends keyof F> {
+	label?: string;
+	/** The fields that the component needs. Others aren't sent to the browser. Defaults to all. */
+	pick?: readonly Key[];
+	/** How many are on one page. The rest is at `?page=2` and so on. Defaults to 12. */
+	perPage?: number;
+	/** Shows only this many, without other pages. */
+	limit?: number;
+	/** The field to sort by. Defaults to when the items first went live. */
+	orderBy?: keyof F & string;
+	/** Defaults to `desc`: the newest, latest or highest first. */
+	order?: 'asc' | 'desc';
+}
+
+/**
+ * The live items of a collection. Editors have nothing to fill in. Lists on the same page that have
+ * a `perPage` share the page number in the address.
+ */
+export function items<F extends Fields, Key extends keyof F & string = keyof F & string>(
+	collection: CollectionDefinition<F>,
+	{ label, pick, perPage = DEFAULT_PER_PAGE, limit, orderBy, order = 'desc' }: ItemsOptions<F, Key>
+): ItemsField<ItemValues<Pick<F, Key>>> {
+	const keys: readonly string[] = pick ?? Object.keys(collection.fields);
+	const fields = Object.fromEntries(
+		Object.entries(collection.fields).filter(([key]) => keys.includes(key))
+	);
+
+	const field: ItemsField<ItemValues<Pick<F, Key>>> = {
+		kind: 'items',
+		label,
+		collection,
+		fields,
+		perPage: limit ?? perPage,
+		paginated: limit === undefined,
+		orderBy,
+		order,
+		schema: v.optional(v.null(), null),
+		read: () => null,
+		show: (_, files, lists) => {
+			const list = lists?.get(field) ?? emptyList(field.perPage);
+			return {
+				...list,
+				// Picking the fields in a loop loses the type of each key.
+				items: list.items.map((item) => showItem(fields, item, files)) as ItemValues<Pick<F, Key>>[]
+			};
+		}
+	};
+	return field;
+}
+
+/** An item's fields and what the CMS adds to them, as components get them. */
+export function showItem(
+	fields: Fields,
+	{ id, slug, url, publishedAt, data }: LiveItem,
+	files: MediaFiles
+): Record<string, unknown> {
+	return { ...showFields(fields, data, files), id, slug, url, publishedAt };
+}
+
+function emptyList(perPage: number): ItemList<LiveItem> {
+	return { items: [], total: 0, perPage, page: 1, pageCount: 1 };
+}
+
+/** The `items` fields in a set of fields, lists included. */
+export function findItemsFields(fields: Fields): ItemsField[] {
+	return Object.values(fields).flatMap((field: Field) => {
+		if (field.kind === 'items') return [field];
+		return field.kind === 'array' ? findItemsFields(field.fields) : [];
+	});
+}
+
+export function assertItemFields(collection: string, fields: Fields): void {
+	const reserved = RESERVED.find((name) => Object.hasOwn(fields, name));
+	if (reserved) {
+		throw new Error(
+			`Collection "${collection}": rename the field "${reserved}". The CMS adds one with this name`
+		);
+	}
+	if (findItemsFields(fields).length) {
+		throw new Error(`Collection "${collection}": items can't have an \`items\` field`);
+	}
+}
+
+/** The field that names an item: the first one with a single line of text. */
+export function findTitleField(fields: Fields): string | undefined {
+	return Object.keys(fields).find((key) => fields[key]?.kind === 'text');
+}
