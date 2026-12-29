@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { adminSession } from './login.js';
 
 const row = (page: Page, path: string) =>
 	page.getByRole('row').filter({ has: page.getByRole('link', { name: path, exact: true }) });
@@ -147,38 +148,42 @@ test('refuses every change once the session is gone', async ({ page, context }) 
 	await expect(row(page, '/intruder')).toBeHidden();
 });
 
-test('dialogs fade out when they close', async ({ page }) => {
-	await openAdmin(page);
-	const closing = () =>
-		page.evaluate(
-			() =>
-				new Promise<string[]>((resolve) => {
-					const seen = new Set<string>();
-					const start = performance.now();
-					const look = () => {
-						const dialog = document.querySelector('[role=dialog], [role=alertdialog]');
-						if (dialog) seen.add(dialog.getAttribute('data-state') ?? '');
-						if ((dialog || !seen.size) && performance.now() - start < 4000) {
-							requestAnimationFrame(look);
-						} else resolve([...seen]);
-					};
-					look();
-				})
-		);
+test.describe('with animations', () => {
+	test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-	for (const open of [
-		() => page.getByRole('button', { name: 'New page' }).click(),
-		async () => {
-			await page.getByRole('button', { name: 'Actions for /about', exact: true }).click();
-			await page.getByRole('menuitem', { name: 'Delete' }).click();
+	test('dialogs fade out when they close', async ({ page }) => {
+		await openAdmin(page);
+		const closing = () =>
+			page.evaluate(
+				() =>
+					new Promise<string[]>((resolve) => {
+						const seen = new Set<string>();
+						const start = performance.now();
+						const look = () => {
+							const dialog = document.querySelector('[role=dialog], [role=alertdialog]');
+							if (dialog) seen.add(dialog.getAttribute('data-state') ?? '');
+							if ((dialog || !seen.size) && performance.now() - start < 4000) {
+								requestAnimationFrame(look);
+							} else resolve([...seen]);
+						};
+						look();
+					})
+			);
+
+		for (const open of [
+			() => page.getByRole('button', { name: 'New page' }).click(),
+			async () => {
+				await page.getByRole('button', { name: 'Actions for /about', exact: true }).click();
+				await page.getByRole('menuitem', { name: 'Delete' }).click();
+			}
+		]) {
+			await open();
+			await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
+			const states = closing();
+			await page.keyboard.press('Escape');
+			expect(await states).toContain('closed');
 		}
-	]) {
-		await open();
-		await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible();
-		const states = closing();
-		await page.keyboard.press('Escape');
-		expect(await states).toContain('closed');
-	}
+	});
 });
 
 test('refuses to list pages for visitors', async ({ page, playwright, baseURL }) => {
@@ -194,7 +199,7 @@ test('refuses to list pages for visitors', async ({ page, playwright, baseURL })
 		return (await context.get(url)).text();
 	};
 
-	expect(await list('test-results/admin-session.json')).toContain('/about');
+	expect(await list(adminSession)).toContain('/about');
 
 	const refused = await list();
 	expect(refused).toContain('/_/admin/login');

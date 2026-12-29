@@ -2,14 +2,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 import { testDatabaseUrl } from './e2e/database.js';
+import { adminSession } from './e2e/login.js';
 
 const origin = 'http://localhost:4173';
 
 export default defineConfig({
 	testDir: 'e2e',
+	workers: '75%',
 	projects: [
 		{ name: 'site', testMatch: 'site.e2e.ts' },
-		{ name: 'auth', testMatch: 'auth.e2e.ts' },
+		{ name: 'setup', testMatch: 'setup.e2e.ts' },
+		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['setup'] },
 		{
 			name: 'admin',
 			testMatch: [
@@ -19,22 +22,24 @@ export default defineConfig({
 				'redirects.e2e.ts',
 				'styles.e2e.ts'
 			],
-			// The login tests create the admin and save their session.
-			dependencies: ['auth'],
-			use: { storageState: 'test-results/admin-session.json' }
+			// Even those in the same file run at the same time, so each needs its own pages and files.
+			fullyParallel: true,
+			dependencies: ['setup'],
+			use: { storageState: adminSession }
 		},
 		{
 			name: 'last',
 			testMatch: ['layouts.e2e.ts', 'pagination.e2e.ts'],
 			// They change what the pages in the other tests look like, and fill up the lists.
 			dependencies: ['site', 'admin'],
-			use: { storageState: 'test-results/admin-session.json' }
+			use: { storageState: adminSession }
 		}
 	],
-	use: { baseURL: origin },
+	// Clicks wait until a button stops moving, so animated dialogs would take most of the time.
+	use: { baseURL: origin, contextOptions: { reducedMotion: 'reduce' } },
 	webServer: {
 		command:
-			'npm run build && node scripts/reset-test-database.ts && npm run db:seed && npm run preview',
+			'npm run build:app && node scripts/reset-test-database.ts && npm run db:seed && npm run preview',
 		port: 4173,
 		timeout: 120_000,
 		env: {

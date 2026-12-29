@@ -29,7 +29,8 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build && npm run prepack",
+		"build": "npm run build:app && npm run prepack",
+		"build:app": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"prepack": "svelte-kit sync && svelte-package && publint",
@@ -38,7 +39,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run && npm run test:e2e",
+		"test": "npm run test:unit -- --run && npm run test:e2e && npm run prepack",
 		"test:e2e": "playwright install chromium && playwright test",
 		"db:generate": "drizzle-kit generate",
 		"postdb:generate": "node scripts/embed-migrations.ts && prettier --write src/lib/server/db/migrations.ts",

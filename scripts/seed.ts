@@ -1,10 +1,19 @@
 // Adds the showcase's example content: `npm run db:seed`.
-// Vite loads the modules, as plain Node can't import Svelte components.
-import { createServer } from 'vite';
+// Vite loads the modules, as plain Node can't resolve all of them.
+import { createServer, type Plugin } from 'vite';
+
+/** Seeding shows no components, and compiling them with everything they import takes long. */
+const withoutComponents: Plugin = {
+	name: 'without-components',
+	enforce: 'pre',
+	resolveId: (id) => (id.endsWith('.svelte') ? '\0no-component' : undefined),
+	load: (id) => (id === '\0no-component' ? 'export default undefined' : undefined)
+};
 
 const server = await createServer({
 	server: { middlewareMode: true, hmr: false, watch: null },
 	appType: 'custom',
+	plugins: [withoutComponents],
 	logLevel: 'error'
 });
 

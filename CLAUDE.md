@@ -76,7 +76,8 @@ src/lib/
 ## Commands
 
 - `npm run check`, `npm run lint`, `npm run format`
-- `npm run test:unit -- --run`, `npm run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added)
+- `npm run test:unit -- --run`, `npm run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added). Tests of the admin run at the same time, also those in one file, so each needs its own paths and file names. Animations are off, except in tests that turn them on
+- `npm run prepack` builds and checks the package, which the end-to-end tests don't do. `npm test` runs everything
 - `npm run db:seed` saves the showcase's example pages, replacing them if they exist
 - `npm run db:generate -- --name <what-changed>` after changing the database schema. It writes the migration and embeds it in the package; databases update when the CMS next connects. Never edit a migration that has been released.
 - `npm run auth:schema` after changing the Better Auth options, then `db:generate`
