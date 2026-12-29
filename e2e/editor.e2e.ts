@@ -189,6 +189,46 @@ test('edits a list inside a block', async ({ page }) => {
 	await expect(list.getByRole('listitem')).toContainText(['Second', 'First']);
 });
 
+test('the block list fits in the window, and scrolls while dragging', async ({ page }) => {
+	const titles = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+	const addButton = blocks(page).getByRole('button', { name: 'Add block' });
+	const items = blocks(page).getByRole('listitem');
+
+	/** How far the list ends from the bottom of the window. */
+	const roomBelow = async () => {
+		const list = await blocks(page).boundingBox();
+		return (page.viewportSize()?.height ?? 0) - ((list?.y ?? 0) + (list?.height ?? 0));
+	};
+
+	await page.setViewportSize({ width: 1280, height: 520 });
+	await createPage(page, 'Long', '/editor-long-list');
+	for (const title of titles) await addBlock(page, 'Hero', title);
+
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await expect(addButton).toBeInViewport({ ratio: 1 });
+	expect(await roomBelow()).toBe(24);
+
+	await items.first().scrollIntoViewIfNeeded();
+	await items.first().getByRole('button', { name: /^Move/ }).hover();
+	await page.mouse.down();
+	const { x, y } = (await addButton.boundingBox()) ?? { x: 0, y: 0 };
+	await page.mouse.move(x + 20, y, { steps: 8 });
+	await expect(items.last()).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	await page.mouse.up();
+	await expect(items).toContainText([...titles.slice(1), 'One']);
+
+	// On a phone the buttons above it take more rows.
+	await page.setViewportSize({ width: 390, height: 640 });
+	await page.getByRole('button', { name: 'All blocks' }).click();
+	await expect(addButton).toBeInViewport({ ratio: 1 });
+	expect(await roomBelow()).toBe(24);
+
+	// Too low for a list that is still useful, so the page scrolls.
+	await page.setViewportSize({ width: 1280, height: 250 });
+	await expect.poll(async () => (await blocks(page).boundingBox())?.height).toBe(256);
+});
+
 test('works on a phone', async ({ page }) => {
 	await createPage(page, 'Phone', '/editor-phone');
 	await page.setViewportSize({ width: 390, height: 780 });

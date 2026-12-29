@@ -89,13 +89,14 @@ for (const { list, path, total } of [
 
 test('the editor leads back to the page of the list it was opened from', async ({ page }) => {
 	const back = page.getByRole('link', { name: 'Back to pages' });
+	// In the middle of the second page, also when other tests make a few more pages.
 	await page.goto('/_/admin?page=2', { waitUntil: 'networkidle' });
-	await page.getByRole('link', { name: '/zz-list-30' }).click();
-	await expect(page.getByRole('heading', { name: 'Page /zz-list-30' })).toBeVisible();
+	await page.getByRole('link', { name: '/zz-list-10' }).click();
+	await expect(page.getByRole('heading', { name: 'Page /zz-list-10' })).toBeVisible();
 	await page.reload({ waitUntil: 'networkidle' });
 	await back.click();
 	await expect(page).toHaveURL('/_/admin?page=2');
-	await expect(page.getByRole('link', { name: '/zz-list-30' })).toBeVisible();
+	await expect(page.getByRole('link', { name: '/zz-list-10' })).toBeVisible();
 
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/about', exact: true }).click();

@@ -50,6 +50,8 @@
 	/** Mistakes show after the first try to publish, not while someone is still typing. */
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
+	/** The buttons take several rows on small screens, which leaves less room for the list. */
+	let toolbarHeight = $state(40);
 
 	const form = save.enhance(async (form) => {
 		const { content } = editor;
@@ -135,10 +137,13 @@
 	back={{ href: pageListPath(readListQuery(route.url)), label: 'Back to pages' }}
 	{status}
 >
-	<Toolbar {actions} />
+	<div bind:clientHeight={toolbarHeight}><Toolbar {actions} /></div>
 
 	{#if current}
-		<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+		<div
+			style:--toolbar-height="{toolbarHeight}px"
+			class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]"
+		>
 			<div class={['lg:contents', formOpen && 'max-lg:hidden']}>
 				<BlockList {config} {editor} {showIssues} onopen={openForm} onremove={askToRemove} />
 			</div>
