@@ -21,10 +21,11 @@
 </svelte:head>
 
 <!-- Stays at the top while the page scrolls. The header and the content have the same padding, so
-     their edges line up. The title is as tall as a button, so that a header
-     without buttons has the same height. On small screens, buttons that don't fit go under it. -->
+     their edges line up. The title is as tall as a button, so that a header without buttons has
+     the same height. On small screens, buttons that don't fit go under it. Actions can use
+     container queries to depend on the space in the header. -->
 <header
-	class="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-glass-edge glass px-6 py-3 glass-docked"
+	class="@container sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-glass-edge glass px-6 py-3 glass-docked"
 >
 	<Sidebar.Trigger
 		class={[Button.buttonVariants({ variant: 'outline', size: 'icon' }), 'md:hidden']}

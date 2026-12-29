@@ -26,8 +26,7 @@ async function choose(page: Page, from: string, item: 'Edit' | 'Delete') {
 }
 
 async function move(page: Page, to: string) {
-	await page.getByRole('button', { name: 'More actions' }).click();
-	await page.getByRole('menuitem', { name: 'Settings' }).click();
+	await page.getByRole('button', { name: 'Settings' }).click();
 	await page.getByLabel('Path').fill(to);
 	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: to, level: 1 })).toBeAttached();

@@ -17,13 +17,13 @@
 	const close = () => (dialog = undefined);
 </script>
 
-{#snippet createButton()}
+{#snippet actions()}
 	<Button.Root onclick={() => (dialog = { type: 'create' })}>
 		<PlusIcon data-icon="inline-start" /> New redirect
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Redirects" actions={redirects.length ? createButton : undefined}>
+<AdminPage title="Redirects" {actions}>
 	{#if redirects.length}
 		<div class="overflow-hidden rounded-card glass">
 			<Table.Root>
@@ -54,7 +54,6 @@
 					Send visitors from an old path to a page that exists.
 				</EmptyState.Description>
 			</EmptyState.Header>
-			<EmptyState.Actions>{@render createButton()}</EmptyState.Actions>
 		</EmptyState.Root>
 	{/if}
 </AdminPage>

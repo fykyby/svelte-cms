@@ -5,7 +5,6 @@
 	import { formatBytes, getExtension, type MediaItem } from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
 	import MediaThumbnail from './MediaThumbnail.svelte';
-	import MediaUploader from './MediaUploader.svelte';
 
 	interface Props {
 		imagesOnly?: boolean;
@@ -14,7 +13,7 @@
 		actions?: Snippet<[MediaItem]>;
 	}
 
-	/** Uploads, searches and lists files. Used by the Media page and the picker. */
+	/** Searches and lists files. Used by the Media page and the picker. */
 	let { imagesOnly = false, onselect, actions }: Props = $props();
 
 	const PER_PAGE = 48;
@@ -38,8 +37,6 @@
 </script>
 
 <div class="grid grid-cols-1 gap-6">
-	<MediaUploader {imagesOnly} />
-
 	{#if list.total || search}
 		<InputGroup.Root>
 			<InputGroup.Addon><SearchIcon /></InputGroup.Addon>

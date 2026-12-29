@@ -95,10 +95,7 @@
 	{status}
 	{actions}
 >
-	<section bind:this={formPane} aria-label={layout.label} class="grid grid-cols-1 gap-6">
-		<p class="text-subhead text-muted-foreground">
-			Shared by every page that uses this layout. Publishing changes all of them.
-		</p>
+	<section bind:this={formPane} aria-label={layout.label}>
 		<Card.Root>
 			<div class="px-(--card-padding)">
 				{#if Object.keys(fields).length}

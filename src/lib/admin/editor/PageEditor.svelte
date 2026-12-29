@@ -2,6 +2,7 @@
 	import { Button, DropdownMenu, EmptyState, toast } from '@fykyby/svelte-ui';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { untrack } from 'svelte';
@@ -38,6 +39,13 @@
 		{ type: 'settings' | 'unpublish' } | { type: 'remove'; index: number; label: string }
 	>();
 	const close = () => (dialog = undefined);
+
+	/** Whether everything fits into the header, without the menu. A draft has fewer buttons. */
+	const wide = $derived(
+		page.status === 'draft'
+			? { show: 'hidden @xl:inline-flex', hide: '@xl:hidden' }
+			: { show: 'hidden @4xl:inline-flex', hide: '@4xl:hidden' }
+	);
 
 	/** Small screens show either the list of blocks or the form of one. */
 	let formOpen = $state(false);
@@ -96,7 +104,13 @@
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button.Root {...props} variant="outline" size="icon" aria-label="More actions">
+				<Button.Root
+					{...props}
+					variant="outline"
+					size="icon"
+					aria-label="More actions"
+					class={wide.hide}
+				>
 					<EllipsisIcon />
 				</Button.Root>
 			{/snippet}
@@ -108,6 +122,14 @@
 			</DropdownMenu.Item>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
+	{#if page.status !== 'draft'}
+		<Button.Root href={page.path} target="_blank" variant="outline" class={wide.show}>
+			<ExternalLinkIcon data-icon="inline-start" /> Visit page
+		</Button.Root>
+	{/if}
+	<Button.Root variant="outline" class={wide.show} onclick={() => (dialog = { type: 'settings' })}>
+		<SettingsIcon data-icon="inline-start" /> Settings
+	</Button.Root>
 	{#if page.status !== 'draft'}
 		<Button.Root variant="outline" onclick={() => (dialog = { type: 'unpublish' })}>
 			Unpublish

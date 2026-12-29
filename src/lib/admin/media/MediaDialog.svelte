@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Button, CopyButton, Dialog, Field, Textarea, toast } from '@fykyby/svelte-ui';
+	import { Alert, Button, Dialog, Field, Textarea, toast } from '@fykyby/svelte-ui';
 	import {
 		formatBytes,
 		getExtension,
@@ -7,7 +7,6 @@
 		type MediaItem
 	} from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
-	import DownloadIcon from '@lucide/svelte/icons/download';
 	import FormField from '../FormField.svelte';
 
 	interface Props {
@@ -48,15 +47,6 @@
 				alt={item.image.alt}
 				class="max-h-64 w-full rounded-card bg-fill object-contain"
 			/>
-		{:else}
-			<div class="flex flex-wrap gap-2">
-				<Button.Root variant="outline" size="sm" href={item.url} download>
-					<DownloadIcon data-icon="inline-start" /> Download
-				</Button.Root>
-				<CopyButton.Root value={new URL(item.url, location.href).href} variant="outline" size="sm">
-					Copy link
-				</CopyButton.Root>
-			</div>
 		{/if}
 		<form {...form} class="grid gap-6" novalidate>
 			{#each update.fields.issues() ?? [] as { message } (message)}

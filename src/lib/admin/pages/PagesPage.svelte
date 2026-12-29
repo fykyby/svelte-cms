@@ -22,13 +22,13 @@
 	const close = () => (dialog = undefined);
 </script>
 
-{#snippet createButton()}
+{#snippet actions()}
 	<Button.Root onclick={() => (dialog = { type: 'create' })}>
 		<PlusIcon data-icon="inline-start" /> New page
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Pages" actions={pages.length ? createButton : undefined}>
+<AdminPage title="Pages" {actions}>
 	{#if pages.length}
 		<div class="overflow-hidden rounded-card glass">
 			<Table.Root>
@@ -58,7 +58,6 @@
 				<EmptyState.Title level={2}>No pages yet</EmptyState.Title>
 				<EmptyState.Description>Create the first page of your site.</EmptyState.Description>
 			</EmptyState.Header>
-			<EmptyState.Actions>{@render createButton()}</EmptyState.Actions>
 		</EmptyState.Root>
 	{/if}
 </AdminPage>

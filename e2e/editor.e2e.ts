@@ -225,12 +225,8 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	await createPage(page, 'Settings', '/editor-settings');
 	await addBlock(page, 'Hero', 'Unsaved');
 
-	const openSettings = async () => {
-		await page.getByRole('button', { name: 'More actions' }).click();
-		await page.getByRole('menuitem', { name: 'Settings' }).click();
-	};
 	const dialog = page.getByRole('dialog');
-	await openSettings();
+	await page.getByRole('button', { name: 'Settings' }).click();
 	await dialog.getByLabel('Title').fill('Renamed');
 	await dialog.getByLabel('Meta description').fill('About "quotes" & more');
 	await dialog.getByLabel('Path').fill('/editor-renamed');
@@ -244,8 +240,7 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	await publish(page).click();
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 
-	await page.getByRole('button', { name: 'More actions' }).click();
-	const visit = page.getByRole('menuitem', { name: 'Visit page' });
+	const visit = page.getByRole('link', { name: 'Visit page' });
 	await expect(visit).toHaveAttribute('href', '/editor-renamed');
 	const [live] = await Promise.all([page.waitForEvent('popup'), visit.click()]);
 	await expect(live).toHaveTitle('Renamed - Svelte CMS');
@@ -254,6 +249,17 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 		'About "quotes" & more'
 	);
 	await expect(live.getByRole('heading', { name: 'Unsaved' })).toBeVisible();
+
+	// What doesn't fit into the header goes into a menu.
+	const menu = page.getByRole('button', { name: 'More actions' });
+	await expect(menu).toBeHidden();
+	await page.setViewportSize({ width: 390, height: 800 });
+	await expect(visit).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Settings' })).toBeHidden();
+	await menu.click();
+	await expect(page.getByRole('menuitem', { name: 'Visit page' })).toBeVisible();
+	await page.getByRole('menuitem', { name: 'Settings' }).click();
+	await expect(dialog.getByLabel('Path')).toHaveValue('/editor-renamed');
 });
 
 test('asks before leaving with unsaved changes', async ({ page }) => {
