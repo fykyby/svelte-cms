@@ -9,22 +9,27 @@
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import StatusBadge from '../StatusBadge.svelte';
+	import SelectRow from '../bulk/SelectRow.svelte';
 	import VisitItem from './VisitItem.svelte';
 
 	interface Props {
 		page: PageSummary;
 		/** What the list shows, for the way back from the editor. */
 		list: ListQuery;
+		selected: boolean;
+		onselect: (selected: boolean) => void;
 		onedit: () => void;
 		onpublish: () => void;
 		onunpublish: () => void;
 		ondelete: () => void;
 	}
 
-	let { page, list, onedit, onpublish, onunpublish, ondelete }: Props = $props();
+	let { page, list, selected, onselect, onedit, onpublish, onunpublish, ondelete }: Props =
+		$props();
 </script>
 
-<Table.Row>
+<Table.Row data-state={selected && 'selected'}>
+	<SelectRow name={page.path} {selected} {onselect} />
 	<!-- `max-w-0` lets a long path or title be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0 sm:w-1/2">
 		<Link.Root href={editorPath(page.id, list)} variant="subtle" class="block truncate font-medium">

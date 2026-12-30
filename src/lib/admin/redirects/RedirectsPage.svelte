@@ -7,9 +7,13 @@
 	import type { RedirectSummary } from '../../core/redirects.js';
 	import { listRedirects } from '../../remote/admin-redirects.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import BulkActions from '../bulk/BulkActions.svelte';
+	import SelectAll from '../bulk/SelectAll.svelte';
+	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import BulkRedirectsDialog from './BulkRedirectsDialog.svelte';
 	import DeleteRedirectDialog from './DeleteRedirectDialog.svelte';
 	import RedirectDialog from './RedirectDialog.svelte';
 	import RedirectRow from './RedirectRow.svelte';
@@ -17,16 +21,31 @@
 	const query = $derived(readListQuery(page.url));
 	const list = $derived(await listRedirects(query));
 
+	const selection = new Selection(
+		() => list.items,
+		() => query
+	);
+
 	let dialog = $state.raw<
-		{ type: 'create' } | { type: 'edit' | 'delete'; redirect: RedirectSummary } | undefined
+		| { type: 'create' }
+		| { type: 'bulk'; redirects: RedirectSummary[] }
+		| { type: 'edit' | 'delete'; redirect: RedirectSummary }
+		| undefined
 	>();
 	const close = () => (dialog = undefined);
 </script>
 
 {#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'create' })}>
-		<PlusIcon data-icon="inline-start" /> New redirect
-	</Button.Root>
+	{#if selection.rows.length}
+		<BulkActions
+			{selection}
+			ondelete={(redirects: RedirectSummary[]) => (dialog = { type: 'bulk', redirects })}
+		/>
+	{:else}
+		<Button.Root onclick={() => (dialog = { type: 'create' })}>
+			<PlusIcon data-icon="inline-start" /> New redirect
+		</Button.Root>
+	{/if}
 {/snippet}
 
 <AdminPage title="Redirects">
@@ -39,6 +58,7 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
+						<SelectAll {selection} />
 						<Table.Head>From</Table.Head>
 						<Table.Head class="max-sm:hidden">To</Table.Head>
 						<Table.Head class="max-sm:hidden">Type</Table.Head>
@@ -49,6 +69,8 @@
 					{#each list.items as redirect (redirect.id)}
 						<RedirectRow
 							{redirect}
+							selected={selection.has(redirect)}
+							onselect={(selected: boolean) => selection.set(redirect, selected)}
 							onedit={() => (dialog = { type: 'edit', redirect })}
 							ondelete={() => (dialog = { type: 'delete', redirect })}
 						/>
@@ -78,4 +100,6 @@
 	<RedirectDialog redirect={dialog.redirect} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeleteRedirectDialog redirect={dialog.redirect} onclose={close} />
+{:else if dialog?.type === 'bulk'}
+	<BulkRedirectsDialog redirects={dialog.redirects} {selection} onclose={close} />
 {/if}

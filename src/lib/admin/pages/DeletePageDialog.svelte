@@ -16,7 +16,7 @@
 
 	let open = $state(true);
 
-	const places = $derived(describeUsage(await getPageUsage(page.id)));
+	const places = $derived(describeUsage(await getPageUsage([page.id])));
 	let deleted = false;
 
 	const remove = deletePage.for(untrack(() => page.id));

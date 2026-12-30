@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { bulkSchema } from '../core/bulk.js';
 import { listSchema } from '../core/pagination.js';
 import {
 	createSharedBlockSchema,
@@ -8,6 +9,7 @@ import {
 	saveSharedBlockSchema,
 	sharedBlockIdSchema
 } from '../core/shared-blocks.js';
+import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
@@ -83,9 +85,32 @@ export const deleteSharedBlock = form(sharedBlockIdSchema, async ({ id }) => {
 	return { id };
 });
 
-async function refreshSharedBlock(id: string): Promise<void> {
+/*
+ * The ones below change several shared blocks. Each says which of them were changed, and what is wrong with the
+ * others.
+ */
+
+/** Puts the drafts live on every page that has them. */
+export const publishSharedBlocks = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { sharedBlocks } = await getServices();
+	const result = await changeEach(ids, (id) => sharedBlocks.publish(id));
+	await refreshSharedBlock(...result.done);
+	return result;
+});
+
+/** Those that a page still has are refused. */
+export const deleteSharedBlocks = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { sharedBlocks } = await getServices();
+	const result = await changeEach(ids, (id) => sharedBlocks.delete(id));
+	await requested(listSharedBlocks, MAX_REFRESHES).refreshAll();
+	return result;
+});
+
+async function refreshSharedBlock(...ids: string[]): Promise<void> {
 	await Promise.all([
 		requested(listSharedBlocks, MAX_REFRESHES).refreshAll(),
-		getSharedBlockDraft(id).refresh()
+		...ids.map((id) => getSharedBlockDraft(id).refresh())
 	]);
 }

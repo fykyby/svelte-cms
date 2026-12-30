@@ -18,9 +18,14 @@
 	import { collectionPath, COLLECTIONS_PATH } from '../../core/paths.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import type { BulkAction } from '../bulk/bulk-action.js';
+	import BulkActions from '../bulk/BulkActions.svelte';
+	import SelectAll from '../bulk/SelectAll.svelte';
+	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import BulkItemsDialog from './BulkItemsDialog.svelte';
 	import ColumnsMenu from './ColumnsMenu.svelte';
 	import CreateItemDialog from './CreateItemDialog.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
@@ -46,8 +51,14 @@
 	);
 	const noun = $derived(collection.itemLabel.toLowerCase());
 
+	const selection = new Selection(
+		() => list.items,
+		() => query
+	);
+
 	let dialog = $state.raw<
 		| { type: 'create' }
+		| { type: 'bulk'; action: BulkAction; items: ItemSummary[] }
 		| { type: 'move' | 'publish' | 'unpublish' | 'delete'; item: ItemSummary }
 		| undefined
 	>();
@@ -60,9 +71,19 @@
 </script>
 
 {#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'create' })}>
-		<PlusIcon data-icon="inline-start" /> New {noun}
-	</Button.Root>
+	{#if selection.rows.length}
+		<BulkActions
+			{selection}
+			onpublish={(items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'publish', items })}
+			onunpublish={(items: ItemSummary[]) =>
+				(dialog = { type: 'bulk', action: 'unpublish', items })}
+			ondelete={(items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'delete', items })}
+		/>
+	{:else}
+		<Button.Root onclick={() => (dialog = { type: 'create' })}>
+			<PlusIcon data-icon="inline-start" /> New {noun}
+		</Button.Root>
+	{/if}
 {/snippet}
 
 {#snippet filters()}
@@ -96,6 +117,7 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
+						<SelectAll {selection} />
 						<Table.Head>Title</Table.Head>
 						{#each columns as key (key)}
 							<Table.Head class="max-sm:hidden">{getColumnLabel(collection, key)}</Table.Head>
@@ -112,6 +134,8 @@
 							{item}
 							{columns}
 							list={opened}
+							selected={selection.has(item)}
+							onselect={(selected: boolean) => selection.set(item, selected)}
 							onmove={() => (dialog = { type: 'move', item })}
 							onpublish={() => (dialog = { type: 'publish', item })}
 							onunpublish={() => (dialog = { type: 'unpublish', item })}
@@ -148,4 +172,12 @@
 	<UnpublishItemDialog item={dialog.item} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeleteItemDialog item={dialog.item} onclose={close} />
+{:else if dialog?.type === 'bulk'}
+	<BulkItemsDialog
+		action={dialog.action}
+		{collection}
+		items={dialog.items}
+		{selection}
+		onclose={close}
+	/>
 {/if}

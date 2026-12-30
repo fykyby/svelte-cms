@@ -4,17 +4,21 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { RedirectSummary } from '../../core/redirects.js';
+	import SelectRow from '../bulk/SelectRow.svelte';
 
 	interface Props {
 		redirect: RedirectSummary;
+		selected: boolean;
+		onselect: (selected: boolean) => void;
 		onedit: () => void;
 		ondelete: () => void;
 	}
 
-	let { redirect, onedit, ondelete }: Props = $props();
+	let { redirect, selected, onselect, onedit, ondelete }: Props = $props();
 </script>
 
-<Table.Row>
+<Table.Row data-state={selected && 'selected'}>
+	<SelectRow name={redirect.from} {selected} {onselect} />
 	<!-- `max-w-0` lets a long path be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0 sm:w-1/2">
 		<div class="truncate font-medium">{redirect.from}</div>

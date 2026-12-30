@@ -1,0 +1,109 @@
+<script lang="ts">
+	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
+	import type { RemoteForm, RemoteQueryUpdate } from '$app/server';
+	import { untrack, type Snippet } from 'svelte';
+	import type { BulkFailure, BulkResult } from '../../core/bulk.js';
+	import FormAlerts from '../FormAlerts.svelte';
+	import { count, type BulkAction, type Noun } from './bulk-action.js';
+	import type { Selection } from './selection.svelte.js';
+
+	interface Props {
+		action: BulkAction;
+		/** The rows to change. */
+		rows: { id: string; name: string }[];
+		noun: Noun;
+		remote: RemoteForm<{ ids: string }, BulkResult>;
+		/** The query of the table. */
+		list: RemoteQueryUpdate;
+		/** Afterwards, only the rows that were refused are still selected. */
+		selection: Selection<{ id: string }>;
+		/** What will happen. */
+		children: Snippet;
+		onclose: () => void;
+	}
+
+	/** Asks before several rows are changed at once, and says what is wrong with those that weren't. */
+	let { action, rows, noun, remote, list, selection, children, onclose }: Props = $props();
+
+	const LABELS = { publish: 'Publish', unpublish: 'Unpublish', delete: 'Delete' };
+	const DONE = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
+
+	let open = $state(true);
+	let cancel = $state<HTMLElement | null>(null);
+	let failed = $state.raw<BulkFailure[]>([]);
+
+	const names = $derived(new Map(rows.map(({ id, name }) => [id, name])));
+
+	const uid = $props.id();
+	const change = untrack(() => remote).for(uid);
+
+	const form = change.enhance(async (form) => {
+		if (!(await form.submit().updates(list)) || !change.result) return;
+		const { result } = change;
+
+		selection.only(result.failed.map(({ id }) => id));
+		if (result.done.length) toast.success(`${count(result.done.length, noun)} ${DONE[action]}`);
+		if (result.failed.length) {
+			failed = result.failed;
+		} else {
+			open = false;
+		}
+	});
+
+	// The button that had the focus is gone, and this one is disabled until the form is done.
+	$effect(() => {
+		if (failed.length && !change.pending) cancel?.focus();
+	});
+</script>
+
+<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			{#if failed.length}
+				<AlertDialog.Title>
+					{count(failed.length, noun)}
+					{failed.length === 1 ? "wasn't" : "weren't"}
+					{DONE[action]}
+				</AlertDialog.Title>
+				<AlertDialog.Description>
+					{failed.length === 1 ? 'It is' : 'They are'} still selected.
+				</AlertDialog.Description>
+			{:else}
+				<AlertDialog.Title>{LABELS[action]} {count(rows.length, noun)}?</AlertDialog.Title>
+				<AlertDialog.Description>{@render children()}</AlertDialog.Description>
+			{/if}
+		</AlertDialog.Header>
+		{#if failed.length}
+			<!-- The button of the dialog stays in view. -->
+			<div class="max-h-80 overflow-y-auto rounded-panel border" role="alert">
+				<ul class="divide-y">
+					{#each failed as { id, message } (id)}
+						<li class="grid gap-1 p-(--panel-padding) text-subhead wrap-anywhere">
+							<span class="font-medium">{names.get(id)}</span>
+							<span class="text-destructive-text">{message}</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+		<form {...form} class="grid gap-6">
+			<FormAlerts issues={change.fields.allIssues()} />
+			<input {...change.fields.ids.as('hidden', JSON.stringify(rows.map(({ id }) => id)))} />
+			<AlertDialog.Footer>
+				<AlertDialog.Cancel bind:ref={cancel} disabled={!!change.pending}>
+					{failed.length ? 'Close' : 'Cancel'}
+				</AlertDialog.Cancel>
+				{#if !failed.length}
+					<Button.Root
+						type="submit"
+						variant={action === 'delete' ? 'destructive' : 'default'}
+						loading={!!change.pending}
+					>
+						{LABELS[action]}
+						{count(rows.length, noun)}
+					</Button.Root>
+				{/if}
+			</AlertDialog.Footer>
+		</form>
+	</AlertDialog.Content>
+</AlertDialog.Root>

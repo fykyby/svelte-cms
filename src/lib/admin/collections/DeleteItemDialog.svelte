@@ -14,7 +14,7 @@
 
 	let open = $state(true);
 
-	const places = $derived(describeUsage(await getItemUsage(item.id)));
+	const places = $derived(describeUsage(await getItemUsage([item.id])));
 	let deleted = false;
 
 	const uid = $props.id();

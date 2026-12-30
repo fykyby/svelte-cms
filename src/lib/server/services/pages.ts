@@ -260,8 +260,8 @@ export function createPageService(
 			await updatePage(id, { published: null, publishedAt: null });
 		},
 
-		/** What links to a page. */
-		findUsage: (id: string): Promise<Usage> => findUsage(db, config, id),
+		/** What links to these pages. */
+		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
 
 		/** Removes a page for good, live version included. */
 		async delete(id: string): Promise<void> {

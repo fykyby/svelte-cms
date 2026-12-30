@@ -142,7 +142,8 @@ test('reorders blocks by dragging and with the keyboard', async ({ page }) => {
 test('finds blocks by their name', async ({ page }) => {
 	await createPage(page, 'Search', '/editor-search');
 	await page.getByRole('button', { name: 'Add block' }).click();
-	await expect(page.getByRole('option')).toHaveCount(5);
+	// The tests that run at the same time can add shared blocks, which are in a group of their own.
+	await expect(page.getByRole('group', { name: 'New' }).getByRole('option')).toHaveCount(5);
 
 	const search = page.getByPlaceholder('Search blocks');
 	await search.fill('action');

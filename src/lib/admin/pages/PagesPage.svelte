@@ -8,9 +8,14 @@
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { listPages } from '../../remote/admin-pages.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import type { BulkAction } from '../bulk/bulk-action.js';
+	import BulkActions from '../bulk/BulkActions.svelte';
+	import SelectAll from '../bulk/SelectAll.svelte';
+	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import BulkPagesDialog from './BulkPagesDialog.svelte';
 	import CreatePageDialog from './CreatePageDialog.svelte';
 	import DeletePageDialog from './DeletePageDialog.svelte';
 	import EditPageDialog from './EditPageDialog.svelte';
@@ -24,8 +29,14 @@
 	const list = $derived(await listPages(query));
 	const opened = $derived({ search: query.search, page: list.page });
 
+	const selection = new Selection(
+		() => list.items,
+		() => query
+	);
+
 	let dialog = $state.raw<
 		| { type: 'create' }
+		| { type: 'bulk'; action: BulkAction; pages: PageSummary[] }
 		| { type: 'edit' | 'publish' | 'unpublish' | 'delete'; page: PageSummary }
 		| undefined
 	>();
@@ -33,9 +44,19 @@
 </script>
 
 {#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'create' })}>
-		<PlusIcon data-icon="inline-start" /> New page
-	</Button.Root>
+	{#if selection.rows.length}
+		<BulkActions
+			{selection}
+			onpublish={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'publish', pages })}
+			onunpublish={(pages: PageSummary[]) =>
+				(dialog = { type: 'bulk', action: 'unpublish', pages })}
+			ondelete={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'delete', pages })}
+		/>
+	{:else}
+		<Button.Root onclick={() => (dialog = { type: 'create' })}>
+			<PlusIcon data-icon="inline-start" /> New page
+		</Button.Root>
+	{/if}
 {/snippet}
 
 <AdminPage title="Pages">
@@ -48,6 +69,7 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
+						<SelectAll {selection} />
 						<Table.Head>Path</Table.Head>
 						<Table.Head class="max-sm:hidden">Title</Table.Head>
 						<Table.Head class="max-sm:hidden">Status</Table.Head>
@@ -59,6 +81,8 @@
 						<PageRow
 							page={item}
 							list={opened}
+							selected={selection.has(item)}
+							onselect={(selected: boolean) => selection.set(item, selected)}
 							onedit={() => (dialog = { type: 'edit', page: item })}
 							onpublish={() => (dialog = { type: 'publish', page: item })}
 							onunpublish={() => (dialog = { type: 'unpublish', page: item })}
@@ -92,4 +116,6 @@
 	<UnpublishDialog page={dialog.page} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeletePageDialog page={dialog.page} onclose={close} />
+{:else if dialog?.type === 'bulk'}
+	<BulkPagesDialog action={dialog.action} pages={dialog.pages} {selection} onclose={close} />
 {/if}

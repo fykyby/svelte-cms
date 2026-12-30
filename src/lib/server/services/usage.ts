@@ -1,4 +1,4 @@
-import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
+import { and, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { summarize } from '../../core/fields.js';
@@ -7,18 +7,23 @@ import type { Database } from '../db/index.js';
 import { items, layouts, pages, sharedBlocks, siteSettings } from '../db/schema.js';
 
 /**
- * Where a file, an item or a page is used, apart from links to itself. Its id is unique, so it can be
- * searched for as text.
+ * Where files, items or pages are used, apart from links between them. Their ids are unique, so they
+ * can be searched for as text.
  */
-export async function findUsage(db: Database, config: CmsConfig, id: string): Promise<Usage> {
-	const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items): SQL =>
-		sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
+export async function findUsage(db: Database, config: CmsConfig, ids: string[]): Promise<Usage> {
+	const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items) =>
+		or(
+			...ids.map(
+				(id): SQL =>
+					sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`
+			)
+		);
 
 	const [usedPages, usedLayouts, usedShared, usedItems, usedSettings] = await Promise.all([
 		db
 			.select({ path: pages.path })
 			.from(pages)
-			.where(and(uses(pages), ne(pages.id, id)))
+			.where(and(uses(pages), notInArray(pages.id, ids)))
 			.orderBy(pages.path),
 		db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
 		db
@@ -29,9 +34,9 @@ export async function findUsage(db: Database, config: CmsConfig, id: string): Pr
 		db
 			.select({ collection: items.collection, slug: items.slug, draft: items.draft })
 			.from(items)
-			.where(and(uses(items), ne(items.id, id)))
+			.where(and(uses(items), notInArray(items.id, ids)))
 			.orderBy(items.collection, items.slug),
-		db.$count(siteSettings, eq(siteSettings.favicon, id))
+		db.$count(siteSettings, inArray(siteSettings.favicon, ids))
 	]);
 	const names = new Set(usedLayouts.map(({ name }) => name));
 

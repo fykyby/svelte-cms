@@ -1,0 +1,62 @@
+<script lang="ts" generics="Row extends { id: string; status?: PageStatus }">
+	import { Button } from '@fykyby/svelte-ui';
+	import GlobeIcon from '@lucide/svelte/icons/globe';
+	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
+	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import XIcon from '@lucide/svelte/icons/x';
+	import type { PageStatus } from '../../core/page-settings.js';
+	import ToolbarButton from '../ToolbarButton.svelte';
+	import type { Selection } from './selection.svelte.js';
+
+	interface Props {
+		selection: Selection<Row>;
+		/** Gets those that aren't live as they are. Left out if the rows can't be published. */
+		onpublish?: (rows: Row[]) => void;
+		/** Gets those that are live. */
+		onunpublish?: (rows: Row[]) => void;
+		ondelete: (rows: Row[]) => void;
+	}
+
+	/** Takes the place of the other buttons in a `Toolbar` while rows are selected. */
+	let { selection, onpublish, onunpublish, ondelete }: Props = $props();
+
+	const publishable = $derived(selection.rows.filter(({ status }) => status !== 'published'));
+	const live = $derived(selection.rows.filter(({ status }) => status !== 'draft'));
+</script>
+
+{#if onpublish}
+	<ToolbarButton
+		label="Publish"
+		Icon={GlobeIcon}
+		disabled={!publishable.length}
+		onclick={() => onpublish(publishable)}
+	/>
+{/if}
+{#if onunpublish}
+	<ToolbarButton
+		label="Unpublish"
+		Icon={GlobeOffIcon}
+		disabled={!live.length}
+		onclick={() => onunpublish(live)}
+	/>
+{/if}
+<ToolbarButton
+	label="Delete"
+	Icon={TrashIcon}
+	variant="destructive"
+	onclick={() => ondelete(selection.rows)}
+/>
+<div class="flex items-center gap-2">
+	<Button.Root
+		variant="ghost"
+		size="icon"
+		aria-label="Clear selection"
+		title="Clear selection"
+		onclick={() => selection.setAll(false)}
+	>
+		<XIcon />
+	</Button.Root>
+	<span class="text-subhead text-muted-foreground tabular-nums" role="status">
+		{selection.rows.length} selected
+	</span>
+</div>

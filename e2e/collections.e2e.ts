@@ -547,7 +547,7 @@ test('relates posts to each other, in a circle', async ({ page, request }) => {
 
 test('filters posts, and remembers which columns to show', async ({ page }) => {
 	await page.goto('/_/admin/collections/posts?search=Drafts+stay', { waitUntil: 'networkidle' });
-	const headers = page.getByRole('columnheader');
+	const headers = page.getByRole('columnheader').filter({ hasNot: page.getByRole('checkbox') });
 	await expect(headers).toHaveText(['Title', 'Category', 'Tags', 'Date', 'Status', 'Actions']);
 	const row = page.locator('tbody tr');
 	await expect(row).toContainText('Guides');

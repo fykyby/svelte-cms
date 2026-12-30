@@ -12,6 +12,7 @@
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getChangeSlugLabel } from '../../core/slugs.js';
 	import VisitItem from '../pages/VisitItem.svelte';
+	import SelectRow from '../bulk/SelectRow.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
 	interface Props {
@@ -22,14 +23,27 @@
 		columns: string[];
 		/** What the list shows, for the way back from the editor. */
 		list: ItemListQuery;
+		selected: boolean;
+		onselect: (selected: boolean) => void;
 		onmove: () => void;
 		onpublish: () => void;
 		onunpublish: () => void;
 		ondelete: () => void;
 	}
 
-	let { config, collection, item, columns, list, onmove, onpublish, onunpublish, ondelete }: Props =
-		$props();
+	let {
+		config,
+		collection,
+		item,
+		columns,
+		list,
+		selected,
+		onselect,
+		onmove,
+		onpublish,
+		onunpublish,
+		ondelete
+	}: Props = $props();
 
 	const cells = $derived(
 		columns.map((key) => ({
@@ -49,7 +63,8 @@
 	);
 </script>
 
-<Table.Row>
+<Table.Row data-state={selected && 'selected'}>
+	<SelectRow name={item.title} {selected} {onselect} />
 	<!-- `max-w-0` lets a long title be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0 sm:min-w-48">
 		<Link.Root

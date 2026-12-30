@@ -1,0 +1,17 @@
+<script lang="ts">
+	import { Checkbox, Table } from '@fykyby/svelte-ui';
+
+	interface Props {
+		/** What the row is called. */
+		name: string;
+		selected: boolean;
+		onselect: (selected: boolean) => void;
+	}
+
+	/** The first cell of a row that can be selected. */
+	let { name, selected, onselect }: Props = $props();
+</script>
+
+<Table.Cell class="w-0">
+	<Checkbox.Root aria-label="Select {name}" bind:checked={() => selected, onselect} />
+</Table.Cell>

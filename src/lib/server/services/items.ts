@@ -205,8 +205,8 @@ export function createItemService(db: Database, config: CmsConfig) {
 			return toSummaries(rows);
 		},
 
-		/** What points to an item: other items, and pages that filter a list by it. */
-		findUsage: (id: string): Promise<Usage> => findUsage(db, config, id),
+		/** What points to these items: other items, and pages that filter a list by them. */
+		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
 
 		/** An item's draft, to edit it. */
 		async getDraft(id: string): Promise<ItemDraft | undefined> {

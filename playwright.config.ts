@@ -19,6 +19,7 @@ export default defineConfig({
 		{
 			name: 'admin',
 			testMatch: [
+				'bulk.e2e.ts',
 				'collections.e2e.ts',
 				'pages.e2e.ts',
 				'editor.e2e.ts',

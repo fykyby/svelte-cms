@@ -1,10 +1,12 @@
 import { form, query, requested } from '$app/server';
+import { bulkSchema } from '../core/bulk.js';
 import { listSchema } from '../core/pagination.js';
 import {
 	redirectIdSchema,
 	redirectMovedPageSchema,
 	saveRedirectSchema
 } from '../core/redirects.js';
+import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
@@ -16,8 +18,8 @@ export const listRedirects = query(listSchema, async (options) => {
 });
 
 /*
- * Send the forms for one redirect with `.updates(listRedirects)`. Only the browser knows which
- * search and page of the list is open.
+ * Send the forms that can be used next to the list with `.updates(listRedirects)`. Only the browser
+ * knows which search and page of it is open.
  */
 
 /** Creates a redirect, or changes the one with the id. */
@@ -42,4 +44,13 @@ export const deleteRedirect = form(redirectIdSchema, async ({ id }) => {
 	await (await getServices()).redirects.delete(id);
 	await requested(listRedirects, MAX_REFRESHES).refreshAll();
 	return { id };
+});
+
+/** Deletes several. */
+export const deleteRedirects = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { redirects } = await getServices();
+	const result = await changeEach(ids, (id) => redirects.delete(id));
+	await requested(listRedirects, MAX_REFRESHES).refreshAll();
+	return result;
 });

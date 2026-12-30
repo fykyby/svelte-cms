@@ -5,20 +5,24 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { sharedBlockPath } from '../../core/paths.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
+	import SelectRow from '../bulk/SelectRow.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
 	interface Props {
 		block: SharedBlockSummary;
 		/** What kind of block it is. */
 		type: string;
+		selected: boolean;
+		onselect: (selected: boolean) => void;
 		onrename: () => void;
 		ondelete: () => void;
 	}
 
-	let { block, type, onrename, ondelete }: Props = $props();
+	let { block, type, selected, onselect, onrename, ondelete }: Props = $props();
 </script>
 
-<Table.Row>
+<Table.Row data-state={selected && 'selected'}>
+	<SelectRow name={block.name} {selected} {onselect} />
 	<!-- `max-w-0` lets a long name be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0">
 		<Link.Root href={sharedBlockPath(block.id)} variant="subtle" class="block truncate font-medium">

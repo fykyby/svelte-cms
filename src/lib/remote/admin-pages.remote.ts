@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { bulkSchema, idsSchema } from '../core/bulk.js';
 import { savePageSchema } from '../core/page-draft.js';
 import {
 	createPageSchema,
@@ -8,6 +9,7 @@ import {
 	listPagesSchema,
 	pageIdSchema
 } from '../core/page-settings.js';
+import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
@@ -29,10 +31,10 @@ export const getPageDraft = query(v.string(), async (id) => {
 	return page;
 });
 
-/** What links to a page. */
-export const getPageUsage = query(pageIdSchema.entries.id, async (id) => {
+/** What links to these pages. */
+export const getPageUsage = query(idsSchema, async (ids) => {
 	await requireAdmin();
-	return (await getServices()).pages.findUsage(id);
+	return (await getServices()).pages.findUsage(ids);
 });
 
 /*
@@ -92,6 +94,40 @@ export const unpublishPage = form(pageIdSchema, async ({ id }) => {
 	return { id };
 });
 
-async function refreshPage(id: string): Promise<void> {
-	await Promise.all([requested(listPages, MAX_REFRESHES).refreshAll(), getPageDraft(id).refresh()]);
+/*
+ * The ones below change several pages. Each says which of them were changed, and what is wrong with the
+ * others.
+ */
+
+/** Puts the drafts live. */
+export const publishPages = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { pages } = await getServices();
+	const result = await changeEach(ids, (id) => pages.publish(id));
+	await refreshPage(...result.done);
+	return result;
+});
+
+/** Takes pages offline. Their drafts stay. */
+export const unpublishPages = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { pages } = await getServices();
+	const result = await changeEach(ids, (id) => pages.unpublish(id));
+	await refreshPage(...result.done);
+	return result;
+});
+
+export const deletePages = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { pages } = await getServices();
+	const result = await changeEach(ids, (id) => pages.delete(id));
+	await requested(listPages, MAX_REFRESHES).refreshAll();
+	return result;
+});
+
+async function refreshPage(...ids: string[]): Promise<void> {
+	await Promise.all([
+		requested(listPages, MAX_REFRESHES).refreshAll(),
+		...ids.map((id) => getPageDraft(id).refresh())
+	]);
 }

@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { bulkSchema, idsSchema } from '../core/bulk.js';
 import {
 	createItemSchema,
 	itemIdSchema,
@@ -10,6 +11,7 @@ import {
 	relateItemsSchema,
 	saveItemSchema
 } from '../core/collections.js';
+import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
@@ -47,9 +49,10 @@ export const getItemSummary = query.batch(itemIdSchema.entries.id, async (ids) =
 	return (id) => byId.get(id) ?? null;
 });
 
-export const getItemUsage = query(itemIdSchema.entries.id, async (id) => {
+/** What points to these items. */
+export const getItemUsage = query(idsSchema, async (ids) => {
 	await requireAdmin();
-	return (await getServices()).items.findUsage(id);
+	return (await getServices()).items.findUsage(ids);
 });
 
 /*
@@ -118,6 +121,40 @@ export const redirectMovedItem = form(redirectMovedItemSchema, async ({ id, from
 	return { id };
 });
 
-async function refreshItem(id: string): Promise<void> {
-	await Promise.all([requested(listItems, MAX_REFRESHES).refreshAll(), getItemDraft(id).refresh()]);
+/*
+ * The ones below change several items. Each says which of them were changed, and what is wrong with the
+ * others.
+ */
+
+/** Puts the drafts live. */
+export const publishItems = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { items } = await getServices();
+	const result = await changeEach(ids, (id) => items.publish(id));
+	await refreshItem(...result.done);
+	return result;
+});
+
+/** Takes items offline. Their drafts stay. */
+export const unpublishItems = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { items } = await getServices();
+	const result = await changeEach(ids, (id) => items.unpublish(id));
+	await refreshItem(...result.done);
+	return result;
+});
+
+export const deleteItems = form(bulkSchema, async ({ ids }) => {
+	await requireAdmin();
+	const { items } = await getServices();
+	const result = await changeEach(ids, (id) => items.delete(id));
+	await requested(listItems, MAX_REFRESHES).refreshAll();
+	return result;
+});
+
+async function refreshItem(...ids: string[]): Promise<void> {
+	await Promise.all([
+		requested(listItems, MAX_REFRESHES).refreshAll(),
+		...ids.map((id) => getItemDraft(id).refresh())
+	]);
 }

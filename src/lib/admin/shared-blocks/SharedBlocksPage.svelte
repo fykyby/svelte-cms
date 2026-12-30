@@ -8,9 +8,13 @@
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
 	import { listSharedBlocks } from '../../remote/admin-shared-blocks.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import BulkActions from '../bulk/BulkActions.svelte';
+	import SelectAll from '../bulk/SelectAll.svelte';
+	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import BulkSharedBlocksDialog from './BulkSharedBlocksDialog.svelte';
 	import CreateSharedBlockDialog from './CreateSharedBlockDialog.svelte';
 	import DeleteSharedBlockDialog from './DeleteSharedBlockDialog.svelte';
 	import RenameSharedBlockDialog from './RenameSharedBlockDialog.svelte';
@@ -21,16 +25,34 @@
 	const query = $derived(readListQuery(page.url));
 	const list = $derived(await listSharedBlocks(query));
 
+	const selection = new Selection(
+		() => list.items,
+		() => query
+	);
+
 	let dialog = $state.raw<
-		{ type: 'create' } | { type: 'rename' | 'delete'; block: SharedBlockSummary } | undefined
+		| { type: 'create' }
+		| { type: 'bulk'; action: 'publish' | 'delete'; blocks: SharedBlockSummary[] }
+		| { type: 'rename' | 'delete'; block: SharedBlockSummary }
+		| undefined
 	>();
 	const close = () => (dialog = undefined);
 </script>
 
 {#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'create' })}>
-		<PlusIcon data-icon="inline-start" /> New shared block
-	</Button.Root>
+	{#if selection.rows.length}
+		<BulkActions
+			{selection}
+			onpublish={(blocks: SharedBlockSummary[]) =>
+				(dialog = { type: 'bulk', action: 'publish', blocks })}
+			ondelete={(blocks: SharedBlockSummary[]) =>
+				(dialog = { type: 'bulk', action: 'delete', blocks })}
+		/>
+	{:else}
+		<Button.Root onclick={() => (dialog = { type: 'create' })}>
+			<PlusIcon data-icon="inline-start" /> New shared block
+		</Button.Root>
+	{/if}
 {/snippet}
 
 <AdminPage title="Shared blocks">
@@ -43,6 +65,7 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
+						<SelectAll {selection} />
 						<Table.Head>Name</Table.Head>
 						<Table.Head class="max-sm:hidden">Block</Table.Head>
 						<Table.Head class="text-right max-sm:hidden">Pages</Table.Head>
@@ -55,6 +78,8 @@
 						<SharedBlockRow
 							{block}
 							type={findBlock(config, block.type)?.definition.label ?? block.type}
+							selected={selection.has(block)}
+							onselect={(selected: boolean) => selection.set(block, selected)}
 							onrename={() => (dialog = { type: 'rename', block })}
 							ondelete={() => (dialog = { type: 'delete', block })}
 						/>
@@ -84,4 +109,11 @@
 	<RenameSharedBlockDialog block={dialog.block} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeleteSharedBlockDialog block={dialog.block} onclose={close} />
+{:else if dialog?.type === 'bulk'}
+	<BulkSharedBlocksDialog
+		action={dialog.action}
+		blocks={dialog.blocks}
+		{selection}
+		onclose={close}
+	/>
 {/if}

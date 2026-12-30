@@ -146,7 +146,7 @@ export function createMediaService(
 		},
 
 		/** Where a file is used. */
-		findUsage: (id: string): Promise<Usage> => findUsage(db, config, id),
+		findUsage: (id: string): Promise<Usage> => findUsage(db, config, [id]),
 
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {
