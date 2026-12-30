@@ -8,6 +8,7 @@
 	import { getPage } from '../remote/pages.remote.js';
 	import FollowRedirect from './FollowRedirect.svelte';
 	import LivePage from './LivePage.svelte';
+	import SiteIcons from './SiteIcons.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -34,6 +35,8 @@
 		<link rel="canonical" href={page.url.origin + page.url.pathname} />
 	{/if}
 </svelte:head>
+
+<SiteIcons />
 
 {#if 'redirectTo' in result}
 	<FollowRedirect to={result.redirectTo} />

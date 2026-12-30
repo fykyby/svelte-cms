@@ -10,6 +10,7 @@ import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
+import { getSiteIcons } from './pages.remote.js';
 
 export const listMedia = query(listMediaSchema, async (options) => {
 	await requireAdmin();
@@ -43,7 +44,12 @@ export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) =>
 	const { media } = await getServices();
 
 	const id = await orInvalid(replaces ? media.replace(replaces, file) : media.upload(file));
-	await Promise.all([requested(listMedia, MAX_REFRESHES).refreshAll(), getMedia(id).refresh()]);
+	await Promise.all([
+		requested(listMedia, MAX_REFRESHES).refreshAll(),
+		getMedia(id).refresh(),
+		// It can be the favicon.
+		...(replaces ? [getSiteIcons().refresh()] : [])
+	]);
 	return { id };
 });
 
@@ -57,6 +63,10 @@ export const updateMedia = form(updateMediaSchema, async ({ id, ...values }) => 
 export const deleteMedia = form(mediaIdSchema, async ({ id }) => {
 	await requireAdmin();
 	await (await getServices()).media.delete(id);
-	await Promise.all([requested(listMedia, MAX_REFRESHES).refreshAll(), getMedia(id).refresh()]);
+	await Promise.all([
+		requested(listMedia, MAX_REFRESHES).refreshAll(),
+		getMedia(id).refresh(),
+		getSiteIcons().refresh()
+	]);
 	return { id };
 });

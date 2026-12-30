@@ -64,6 +64,13 @@
       "when": 1798651831363,
       "tag": "0008_site-settings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798652591756,
+      "tag": "0009_favicon",
+      "breakpoints": true
     }
   ]
 }

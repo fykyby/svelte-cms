@@ -6,14 +6,23 @@ export interface Usage {
 	sharedBlocks: string[];
 	/** Items of collections, such as `Post “Hello”`. */
 	items: string[];
+	/** Whether it is the favicon. */
+	siteSettings: boolean;
 }
 
 /** An image can be on hundreds of pages. */
 const MAX_PLACES = 5;
 
 /** Names the places for a sentence, such as `the Post “Hello”, /about`. Empty if there are none. */
-export function describeUsage({ pages, layouts, sharedBlocks, items }: Usage): string {
+export function describeUsage({
+	pages,
+	layouts,
+	sharedBlocks,
+	items,
+	siteSettings
+}: Usage): string {
 	const places = [
+		...(siteSettings ? ['the site settings'] : []),
 		...layouts.map((label) => `the ${label} layout`),
 		...sharedBlocks.map((name) => `the shared block “${name}”`),
 		...items.map((item) => `the ${item}`),

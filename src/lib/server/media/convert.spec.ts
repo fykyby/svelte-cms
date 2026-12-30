@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ContentError } from '../../core/content.js';
-import { convertImage, pickWidths } from './convert.js';
+import { convertIcon, convertImage, pickWidths } from './convert.js';
 
 const picture = (width: number, height: number) =>
 	sharp({ create: { width, height, channels: 3, background: '#3366cc' } });
@@ -70,5 +70,39 @@ describe('convertImage', () => {
 		]
 	])('refuses %s', async (_, file) => {
 		await expect(convertImage(await file())).rejects.toThrow(ContentError);
+	});
+});
+
+describe('convertIcon', () => {
+	/** The corner is empty, as the image isn't square. The middle has the image. */
+	async function readIcon(opaque: boolean) {
+		const wide = await picture(200, 100).webp({ lossless: true }).toBuffer();
+		const icon = sharp(await convertIcon(wide, { size: 32, opaque }));
+		const { data, info } = await icon
+			.clone()
+			.ensureAlpha()
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		const pixel = (x: number, y: number) => [
+			...data.subarray((y * 32 + x) * 4, (y * 32 + x) * 4 + 4)
+		];
+		return {
+			format: (await icon.metadata()).format,
+			info,
+			corner: pixel(0, 0),
+			middle: pixel(16, 16)
+		};
+	}
+
+	it('makes a square PNG without cutting anything off', async () => {
+		const { format, info, corner, middle } = await readIcon(false);
+		expect(format).toBe('png');
+		expect([info.width, info.height]).toEqual([32, 32]);
+		expect(corner[3]).toBe(0);
+		expect(middle).toEqual([0x33, 0x66, 0xcc, 255]);
+	});
+
+	it('can fill the empty parts', async () => {
+		expect((await readIcon(true)).corner).toEqual([255, 255, 255, 255]);
 	});
 });

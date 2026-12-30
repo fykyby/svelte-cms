@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { error } from '@sveltejs/kit';
+	import SiteIcons from '../site/SiteIcons.svelte';
 	import { findCollection, type CmsConfig } from '../core/config.js';
 	import AccountPage from './account/AccountPage.svelte';
 	import AdminShell from './AdminShell.svelte';
@@ -43,6 +44,8 @@
 <svelte:head>
 	<meta name="robots" content="noindex" />
 </svelte:head>
+
+<SiteIcons />
 
 {#if path === 'login'}
 	<LoginPage />

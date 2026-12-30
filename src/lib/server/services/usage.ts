@@ -1,10 +1,10 @@
-import { and, ne, sql, type SQL } from 'drizzle-orm';
+import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { summarize } from '../../core/fields.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
-import { items, layouts, pages, sharedBlocks } from '../db/schema.js';
+import { items, layouts, pages, sharedBlocks, siteSettings } from '../db/schema.js';
 
 /**
  * Where a file, an item or a page is used, apart from links to itself. Its id is unique, so it can be
@@ -14,7 +14,7 @@ export async function findUsage(db: Database, config: CmsConfig, id: string): Pr
 	const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items): SQL =>
 		sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
 
-	const [usedPages, usedLayouts, usedShared, usedItems] = await Promise.all([
+	const [usedPages, usedLayouts, usedShared, usedItems, usedSettings] = await Promise.all([
 		db
 			.select({ path: pages.path })
 			.from(pages)
@@ -30,7 +30,8 @@ export async function findUsage(db: Database, config: CmsConfig, id: string): Pr
 			.select({ collection: items.collection, slug: items.slug, draft: items.draft })
 			.from(items)
 			.where(and(uses(items), ne(items.id, id)))
-			.orderBy(items.collection, items.slug)
+			.orderBy(items.collection, items.slug),
+		db.$count(siteSettings, eq(siteSettings.favicon, id))
 	]);
 	const names = new Set(usedLayouts.map(({ name }) => name));
 
@@ -42,7 +43,8 @@ export async function findUsage(db: Database, config: CmsConfig, id: string): Pr
 		sharedBlocks: usedShared.map(({ name }) => name),
 		items: usedItems
 			.filter(({ collection }) => findCollection(config, collection))
-			.map((item) => describeItem(config, item))
+			.map((item) => describeItem(config, item)),
+		siteSettings: usedSettings > 0
 	};
 }
 

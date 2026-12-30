@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -83,4 +84,91 @@ test('chooses the page for addresses that lead nowhere', async ({ page, request,
 	await button(page, 'Use none').click();
 	await expect(page).toHaveURL('/_/admin/login');
 	expect((await open('/nope')).html).toContain('Nothing lives here');
+});
+
+test('makes the icons of the site from an image', async ({ page, request }) => {
+	const square = (background: string, size = 400) =>
+		sharp({ create: { width: size, height: size, channels: 3, background } })
+			.png()
+			.toBuffer();
+	const upload = (name: string, buffer: Buffer) => ({ name, mimeType: 'image/png', buffer });
+	/** The addresses of the icons that a page links to, by their size. */
+	const readIcons = async (path: string) => {
+		const html = await (await request.get(path)).text();
+		const links = html.matchAll(
+			/<link rel="([\w-]+)" sizes="(\w+)" href="([^"]+)" type="image\/png"/g
+		);
+		return Object.fromEntries([...links].map(([, rel, sizes, href]) => [`${rel} ${sizes}`, href]));
+	};
+	const setting = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Favicon' });
+	const files = page.getByRole('list', { name: 'Library' });
+
+	expect(await readIcons('/')).toEqual({});
+	expect((await request.get('/favicon.ico')).status()).toBe(200);
+
+	await openSettings(page);
+	await expect(setting).toContainText('None');
+	await button(page, 'Change favicon').click();
+	await button(page, 'Choose image').click();
+	const picker = page.getByRole('dialog', { name: 'Choose an image' });
+	await picker
+		.getByLabel(/Drop images here/)
+		.setInputFiles([
+			upload('site-icon.png', await square('#ff0000')),
+			upload('not-an-icon.png', await square('#00ff00'))
+		]);
+	await picker.getByRole('button', { name: 'site-icon', exact: true }).click();
+	await expect(picker).toBeHidden();
+	await button(page, 'Save').click();
+	await expect(setting).toContainText('site-icon');
+	// The admin has it too, without a reload.
+	await expect(page.locator('link[rel="icon"]')).toHaveCount(2);
+
+	const icons = await readIcons('/');
+	expect(Object.keys(icons)).toEqual(['icon 32x32', 'icon 192x192', 'apple-touch-icon 180x180']);
+	expect(await readIcons('/nope')).toEqual(icons);
+	for (const [name, href = ''] of Object.entries(icons)) {
+		// The second time, it was already made.
+		for (let time = 0; time < 2; time++) {
+			const response = await request.get(href);
+			expect(response.headers()).toMatchObject({
+				'content-type': 'image/png',
+				'cache-control': expect.stringContaining('immutable')
+			});
+			const { format, width, height } = await sharp(await response.body()).metadata();
+			expect(format).toBe('png');
+			expect(name).toContain(`${width}x${height}`);
+		}
+	}
+
+	// Nobody can have icons made of other images, or in other sizes.
+	const icon = icons['icon 32x32'] ?? '';
+	expect((await request.get(icon.replace('icon-32', 'icon-33'))).status()).toBe(404);
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	const other = await files
+		.getByRole('button', { name: 'not-an-icon', exact: true })
+		.locator('img')
+		.getAttribute('src');
+	expect((await request.get(other?.replace(/\d+\.webp$/, 'icon-32.png') ?? '')).status()).toBe(404);
+
+	// Another file in its place has another address, so that browsers load it.
+	await page
+		.getByLabel('Replacement for site-icon')
+		.setInputFiles(upload('site-icon.png', await square('#0000ff')));
+	await expect.poll(async () => (await readIcons('/'))['icon 32x32']).not.toBe(icon);
+	const replaced = (await readIcons('/'))['icon 32x32'] ?? '';
+	const { dominant } = await sharp(await (await request.get(replaced)).body()).stats();
+	expect(dominant.b).toBeGreaterThan(200);
+	await expect.poll(async () => (await request.get(icon)).status()).toBe(404);
+
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	await files.getByRole('button', { name: 'site-icon', exact: true }).click();
+	await dialog(page).getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByText('It is used in the site settings')).toBeVisible();
+	await button(page, 'Delete image').click();
+	await expect(files.getByRole('button', { name: 'site-icon', exact: true })).toBeHidden();
+	expect(await readIcons('/')).toEqual({});
+	expect((await request.get(replaced)).status()).toBe(404);
+	await openSettings(page);
+	await expect(setting).toContainText('None');
 });

@@ -1,17 +1,37 @@
 <script lang="ts">
 	import { Button, ItemList } from '@fykyby/svelte-ui';
 	import { getSiteSettings } from '../../remote/admin-site-settings.remote.js';
+	import { getMedia } from '../../remote/admin-media.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import FaviconDialog from './FaviconDialog.svelte';
 	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
 
-	const { notFoundPage } = $derived(await getSiteSettings());
+	const { notFoundPage, favicon } = $derived(await getSiteSettings());
+	const icon = $derived(favicon && (await getMedia(favicon)));
 
-	let dialog = $state.raw<'not-found'>();
+	let dialog = $state.raw<'favicon' | 'not-found'>();
 	const close = () => (dialog = undefined);
 </script>
 
 <AdminPage title="Site settings">
 	<ItemList.Root card>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Favicon</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{icon ? icon.name : 'None: browsers show the icon of the app, if it has one'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change favicon"
+					onclick={() => (dialog = 'favicon')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">
 				<ItemList.Title>Not found page</ItemList.Title>
@@ -38,6 +58,8 @@
 	</ItemList.Root>
 </AdminPage>
 
-{#if dialog === 'not-found'}
+{#if dialog === 'favicon'}
+	<FaviconDialog current={favicon} onclose={close} />
+{:else if dialog === 'not-found'}
 	<NotFoundPageDialog current={notFoundPage?.id} onclose={close} />
 {/if}

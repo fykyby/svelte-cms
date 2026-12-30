@@ -14,7 +14,8 @@ describe('toKeyName', () => {
 		['README', 'README'],
 		['', 'file'],
 		// These would look like a size of an image.
-		['320.webp', 'file-320.webp']
+		['320.webp', 'file-320.webp'],
+		['icon-32.png', 'file-icon-32.png']
 	])('turns "%s" into "%s"', (name, key) => {
 		expect(toKeyName(name)).toBe(key);
 	});

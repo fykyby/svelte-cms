@@ -1,0 +1,2 @@
+ALTER TABLE "cms"."site_settings" ADD COLUMN "favicon" uuid;--> statement-breakpoint
+ALTER TABLE "cms"."site_settings" ADD CONSTRAINT "site_settings_favicon_media_id_fk" FOREIGN KEY ("favicon") REFERENCES "cms"."media"("id") ON DELETE set null ON UPDATE no action;

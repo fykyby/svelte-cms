@@ -63,3 +63,21 @@ export async function convertImage(original: Uint8Array): Promise<ConvertedImage
 export function pickWidths(width: number): number[] {
 	return [...WIDTHS.filter((standard) => standard < width * 0.9), width];
 }
+
+/**
+ * Makes a square PNG for the icon of the site. Images that aren't square get an empty border, which
+ * is white if it has to be `opaque`.
+ */
+export async function convertIcon(
+	image: Uint8Array,
+	{ size, opaque }: { size: number; opaque: boolean }
+): Promise<Uint8Array<ArrayBuffer>> {
+	const { default: sharp } = await import('sharp');
+	const icon = sharp(image).resize(size, size, {
+		fit: 'contain',
+		// `flatten` comes before the border is added, wherever it is called.
+		background: { r: 255, g: 255, b: 255, alpha: opaque ? 1 : 0 }
+	});
+	if (opaque) icon.flatten({ background: '#ffffff' });
+	return new Uint8Array(await icon.png().toBuffer());
+}

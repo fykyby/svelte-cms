@@ -532,11 +532,17 @@ it('names the places where something is used', () => {
 		pages: ['/a', '/b', '/c'],
 		layouts: ['Main'],
 		sharedBlocks: ['Offer'],
-		items: []
+		items: [],
+		siteSettings: false
 	};
 	expect(describeUsage(usage)).toBe('the Main layout, the shared block “Offer”, /a, /b, /c');
+	expect(describeUsage({ ...usage, pages: [], siteSettings: true })).toBe(
+		'the site settings, the Main layout, the shared block “Offer”'
+	);
 	expect(describeUsage({ ...usage, items: ['Post “A”', 'Post “B”'] })).toBe(
 		'the Main layout, the shared block “Offer”, the Post “A”, the Post “B”, /a, and 2 more'
 	);
-	expect(describeUsage({ pages: [], layouts: [], sharedBlocks: [], items: [] })).toBe('');
+	expect(
+		describeUsage({ pages: [], layouts: [], sharedBlocks: [], items: [], siteSettings: false })
+	).toBe('');
 });

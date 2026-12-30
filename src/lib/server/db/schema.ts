@@ -28,7 +28,9 @@ export const siteSettings = cmsSchema.table(
 	{
 		id: integer('id').primaryKey().default(1),
 		/** What visitors get for addresses that lead nowhere. It can't be deleted while it is chosen. */
-		notFoundPage: uuid('not_found_page').references(() => pages.id, { onDelete: 'restrict' })
+		notFoundPage: uuid('not_found_page').references(() => pages.id, { onDelete: 'restrict' }),
+		/** The image that the icons of the site are made from. */
+		favicon: uuid('favicon').references(() => media.id, { onDelete: 'set null' })
 	},
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
 );

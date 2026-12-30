@@ -10,10 +10,11 @@ import {
 	type MediaItem
 } from '../../core/media.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
+import { SITE_ICONS, type SiteIcon } from '../../core/site-icons.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
-import { media } from '../db/schema.js';
-import { convertImage } from '../media/convert.js';
+import { media, siteSettings } from '../db/schema.js';
+import { convertIcon, convertImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
@@ -42,7 +43,9 @@ export interface ServedFile extends FileHeaders {
 }
 
 const WEBP = 'image/webp';
+const PNG = 'image/png';
 const IMAGE_KEY = /\/\d+\.webp$/;
+const ICON_KEY = /^([^/]+)\/icon-(\d+)\.png$/;
 
 /** Browsers without `srcset` get the largest size up to this width. */
 const FALLBACK_WIDTH = 1280;
@@ -94,7 +97,7 @@ export function createMediaService(
 					throw new ContentError('Someone else just changed this file. Try again');
 				}
 			});
-			await deleteFiles(listKeys(old));
+			await deleteFiles([...listKeys(old), ...listIconKeys(old)]);
 			return id;
 		},
 
@@ -148,15 +151,36 @@ export function createMediaService(
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {
 			const [row] = await db.delete(media).where(eq(media.id, id)).returning();
-			if (row) await deleteFiles(listKeys(row));
+			if (row) await deleteFiles([...listKeys(row), ...listIconKeys(row)]);
 		},
 
-		/** What the CMS serves at a path: a size of an image, or the download of a file. */
+		/** The icons made from the favicon. Empty if none is chosen. */
+		async getSiteIcons(): Promise<SiteIcon[]> {
+			const [favicon] = await db
+				.select({ folder: media.folder })
+				.from(siteSettings)
+				.innerJoin(media, eq(media.id, siteSettings.favicon));
+			if (!favicon) return [];
+			// Not at the public address of the storage, as they are only made once someone asks for them.
+			return SITE_ICONS.map(({ rel, size }) => ({
+				rel,
+				sizes: `${size}x${size}`,
+				href: `${MEDIA_FILES_PATH}/${iconKey(favicon.folder, size)}`
+			}));
+		},
+
+		/** What the CMS serves at a path: a size of an image, an icon, or the download of a file. */
 		async read(path: string): Promise<ServedFile | { redirect: string } | undefined> {
 			// The path says enough about images, which pages can have many of.
 			if (IMAGE_KEY.test(path)) {
 				const body = await storage.get(path);
 				return body && { body, contentType: WEBP, immutable: true };
+			}
+
+			const [, folder, size] = ICON_KEY.exec(path) ?? [];
+			if (folder && size) {
+				const body = (await storage.get(path)) ?? (await makeIcon(folder, Number(size)));
+				return body && { body, contentType: PNG, immutable: true };
 			}
 
 			// The name is only there to be read, so that links also work once the file is replaced.
@@ -180,6 +204,28 @@ export function createMediaService(
 			);
 		}
 	};
+
+	/**
+	 * Makes an icon the first time it is asked for, and keeps it next to the image. Only for the
+	 * favicon and the sizes that pages link to, as anyone can ask.
+	 */
+	async function makeIcon(folder: string, size: number): Promise<ReadableStream | undefined> {
+		const kind = SITE_ICONS.find((icon) => icon.size === size);
+		if (!kind) return;
+		const [row] = await db
+			.select({ image: media })
+			.from(siteSettings)
+			.innerJoin(media, eq(media.id, siteSettings.favicon))
+			.where(eq(media.folder, folder));
+		const image = row && (await storage.get(largestKey(row.image)));
+		if (!image) return;
+
+		const source = new Uint8Array(await new Response(image).arrayBuffer());
+		// iOS shows transparent parts in black.
+		const icon = await convertIcon(source, { size, opaque: kind.rel === 'apple-touch-icon' });
+		await storage.put(iconKey(folder, size), icon, { contentType: PNG });
+		return new Blob([icon]).stream();
+	}
 
 	/** Saves the files, then the row that leads to them. */
 	async function store(
@@ -294,6 +340,15 @@ async function prepareFile(upload: Upload): Promise<Prepared> {
 
 function imageKey(folder: string, width: number): string {
 	return `${folder}/${width}.webp`;
+}
+
+function iconKey(folder: string, size: number): string {
+	return `${folder}/icon-${size}.png`;
+}
+
+/** The icons that an image can have, if it is or was the favicon. */
+function listIconKeys({ folder, widths }: MediaRow): string[] {
+	return widths ? SITE_ICONS.map(({ size }) => iconKey(folder, size)) : [];
 }
 
 /** The keys of a file, or of all sizes of an image from small to large. */

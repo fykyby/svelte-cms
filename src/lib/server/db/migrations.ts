@@ -35,5 +35,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0008_site-settings',
 		sql: 'CREATE TABLE "cms"."site_settings" (\n\t"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,\n\t"not_found_page" uuid,\n\tCONSTRAINT "site_settings_single_row" CHECK ("cms"."site_settings"."id" = 1)\n);\n\nALTER TABLE "cms"."site_settings" ADD CONSTRAINT "site_settings_not_found_page_pages_id_fk" FOREIGN KEY ("not_found_page") REFERENCES "cms"."pages"("id") ON DELETE restrict ON UPDATE no action;'
+	},
+	{
+		name: '0009_favicon',
+		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "favicon" uuid;\nALTER TABLE "cms"."site_settings" ADD CONSTRAINT "site_settings_favicon_media_id_fk" FOREIGN KEY ("favicon") REFERENCES "cms"."media"("id") ON DELETE set null ON UPDATE no action;'
 	}
 ];

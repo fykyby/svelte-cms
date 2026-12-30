@@ -31,6 +31,7 @@
 - **A collection can use IDs instead of slugs**, with `slug: 'id'`: a new item gets a random one like `k7m2xq9d` instead of one from its title, and editors can type their own. It is saved as the item's `slug` and works the same everywhere, `/jobs/[slug]` included; the admin only calls it "ID". It isn't the `id` of the database, and doesn't keep an item secret.
 - **Redirects** are only used for paths without a live page. The admin offers one when the path of a live page changes. Editors choose if one is permanent (301) or temporary (302), and those for paths that changed are permanent. Permanent ones are sent with `no-cache`, as a page can move back. For links inside the app, `getPage` returns the target and `CmsPage` follows it, so that the Back button works.
 - **The page for addresses that lead nowhere** is a normal page, chosen in the site settings, so its texts are edited like any other. `getPage` returns it, and the `handle` hook makes the status a 404, also at the page's own address. Until one is chosen and published, visitors get the app's `+error.svelte`. It can't be deleted while it is chosen. The page for a 500 stays in the app's code: it has to work without the database.
+- **The favicon is an image from the media library**, chosen in the site settings. PNG icons are made from its largest size (`core/site-icons.ts`) when a browser first asks for one, and kept next to the image. Their address has the image's folder, so they change when it is replaced. `CmsPage` and `CmsAdmin` link to them. Until one is chosen, browsers look for `/favicon.ico`, so apps put their own icon there: a `<link>` of their own would compete with the chosen one.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Uploaded images are converted to WebP in several widths, and the original isn't kept.** New widths can only be made from the largest one, 2560 pixels. These files never change, so browsers can keep them forever.
@@ -116,7 +117,7 @@ src/lib/
 
 ## Uploads
 
-SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default). Apps should pass it the value of `BODY_SIZE_LIMIT`, as the showcase does, so that one variable sets both. A request is about a kilobyte larger than its file, so the server refuses a file of exactly the limit, which is fine. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded.
+SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default). Apps should pass it the value of `BODY_SIZE_LIMIT`, as the showcase does, so that one variable sets both. A request is about a kilobyte larger than its file, so the server refuses a file of exactly the limit, which is fine. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded, or an icon is made.
 
 ## UI
 

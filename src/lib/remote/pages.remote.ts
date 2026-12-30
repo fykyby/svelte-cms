@@ -33,3 +33,6 @@ export const getPage = query(addressSchema, async ({ path, page: number, params 
 	// Admins decide where redirects go, and only web addresses can be saved.
 	redirect(target.type === 'permanent' ? 301 : 302, target.href, { external: true });
 });
+
+/** The icons of the site, if a favicon was chosen. Public. */
+export const getSiteIcons = query(async () => (await getServices()).media.getSiteIcons());
