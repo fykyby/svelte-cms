@@ -4,6 +4,7 @@
 	import { describeUsage } from '../../core/usage.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { deletePage, getPageUsage, listPages } from '../../remote/admin-pages.remote.js';
+	import FormAlerts from '../FormAlerts.svelte';
 
 	interface Props {
 		page: PageSummary;
@@ -42,7 +43,8 @@
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
-		<form {...form}>
+		<form {...form} class="grid gap-6">
+			<FormAlerts issues={remove.fields.allIssues()} />
 			<input {...remove.fields.id.as('hidden', page.id)} />
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel disabled={!!remove.pending}>Cancel</AlertDialog.Cancel>

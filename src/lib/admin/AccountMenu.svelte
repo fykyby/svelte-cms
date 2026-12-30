@@ -4,9 +4,9 @@
 	import CircleUserIcon from '@lucide/svelte/icons/circle-user';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import MoonIcon from '@lucide/svelte/icons/moon';
-	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import SunIcon from '@lucide/svelte/icons/sun';
-	import { SETTINGS_PATH } from '../core/paths.js';
+	import UserCogIcon from '@lucide/svelte/icons/user-cog';
+	import { ACCOUNT_PATH } from '../core/paths.js';
 	import { signOut } from '../remote/auth.remote.js';
 
 	let { email }: { email: string } = $props();
@@ -40,7 +40,7 @@
 				<DropdownMenu.Item>
 					{#snippet child({ props })}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route -->
-						<a {...props} href={SETTINGS_PATH}><SettingsIcon /> Settings</a>
+						<a {...props} href={ACCOUNT_PATH}><UserCogIcon /> Account</a>
 					{/snippet}
 				</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={() => toggleTheme()}>

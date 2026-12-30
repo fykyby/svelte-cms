@@ -32,7 +32,7 @@
 	</ItemList.Item>
 {/snippet}
 
-<AdminPage title="Settings">
+<AdminPage title="Account">
 	<ItemList.Root card>
 		{@render item('Name', admin.name, 'name')}
 		{@render item(

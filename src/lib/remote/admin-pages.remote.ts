@@ -1,16 +1,20 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
-import { listSchema } from '../core/pagination.js';
 import { savePageSchema } from '../core/page-draft.js';
-import { createPageSchema, editPageSchema, pageIdSchema } from '../core/page-settings.js';
+import {
+	createPageSchema,
+	editPageSchema,
+	listPagesSchema,
+	pageIdSchema
+} from '../core/page-settings.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 /** Pages, drafts included. */
-export const listPages = query(listSchema, async (options) => {
+export const listPages = query(listPagesSchema, async (options) => {
 	await requireAdmin();
 	return (await getServices()).pages.list(options);
 });
@@ -67,7 +71,7 @@ export const savePage = form(savePageSchema, async ({ id, blocks }) => {
 
 export const deletePage = form(pageIdSchema, async ({ id }) => {
 	await requireAdmin();
-	await (await getServices()).pages.delete(id);
+	await orInvalid((await getServices()).pages.delete(id));
 	await requested(listPages, MAX_REFRESHES).refreshAll();
 	return { id };
 });

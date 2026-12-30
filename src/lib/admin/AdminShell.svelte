@@ -5,6 +5,7 @@
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
@@ -15,7 +16,8 @@
 		COLLECTIONS_PATH,
 		LAYOUTS_PATH,
 		REDIRECTS_PATH,
-		SHARED_BLOCKS_PATH
+		SHARED_BLOCKS_PATH,
+		SITE_SETTINGS_PATH
 	} from '../core/paths.js';
 	import { getAdmin } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
@@ -65,6 +67,12 @@
 			href: REDIRECTS_PATH,
 			icon: SignpostIcon,
 			isActive: path === REDIRECTS_PATH
+		},
+		{
+			label: 'Site settings',
+			href: SITE_SETTINGS_PATH,
+			icon: SettingsIcon,
+			isActive: path === SITE_SETTINGS_PATH
 		}
 	]);
 </script>

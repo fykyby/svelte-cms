@@ -16,7 +16,8 @@ export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 /** Confirms a new email. The link in the email adds `?token=…`. */
 export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
 /** The signed-in admin's own account. */
-export const SETTINGS_PATH = `${ADMIN_PATH}/settings`;
+export const ACCOUNT_PATH = `${ADMIN_PATH}/account`;
+export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/site-settings`;
 
 /** Where a shared block is edited. */
 export function sharedBlockPath(id: string): string {

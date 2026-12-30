@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { error } from '@sveltejs/kit';
 	import { findCollection, type CmsConfig } from '../core/config.js';
+	import AccountPage from './account/AccountPage.svelte';
 	import AdminShell from './AdminShell.svelte';
 	import { provideConfig } from './config-context.js';
 	import ConfirmEmailPage from './auth/ConfirmEmailPage.svelte';
@@ -19,7 +20,7 @@
 	import RedirectsPage from './redirects/RedirectsPage.svelte';
 	import SharedBlockEditorPage from './shared-blocks/SharedBlockEditorPage.svelte';
 	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
-	import SettingsPage from './settings/SettingsPage.svelte';
+	import SiteSettingsPage from './site-settings/SiteSettingsPage.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -80,8 +81,10 @@
 	<AdminShell {config}><MediaPage /></AdminShell>
 {:else if path === 'redirects'}
 	<AdminShell {config}><RedirectsPage /></AdminShell>
-{:else if path === 'settings'}
-	<AdminShell {config}><SettingsPage /></AdminShell>
+{:else if path === 'site-settings'}
+	<AdminShell {config}><SiteSettingsPage /></AdminShell>
+{:else if path === 'account'}
+	<AdminShell {config}><AccountPage /></AdminShell>
 {:else}
 	{error(404, 'Page not found')}
 {/if}

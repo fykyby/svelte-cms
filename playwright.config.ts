@@ -36,7 +36,7 @@ export default defineConfig({
 		},
 		{
 			name: 'last',
-			testMatch: ['layouts.e2e.ts', 'pagination.e2e.ts'],
+			testMatch: ['layouts.e2e.ts', 'pagination.e2e.ts', 'site-settings.e2e.ts'],
 			// They change what the pages in the other tests look like, and fill up the lists.
 			dependencies: ['site', 'admin'],
 			use: { storageState: adminSession }

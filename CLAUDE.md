@@ -30,6 +30,7 @@
 - **A slug isn't part of an item's draft**, just like a page's path: changing it moves the live item at once, and the admin offers a redirect. When the page of a collection moves, one redirect from `/posts/[slug]` is for all of its items. One for an exact path goes first.
 - **A collection can use IDs instead of slugs**, with `slug: 'id'`: a new item gets a random one like `k7m2xq9d` instead of one from its title, and editors can type their own. It is saved as the item's `slug` and works the same everywhere, `/jobs/[slug]` included; the admin only calls it "ID". It isn't the `id` of the database, and doesn't keep an item secret.
 - **Redirects** are only used for paths without a live page. The admin offers one when the path of a live page changes. Editors choose if one is permanent (301) or temporary (302), and those for paths that changed are permanent. Permanent ones are sent with `no-cache`, as a page can move back. For links inside the app, `getPage` returns the target and `CmsPage` follows it, so that the Back button works.
+- **The page for addresses that lead nowhere** is a normal page, chosen in the site settings, so its texts are edited like any other. `getPage` returns it, and the `handle` hook makes the status a 404, also at the page's own address. Until one is chosen and published, visitors get the app's `+error.svelte`. It can't be deleted while it is chosen. The page for a 500 stays in the app's code: it has to work without the database.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Uploaded images are converted to WebP in several widths, and the original isn't kept.** New widths can only be made from the largest one, 2560 pixels. These files never change, so browsers can keep them forever.
@@ -64,7 +65,7 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - The admin shows pages by their path. The title is only for browsers and search engines, and is set in the page's settings.
 - Every admin page uses `AdminPage`, which has the sticky header. The header always has the same height and has no action buttons: they go on the left of a `Toolbar` above the content, with the search on the right. The titles of editors start with what is edited, like `Page: /about`, and `AdminPage` adds ` - CMS` in the browser's tab. Lists that can be reordered use `admin/sortable`, which works with a mouse, touch and the keyboard.
 - Layouts, shared blocks and items are edited with the same `ContentEditor`. Layouts and collections come from the config, so they can't be created, deleted or unpublished in the admin.
-- The settings are a list of rows, each with a dialog to change it. Don't put their forms on the page itself.
+- The site settings, and the account page of the signed-in admin, are lists of rows, each with a dialog to change it. Don't put their forms on the page itself.
 - The list of a collection's items has filters and columns, which come from its fields (`core/item-lists.ts`). Filters and the search are in the address, so that links can open the list with them, and the way back from the editor keeps them. A collection can choose its `columns`. Editors can choose others, which only their browser remembers.
 - Fields that point to something else, like an image or an item, use `PickerField`: a box like an input, with a row of buttons and what is chosen below it. If there can be several, they can be folded, and scroll in the box when there are many. The related items next to an editor have their buttons on top, too.
 - The dialogs to choose items use `ItemChooser`. It can sort them, and puts those that were already chosen in a group at the top. What is checked while it is open doesn't move. In all dialogs with a long list, only the list scrolls, in a bordered panel, so that the title and buttons stay in view.
@@ -90,7 +91,7 @@ Write production-quality code that can grow: clear module boundaries, strict typ
 ```
 src/lib/
   core/      fields, block, layout and config definitions; runs anywhere
-  server/    database schema, auth and services (pages, layouts, collection items, shared blocks, redirects), image storage, email
+  server/    database schema, auth and services (pages, layouts, collection items, shared blocks, redirects, site settings), image storage, email
   remote/    *.remote.ts files, one per feature
   site/      components that render pages
   admin/     admin panel, one folder per feature

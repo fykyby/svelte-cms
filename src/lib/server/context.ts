@@ -6,7 +6,9 @@ const KEY = Symbol.for('@fykyby/svelte-cms/services');
 
 const REDIRECTED = Symbol.for('@fykyby/svelte-cms/redirected');
 
-type Locals = { [KEY]?: () => Promise<Services>; [REDIRECTED]?: boolean };
+const NOT_FOUND = Symbol.for('@fykyby/svelte-cms/not-found');
+
+type Locals = { [KEY]?: () => Promise<Services>; [REDIRECTED]?: boolean; [NOT_FOUND]?: boolean };
 
 export function provideServices(locals: object, open: () => Promise<Services>): void {
 	(locals as Locals)[KEY] = open;
@@ -30,4 +32,13 @@ export function markRedirected(): void {
 
 export function isRedirected(locals: object): boolean {
 	return !!(locals as Locals)[REDIRECTED];
+}
+
+/** Notes that this request gets the page for addresses that lead nowhere, for the `handle` hook. */
+export function markNotFound(): void {
+	(getRequestEvent().locals as Locals)[NOT_FOUND] = true;
+}
+
+export function isNotFound(locals: object): boolean {
+	return !!(locals as Locals)[NOT_FOUND];
 }

@@ -56,8 +56,8 @@ test('changes the name, email and password, and resets a forgotten one', async (
 	await expect(otherPage.getByRole('button', { name: user.email })).toBeVisible();
 
 	await page.getByRole('button', { name: user.email }).click();
-	await page.getByRole('menuitem', { name: 'Settings' }).click();
-	await expect(page).toHaveURL('/_/admin/settings');
+	await page.getByRole('menuitem', { name: 'Account' }).click();
+	await expect(page).toHaveURL('/_/admin/account');
 
 	const item = (title: string) =>
 		page.getByRole('main').getByRole('listitem').filter({ hasText: title });
@@ -81,7 +81,7 @@ test('changes the name, email and password, and resets a forgotten one', async (
 	await dialog.getByLabel('New password').fill(changed);
 	await dialog.getByRole('button', { name: 'Change password' }).click();
 	await expect(dialog).toBeHidden();
-	await expect(page).toHaveURL('/_/admin/settings');
+	await expect(page).toHaveURL('/_/admin/account');
 
 	// Only the other session has ended.
 	await otherPage.goto('/_/admin');
@@ -142,7 +142,7 @@ test('changes the name, email and password, and resets a forgotten one', async (
 	await expect(alert(otherPage)).toHaveText('This link has expired or was already used');
 
 	// Resetting ends every session.
-	await page.goto('/_/admin/settings');
+	await page.goto('/_/admin/account');
 	await expect(page).toHaveURL('/_/admin/login');
 	await page.waitForLoadState('networkidle');
 	await logIn(page, newEmail, reset);

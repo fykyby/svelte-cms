@@ -51,34 +51,35 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 	await choose(page, '/contact', 'Settings');
 	await expect(page.getByLabel('Path')).toHaveValue('/contact');
 	await page.getByLabel('Title').fill('Get in touch');
-	await page.getByLabel('Path').fill('/get-in-touch');
+	// Near the top, as the pages of the other tests can fill the first page of the list.
+	await page.getByLabel('Path').fill('/contact-us');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await page.getByRole('button', { name: 'No redirect' }).click();
-	await expect(row(page, '/get-in-touch')).toContainText('Unpublished changes');
+	await expect(row(page, '/contact-us')).toContainText('Unpublished changes');
 	expect(await status('/contact')).toBe(404);
-	expect(await (await request.get('/get-in-touch')).text()).toContain(
+	expect(await (await request.get('/contact-us')).text()).toContain(
 		'<title>Contact - Svelte CMS</title>'
 	);
 
-	await choose(page, '/get-in-touch', 'Publish');
-	await expect(row(page, '/get-in-touch')).toContainText('Published');
-	expect(await (await request.get('/get-in-touch')).text()).toContain(
+	await choose(page, '/contact-us', 'Publish');
+	await expect(row(page, '/contact-us')).toContainText('Published');
+	expect(await (await request.get('/contact-us')).text()).toContain(
 		'<title>Get in touch - Svelte CMS</title>'
 	);
 
-	await choose(page, '/get-in-touch', 'Unpublish');
+	await choose(page, '/contact-us', 'Unpublish');
 	await page.getByRole('button', { name: 'Unpublish page' }).click();
-	await expect(row(page, '/get-in-touch')).toContainText('Draft');
-	expect(await status('/get-in-touch')).toBe(404);
+	await expect(row(page, '/contact-us')).toContainText('Draft');
+	expect(await status('/contact-us')).toBe(404);
 
-	await choose(page, '/get-in-touch', 'Delete');
+	await choose(page, '/contact-us', 'Delete');
 	await page.getByRole('button', { name: 'Cancel' }).click();
-	await expect(row(page, '/get-in-touch')).toBeVisible();
+	await expect(row(page, '/contact-us')).toBeVisible();
 
-	await choose(page, '/get-in-touch', 'Delete');
+	await choose(page, '/contact-us', 'Delete');
 	await page.getByRole('button', { name: 'Delete page' }).click();
-	await expect(row(page, '/get-in-touch')).toBeHidden();
-	expect(await status('/get-in-touch')).toBe(404);
+	await expect(row(page, '/contact-us')).toBeHidden();
+	expect(await status('/contact-us')).toBe(404);
 });
 
 test('explains what is wrong with a path', async ({ page }) => {

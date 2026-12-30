@@ -38,3 +38,34 @@ for (const [name, path] of [
 		expect(await response.text()).not.toContain('Not published yet');
 	});
 }
+
+test('shows the page for addresses that lead nowhere', async ({ page, request }) => {
+	// Its own address leads nowhere too, and so does a page of a list past its end.
+	for (const path of ['/nope', '/404', '/posts/nope', '/posts?page=999']) {
+		const response = await request.get(path);
+		const html = await response.text();
+		expect(response.status()).toBe(404);
+		expect(response.headers().etag).toBeUndefined();
+		expect(html).toContain('<title>Page not found - Svelte CMS</title>');
+		expect(html).toContain('Nothing lives here');
+		expect(html).toContain('Svelte CMS showcase');
+	}
+
+	const errors: Error[] = [];
+	page.on('pageerror', (error) => errors.push(error));
+	await page.goto('/', { waitUntil: 'networkidle' });
+	await page.evaluate(() => {
+		document.body.setAttribute('data-same-document', '');
+		const link = document.createElement('a');
+		link.href = '/nope';
+		link.textContent = 'Broken link';
+		document.querySelector('main')?.prepend(link);
+	});
+	await page.getByRole('link', { name: 'Broken link' }).click();
+	await expect(page).toHaveURL('/nope');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing lives here');
+	await expect(page.locator('body')).toHaveAttribute('data-same-document');
+	await page.getByRole('link', { name: 'Back home' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pages built from blocks');
+	expect(errors).toEqual([]);
+});

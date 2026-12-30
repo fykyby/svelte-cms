@@ -49,7 +49,7 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 	const cms = createCms({ config, ...options });
 
 	try {
-		const { items, layouts, pages } = await cms.services();
+		const { items, layouts, pages, siteSettings } = await cms.services();
 
 		await layouts.saveDraft('main', {
 			siteName: 'Svelte CMS',
@@ -113,6 +113,23 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 			]
 		});
 		await pages.publish(about);
+
+		const notFound = await pages.saveDraft('/404', {
+			title: 'Page not found',
+			layout: 'main',
+			blocks: [
+				{
+					type: 'hero',
+					data: {
+						title: 'Nothing lives here',
+						description: 'The page may have moved, or the address has a typo.',
+						buttons: [{ label: 'Back home', href: '/' }]
+					}
+				}
+			]
+		});
+		await pages.publish(notFound);
+		await siteSettings.setNotFoundPage(notFound);
 
 		const postPage = await pages.saveDraft('/posts/[slug]', {
 			title: 'Post',

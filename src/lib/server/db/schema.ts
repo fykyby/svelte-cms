@@ -1,4 +1,5 @@
-import { boolean, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, check, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import { cmsSchema } from './cms-schema.js';
 
@@ -20,6 +21,17 @@ export const pages = cmsSchema.table('pages', {
 		.$onUpdate(() => new Date())
 		.notNull()
 });
+
+/** What is set once for the whole site, in a single row. */
+export const siteSettings = cmsSchema.table(
+	'site_settings',
+	{
+		id: integer('id').primaryKey().default(1),
+		/** What visitors get for addresses that lead nowhere. It can't be deleted while it is chosen. */
+		notFoundPage: uuid('not_found_page').references(() => pages.id, { onDelete: 'restrict' })
+	},
+	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
+);
 
 /** The media library. The files themselves are in the storage. */
 export const media = cmsSchema.table('media', {

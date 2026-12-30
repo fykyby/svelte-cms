@@ -10,12 +10,14 @@
 
 	interface Props {
 		isChosen: (page: PageSummary) => boolean;
+		/** Leaves out the pages of collections. */
+		singleOnly?: boolean;
 		/** Also called for the page of a collection, which stands for all of its items. */
 		onchoose: (page: PageSummary) => void;
 	}
 
 	/** Searches the pages, to choose one in a dialog. */
-	let { isChosen, onchoose }: Props = $props();
+	let { isChosen, singleOnly = false, onchoose }: Props = $props();
 
 	const config = getConfig();
 
@@ -24,7 +26,7 @@
 	let page = $state(1);
 	let rows = $state<HTMLElement>();
 
-	const list = $derived(await listPages({ search, page }));
+	const list = $derived(await listPages({ search, page, singleOnly }));
 
 	function open(number: number) {
 		page = number;

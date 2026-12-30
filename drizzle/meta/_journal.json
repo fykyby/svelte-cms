@@ -57,6 +57,13 @@
       "when": 1798651077000,
       "tag": "0007_redirect-type",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798651831363,
+      "tag": "0008_site-settings",
+      "breakpoints": true
     }
   ]
 }
