@@ -1,19 +1,42 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { or, sql, type SQL } from 'drizzle-orm';
 import type { ItemFilter } from '../../core/filters.js';
+import { isRelation, toRelationPattern, type AnyRelation } from '../../core/relations.js';
 import { items, media } from '../db/schema.js';
 import { contains } from '../search.js';
 
-/** The text of a field in the live version of an item. Empty if it has none. */
-export const savedText = (key: string): SQL =>
-	sql`coalesce(${items.published} -> 'data' ->> ${key}::text, '')`;
+/** A version of an item. */
+type Content = typeof items.published | typeof items.draft;
+
+/** The text of a field in an item. Empty if it has none. */
+export const savedText = (key: string, content: Content = items.published): SQL =>
+	sql`coalesce(${content} -> 'data' ->> ${key}::text, '')`;
+
+/** Whether the relation of an item points to one of these ids. */
+export const pointsTo = (
+	path: string,
+	field: AnyRelation,
+	ids: string[],
+	content: Content
+): SQL | undefined =>
+	or(
+		...ids.map((id) => {
+			const pattern = JSON.stringify(toRelationPattern(path, field, id));
+			// It is null for an item without any content, which would also be null for `not`.
+			return sql`coalesce(${content} -> 'data' @> ${pattern}::jsonb, false)`;
+		})
+	);
 
 /**
- * Whether the live version of an item passes a filter. What is saved can be older than its field, so
+ * Whether an item passes a filter, by default with its live version. What is saved can be older than its field, so
  * anything of another type counts as empty, just like where it is shown.
  */
-export function passesFilter({ key, field, is, value }: ItemFilter): SQL | undefined {
-	const json = sql`(${items.published} -> 'data' -> ${key}::text)`;
-	const text = savedText(key);
+export function passesFilter(
+	filter: ItemFilter,
+	content: Content = items.published
+): SQL | undefined {
+	const { key, is, value } = filter;
+	const json = sql`(${content} -> 'data' -> ${key}::text)`;
+	const text = savedText(key, content);
 	// Conditions can be checked in any order, so only a `case` keeps other values out of the cast.
 	const number = sql`(case when jsonb_typeof(${json}) = 'number' then ${json}::text::numeric end)`;
 	// Dates are saved in a way that sorts them, but not in the order of every language.
@@ -47,13 +70,16 @@ export function passesFilter({ key, field, is, value }: ItemFilter): SQL | undef
 			return contains(String(value).trim(), sql`${text}`);
 		case 'is':
 		case 'not': {
-			const equal =
-				field.kind === 'select'
-					? isOption(text, field.options, String(value))
-					: sql`lower(trim(${text})) = lower(trim(${value}::text))`;
+			const equal = isEqual(filter, text, content);
 			return is === 'is' ? equal : sql`not (${equal})`;
 		}
 	}
+}
+
+function isEqual({ key, field, value }: ItemFilter, text: SQL, content: Content): SQL | undefined {
+	if (isRelation(field)) return pointsTo(key, field, [value].flat().map(String), content);
+	if (field.kind === 'select') return isOption(text, field.options, String(value));
+	return sql`lower(trim(${text})) = lower(trim(${value}::text))`;
 }
 
 /** Without a valid option, an item has the first one. */

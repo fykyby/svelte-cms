@@ -6,12 +6,19 @@
 		list: Paginated<unknown>;
 		/** For lists whose page and search are in the address. */
 		search?: string;
+		/** What goes after the path for a page. For lists that keep more than that in the address. */
+		write?: (page: number) => string;
 		/** For lists whose page isn't in the address. */
 		onchange?: (page: number) => void;
 	}
 
 	/** Goes through the pages of a list. Hidden if everything fits on one. */
-	let { list, search = '', onchange }: Props = $props();
+	let {
+		list,
+		search = '',
+		write = (page) => writeListQuery({ search, page }),
+		onchange
+	}: Props = $props();
 </script>
 
 <!-- The page only changes with the list. If the component changed it on a click, its links would
@@ -21,6 +28,6 @@
 		count={list.total}
 		perPage={PER_PAGE}
 		bind:page={() => list.page, (page) => onchange?.(page)}
-		href={onchange ? undefined : (page: number) => writeListQuery({ search, page }) || '?'}
+		href={onchange ? undefined : (page: number) => write(page) || '?'}
 	/>
 {/if}

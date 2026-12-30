@@ -5,7 +5,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { findTitleField } from '../../core/items.js';
 	import { toLabel } from '../../core/labels.js';
-	import type { ListQuery } from '../../core/pagination.js';
+	import type { ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { toSlug } from '../../core/slugs.js';
 	import { createItem } from '../../remote/admin-collections.remote.js';
@@ -17,7 +17,7 @@
 	interface Props {
 		collection: CollectionDefinition;
 		/** What the list shows, for the way back. */
-		list: ListQuery;
+		list: ItemListQuery;
 		onclose: () => void;
 	}
 

@@ -33,6 +33,8 @@
 		save: SaveForm;
 		/** The hidden input that says what is saved. */
 		identity: Snippet;
+		/** Shown next to the form, or below it on small screens. */
+		aside?: Snippet;
 		/** Shown if there are no fields. */
 		empty: string;
 		/** Leaving no longer asks about unsaved changes, as there is nothing left to save. */
@@ -52,6 +54,7 @@
 		status: savedStatus,
 		save,
 		identity,
+		aside,
 		empty,
 		deleted = false,
 		actions: moreActions,
@@ -121,14 +124,25 @@
 <AdminPage {title} {back} {status} fill>
 	<Toolbar {actions} docked />
 
-	<div bind:this={formPane} class="flex flex-col cms-fill:min-h-0 cms-fill:flex-1 cms-fill:basis-0">
-		<FormPanel {label}>
-			{#if Object.keys(fields).length}
-				<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
-			{:else}
-				<p class="text-muted-foreground">{empty}</p>
-			{/if}
-		</FormPanel>
+	<div
+		class={[
+			'grid grid-cols-1 gap-6',
+			'cms-fill:min-h-0 cms-fill:flex-1 cms-fill:basis-0 cms-fill:grid-rows-[minmax(0,1fr)]',
+			aside && 'lg:grid-cols-[minmax(0,1fr)_22rem]'
+		]}
+	>
+		<div bind:this={formPane} class="flex flex-col cms-fill:min-h-0">
+			<FormPanel {label}>
+				{#if Object.keys(fields).length}
+					<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
+				{:else}
+					<p class="text-muted-foreground">{empty}</p>
+				{/if}
+			</FormPanel>
+		</div>
+		{#if aside}
+			<div class="flex flex-col cms-fill:min-h-0">{@render aside()}</div>
+		{/if}
 	</div>
 </AdminPage>
 

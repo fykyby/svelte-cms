@@ -1,3 +1,4 @@
+import { writeItemListQuery, type ItemListQuery } from './item-lists.js';
 import { writeListQuery, type ListQuery } from './pagination.js';
 
 /** Where the admin panel lives. The app has to add its route there. */
@@ -27,14 +28,19 @@ export function layoutEditorPath(name: string): string {
 	return `${LAYOUTS_PATH}/${encodeURIComponent(name)}`;
 }
 
-/** The list of a collection's items, opened at a search and one of its own pages. */
-export function collectionPath(name: string, list: ListQuery = { search: '', page: 1 }): string {
-	return `${COLLECTIONS_PATH}/${encodeURIComponent(name)}${writeListQuery(list)}`;
+/** The list of a collection's items, opened at a search, filters and one of its own pages. */
+export function collectionPath(name: string, list: Partial<ItemListQuery> = {}): string {
+	const query = writeItemListQuery({ search: '', page: 1, ...list });
+	return `${COLLECTIONS_PATH}/${encodeURIComponent(name)}${query}`;
 }
 
 /** Where an item is edited. Keeps what the list showed, for the way back. */
-export function itemEditorPath(name: string, id: string, list: ListQuery): string {
-	return `${collectionPath(name)}/${id}${writeListQuery(list)}`;
+export function itemEditorPath(
+	name: string,
+	id: string,
+	list: Partial<ItemListQuery> = {}
+): string {
+	return `${collectionPath(name)}/${id}${writeItemListQuery({ search: '', page: 1, ...list })}`;
 }
 
 /** The list of pages, opened at a search and one of its own pages. */

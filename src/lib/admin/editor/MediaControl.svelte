@@ -1,12 +1,15 @@
 <script lang="ts">
-	import { Button, Field } from '@fykyby/svelte-ui';
-	import FileIcon from '@lucide/svelte/icons/file';
-	import ImageIcon from '@lucide/svelte/icons/image';
+	import { Button } from '@fykyby/svelte-ui';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import ReplaceIcon from '@lucide/svelte/icons/replace';
+	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { MediaItem } from '../../core/media.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
+	import MediaDetails from '../media/MediaDetails.svelte';
 	import MediaPicker from '../media/MediaPicker.svelte';
 	import MediaThumbnail from '../media/MediaThumbnail.svelte';
+	import PickerField from './PickerField.svelte';
 
 	interface Props {
 		kind: 'image' | 'file';
@@ -21,48 +24,45 @@
 	let { kind, label, hideLabel = false, value = $bindable(), issues }: Props = $props();
 
 	const item = $derived(value ? await getMedia(value) : undefined);
-	const Icon = $derived(kind === 'image' ? ImageIcon : FileIcon);
 	let dialog = $state.raw<'pick' | 'remove'>();
 	const close = () => (dialog = undefined);
 </script>
 
-<Field.Root role="group" aria-label={label}>
-	{#if !hideLabel}<span class="text-subhead font-medium">{label}</span>{/if}
-	<div class="flex items-center gap-4">
-		{#if item}
-			<MediaThumbnail {item} sizes="96px" class="size-24 shrink-0 rounded-card border" />
+{#snippet buttons()}
+	<Button.Root
+		variant="ghost"
+		size="sm"
+		aria-invalid={issues?.length ? 'true' : undefined}
+		onclick={() => (dialog = 'pick')}
+	>
+		{#if value}
+			<ReplaceIcon data-icon="inline-start" /> Change
 		{:else}
-			<div
-				class="flex size-24 shrink-0 items-center justify-center rounded-card border bg-fill text-muted-foreground"
-			>
-				<Icon class="size-6" />
-			</div>
+			<PlusIcon data-icon="inline-start" /> Choose {kind}
 		{/if}
-		<div class="grid min-w-0 grid-cols-1 gap-2">
-			{#if item}
+	</Button.Root>
+	{#if value}
+		<Button.Root variant="ghost" size="sm" onclick={() => (dialog = 'remove')}>
+			<TrashIcon data-icon="inline-start" /> Remove
+		</Button.Root>
+	{/if}
+{/snippet}
+
+{#snippet chosen()}
+	{#if item}
+		<div class="flex min-w-0 items-center gap-4 p-4">
+			<MediaThumbnail {item} sizes="64px" class="size-16 shrink-0 rounded-item" />
+			<div class="grid min-w-0 grid-cols-1 gap-2">
 				<span class="truncate text-subhead">{item.name}</span>
-			{:else if value}
-				<span class="text-subhead text-muted-foreground">This {kind} was deleted.</span>
-			{/if}
-			<div class="flex flex-wrap gap-2">
-				<Button.Root
-					variant="outline"
-					size="sm"
-					aria-invalid={issues?.length ? 'true' : undefined}
-					onclick={() => (dialog = 'pick')}
-				>
-					{value ? 'Change' : `Choose ${kind}`}
-				</Button.Root>
-				{#if value}
-					<Button.Root variant="ghost" size="sm" onclick={() => (dialog = 'remove')}>
-						Remove
-					</Button.Root>
-				{/if}
+				<MediaDetails {item} />
 			</div>
 		</div>
-	</div>
-	<Field.Error errors={issues} />
-</Field.Root>
+	{:else}
+		<p class="p-4 text-subhead text-muted-foreground">This {kind} was deleted.</p>
+	{/if}
+{/snippet}
+
+<PickerField {label} {hideLabel} {issues} {buttons} value={value ? chosen : undefined} />
 
 {#if dialog === 'pick'}
 	<MediaPicker

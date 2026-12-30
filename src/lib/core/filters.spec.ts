@@ -41,14 +41,14 @@ it('knows which day it is somewhere', () => {
 
 it('only offers what fits the field and the page', () => {
 	expect(findFilterFields(events)).toEqual(['name', 'kind', 'day', 'seats', 'open', 'photo']);
-	expect(findConditions(events.fields.kind, false)).toEqual(['is', 'not']);
-	expect(findConditions(events.fields.kind, true)).toContain('same');
+	expect(findConditions(events, 'kind')).toEqual(['is', 'not']);
+	expect(findConditions(events, 'kind', events)).toContain('same');
 	expect(createFilter('kind', events.fields.kind, 'is').value).toBe('talk');
 	expect(createFilter('open', events.fields.open, 'on')).toEqual({ field: 'open', is: 'on' });
 });
 
 describe('readFilters', () => {
-	const read = (filter: unknown, hasCurrent = false) => readFilters(events, hasCurrent, [filter]);
+	const read = (filter: unknown, shown?: typeof events) => readFilters(events, shown, [filter]);
 
 	it('keeps what works', () => {
 		for (const filter of [
@@ -72,18 +72,20 @@ describe('readFilters', () => {
 		]) {
 			expect(read(filter)).toEqual([]);
 		}
-		expect(read({ field: 'kind', is: 'same' }, true)).toHaveLength(1);
-		expect(readFilters(events, false, 'broken')).toEqual([]);
+		expect(read({ field: 'kind', is: 'same' }, events)).toHaveLength(1);
+		expect(readFilters(events, undefined, 'broken')).toEqual([]);
 	});
 });
 
 describe('resolveFilters', () => {
 	const resolve = (filter: ListFilter, current?: Record<string, unknown>, timeZone?: string) =>
-		resolveFilters({ timeZone }, events, [filter], current).map(({ key, is, value }) => ({
-			key,
-			is,
-			value
-		}));
+		resolveFilters({ timeZone }, events, [filter], current && { id: 'a', data: current }).map(
+			({ key, is, value }) => ({
+				key,
+				is,
+				value
+			})
+		);
 
 	it('fills in today', () => {
 		expect(resolve({ field: 'day', is: 'upcoming' })).toEqual([

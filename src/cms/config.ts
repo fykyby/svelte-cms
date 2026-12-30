@@ -9,7 +9,12 @@ import { event } from './blocks/event.ts';
 import Event from './blocks/Event.svelte';
 import { hero } from './blocks/hero.ts';
 import Hero from './blocks/Hero.svelte';
+import { readNext } from './blocks/read-next.ts';
+import ReadNext from './blocks/ReadNext.svelte';
+import { categories } from './collections/categories.ts';
 import { posts } from './collections/posts.ts';
+import { series } from './collections/series.ts';
+import { tags } from './collections/tags.ts';
 import { main } from './layouts/main.ts';
 import Main from './layouts/Main.svelte';
 
@@ -19,8 +24,9 @@ export default defineConfig({
 		block(cta, Cta),
 		block(event, Event),
 		block(article, Article),
-		block(cards, Cards)
+		block(cards, Cards),
+		block(readNext, ReadNext)
 	],
 	layouts: [layout(main, Main)],
-	collections: [posts]
+	collections: [posts, categories, tags, series]
 });

@@ -5,42 +5,72 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import LinkIcon from '@lucide/svelte/icons/link';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
-	import type { ItemSummary } from '../../core/collections.js';
-	import type { ListQuery } from '../../core/pagination.js';
+	import type { ItemRow } from '../../core/collections.js';
+	import type { CmsConfig } from '../../core/config.js';
+	import type { CollectionDefinition } from '../../core/definitions.js';
+	import { describeColumn, type ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import VisitItem from '../pages/VisitItem.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
 	interface Props {
-		item: ItemSummary;
-		collection: string;
+		config: CmsConfig;
+		collection: CollectionDefinition;
+		item: ItemRow;
+		/** The keys of the columns between the title and the status. */
+		columns: string[];
 		/** What the list shows, for the way back from the editor. */
-		list: ListQuery;
+		list: ItemListQuery;
 		onmove: () => void;
 		onpublish: () => void;
 		onunpublish: () => void;
 		ondelete: () => void;
 	}
 
-	let { item, collection, list, onmove, onpublish, onunpublish, ondelete }: Props = $props();
+	let { config, collection, item, columns, list, onmove, onpublish, onunpublish, ondelete }: Props =
+		$props();
+
+	const cells = $derived(
+		columns.map((key) => ({
+			key,
+			// A slug isn't a field.
+			text: Object.hasOwn(collection.fields, key)
+				? describeColumn(config, collection.fields[key], item.values[key])
+				: item.slug
+		}))
+	);
+	/** What phones show below the title. Without headings, a slug or a "No" would say nothing. */
+	const details = $derived(
+		cells
+			.filter(({ key, text }) => text && (collection.fields[key]?.kind ?? 'bool') !== 'bool')
+			.map(({ text }) => text)
+			.join(' · ')
+	);
 </script>
 
 <Table.Row>
 	<!-- `max-w-0` lets a long title be cut off instead of widening the table. -->
-	<Table.Cell class="w-full max-w-0">
+	<Table.Cell class="w-full max-w-0 sm:min-w-48">
 		<Link.Root
-			href={itemEditorPath(collection, item.id, list)}
+			href={itemEditorPath(collection.name, item.id, list)}
 			variant="subtle"
 			class="block truncate font-medium"
 		>
 			{item.title}
 		</Link.Root>
 		<!-- Small screens have no room for the other columns. -->
-		<div class="mt-2 sm:hidden"><StatusBadge status={item.status} /></div>
+		<div class="mt-2 flex items-center gap-2 sm:hidden">
+			<StatusBadge status={item.status} />
+			<span class="truncate text-footnote text-muted-foreground">
+				{details}
+			</span>
+		</div>
 	</Table.Cell>
-	<Table.Cell class="max-sm:hidden">
-		<div class="max-w-64 truncate text-muted-foreground">{item.slug}</div>
-	</Table.Cell>
+	{#each cells as { key, text } (key)}
+		<Table.Cell class="max-sm:hidden">
+			<div class="max-w-48 truncate text-muted-foreground" title={text}>{text}</div>
+		</Table.Cell>
+	{/each}
 	<Table.Cell class="max-sm:hidden"><StatusBadge status={item.status} /></Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>

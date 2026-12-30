@@ -48,6 +48,16 @@ export interface ControlOption {
 	active: boolean;
 }
 
+/** The items that visitors can choose for a relation, by the name of their collection. */
+export type RelatedOptions = ReadonlyMap<string, RelatedOption[]>;
+
+export interface RelatedOption {
+	id: string;
+	/** Its value in the address. */
+	slug: string;
+	title: string;
+}
+
 /** Already have a meaning in the address, so a field with such a name can't be a filter. */
 const RESERVED = ['page', 'sort', 'search'];
 const ON = 'true';
@@ -57,7 +67,9 @@ const keysOfKind = ({ fields }: CollectionDefinition, kinds: Field['kind'][]) =>
 
 /** The keys of the fields that visitors can filter by. */
 export const findVisitorFilters = (collection: CollectionDefinition): string[] =>
-	keysOfKind(collection, ['select', 'bool']).filter((key) => !RESERVED.includes(key));
+	keysOfKind(collection, ['select', 'relation', 'relations', 'bool']).filter(
+		(key) => !RESERVED.includes(key)
+	);
 
 /** The keys of the fields that visitors can search in. */
 export const findVisitorSearches = (collection: CollectionDefinition): string[] =>
@@ -136,10 +148,38 @@ export function changeListParams(
 	return params.size ? `${pathname}?${params}` : pathname;
 }
 
-/** What a visitor chose for a filter. Undefined if it isn't one of its options. */
-function findChosen(field: Field | undefined, param: string | undefined): string | undefined {
-	if (field?.kind === 'bool') return param === ON ? ON : undefined;
-	return field?.kind === 'select' ? field.options.find((option) => option === param) : undefined;
+/** A value that visitors can choose for a filter. */
+interface FilterOption {
+	/** In the address. */
+	value: string;
+	label: string;
+	filter: Pick<ItemFilter, 'is' | 'value'>;
+}
+
+function getFilterOptions(
+	field: Field | undefined,
+	label: string,
+	related: RelatedOptions
+): FilterOption[] {
+	switch (field?.kind) {
+		case 'bool':
+			return [{ value: ON, label, filter: { is: 'on' } }];
+		case 'select':
+			return field.options.map((option) => ({
+				value: option,
+				label: toLabel(option),
+				filter: { is: 'is', value: option }
+			}));
+		case 'relation':
+		case 'relations':
+			return (related.get(field.collection.name) ?? []).map(({ id, slug, title }) => ({
+				value: slug,
+				label: title,
+				filter: { is: 'is', value: id }
+			}));
+		default:
+			return [];
+	}
 }
 
 const getParam = (params: ListParams, name: string) =>
@@ -149,13 +189,14 @@ const getParam = (params: ListParams, name: string) =>
 export function applyListParams(
 	query: ItemsQuery,
 	{ filters, sort, search }: VisitorOptions,
-	params: ListParams
+	params: ListParams,
+	related: RelatedOptions = new Map()
 ): ItemsQuery {
 	const chosen = filters.flatMap((key): ItemFilter[] => {
 		const field = query.collection.fields[key];
-		const value = findChosen(field, getParam(params, key));
-		if (!field || value === undefined) return [];
-		return [field.kind === 'bool' ? { key, field, is: 'on' } : { key, field, is: 'is', value }];
+		const param = getParam(params, key);
+		const option = getFilterOptions(field, key, related).find(({ value }) => value === param);
+		return field && option ? [{ key, field, ...option.filter }] : [];
 	});
 	const order = sort.find((option) => option === getParam(params, 'sort'));
 	const text = search.length ? getParam(params, 'search') : undefined;
@@ -190,7 +231,8 @@ export function getVisitorControls(
 	collection: CollectionDefinition,
 	{ filters, sort, search }: VisitorOptions,
 	start: Pick<ItemsQuery, 'orderBy' | 'order'>,
-	params: ListParams
+	params: ListParams,
+	related: RelatedOptions = new Map()
 ): VisitorControls {
 	const first = writeSort(start);
 	// Visitors can always go back to how the list started.
@@ -200,21 +242,19 @@ export function getVisitorControls(
 	return {
 		filters: filters.flatMap((name): VisitorFilter[] => {
 			const field = collection.fields[name];
-			if (field?.kind !== 'select' && field?.kind !== 'bool') return [];
-
 			const label = getSourceLabel(collection, name);
-			const value = findChosen(field, getParam(params, name));
-			const isSwitch = field.kind === 'bool';
-			const options = isSwitch
-				? [{ value: ON, label }]
-				: field.options.map((option) => ({ value: option, label: toLabel(option) }));
+			const param = getParam(params, name);
+			const options = getFilterOptions(field, label, related);
+			// A relation has no options while nothing in its collection is live.
+			if (!options.length) return [];
+
 			return [
 				{
 					name,
 					label,
-					kind: isSwitch ? 'switch' : 'choice',
-					value,
-					options: options.map((option) => ({ ...option, active: option.value === value }))
+					kind: field?.kind === 'bool' ? 'switch' : 'choice',
+					value: options.find(({ value }) => value === param)?.value,
+					options: options.map(({ value, label }) => ({ value, label, active: value === param }))
 				}
 			];
 		}),

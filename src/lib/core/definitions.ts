@@ -1,6 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { Fields, FieldValues } from './fields.js';
 import { assertItemFields, type ItemValues } from './items.js';
+import { connectSelf } from './relations.js';
 import { assertSettings } from './settings.js';
 
 interface DefinitionOptions<F extends Fields> {
@@ -26,7 +27,16 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
 	version: number;
 	itemLabel: string;
+	columns?: readonly string[];
 	type: 'collection';
+}
+
+interface ColumnOptions<F extends Fields> {
+	/**
+	 * The columns of the list in the admin panel, next to the title and the status. Editors can choose
+	 * others. Defaults to the slug and the relations.
+	 */
+	columns?: readonly ((keyof F & string) | 'slug')[];
 }
 
 type ItemSource = CollectionDefinition | undefined;
@@ -92,10 +102,17 @@ export function defineBlock<
 
 /** Describes items that all have the same fields, such as posts. List it in the config. */
 export function defineCollection<F extends Fields>(
-	options: CollectionOptions<F>
+	options: CollectionOptions<F> & ColumnOptions<F>
 ): CollectionDefinition<F> {
 	assertItemFields(options.name, options.fields);
-	return { version: 1, itemLabel: 'Item', ...options, type: 'collection' };
+	const collection: CollectionDefinition<F> = {
+		version: 1,
+		itemLabel: 'Item',
+		...options,
+		type: 'collection'
+	};
+	collection.fields = connectSelf(options.fields, collection);
+	return collection;
 }
 
 /** Describes what surrounds a page's blocks. Pair it with a component using `layout`. */

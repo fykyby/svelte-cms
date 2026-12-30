@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import type { ItemSummary } from '../../core/collections.js';
-	import { deleteItem, listItems } from '../../remote/admin-collections.remote.js';
+	import { describeUsage } from '../../core/usage.js';
+	import { deleteItem, getItemUsage, listItems } from '../../remote/admin-collections.remote.js';
 
 	interface Props {
 		item: ItemSummary;
@@ -12,6 +13,8 @@
 	let { item, onclose }: Props = $props();
 
 	let open = $state(true);
+
+	const places = $derived(describeUsage(await getItemUsage(item.id)));
 	let deleted = false;
 
 	const uid = $props.id();
@@ -30,7 +33,11 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete {item.title}?</AlertDialog.Title>
 			<AlertDialog.Description>
-				The item and its content are removed. You can't undo this.
+				{#if places}
+					It is used in {places}, and will disappear from there at once. You can't undo this.
+				{:else}
+					The item and its content are removed. You can't undo this.
+				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>

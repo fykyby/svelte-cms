@@ -7,6 +7,7 @@ import {
 	listItemsSchema,
 	moveItemSchema,
 	redirectMovedItemSchema,
+	relateItemsSchema,
 	saveItemSchema
 } from '../core/collections.js';
 import { getServices } from '../server/context.js';
@@ -33,6 +34,22 @@ export const getItemDraft = query(v.string(), async (id) => {
 
 	if (!item) error(404, 'Item not found');
 	return item;
+});
+
+/**
+ * An item that a relation points to, or null if it was deleted: others can still have its id. Those
+ * that are needed at the same time are loaded together.
+ */
+export const getItemSummary = query.batch(itemIdSchema.entries.id, async (ids) => {
+	await requireAdmin();
+	const summaries = await (await getServices()).items.getSummaries(ids);
+	const byId = new Map(summaries.map((item) => [item.id, item]));
+	return (id) => byId.get(id) ?? null;
+});
+
+export const getItemUsage = query(itemIdSchema.entries.id, async (id) => {
+	await requireAdmin();
+	return (await getServices()).items.findUsage(id);
 });
 
 /*
@@ -77,6 +94,14 @@ export const unpublishItem = form(itemIdSchema, async ({ id }) => {
 	await orInvalid((await getServices()).items.unpublish(id));
 	await refreshItem(id);
 	return { id };
+});
+
+/** Changes which items of a collection point to one, such as the posts of a category. */
+export const relateItems = form(relateItemsSchema, async (input) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).items.relate(input));
+	await requested(listItems, MAX_REFRESHES).refreshAll();
+	return { id: input.id };
 });
 
 export const deleteItem = form(itemIdSchema, async ({ id }) => {

@@ -1,6 +1,7 @@
 import type { CollectionDefinition } from './definitions.js';
 import { date, link, type Field, type Fields } from './fields.js';
 import { toLabel } from './labels.js';
+import { isRelation, type AnyRelation } from './relations.js';
 
 /** What an item has besides its fields. Collections can't have fields with these names. */
 const INFO: Fields = {
@@ -8,6 +9,8 @@ const INFO: Fields = {
 	publishedAt: date({ label: 'First published' })
 };
 const SORTABLE: readonly Field['kind'][] = ['text', 'number', 'date', 'time'];
+/** Kinds that still say something as a list, like `News, Events`. */
+const JOINABLE: readonly Field['kind'][] = ['text', 'select'];
 
 const ORDER_LABELS = {
 	text: { asc: 'A to Z', desc: 'Z to A' },
@@ -16,11 +19,27 @@ const ORDER_LABELS = {
 	time: { asc: 'Earliest first', desc: 'Latest first' }
 };
 
-/** What an item has to show: its fields, and what the CMS adds to them. */
+/**
+ * What an item has to show: its fields, and what the CMS adds to them. After a relation come the
+ * fields of the item it points to, like `category.name`. Those of several items are shown as a list.
+ */
 export const getSourceFields = ({ fields }: CollectionDefinition): Fields => ({
-	...fields,
+	...Object.fromEntries(
+		Object.entries(fields).flatMap(([key, field]): [string, Field][] =>
+			isRelation(field) ? [[key, field], ...getRelatedFields(key, field)] : [[key, field]]
+		)
+	),
 	...INFO
 });
+
+function getRelatedFields(key: string, relation: AnyRelation): [string, Field][] {
+	return Object.entries({ ...relation.collection.fields, ...INFO })
+		.filter(([, { kind }]) => relation.kind === 'relation' || JOINABLE.includes(kind))
+		.map(([name, field]) => [
+			`${key}.${name}`,
+			{ ...field, label: `${relation.label ?? toLabel(key)}: ${field.label ?? toLabel(name)}` }
+		]);
+}
 
 export const getSourceLabel = (collection: CollectionDefinition, key: string): string =>
 	getSourceFields(collection)[key]?.label ?? toLabel(key);

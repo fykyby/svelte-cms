@@ -1,12 +1,15 @@
 import type { CmsConfig } from './config.js';
 import { toDay } from './days.js';
 import type { CollectionDefinition } from './definitions.js';
-import type { Field } from './fields.js';
+import { isId, type Field } from './fields.js';
 import { isRecord } from './guards.js';
+import { isRelation } from './relations.js';
 
 /** The conditions for each kind of field. Others can't be filtered. */
 const CONDITIONS = {
 	select: ['is', 'not', 'same'],
+	relation: ['current', 'is', 'not', 'same'],
+	relations: ['current', 'is', 'not', 'same'],
 	bool: ['on', 'off'],
 	date: ['upcoming', 'past', 'after', 'before'],
 	number: ['equals', 'min', 'max'],
@@ -35,7 +38,10 @@ const WITH_VALUE: readonly FilterCondition[] = [
 export interface ListFilter {
 	/** The key of the item's field. */
 	field: string;
-	/** `same` compares with the item that the page shows, and `upcoming` and `past` with today. */
+	/**
+	 * `same` compares with the field of the item that the page shows, `current` with that item itself,
+	 * and `upcoming` and `past` with today.
+	 */
 	is: FilterCondition;
 	/** Empty until the editor has filled it in. */
 	value?: string | number | null;
@@ -45,28 +51,36 @@ export interface ListFilter {
 export interface ItemFilter {
 	key: string;
 	field: Field;
-	is: Exclude<FilterCondition, 'same' | 'upcoming' | 'past'> | 'from' | 'never';
-	value?: string | number;
+	is: Exclude<FilterCondition, 'same' | 'current' | 'upcoming' | 'past'> | 'from' | 'never';
+	/** For relations also several ids, of which an item needs one. */
+	value?: string | number | string[];
 }
 
 export const needsValue = (condition: FilterCondition): boolean => WITH_VALUE.includes(condition);
 
 /**
- * What can be asked about a field. `hasCurrent` is whether the page shows an item of the same
- * collection to compare with.
+ * What can be asked about a field of a collection. `shown` is the collection whose items the page
+ * shows, one at a time, to compare with.
  */
-export function findConditions(field: Field, hasCurrent: boolean): FilterCondition[] {
-	const conditions: readonly FilterCondition[] = Object.hasOwn(CONDITIONS, field.kind)
-		? CONDITIONS[field.kind as FilterableKind]
-		: [];
-	return conditions.filter((condition) => hasCurrent || condition !== 'same');
+export function findConditions(
+	{ name, fields }: CollectionDefinition,
+	key: string,
+	shown?: CollectionDefinition
+): FilterCondition[] {
+	const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
+	const conditions: readonly FilterCondition[] =
+		field && Object.hasOwn(CONDITIONS, field.kind) ? CONDITIONS[field.kind as FilterableKind] : [];
+
+	return conditions.filter((condition) => {
+		if (condition === 'same') return shown?.name === name;
+		if (condition !== 'current') return true;
+		return isRelation(field) && shown?.name === field.collection.name;
+	});
 }
 
 /** The keys of the fields that items can be filtered by. */
-export function findFilterFields({ fields }: CollectionDefinition): string[] {
-	return Object.keys(fields).filter(
-		(key) => fields[key] && findConditions(fields[key], false).length
-	);
+export function findFilterFields(collection: CollectionDefinition): string[] {
+	return Object.keys(collection.fields).filter((key) => findConditions(collection, key).length);
 }
 
 /** Starts a filter with one of the conditions of its field. */
@@ -76,8 +90,8 @@ export function createFilter(field: string, definition: Field, is: FilterConditi
 
 /** Leaves out filters that no longer work, as the fields may have changed since. */
 export function readFilters(
-	{ fields }: CollectionDefinition,
-	hasCurrent: boolean,
+	collection: CollectionDefinition,
+	shown: CollectionDefinition | undefined,
 	saved: unknown
 ): ListFilter[] {
 	if (!Array.isArray(saved)) return [];
@@ -85,8 +99,8 @@ export function readFilters(
 	return saved.flatMap((filter: unknown): ListFilter[] => {
 		if (!isRecord(filter) || typeof filter.field !== 'string') return [];
 		const { field: key, value } = filter;
-		const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
-		const is = field && findConditions(field, hasCurrent).find((name) => name === filter.is);
+		const is = findConditions(collection, key, shown).find((name) => name === filter.is);
+		const field = collection.fields[key];
 		if (!field || !is) return [];
 		if (!needsValue(is)) return [{ field: key, is }];
 
@@ -97,6 +111,8 @@ export function readFilters(
 }
 
 function readValue(field: Field, value: unknown): string | number | null {
+	// Compares with one item, even if the field has several.
+	if (isRelation(field)) return isId(value) ? value : '';
 	const read = field.read(value);
 	return typeof read === 'string' || typeof read === 'number' ? read : null;
 }
@@ -111,7 +127,7 @@ export function resolveFilters(
 	{ timeZone }: Pick<CmsConfig, 'timeZone'>,
 	{ fields }: CollectionDefinition,
 	filters: ListFilter[],
-	current: Record<string, unknown> | undefined
+	current: { id: string; data: Record<string, unknown> } | undefined
 ): ItemFilter[] {
 	const today = toDay(new Date(), timeZone);
 
@@ -122,11 +138,13 @@ export function resolveFilters(
 
 		if (is === 'upcoming') return [{ key, field, is: 'from', value: today }];
 		if (is === 'past') return [{ key, field, is: 'before', value: today }];
+		if (is === 'current') return [{ key, field, is: current ? 'is' : 'never', value: current?.id }];
 		if (is === 'same') {
-			const own = field.read(current?.[key]);
+			const own = field.read(current?.data[key]);
 			// Items without a category aren't related to each other.
-			if (typeof own !== 'string' || !own.trim()) return [{ key, field, is: 'never' }];
-			return [{ key, field, is: 'is', value: own }];
+			const isEmpty = Array.isArray(own) ? !own.length : typeof own !== 'string' || !own.trim();
+			if (isEmpty) return [{ key, field, is: 'never' }];
+			return [{ key, field, is: 'is', value: own as string | string[] }];
 		}
 		return [{ key, field, is, value: value ?? undefined }];
 	});

@@ -218,9 +218,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	await expect(field).toContainText('This image was deleted.');
 });
 
-test('the picker has fewer columns than the page, and a search as wide as its files', async ({
-	page
-}) => {
+test('the picker has fewer columns than the page, and only its files scroll', async ({ page }) => {
 	const list = page.getByRole('list', { name: 'Library' });
 	const columns = () =>
 		list.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
@@ -243,11 +241,23 @@ test('the picker has fewer columns than the page, and a search as wide as its fi
 	expect(await columns()).toBe(3);
 
 	const search = page.locator('[data-slot="input-group"]', { has: page.getByRole('searchbox') });
+	const panel = list.locator('..');
 	const width = async (locator: typeof list) => (await locator.boundingBox())?.width;
-	expect(await width(search)).toBe(await width(list));
+	expect(await width(search)).toBe(await width(panel));
 	await page.setViewportSize({ width: 390, height: 780 });
 	expect(await columns()).toBe(2);
-	expect(await width(search)).toBe(await width(list));
+	expect(await width(search)).toBe(await width(panel));
+
+	// The title and the search stay where they are.
+	const scrolls = (locator: typeof list) =>
+		locator.evaluate((element) => {
+			element.scrollTo(0, 50);
+			return element.scrollTop > 0;
+		});
+	expect(await scrolls(page.getByRole('dialog', { name: 'Choose an image' }))).toBe(false);
+	expect(await scrolls(panel)).toBe(true);
+	await expect(page.getByRole('heading', { name: 'Choose an image' })).toBeInViewport();
+	await expect(search).toBeInViewport();
 });
 
 test('refuses uploads and changes once the session is gone', async ({ page, context }) => {

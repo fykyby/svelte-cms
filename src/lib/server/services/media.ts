@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
-import { findCollection, type CmsConfig } from '../../core/config.js';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
 	describeUploadLimit,
@@ -7,18 +7,18 @@ import {
 	MEDIA_FILES_PATH,
 	type CmsFile,
 	type CmsImage,
-	type MediaItem,
-	type MediaUsage
+	type MediaItem
 } from '../../core/media.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
+import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
-import { items, layouts, media, pages, sharedBlocks } from '../db/schema.js';
+import { media } from '../db/schema.js';
 import { convertImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import type { FileHeaders, MediaStorage } from '../media/storage.js';
-import { describeItem } from './items.js';
+import { findUsage } from './usage.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
 
@@ -142,39 +142,8 @@ export function createMediaService(
 			if (!updated.length) throw new ContentError('This file no longer exists');
 		},
 
-		/** Where a file is used. Its id is unique, so it can be searched for as text. */
-		async findUsage(id: string): Promise<MediaUsage> {
-			const uses = (
-				content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items
-			): SQL => sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
-
-			const [usedPages, usedLayouts, usedShared, usedItems] = await Promise.all([
-				db.select({ path: pages.path }).from(pages).where(uses(pages)).orderBy(pages.path),
-				db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
-				db
-					.select({ name: sharedBlocks.name })
-					.from(sharedBlocks)
-					.where(uses(sharedBlocks))
-					.orderBy(sharedBlocks.name),
-				db
-					.select({ collection: items.collection, slug: items.slug, draft: items.draft })
-					.from(items)
-					.where(uses(items))
-					.orderBy(items.collection, items.slug)
-			]);
-			const names = new Set(usedLayouts.map(({ name }) => name));
-
-			return {
-				pages: usedPages.map(({ path }) => path),
-				layouts: config.layouts
-					.filter(({ definition }) => names.has(definition.name))
-					.map(({ definition }) => definition.label),
-				sharedBlocks: usedShared.map(({ name }) => name),
-				items: usedItems
-					.filter(({ collection }) => findCollection(config, collection))
-					.map((item) => describeItem(config, item))
-			};
-		},
+		/** Where a file is used. */
+		findUsage: (id: string): Promise<Usage> => findUsage(db, config, id),
 
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {

@@ -6,6 +6,17 @@ const paragraph = (text: string) => ({
 	content: [{ type: 'paragraph', content: [{ type: 'text', text }] }]
 });
 
+const categories = [
+	['guides', 'Guides', 'How the parts of a site work together.'],
+	['news', 'News', 'What was added lately.']
+].map(([slug = '', name = '', description = '']) => ({ slug, name, description }));
+
+const tags = [
+	['editing', 'Editing'],
+	['structure', 'Structure'],
+	['visitors', 'Visitors']
+].map(([slug = '', name = '']) => ({ slug, name }));
+
 const posts = [
 	['blocks', 'Blocks are page sections', 'Each block is a list of fields and a component.'],
 	['layouts', 'Layouts are shared', 'The header and footer are written once for all pages.'],
@@ -18,6 +29,15 @@ const posts = [
 	slug,
 	title,
 	excerpt,
+	tags: [
+		['structure', 'editing'],
+		['structure'],
+		['editing'],
+		['visitors'],
+		['visitors', 'editing'],
+		['editing'],
+		['structure', 'visitors']
+	][index],
 	category: index < 4 ? 'guides' : 'news',
 	featured: index === 0 || index === 6,
 	date: `2026-0${index + 1}-15`,
@@ -103,9 +123,15 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 					type: 'hero',
 					data: {},
 					settings: { spaceAbove: 'small', spaceBelow: 'small' },
-					connections: { title: 'title', description: 'excerpt', image: 'cover' }
+					connections: {
+						eyebrow: 'category.name',
+						title: 'title',
+						description: 'excerpt',
+						image: 'cover'
+					}
 				},
 				{ type: 'article', data: {}, connections: { body: 'body' } },
+				{ type: 'readNext', data: { title: 'Read next' } },
 				{
 					type: 'cards',
 					data: { title: 'Related posts' },
@@ -158,7 +184,7 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 							fields: {
 								title: { from: 'title' },
 								description: { from: 'excerpt' },
-								category: { from: 'category', format: 'option' },
+								category: { from: 'category.name' },
 								date: { from: 'date', format: 'date-long' },
 								image: { from: 'cover' },
 								href: { from: 'url' }
@@ -178,9 +204,82 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 		});
 		await pages.publish(postList);
 
-		for (const { slug, ...data } of posts) {
-			await items.publish(await items.putDraft('posts', slug, data));
-		}
+		const categoryPage = await pages.saveDraft('/categories/[slug]', {
+			title: 'Category',
+			layout: 'main',
+			collection: 'categories',
+			blocks: [
+				{
+					type: 'hero',
+					data: { eyebrow: 'Category' },
+					settings: { spaceBelow: 'none' },
+					connections: { title: 'name', description: 'description' }
+				},
+				{
+					type: 'cards',
+					data: {},
+					settings: { spaceAbove: 'small' },
+					connections: {
+						cards: {
+							collection: 'posts',
+							fields: {
+								title: { from: 'title' },
+								description: { from: 'excerpt' },
+								date: { from: 'date', format: 'date-long' },
+								image: { from: 'cover' },
+								href: { from: 'url' }
+							},
+							filters: [{ field: 'category', is: 'current' }],
+							orderBy: 'date',
+							order: 'desc',
+							limit: 6
+						}
+					}
+				}
+			]
+		});
+		await pages.publish(categoryPage);
+
+		/** Publishes items, and returns their ids by their slug. */
+		const publishItems = async (
+			collection: string,
+			contents: ({ slug: string } & Record<string, unknown>)[]
+		) => {
+			const ids = new Map<string, string>();
+			for (const { slug, ...data } of contents) {
+				const id = await items.putDraft(collection, slug, data);
+				await items.publish(id);
+				ids.set(slug, id);
+			}
+			return ids;
+		};
+		const categoryIds = await publishItems('categories', categories);
+		const tagIds = await publishItems('tags', tags);
+		const postContents = posts.map(({ category, tags = [], ...post }) => ({
+			...post,
+			category: categoryIds.get(category),
+			tags: tags.map((slug) => tagIds.get(slug))
+		}));
+		const postIds = await publishItems('posts', postContents);
+		// They point to each other, so all of them have to be there first.
+		const next: Record<string, string[]> = {
+			layouts: ['shared-blocks'],
+			'shared-blocks': ['layouts']
+		};
+		await publishItems(
+			'posts',
+			postContents.map((post) => ({
+				...post,
+				next: next[post.slug]?.map((slug) => postIds.get(slug))
+			}))
+		);
+		await publishItems('series', [
+			{
+				slug: 'first-steps',
+				name: 'First steps',
+				posts: ['blocks', 'layouts', 'drafts'].map((slug) => postIds.get(slug))
+			}
+		]);
 
 		// Never published, so visitors get a 404.
 		await pages.saveDraft('/draft', {

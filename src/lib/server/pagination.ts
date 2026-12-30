@@ -1,7 +1,11 @@
 import { PER_PAGE, type Paginated } from '../core/pagination.js';
 
-/** For `requested(list, …)`: more lists than this are never open at once. */
-export const MAX_REFRESHES = 5;
+/**
+ * For `requested(list, …)`. The browser also asks for the searches and pages that were open before, as
+ * they stay in its memory for a while. Asking for more than this breaks the page, so it is well above
+ * what someone gets to between two writes.
+ */
+export const MAX_REFRESHES = 100;
 
 /** Loads one page of a list. Past the end, such as after deleting items, it is the last one. */
 export async function paginate<T>(

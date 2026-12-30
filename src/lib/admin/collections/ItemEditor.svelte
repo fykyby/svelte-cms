@@ -6,23 +6,46 @@
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
 	import type { ItemDraft } from '../../core/collections.js';
+	import type { CmsConfig } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
-	import { readListQuery } from '../../core/pagination.js';
+	import { readItemListQuery } from '../../core/item-lists.js';
 	import { collectionPath } from '../../core/paths.js';
+	import { findRelationSources } from '../../core/relations.js';
 	import { saveItem } from '../../remote/admin-collections.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
+	import FormPanel from '../editor/FormPanel.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
+	import { setEditedItem } from './edited-item.js';
 	import MoveItemDialog from './MoveItemDialog.svelte';
 	import PublishItemDialog from './PublishItemDialog.svelte';
+	import RelatedItems from './RelatedItems.svelte';
 	import UnpublishItemDialog from './UnpublishItemDialog.svelte';
 
-	let { collection, item }: { collection: CollectionDefinition; item: ItemDraft } = $props();
+	interface Props {
+		config: CmsConfig;
+		collection: CollectionDefinition;
+		item: ItemDraft;
+	}
+
+	let { config, collection, item }: Props = $props();
+
+	/** What can point to this item. */
+	const sources = $derived(findRelationSources(config, collection.name));
+
+	setEditedItem({
+		get id() {
+			return item.id;
+		},
+		get collection() {
+			return collection.name;
+		}
+	});
 
 	const uid = $props.id();
 	const save = saveItem.for(uid);
 
-	const listPath = $derived(collectionPath(collection.name, readListQuery(route.url)));
+	const listPath = $derived(collectionPath(collection.name, readItemListQuery(route.url)));
 	let dialog = $state<'move' | 'unpublish' | 'delete'>();
 	const close = () => (dialog = undefined);
 	let deleted = $state(false);
@@ -38,6 +61,16 @@
 	}
 </script>
 
+{#snippet related()}
+	<FormPanel label="Related items">
+		<div class="grid grid-cols-1 gap-8">
+			{#each sources as source (source.collection.name + source.path)}
+				<RelatedItems {item} {source} />
+			{/each}
+		</div>
+	</FormPanel>
+{/snippet}
+
 <ContentEditor
 	title="{collection.itemLabel} {item.title}"
 	back={{ href: listPath, label: `Back to ${collection.label}` }}
@@ -47,6 +80,7 @@
 	status={item.status}
 	{save}
 	{deleted}
+	aside={sources.length ? related : undefined}
 	empty="This collection has no fields."
 >
 	{#snippet identity()}

@@ -38,7 +38,8 @@
 	/>
 
 	{#if queue.uploads.length}
-		<ul class="grid grid-cols-1 gap-2" aria-label="Uploads">
+		<!-- Many files must not push the rest of a dialog out of view. -->
+		<ul class="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto p-px" aria-label="Uploads">
 			{#each queue.uploads as { id, file, error } (id)}
 				<li
 					class="flex min-h-10 items-center gap-3 rounded-field glass-thin py-1 pr-1.5 pl-4 text-subhead"

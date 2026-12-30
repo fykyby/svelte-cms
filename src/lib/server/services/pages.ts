@@ -5,6 +5,7 @@ import {
 	ContentError,
 	findPageLists,
 	findPageMedia,
+	findPageOptions,
 	findSharedIds,
 	insertShared,
 	readDraftBlocks,
@@ -19,11 +20,12 @@ import {
 	type StoredLayout,
 	type StoredPage
 } from '../../core/content.js';
-import { findMediaIds } from '../../core/fields.js';
+import { findMediaIds, type Fields } from '../../core/fields.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { normalizePath } from '../../core/paths.js';
+import { findReferences } from '../../core/relations.js';
 import { findTemplatePathProblem, isTemplatePath, matchTemplatePath } from '../../core/slugs.js';
 import type { ListParams } from '../../core/visitors.js';
 import type { Database } from '../db/index.js';
@@ -31,7 +33,7 @@ import { layouts, pages } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
-import { findLiveItem, loadLists } from './live-items.js';
+import { findLiveItem, loadLists, loadOptions, loadRelated } from './live-items.js';
 import type { MediaService } from './media.js';
 import { getLiveShared, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
 
@@ -80,7 +82,8 @@ export function createPageService(
 			const shared = await getLiveShared(db, findSharedIds(found.page.blocks));
 			const page = insertShared(found.page, shared);
 
-			const queries = findPageLists(config, page, item, params);
+			const options = await loadOptions(db, findPageOptions(config, page));
+			const queries = findPageLists(config, page, { item, params, options });
 			const lists = await loadLists(db, queries, number);
 			const paginated = [...lists].filter(([id]) => queries.get(id)?.paginated);
 			if (
@@ -91,16 +94,27 @@ export function createPageService(
 				return;
 			}
 
+			const shown: { fields: Fields; data: unknown }[] = [
+				...(item ? [{ fields: item.collection.fields, data: item.data }] : []),
+				...[...lists].flatMap(([id, { items }]) =>
+					items.map(({ data }) => ({ fields: queries.get(id)?.fields ?? {}, data }))
+				)
+			];
+			const related = await loadRelated(
+				db,
+				shown.flatMap(({ fields, data }) => findReferences(fields, data))
+			);
+			for (const { collection, data } of related.values()) {
+				shown.push({ fields: findCollection(config, collection)?.fields ?? {}, data });
+			}
+
 			const files = await media.getFiles([
 				...new Set([
 					...findPageMedia(config, page, layout),
-					...(item ? findMediaIds(item.collection.fields, item.data) : []),
-					...[...lists].flatMap(([id, { items }]) =>
-						items.flatMap(({ data }) => findMediaIds(queries.get(id)?.fields ?? {}, data))
-					)
+					...shown.flatMap(({ fields, data }) => findMediaIds(fields, data))
 				])
 			]);
-			return readPage(config, page, layout, files, { lists, item, params });
+			return readPage(config, page, layout, files, { lists, related, item, params, options });
 		},
 
 		/** The pages by their path, as their drafts describe them. Searches paths and titles. */

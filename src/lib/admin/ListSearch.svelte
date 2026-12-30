@@ -4,15 +4,21 @@
 	import { readListQuery, writeListQuery } from '../core/pagination.js';
 	import SearchInput from './SearchInput.svelte';
 
+	interface Props {
+		label: string;
+		/** What goes after the path for a search. For lists that keep more than that in the address. */
+		write?: (search: string) => string;
+	}
+
 	/** Searches a list that keeps its search in the address. */
-	let { label }: { label: string } = $props();
+	let { label, write = (search) => writeListQuery({ search, page: 1 }) }: Props = $props();
 
 	let text = $state(readListQuery(page.url).search);
 
 	async function search(search: string) {
 		if (search === readListQuery(page.url).search) return;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
-		await goto(page.url.pathname + writeListQuery({ search, page: 1 }), {
+		await goto(page.url.pathname + write(search), {
 			replace: true,
 			reset: false
 		});

@@ -1,5 +1,12 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
-import type { CollectionSummary, ItemDraft, ItemSummary } from '../../core/collections.js';
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
+import type {
+	CollectionSummary,
+	ItemDraft,
+	ItemRow,
+	ItemSummary,
+	ListItemsQuery,
+	RelateItemsInput
+} from '../../core/collections.js';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
@@ -8,31 +15,56 @@ import {
 	validateItem,
 	type StoredItem
 } from '../../core/content.js';
+import type { CollectionDefinition } from '../../core/definitions.js';
 import { summarize } from '../../core/fields.js';
+import {
+	findColumnIds,
+	readColumns,
+	resolveListFilters,
+	type RelatedTitle
+} from '../../core/item-lists.js';
 import { findTitleField } from '../../core/items.js';
 import type { PageStatus } from '../../core/page-settings.js';
-import type { ListQuery, Paginated } from '../../core/pagination.js';
+import type { Paginated } from '../../core/pagination.js';
+import {
+	changeRelation,
+	findReferences,
+	findRelations,
+	getRelationLabel,
+	isRelation,
+	readIds,
+	type FoundRelation
+} from '../../core/relations.js';
 import { fillTemplatePath, findSlugProblem } from '../../core/slugs.js';
+import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { items, pages } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, SlugError } from './errors.js';
+import { passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getLiveTemplates } from './live-items.js';
+import { describeItem, findUsage } from './usage.js';
 
 export type ItemService = ReturnType<typeof createItemService>;
 
-const columns = {
+type Reader = Pick<Database, 'select'>;
+
+const status = sql<PageStatus>`case
+	when ${items.published} is null then 'draft'
+	when ${items.published} = ${items.draft} then 'published'
+	else 'changed'
+end`;
+
+const columnsOf = {
 	id: items.id,
 	collection: items.collection,
 	slug: items.slug,
 	draft: items.draft,
-	status: sql<PageStatus>`case
-		when ${items.published} is null then 'draft'
-		when ${items.published} = ${items.draft} then 'published'
-		else 'changed'
-	end`
+	status
 };
+
+type ItemChanges = Partial<typeof items.$inferInsert>;
 
 interface Row {
 	id: string;
@@ -40,6 +72,23 @@ interface Row {
 	slug: string;
 	draft: StoredItem;
 	status: PageStatus;
+}
+
+const pointsToItself = ({ path, field }: FoundRelation) =>
+	new ContentError(
+		`${getRelationLabel(path, field)}: a ${field.collection.itemLabel.toLowerCase()} can't point to itself`
+	);
+
+/** Whether an item goes before the others in a list. */
+function matchFirst(
+	collection: CollectionDefinition | undefined,
+	first: ListItemsQuery['first']
+): SQL | undefined {
+	if (!first) return;
+	if ('ids' in first) return first.ids.length ? inArray(items.id, first.ids) : undefined;
+
+	const found = findRelations(collection?.fields ?? {}).find(({ path }) => path === first.path);
+	return found && pointsTo(found.path, found.field, [first.id], items.draft);
 }
 
 export function createItemService(db: Database, config: CmsConfig) {
@@ -63,39 +112,102 @@ export function createItemService(db: Database, config: CmsConfig) {
 			}));
 		},
 
-		/** A collection's items, the newest first. Searches their first text field and slug. */
-		async list(collection: string, { search, page }: ListQuery): Promise<Paginated<ItemSummary>> {
-			const titleField = findTitleField(findCollection(config, collection)?.fields ?? {});
+		/**
+		 * A collection's items as their drafts are. Searches their first text field and slug.
+		 */
+		async list(
+			name: string,
+			{
+				search,
+				page,
+				status: only,
+				filters,
+				columns,
+				takenFor,
+				exclude,
+				order,
+				first
+			}: ListItemsQuery
+		): Promise<Paginated<ItemRow>> {
+			const collection = findCollection(config, name);
+			const titleField = collection && findTitleField(collection.fields);
 			const filter = and(
-				eq(items.collection, collection),
-				contains(
-					search,
-					items.slug,
-					...(titleField ? [sql`${items.draft} -> 'data' ->> ${titleField}::text`] : [])
+				eq(items.collection, name),
+				contains(search, items.slug, ...(titleField ? [savedText(titleField, items.draft)] : [])),
+				only && eq(status, only),
+				exclude === undefined ? undefined : ne(items.id, exclude),
+				...(collection ? resolveListFilters(collection, filters) : []).map((filter) =>
+					'empty' in filter
+						? sql`coalesce(${items.draft} -> 'data' -> ${filter.empty}::text, 'null')
+							in ('null', '""', '[]')`
+						: passesFilter(filter, items.draft)
 				)
 			);
-			const template = (await getLiveTemplates(db, [collection])).get(collection);
+			const isFirst = matchFirst(collection, first);
+			const title = titleField
+				? sql`lower(coalesce(nullif(${savedText(titleField, items.draft)}, ''), ${items.slug}))`
+				: sql`${items.slug}`;
+			const template = await getTemplate(name);
 
 			return paginate(page, db.$count(items, filter), async ({ limit, offset }) => {
 				const rows = await db
-					.select(columns)
+					.select({ ...columnsOf, isFirst: sql<boolean>`${isFirst ?? sql`false`}` })
 					.from(items)
 					.where(filter)
-					.orderBy(desc(items.createdAt), desc(items.id))
+					.orderBy(
+						// Postgres can't sort by a constant.
+						...(isFirst ? [desc(isFirst)] : []),
+						...{
+							newest: [desc(items.createdAt)],
+							oldest: [asc(items.createdAt)],
+							title: [asc(title)],
+							'title-desc': [desc(title)]
+						}[order],
+						// The id keeps items with equal values from moving between pages.
+						order === 'oldest' ? asc(items.id) : desc(items.id)
+					)
 					.limit(limit)
 					.offset(offset);
-				return rows.map((row) => toSummary(row, template));
+				const [titles, taken] = await Promise.all([
+					getTitles(
+						collection
+							? rows.flatMap(({ draft }) => findColumnIds(collection, columns, draft.data))
+							: []
+					),
+					findTaken(
+						takenFor,
+						rows.map(({ id }) => id)
+					)
+				]);
+				return rows.map((row) => ({
+					...toSummary(row, template),
+					values: collection ? readColumns(collection, columns, row.draft.data, titles) : {},
+					takenBy: taken.get(row.id),
+					isFirst: row.isFirst
+				}));
 			});
 		},
 
+		/** What is needed to show that something points to these items. */
+		async getSummaries(ids: string[]): Promise<ItemSummary[]> {
+			if (!ids.length) return [];
+			const rows = await db.select(columnsOf).from(items).where(inArray(items.id, ids));
+			const templates = await getLiveTemplates(db, [
+				...new Set(rows.map(({ collection }) => collection))
+			]);
+			return rows.map((row) => toSummary(row, templates.get(row.collection)));
+		},
+
+		/** What points to an item: other items, and pages that filter a list by it. */
+		findUsage: (id: string): Promise<Usage> => findUsage(db, config, id),
+
 		/** An item's draft, to edit it. */
 		async getDraft(id: string): Promise<ItemDraft | undefined> {
-			const [row] = await db.select(columns).from(items).where(eq(items.id, id));
+			const [row] = await db.select(columnsOf).from(items).where(eq(items.id, id));
 			if (!row) return;
 
 			const { collection, draft } = row;
-			const template = (await getLiveTemplates(db, [collection])).get(collection);
-			return { ...toSummary(row, template), collection, data: draft.data };
+			return { ...toSummary(row, await getTemplate(collection)), collection, data: draft.data };
 		},
 
 		/** Adds a draft. */
@@ -159,10 +271,80 @@ export function createItemService(db: Database, config: CmsConfig) {
 
 		/** Makes the draft live, if nothing in it is wrong. */
 		async publish(id: string): Promise<void> {
-			await change(id, ({ collection, draft: saved, publishedAt }) => {
+			await change(id, async ({ collection, draft: saved, publishedAt }, tx) => {
 				const draft = validateItem(config, collection, saved);
+				const { fields } = requireCollection(config, collection);
+				const references = findReferences(fields, draft.data);
+				for (const relation of findRelations(fields)) {
+					const ids = references
+						.filter(({ path }) => path === relation.path)
+						.map((reference) => reference.id);
+					if (ids.includes(id)) throw pointsToItself(relation);
+					await checkUnique(tx, { collection, ids, except: [id] }, relation, 'published');
+				}
 				// Lists show the newest first, and correcting an old item doesn't make it new.
 				return { draft, published: draft, publishedAt: publishedAt ?? new Date() };
+			});
+		},
+
+		/**
+		 * Changes which items of a collection point to one, such as the posts of a category. That only
+		 * changes the relation in their drafts, and with `live` also in what visitors see.
+		 */
+		async relate({ id, collection, path, changes }: RelateItemsInput): Promise<void> {
+			const { fields, itemLabel, label } = requireCollection(config, collection);
+			const field = Object.hasOwn(fields, path) ? fields[path] : undefined;
+			if (!isRelation(field)) throw new ContentError(`${label} have no relation "${path}"`);
+
+			const { live } = changes;
+			const add = new Set(changes.add);
+			const ids = [...new Set([...add, ...changes.remove])];
+			if (!ids.length) return;
+			if (field.unique && add.size > 1) {
+				throw new ContentError(`Choose only one ${itemLabel.toLowerCase()}`);
+			}
+
+			if (add.has(id)) throw pointsToItself({ path, field });
+
+			await db.transaction(async (tx) => {
+				// In the same order every time, so that two changes at once can't wait for each other.
+				const rows = await tx
+					.select()
+					.from(items)
+					.where(and(eq(items.collection, collection), inArray(items.id, ids)))
+					.orderBy(items.id)
+					.for('update');
+				const [target] = await tx
+					.select({ id: items.id })
+					.from(items)
+					.where(and(eq(items.id, id), eq(items.collection, field.collection.name)));
+				if (!target) throw gone();
+
+				if (add.size) {
+					const own = { collection, ids: [id], except: ids };
+					await checkUnique(tx, own, { path, field }, 'draft');
+					if (live) await checkUnique(tx, own, { path, field }, 'published');
+				}
+
+				const relateContent = (content: StoredItem, chosen: boolean): StoredItem => {
+					const value = changeRelation(field, content.data[path], id, chosen);
+					if (!chosen && field.required && !readIds(field, value).length) {
+						const title = summarize(fields, content.data) ?? itemLabel;
+						const noun = field.collection.itemLabel.toLowerCase();
+						throw new ContentError(`“${title}” needs a ${noun}. Choose another one there instead`);
+					}
+					return { ...content, data: { ...content.data, [path]: value } };
+				};
+				for (const { id, draft, published } of rows) {
+					const chosen = add.has(id);
+					await tx
+						.update(items)
+						.set({
+							draft: relateContent(draft, chosen),
+							...(live && published ? { published: relateContent(published, chosen) } : {})
+						})
+						.where(eq(items.id, id));
+				}
 			});
 		},
 
@@ -176,6 +358,88 @@ export function createItemService(db: Database, config: CmsConfig) {
 			await db.delete(items).where(eq(items.id, id));
 		}
 	};
+
+	/** The titles of items, by their id. */
+	async function getTitles(ids: string[]): Promise<Map<string, string>> {
+		if (!ids.length) return new Map();
+		const rows = await db
+			.select(columnsOf)
+			.from(items)
+			.where(inArray(items.id, [...new Set(ids)]));
+		return new Map(rows.map((row) => [row.id, toSummary(row, undefined).title]));
+	}
+
+	/** Which of these items another one already points to, and which one that is. */
+	async function findTaken(
+		relation: ListItemsQuery['takenFor'],
+		ids: string[]
+	): Promise<Map<string, RelatedTitle>> {
+		const fields = relation && findCollection(config, relation.collection)?.fields;
+		const found = findRelations(fields ?? {}).find(({ path }) => path === relation?.path);
+		if (!relation || !fields || !found || !ids.length) return new Map();
+
+		const rows = await db
+			.select(columnsOf)
+			.from(items)
+			.where(
+				and(
+					eq(items.collection, relation.collection),
+					pointsTo(found.path, found.field, ids, items.draft)
+				)
+			);
+		return new Map(
+			rows.flatMap((row) => {
+				const { id, title } = toSummary(row, undefined);
+				return findReferences(fields, row.draft.data)
+					.filter(({ path }) => path === found.path)
+					.map((reference) => [reference.id, { id, title }] as const);
+			})
+		);
+	}
+
+	/**
+	 * Refuses to let two items point to the same one with a `unique` relation. The items that they
+	 * point to are locked, so that nobody else can do so at the same time.
+	 */
+	async function checkUnique(
+		tx: Reader,
+		{ collection, ids, except }: { collection: string; ids: string[]; except: string[] },
+		{ path, field }: FoundRelation,
+		version: 'draft' | 'published'
+	): Promise<void> {
+		if (!field.unique || !ids.length) return;
+		await tx
+			.select({ id: items.id })
+			.from(items)
+			.where(inArray(items.id, ids))
+			.orderBy(items.id)
+			.for('update');
+
+		const [other] = await tx
+			.select({ collection: items.collection, slug: items.slug, draft: items.draft })
+			.from(items)
+			.where(
+				and(
+					eq(items.collection, collection),
+					except.length ? sql`${items.id} not in ${except}` : undefined,
+					version === 'published' ? isNotNull(items.published) : undefined,
+					pointsTo(path, field, ids, items[version])
+				)
+			)
+			.limit(1);
+		if (!other) return;
+
+		const label = getRelationLabel(path, field);
+		const live = version === 'published' ? 'The live version of the' : 'The';
+		throw new ContentError(
+			`${label}: ${live} ${describeItem(config, other)} already has this ${field.collection.itemLabel.toLowerCase()}`
+		);
+	}
+
+	/** The path of a collection's live page, like `/posts/[slug]`. */
+	async function getTemplate(collection: string): Promise<string | undefined> {
+		return (await getLiveTemplates(db, [collection])).get(collection);
+	}
 
 	function toSummary(
 		{ id, collection, slug, draft, status }: Row,
@@ -194,8 +458,9 @@ export function createItemService(db: Database, config: CmsConfig) {
 	async function change(
 		id: string,
 		update: (
-			item: Pick<typeof items.$inferSelect, 'collection' | 'draft' | 'publishedAt'>
-		) => Partial<typeof items.$inferInsert>
+			item: Pick<typeof items.$inferSelect, 'collection' | 'draft' | 'publishedAt'>,
+			tx: Reader
+		) => ItemChanges | Promise<ItemChanges>
 	): Promise<void> {
 		await db.transaction(async (tx) => {
 			const [item] = await tx
@@ -209,7 +474,10 @@ export function createItemService(db: Database, config: CmsConfig) {
 				.for('update');
 			if (!item) throw gone();
 
-			await tx.update(items).set(update(item)).where(eq(items.id, id));
+			await tx
+				.update(items)
+				.set(await update(item, tx))
+				.where(eq(items.id, id));
 		});
 	}
 
@@ -227,15 +495,6 @@ export function createItemService(db: Database, config: CmsConfig) {
 		if (problem) throw new SlugError(problem);
 		return slug;
 	}
-}
-
-/** Names items in messages, such as `Post “Hello”`. */
-export function describeItem(
-	config: CmsConfig,
-	{ collection, slug, draft }: Pick<Row, 'collection' | 'slug' | 'draft'>
-): string {
-	const { itemLabel, fields } = requireCollection(config, collection);
-	return `${itemLabel} “${summarize(fields, draft.data) ?? slug}”`;
 }
 
 function slugTaken(slug: string): SlugError {

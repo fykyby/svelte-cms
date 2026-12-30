@@ -89,7 +89,7 @@
 					{label}
 					collection={filledWith}
 					bind:connection={() => list, (connection) => connect(key, connection)}
-					hasCurrent={collection?.name === filledWith.name}
+					shown={collection}
 					{issues}
 					{path}
 					ondisconnect={() => connect(key, undefined)}

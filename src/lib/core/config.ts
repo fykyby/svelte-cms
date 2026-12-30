@@ -9,6 +9,7 @@ import type {
 import { toDay } from './days.js';
 import { getFormats, type Format } from './formats.js';
 import { findItemsFields } from './items.js';
+import { findRelations } from './relations.js';
 
 /** Once registered, a component's exact props are no longer known. */
 type AnyComponent = Component<Record<string, unknown>>;
@@ -86,17 +87,35 @@ function assertCollections(config: CmsConfig) {
 		const lists = findItemsFields(definition.fields);
 		const used = lists.map(({ collection }) => collection);
 		if (definition.type === 'block' && definition.item) used.push(definition.item);
+		assertListed(config, definition.name, used);
 
-		const missing = used.find((collection) => !findCollection(config, collection.name));
-		if (missing) {
+		const settings = definition.type === 'block' ? definition.settings : {};
+		if ([definition.fields, settings].some((fields) => findRelations(fields).length)) {
 			throw new Error(
-				`CMS config: "${definition.name}" uses the collection "${missing.name}", which isn't in \`collections\``
+				`CMS config: "${definition.name}" can't have a \`relation\`, as only collections can`
 			);
 		}
 		// It would go to its next page together with the list on the page itself.
 		if (definition.type === 'layout' && lists.some(({ paginated }) => paginated)) {
 			throw new Error(`CMS config: lists in the layout "${definition.name}" need a \`limit\``);
 		}
+	}
+
+	for (const { name, fields } of config.collections ?? []) {
+		assertListed(
+			config,
+			name,
+			findRelations(fields).map(({ field }) => field.collection)
+		);
+	}
+}
+
+function assertListed(config: CmsConfig, user: string, used: CollectionDefinition[]) {
+	const missing = used.find((collection) => !findCollection(config, collection.name));
+	if (missing) {
+		throw new Error(
+			`CMS config: "${user}" uses the collection "${missing.name}", which isn't in \`collections\``
+		);
 	}
 }
 

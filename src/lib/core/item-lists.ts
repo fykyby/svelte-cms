@@ -1,0 +1,237 @@
+import * as v from 'valibot';
+import type { CmsConfig } from './config.js';
+import type { CollectionDefinition } from './definitions.js';
+import { isId, type Field } from './fields.js';
+import type { ItemFilter } from './filters.js';
+import { applyFormat, getFormats } from './formats.js';
+import { findTitleField } from './items.js';
+import { toLabel } from './labels.js';
+import type { PageStatus } from './page-settings.js';
+import { listSchema, readListQuery, writeListQuery, type ListQuery } from './pagination.js';
+import {
+	findRelations,
+	getRelationLabel,
+	isRelation,
+	readIds,
+	type AnyRelation
+} from './relations.js';
+import { getSourceLabel } from './sources.js';
+
+/** Columns besides the title and the status. A slug isn't a field, but can be shown like one. */
+const SLUG = 'slug';
+const COLUMN_KINDS: readonly Field['kind'][] = [
+	'text',
+	'link',
+	'bool',
+	'number',
+	'date',
+	'time',
+	'select',
+	'relation',
+	'relations'
+];
+
+/** The keys that the admin's list of a collection can have columns for. */
+export function findColumns({ fields }: CollectionDefinition): string[] {
+	const titleField = findTitleField(fields);
+	const keys = Object.entries(fields)
+		.filter(([key, { kind }]) => key !== titleField && COLUMN_KINDS.includes(kind))
+		.map(([key]) => key);
+	return [SLUG, ...keys];
+}
+
+/** The columns until someone chooses others: those of the definition, or the slug and relations. */
+export function getDefaultColumns(collection: CollectionDefinition): string[] {
+	const { fields, columns } = collection;
+	return findColumns(collection).filter((key) =>
+		columns ? columns.includes(key) : key === SLUG || isRelation(fields[key])
+	);
+}
+
+export const getColumnLabel = (collection: CollectionDefinition, key: string): string =>
+	key === SLUG ? 'Slug' : getSourceLabel(collection, key);
+
+/** An item that another one points to, in a list. */
+export interface RelatedTitle {
+	id: string;
+	title: string;
+}
+
+/** The value of `filter.category` for items whose relation is empty. */
+export const NONE = 'none';
+const PREFIX = 'filter.';
+const MAX_FILTERS = 20;
+
+const statusSchema = v.picklist(['draft', 'changed', 'published']);
+
+export const STATUS_LABELS: Record<PageStatus, string> = {
+	draft: 'Draft',
+	changed: 'Unpublished changes',
+	published: 'Published'
+};
+
+/** The orders of a list in the admin. New items have no other date yet than when they were added. */
+export const ITEM_ORDERS = {
+	newest: 'Newest first',
+	oldest: 'Oldest first',
+	title: 'Title: A to Z',
+	'title-desc': 'Title: Z to A'
+};
+
+export type ItemOrder = keyof typeof ITEM_ORDERS;
+
+/** Which items the admin shows, from an address like `?search=about&status=draft&filter.category=…`. */
+export const itemListSchema = v.object({
+	...listSchema.entries,
+	status: v.optional(statusSchema),
+	/** Values by the path of a field. Those that don't fit it have no effect. */
+	filters: v.optional(
+		v.pipe(
+			v.record(v.pipe(v.string(), v.maxLength(200)), v.pipe(v.string(), v.maxLength(200))),
+			v.check((filters) => Object.keys(filters).length <= MAX_FILTERS)
+		),
+		{}
+	)
+});
+
+export type ItemListQuery = v.InferOutput<typeof itemListSchema>;
+
+export function readItemListQuery(url: {
+	searchParams: Pick<URLSearchParams, 'get'> & Iterable<[string, string]>;
+}): ItemListQuery {
+	const { searchParams } = url;
+	const status = searchParams.get('status');
+	const filters = [...searchParams]
+		.filter(([name, value]) => name.startsWith(PREFIX) && value && value.length <= 200)
+		.map(([name, value]) => [name.slice(PREFIX.length), value] as const)
+		.filter(([path]) => path && path.length <= 200)
+		.slice(0, MAX_FILTERS);
+	return {
+		...readListQuery(url),
+		...(v.is(statusSchema, status) ? { status } : {}),
+		filters: Object.fromEntries(filters)
+	};
+}
+
+/** The opposite: what goes after the path in an address. */
+export function writeItemListQuery({
+	status,
+	filters = {},
+	...list
+}: ListQuery & Partial<ItemListQuery>): string {
+	const params = [
+		writeListQuery(list).slice(1),
+		status ? `status=${status}` : '',
+		...Object.entries(filters).map(
+			([path, value]) => `${PREFIX}${encodeURIComponent(path)}=${encodeURIComponent(value)}`
+		)
+	].filter(Boolean);
+	return params.length ? `?${params.join('&')}` : '';
+}
+
+/** Something that the admin's list of a collection can be filtered by. */
+export interface ListFilterField {
+	/** The key of the field, or `tags.tag` for a relation in a list. */
+	path: string;
+	label: string;
+	field: Extract<Field, { kind: 'select' | 'bool' }> | AnyRelation;
+}
+
+export function findListFilters(collection: CollectionDefinition): ListFilterField[] {
+	const relations = findRelations(collection.fields);
+
+	return Object.entries(collection.fields).flatMap(([key, field]): ListFilterField[] => {
+		const label = field.label ?? toLabel(key);
+		if (field.kind === 'select' || field.kind === 'bool') return [{ path: key, label, field }];
+		if (isRelation(field)) return [{ path: key, label, field }];
+		return relations
+			.filter(({ path }) => path.startsWith(`${key}.`))
+			.map(({ path, field }) => ({
+				path,
+				label: `${label}: ${getRelationLabel(path, field)}`,
+				field
+			}));
+	});
+}
+
+/** `empty` is for the items that have nothing in a field. */
+type ResolvedFilter = ItemFilter | { empty: string };
+
+/** The filters of a list that work, ready to use. */
+export function resolveListFilters(
+	collection: CollectionDefinition,
+	filters: Record<string, string>
+): ResolvedFilter[] {
+	return findListFilters(collection).flatMap((found): ResolvedFilter[] => {
+		const { path, field } = found;
+		const value = Object.hasOwn(filters, path) ? filters[path] : undefined;
+		if (value === undefined) return [];
+
+		if (field.kind === 'bool') {
+			if (value !== 'true' && value !== 'false') return [];
+			return [{ key: path, field, is: value === 'true' ? 'on' : 'off' }];
+		}
+		if (field.kind === 'select') {
+			return field.options.includes(value) ? [{ key: path, field, is: 'is', value }] : [];
+		}
+		if (value === NONE) return path.includes('.') ? [] : [{ empty: path }];
+		return isId(value) ? [{ key: path, field, is: 'is', value }] : [];
+	});
+}
+
+/** The ids that the columns of a row need the titles of. */
+export function findColumnIds(
+	{ fields }: CollectionDefinition,
+	columns: string[],
+	data: Record<string, unknown>
+): string[] {
+	return columns.flatMap((key) => {
+		const field = fields[key];
+		return isRelation(field) ? readIds(field, data[key]) : [];
+	});
+}
+
+/** What a row has in its columns. Relations become the items they point to. */
+export function readColumns(
+	{ fields }: CollectionDefinition,
+	columns: string[],
+	data: Record<string, unknown>,
+	titles: ReadonlyMap<string, string>
+): Record<string, unknown> {
+	return Object.fromEntries(
+		columns.flatMap((key) => {
+			const field = fields[key];
+			if (!field) return [];
+			if (!isRelation(field)) return [[key, field.read(data[key])]];
+
+			const related = readIds(field, data[key]).flatMap((id): RelatedTitle[] => {
+				const title = titles.get(id);
+				return title === undefined ? [] : [{ id, title }];
+			});
+			return [[key, related]];
+		})
+	);
+}
+
+/** The formats for the values that aren't text yet. */
+const FORMATS: Partial<Record<Field['kind'], string>> = {
+	date: 'date-medium',
+	time: 'time',
+	number: 'number',
+	select: 'option'
+};
+
+/** A value of `readColumns` as text. Empty if there is none. */
+export function describeColumn(
+	config: Pick<CmsConfig, 'locale'>,
+	field: Field | undefined,
+	value: unknown
+): string {
+	if (!field) return '';
+	if (isRelation(field)) return (value as RelatedTitle[]).map(({ title }) => title).join(', ');
+	if (field.kind === 'bool') return value ? 'Yes' : 'No';
+
+	const format = getFormats(config).find(({ name }) => name === FORMATS[field.kind]);
+	if (format) return applyFormat(format, field, value);
+	return typeof value === 'string' ? value : '';
+}

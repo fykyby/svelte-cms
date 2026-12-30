@@ -36,15 +36,13 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-3xl">
+	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
 			<Dialog.Title>Choose {imagesOnly ? 'an image' : 'a file'}</Dialog.Title>
 			<Dialog.Description>Upload a new one, or click one from the library.</Dialog.Description>
 		</Dialog.Header>
-		<div class="grid grid-cols-1 gap-6">
-			<MediaUploader {queue} {imagesOnly} />
-			<MediaLibrary bind:page {imagesOnly} onselect={choose} />
-		</div>
+		<MediaUploader {queue} {imagesOnly} />
+		<MediaLibrary bind:page inDialog {imagesOnly} onselect={choose} />
 		<UploadTasks {queue} onfinish={() => (page = 1)} />
 	</Dialog.Content>
 </Dialog.Root>

@@ -11,7 +11,9 @@
 		type ListFilter
 	} from '../../core/filters.js';
 	import { toLabel } from '../../core/labels.js';
+	import { isRelation, relation } from '../../core/relations.js';
 	import { getSourceLabel } from '../../core/sources.js';
+	import { getItemSummary } from '../../remote/admin-collections.remote.js';
 	import Choice from './Choice.svelte';
 	import CollapsibleList from './CollapsibleList.svelte';
 	import type { FieldIssues } from './editor-state.svelte.js';
@@ -21,15 +23,15 @@
 		collection: CollectionDefinition;
 		/** Edited in place. */
 		filters: ListFilter[];
-		/** Whether the page shows an item of the same collection. */
-		hasCurrent: boolean;
+		/** The collection whose items the page shows, one at a time. */
+		shown: CollectionDefinition | undefined;
 		issues: FieldIssues;
 		/** The path of a filter in `issues`. */
 		pathOf: (index: number) => string;
 		footer?: Snippet;
 	}
 
-	let { collection, filters = $bindable(), hasCurrent, issues, pathOf, footer }: Props = $props();
+	let { collection, filters = $bindable(), shown, issues, pathOf, footer }: Props = $props();
 
 	const noun = $derived(collection.itemLabel.toLowerCase());
 	const keys = $derived(findFilterFields(collection));
@@ -38,6 +40,7 @@
 		is: 'Is',
 		not: 'Is not',
 		same: `Same as this ${noun}`,
+		current: `Is this ${shown?.itemLabel.toLowerCase()}`,
 		on: 'Is on',
 		off: 'Is off',
 		upcoming: 'Is today or later',
@@ -52,18 +55,37 @@
 		empty: 'Is empty'
 	});
 
+	/** What the items that filters compare with are called, by their id. */
+	const titles = $derived(
+		new Map(
+			await Promise.all(
+				filters.flatMap(({ field, value }) =>
+					isRelation(collection.fields[field]) && typeof value === 'string' && value
+						? [getItemSummary(value).then((item) => [value, item?.title] as const)]
+						: []
+				)
+			)
+		)
+	);
+
+	function describeValue(field: Field | undefined, value: ListFilter['value']) {
+		if (field?.kind === 'select') return toLabel(String(value));
+		if (isRelation(field)) return titles.get(String(value)) ?? '';
+		return String(value ?? '');
+	}
+
 	function describe({ field: key, is, value }: ListFilter) {
-		const shown =
-			collection.fields[key]?.kind === 'select' ? toLabel(String(value)) : String(value ?? '…');
 		const words = [getSourceLabel(collection, key), LABELS[is].toLowerCase()];
-		return [...words, ...(needsValue(is) ? [shown.trim() || '…'] : [])].join(' ');
+		if (needsValue(is)) words.push(describeValue(collection.fields[key], value).trim() || '…');
+		return words.join(' ');
 	}
 
 	/** A new filter starts with the first condition of its field. */
 	function start(key: string | undefined): ListFilter | undefined {
 		const field = key === undefined ? undefined : collection.fields[key];
-		const [condition] = field ? findConditions(field, hasCurrent) : [];
-		if (key === undefined || !field || !condition) return;
+		if (key === undefined || !field) return;
+		const [condition] = findConditions(collection, key, shown);
+		if (!condition) return;
 		return createFilter(key, field, condition);
 	}
 
@@ -86,8 +108,11 @@
 		change(filter, keep ? { ...next, value: filter.value } : next);
 	}
 
-	/** Longer texts are also searched for a single line. */
-	const toInput = (field: Field) => (field.kind === 'textarea' ? text() : field);
+	/** Longer texts are also searched for a single line, and lists of items for one of them. */
+	function toInput(field: Field): Field {
+		if (field.kind === 'textarea') return text();
+		return field.kind === 'relations' ? relation(field.collection) : field;
+	}
 </script>
 
 <CollapsibleList
@@ -113,7 +138,7 @@
 				<Choice
 					label="Condition"
 					value={filter.is}
-					options={findConditions(field, hasCurrent).map((is) => ({
+					options={findConditions(collection, filter.field, shown).map((is) => ({
 						value: is,
 						label: LABELS[is]
 					}))}

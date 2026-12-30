@@ -23,6 +23,7 @@ export {
 } from './core/fields.js';
 export { defineFormat, type Format } from './core/formats.js';
 export { items, type ItemList } from './core/items.js';
+export { relation } from './core/relations.js';
 export type { CmsFile, CmsImage } from './core/media.js';
 export type { VisitorControls } from './core/visitors.js';
 export type { RichTextContent } from './core/rich-text.js';

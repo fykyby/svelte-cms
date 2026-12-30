@@ -2,6 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import { Field, Input, Link, Select, Switch, Textarea } from '@fykyby/svelte-ui';
 	import type { StoredRichText } from '../../core/rich-text.js';
+	import RelationControl from '../collections/RelationControl.svelte';
+	import RelationsControl from '../collections/RelationsControl.svelte';
 	import RichTextControl from '../rich-text/RichTextControl.svelte';
 	import type { Field as FieldDefinition } from '../../core/fields.js';
 	import { collectionPath } from '../../core/paths.js';
@@ -67,6 +69,14 @@
 			value = next;
 		}
 	};
+	const ids = {
+		get value() {
+			return value as string[];
+		},
+		set value(next) {
+			value = next;
+		}
+	};
 	const list = {
 		get items() {
 			return value as Record<string, unknown>[];
@@ -95,6 +105,17 @@
 		bind:value={text.value}
 		issues={issues[path]}
 	/>
+{:else if field.kind === 'relation'}
+	<RelationControl
+		{field}
+		{label}
+		{hideLabel}
+		bind:value={text.value}
+		issues={issues[path]}
+		{path}
+	/>
+{:else if field.kind === 'relations'}
+	<RelationsControl {field} {label} bind:value={ids.value} issues={issues[path]} {path} />
 {:else if field.kind === 'richText'}
 	<RichTextControl
 		{label}

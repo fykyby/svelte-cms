@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import type { PageStatus } from './page-settings.js';
-import { listSchema } from './pagination.js';
+import { itemListSchema, ITEM_ORDERS, type ItemOrder, type RelatedTitle } from './item-lists.js';
 import { pathSchema } from './page-settings.js';
 import { findSlugProblem } from './slugs.js';
 
@@ -25,6 +25,16 @@ export interface ItemSummary {
 	path: string | null;
 }
 
+/** An item in a list, with what was asked for besides. */
+export interface ItemRow extends ItemSummary {
+	/** What its columns show. For relations, the items they point to, as `RelatedTitle[]`. */
+	values: Record<string, unknown>;
+	/** The other item that already points to it, if only one can. */
+	takenBy?: RelatedTitle;
+	/** Whether it is one of those that were asked for `first`. */
+	isFirst: boolean;
+}
+
 /** An item as the editor loads it. Its data is as saved, so it may be older than the config. */
 export interface ItemDraft extends ItemSummary {
 	collection: string;
@@ -43,9 +53,51 @@ const slug = v.pipe(
 	)
 );
 
-export const listItemsSchema = v.object({ collection, ...listSchema.entries });
-
 export const itemIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
+
+const ids = v.pipe(v.array(itemIdSchema.entries.id), v.maxLength(1000, 'Change fewer at once'));
+
+const relationPath = v.pipe(v.string(), v.maxLength(200));
+
+export const listItemsSchema = v.object({
+	collection,
+	...itemListSchema.entries,
+	/** The fields to send, for the columns. */
+	columns: v.optional(v.pipe(v.array(v.string()), v.maxLength(50)), []),
+	/** Says which items are taken, for a relation of another collection that can only have each once. */
+	takenFor: v.optional(v.object({ collection, path: relationPath })),
+	/** The id of an item to leave out, as none can point to itself. */
+	exclude: v.optional(itemIdSchema.entries.id),
+	order: v.optional(v.picklist(Object.keys(ITEM_ORDERS) as ItemOrder[]), 'newest'),
+	/** Puts some items before the others: these, or those whose relation points to an item. */
+	first: v.optional(
+		v.union([v.object({ ids }), v.object({ path: relationPath, id: itemIdSchema.entries.id })])
+	)
+});
+
+export type ListItemsQuery = Omit<v.InferOutput<typeof listItemsSchema>, 'collection'>;
+
+/** Which items point to the one with the `id`. */
+export const relateItemsSchema = v.object({
+	...itemIdSchema.entries,
+	/** The collection that has the relation. */
+	collection,
+	/** Which one it is, like `category`. */
+	path: relationPath,
+	/** As JSON, as the ids are many. */
+	changes: v.pipe(
+		v.string(),
+		v.parseJson(),
+		v.object({
+			add: ids,
+			remove: ids,
+			/** Also changes what is live, instead of only the drafts. */
+			live: v.boolean()
+		})
+	)
+});
+
+export type RelateItemsInput = v.InferOutput<typeof relateItemsSchema>;
 
 export const createItemSchema = v.object({
 	collection,

@@ -21,8 +21,22 @@ export interface ItemInfo {
 	publishedAt: Date;
 }
 
+/** The fields without the relations to the same collection. */
+type OtherFields<F extends Fields> = {
+	[Key in keyof F as F[Key] extends { self: true } ? never : Key]: F[Key];
+};
+
+/** An item that another one of its collection points to. */
+type SelfItem<F extends Fields> = FieldValues<OtherFields<F>> & ItemInfo;
+
 /** An item as components get it. */
-export type ItemValues<F extends Fields> = FieldValues<F> & ItemInfo;
+export type ItemValues<F extends Fields> = {
+	[Key in keyof F]: F[Key] extends { self: true; kind: 'relations' }
+		? SelfItem<F>[]
+		: F[Key] extends { self: true }
+			? SelfItem<F> | undefined
+			: ReturnType<F[Key]['show']>;
+} & ItemInfo;
 
 /** A live item as it is saved. */
 export interface LiveItem extends ItemInfo {
@@ -67,6 +81,19 @@ export type ListId = ItemsField | string;
 /** The items for each list on a page. */
 export type ItemLists = ReadonlyMap<ListId, ItemList<LiveItem>>;
 
+/** A live item that a relation points to. */
+export interface RelatedItem extends LiveItem {
+	/** The name of its collection. */
+	collection: string;
+}
+
+/** What was loaded from collections, for the fields that show it. */
+export interface LoadedItems {
+	lists?: ItemLists;
+	/** By their id. */
+	related?: ReadonlyMap<string, RelatedItem>;
+}
+
 const RESERVED: (keyof ItemInfo)[] = ['id', 'slug', 'url', 'publishedAt'];
 const DEFAULT_PER_PAGE = 12;
 
@@ -108,12 +135,14 @@ export function items<F extends Fields, Key extends keyof F & string = keyof F &
 		order,
 		schema: v.optional(v.null(), null),
 		read: () => null,
-		show: (_, files, lists) => {
-			const list = lists?.get(field) ?? emptyList(field.perPage);
+		show: (_, files, loaded) => {
+			const list = loaded?.lists?.get(field) ?? emptyList(field.perPage);
 			return {
 				...list,
 				// Picking the fields in a loop loses the type of each key.
-				items: list.items.map((item) => showItem(fields, item, files)) as ItemValues<Pick<F, Key>>[]
+				items: list.items.map((item) => showItem(fields, item, files, loaded)) as ItemValues<
+					Pick<F, Key>
+				>[]
 			};
 		}
 	};
@@ -124,9 +153,10 @@ export function items<F extends Fields, Key extends keyof F & string = keyof F &
 export function showItem(
 	fields: Fields,
 	{ id, slug, url, publishedAt, data }: LiveItem,
-	files: MediaFiles
+	files: MediaFiles,
+	loaded?: LoadedItems
 ): Record<string, unknown> {
-	return { ...showFields(fields, data, files), id, slug, url, publishedAt };
+	return { ...showFields(fields, data, files, loaded), id, slug, url, publishedAt };
 }
 
 function emptyList(perPage: number): ItemList<LiveItem> {

@@ -1,6 +1,7 @@
 import * as v from 'valibot';
+import type { CollectionDefinition } from './definitions.js';
+import type { ItemList, ItemsQuery, LoadedItems } from './items.js';
 import { isRecord, isSafeLink } from './guards.js';
-import type { ItemList, ItemLists, ItemsQuery } from './items.js';
 import type { CmsFile, CmsImage } from './media.js';
 import {
 	findImageIds,
@@ -32,7 +33,7 @@ interface BaseField<Value, Shown = Value> {
 	 */
 	read: (value: unknown) => Value;
 	/** Lenient read, used when content is shown. Never gives anything that isn't allowed. */
-	show: (value: unknown, files: MediaFiles, lists?: ItemLists) => Shown;
+	show: (value: unknown, files: MediaFiles, loaded?: LoadedItems) => Shown;
 }
 
 export interface TextField extends BaseField<string> {
@@ -91,6 +92,27 @@ export interface ItemsField<Item = unknown> extends BaseField<null, ItemList<Ite
 	kind: 'items';
 }
 
+interface RelationSettings {
+	collection: CollectionDefinition;
+	required: boolean;
+	/** Whether no two items can point to the same one. */
+	unique: boolean;
+	/** Whether it points to items of its own collection. */
+	self: boolean;
+}
+
+/** Points to an item of a collection. Saves its id. */
+export interface RelationField<Item = unknown>
+	extends BaseField<string, Item | undefined>, RelationSettings {
+	kind: 'relation';
+}
+
+/** Points to any number of items of a collection. Saves their ids, in the editor's order. */
+export interface RelationsField<Item = unknown>
+	extends BaseField<string[], Item[]>, RelationSettings {
+	kind: 'relations';
+}
+
 export type Field =
 	| TextField
 	| BoolField
@@ -101,7 +123,9 @@ export type Field =
 	| FileField
 	| RichTextField
 	| ArrayField
-	| ItemsField;
+	| ItemsField
+	| RelationField
+	| RelationsField;
 export type Fields = Record<string, Field>;
 
 /** What components get for a set of fields. */
@@ -234,6 +258,23 @@ export function select<const Option extends string>(
 	};
 }
 
+const ID = v.pipe(v.string(), v.uuid());
+
+export const isId = (value: unknown): value is string => v.is(ID, value);
+
+/** Strict check of a field that saves the id of something else. */
+export function createIdSchema(
+	required: boolean,
+	message: string
+): v.GenericSchema<unknown, string> {
+	const schema = v.pipe(
+		v.string(),
+		v.check((value) => !required || value !== '', message),
+		v.check((value) => value === '' || isId(value), message)
+	);
+	return required ? schema : v.optional(schema, '');
+}
+
 function mediaField<Kind extends string, Shown>(
 	kind: Kind,
 	{ label, required = false }: TextOptions,
@@ -241,17 +282,12 @@ function mediaField<Kind extends string, Shown>(
 	pick: (file: CmsFile | undefined) => Shown | undefined
 ): MediaField<Kind, Shown> {
 	const read = (value: unknown) => (typeof value === 'string' ? value : '');
-	const schema = v.pipe(
-		v.string(),
-		v.check((value) => !required || value !== '', message),
-		v.check((value) => value === '' || v.is(v.pipe(v.string(), v.uuid()), value), message)
-	);
 
 	return {
 		kind,
 		label,
 		required,
-		schema: required ? schema : v.optional(schema, ''),
+		schema: createIdSchema(required, message),
 		read,
 		show: (value, files) => pick(files.get(read(value)))
 	};
@@ -347,8 +383,8 @@ export function array<F extends Fields>(
 		v.maxLength(max ?? Infinity, `Use at most ${countItems(max ?? Infinity)}`)
 	);
 
-	const showItems = (value: unknown, files: MediaFiles, lists?: ItemLists) =>
-		Array.isArray(value) ? value.map((item) => showFields(fields, item, files, lists)) : [];
+	const showItems = (value: unknown, files: MediaFiles, loaded?: LoadedItems) =>
+		Array.isArray(value) ? value.map((item) => showFields(fields, item, files, loaded)) : [];
 
 	return {
 		kind: 'array',
@@ -359,12 +395,12 @@ export function array<F extends Fields>(
 		paginate,
 		schema: v.optional(schema, () => []),
 		read: (value) => (Array.isArray(value) ? value.map((item) => readFields(fields, item)) : []),
-		show: (value, files, lists) => {
-			if (!paginate) return showItems(value, files, lists);
+		show: (value, files, loaded) => {
+			if (!paginate) return showItems(value, files, loaded);
 			// Only a list that was filled with a collection says which page it is.
-			if (isRecord(value)) return { ...value, items: showItems(value.items, files, lists) };
+			if (isRecord(value)) return { ...value, items: showItems(value.items, files, loaded) };
 
-			const items = showItems(value, files, lists);
+			const items = showItems(value, files, loaded);
 			const total = items.length;
 			return { items, total, perPage: Math.max(1, total), page: 1, pageCount: 1 };
 		}
@@ -420,10 +456,10 @@ export function showFields<F extends Fields>(
 	fields: F,
 	data: unknown,
 	files: MediaFiles,
-	lists?: ItemLists
+	loaded?: LoadedItems
 ): FieldValues<F> {
 	return mapFields(fields, data, (field, value) =>
-		field.show(value, files, lists)
+		field.show(value, files, loaded)
 	) as FieldValues<F>;
 }
 

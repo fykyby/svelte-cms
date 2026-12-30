@@ -3,11 +3,13 @@ import {
 	date,
 	defineCollection,
 	image,
+	relation,
 	richText,
-	select,
 	text,
 	textarea
 } from '#lib/index.ts';
+import { categories } from './categories.ts';
+import { tags } from './tags.ts';
 
 export const posts = defineCollection({
 	name: 'posts',
@@ -16,11 +18,14 @@ export const posts = defineCollection({
 	fields: {
 		title: text({ required: true }),
 		excerpt: textarea(),
-		category: select(['guides', 'news']),
+		category: relation(categories),
+		tags: relation(tags, { many: true }),
+		next: relation('self', { label: 'Read next', many: true }),
 		featured: bool(),
 		date: date({ required: true }),
 		cover: image(),
 		body: richText({ required: true, images: true })
 	},
+	columns: ['category', 'tags', 'date'],
 	page: ({ title, excerpt }) => ({ title, description: excerpt })
 });

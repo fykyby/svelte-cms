@@ -62,10 +62,13 @@
 {:else if path === 'collections'}
 	<AdminShell {config}><CollectionsPage /></AdminShell>
 {:else if collection && itemId}
-	<AdminShell {config}><ItemEditorPage {collection} id={itemId} /></AdminShell>
+	<AdminShell {config}>
+		<!-- Links lead from one item to another, and the old one isn't in the new collection. -->
+		{#key itemId}<ItemEditorPage {config} {collection} id={itemId} />{/key}
+	</AdminShell>
 {:else if collection}
 	<AdminShell {config}>
-		{#key collection}<ItemsPage {collection} />{/key}
+		{#key collection}<ItemsPage {config} {collection} />{/key}
 	</AdminShell>
 {:else if path === 'layouts'}
 	<AdminShell {config}><LayoutsPage /></AdminShell>

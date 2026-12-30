@@ -2,28 +2,48 @@
 	import { Button, EmptyState, Table } from '@fykyby/svelte-ui';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { ItemSummary } from '../../core/collections.js';
+	import type { CmsConfig } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
-	import { readListQuery } from '../../core/pagination.js';
-	import { COLLECTIONS_PATH } from '../../core/paths.js';
+	import {
+		getColumnLabel,
+		getDefaultColumns,
+		readItemListQuery,
+		writeItemListQuery,
+		type ItemListQuery
+	} from '../../core/item-lists.js';
+	import { collectionPath, COLLECTIONS_PATH } from '../../core/paths.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import ColumnsMenu from './ColumnsMenu.svelte';
 	import CreateItemDialog from './CreateItemDialog.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
+	import ItemFilters from './ItemFilters.svelte';
 	import ItemRow from './ItemRow.svelte';
 	import MoveItemDialog from './MoveItemDialog.svelte';
 	import PublishItemDialog from './PublishItemDialog.svelte';
+	import { loadColumns, saveColumns } from './stored-columns.js';
 	import UnpublishItemDialog from './UnpublishItemDialog.svelte';
 
-	let { collection }: { collection: CollectionDefinition } = $props();
+	let { config, collection }: { config: CmsConfig; collection: CollectionDefinition } = $props();
 
-	const query = $derived(readListQuery(page.url));
-	const list = $derived(await listItems({ collection: collection.name, ...query }));
-	const opened = $derived({ search: query.search, page: list.page });
+	/** The columns that someone chose in this browser. The server doesn't know them. */
+	let ownColumns = $state.raw<string[]>();
+	onMount(() => (ownColumns = loadColumns(collection)));
+	const columns = $derived(ownColumns ?? getDefaultColumns(collection));
+
+	const query = $derived(readItemListQuery(page.url));
+	const list = $derived(await listItems({ collection: collection.name, ...query, columns }));
+	const opened = $derived({ ...query, page: list.page });
+	const isNarrowed = $derived(
+		!!query.search || !!query.status || Object.keys(query.filters).length > 0
+	);
 	const noun = $derived(collection.itemLabel.toLowerCase());
 
 	let dialog = $state.raw<
@@ -32,6 +52,11 @@
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
+
+	function filter(changes: Partial<ItemListQuery>) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		void goto(collectionPath(collection.name, { ...query, page: 1, ...changes }), { reset: false });
+	}
 </script>
 
 {#snippet actions()}
@@ -40,10 +65,31 @@
 	</Button.Root>
 {/snippet}
 
+{#snippet filters()}
+	<ItemFilters {collection} {query} onchange={filter} />
+{/snippet}
+
 <AdminPage title={collection.label} back={{ href: COLLECTIONS_PATH, label: 'Back to collections' }}>
 	<Toolbar {actions}>
-		{#if list.total || query.search}<ListSearch label="Search {collection.label}" />{/if}
+		{#if list.total || isNarrowed}
+			<ListSearch
+				label="Search {collection.label}"
+				write={(search: string) => writeItemListQuery({ ...query, search, page: 1 })}
+			/>
+		{/if}
 	</Toolbar>
+	{#if list.total || isNarrowed}
+		<Toolbar actions={filters}>
+			<ColumnsMenu
+				{collection}
+				{columns}
+				onchange={(next: string[]) => {
+					ownColumns = next;
+					saveColumns(collection, next);
+				}}
+			/>
+		</Toolbar>
+	{/if}
 
 	{#if list.total}
 		<div class="overflow-hidden rounded-card glass">
@@ -51,7 +97,9 @@
 				<Table.Header>
 					<Table.Row>
 						<Table.Head>Title</Table.Head>
-						<Table.Head class="max-sm:hidden">Slug</Table.Head>
+						{#each columns as key (key)}
+							<Table.Head class="max-sm:hidden">{getColumnLabel(collection, key)}</Table.Head>
+						{/each}
 						<Table.Head class="max-sm:hidden">Status</Table.Head>
 						<Table.Head><span class="sr-only">Actions</span></Table.Head>
 					</Table.Row>
@@ -59,8 +107,10 @@
 				<Table.Body>
 					{#each list.items as item (item.id)}
 						<ItemRow
+							{config}
+							{collection}
 							{item}
-							collection={collection.name}
+							{columns}
 							list={opened}
 							onmove={() => (dialog = { type: 'move', item })}
 							onpublish={() => (dialog = { type: 'publish', item })}
@@ -71,8 +121,11 @@
 				</Table.Body>
 			</Table.Root>
 		</div>
-		<ListPagination {list} search={query.search} />
-	{:else if query.search}
+		<ListPagination
+			{list}
+			write={(number: number) => writeItemListQuery({ ...query, page: number })}
+		/>
+	{:else if isNarrowed}
 		<p class="text-center text-subhead text-muted-foreground">Nothing found.</p>
 	{:else}
 		<EmptyState.Root>

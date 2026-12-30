@@ -4,6 +4,7 @@ import {
 	findConnectedLists,
 	findConnectionIssues,
 	findConnectionMedia,
+	findOptionCollections,
 	listKey,
 	omitConnected,
 	readConnections,
@@ -23,13 +24,13 @@ import {
 import {
 	findItemsFields,
 	showItem,
-	type ItemLists,
 	type ItemsQuery,
 	type ListId,
-	type LiveItem
+	type LiveItem,
+	type LoadedItems
 } from './items.js';
 import { readSettings } from './settings.js';
-import type { ListParams } from './visitors.js';
+import type { ListParams, RelatedOptions } from './visitors.js';
 
 /** A block as it is saved. `version` is the definition's version at that time. */
 export interface StoredBlock {
@@ -106,11 +107,12 @@ export interface PageItem extends LiveItem {
 }
 
 /** What a page shows from collections. */
-interface PageItems {
-	lists?: ItemLists;
+interface PageItems extends LoadedItems {
 	item?: PageItem;
 	/** What the visitor chose for the lists. */
 	params?: ListParams;
+	/** What visitors can choose for relations. */
+	options?: RelatedOptions;
 }
 
 /** A page ready to render: every block exists in the config and has all of its fields. */
@@ -390,15 +392,20 @@ export function checkItemBlocks(
 	}
 }
 
-/**
- * What to load for the lists of items on a page, its layout's included. `item` is the one that the
- * page shows, and `params` what the visitor chose.
- */
+/** The collections whose items visitors can choose, to filter the lists on a page. */
+export function findPageOptions(config: CmsConfig, page: CompletePage): CollectionDefinition[] {
+	const found = page.blocks.flatMap(({ type, connections }) => {
+		const fields = findBlock(config, type)?.definition.fields ?? {};
+		return findOptionCollections(config, fields, connections);
+	});
+	return [...new Map(found.map((collection) => [collection.name, collection])).values()];
+}
+
+/** What to load for the lists of items on a page, its layout's included. */
 export function findPageLists(
 	config: CmsConfig,
 	page: CompletePage,
-	item?: PageItem,
-	params?: ListParams
+	sources: Omit<PageItems, keyof LoadedItems> = {}
 ): Map<ListId, ItemsQuery> {
 	const definitions = [
 		findLayout(config, page.layout)?.definition,
@@ -412,7 +419,7 @@ export function findPageLists(
 
 	for (const { id, type, connections } of page.blocks) {
 		const fields = findBlock(config, type)?.definition.fields ?? {};
-		for (const [key, query] of findConnectedLists(config, fields, connections, item, params)) {
+		for (const [key, query] of findConnectedLists(config, fields, connections, sources)) {
 			lists.set(listKey(id, key), query);
 		}
 	}
@@ -452,25 +459,26 @@ export function readPage(
 	page: CompletePage,
 	layout: StoredLayout | undefined,
 	files: MediaFiles = new Map(),
-	{ lists, item, params }: PageItems = {}
+	{ item, params, options, ...loaded }: PageItems = {}
 ): PageContent {
 	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
-	const shownItem = item && showItem(item.collection.fields, item, files);
+	const shownItem = item && showItem(item.collection.fields, item, files, loaded);
 
 	return {
 		...readHead(page, item, shownItem),
-		layout: { name: page.layout, data: showFields(layoutFields, layout?.data, files, lists) },
+		layout: { name: page.layout, data: showFields(layoutFields, layout?.data, files, loaded) },
 		blocks: page.blocks.flatMap(({ id, type, data, connections, settings }) => {
 			const definition = findBlock(config, type)?.definition;
 			if (!definition || !fitsPage(definition, item?.collection.name)) return [];
 
 			const filled = fillConnections(config, { id, data, connections }, definition.fields, {
 				item,
-				lists,
-				params
+				params,
+				options,
+				...loaded
 			});
 			// Read by the block's own fields, so that it never gets anything they don't allow.
-			const shown = showFields(definition.fields, filled, files, lists);
+			const shown = showFields(definition.fields, filled, files, loaded);
 			const props = {
 				...shown,
 				...(definition.item ? { item: shownItem } : {}),

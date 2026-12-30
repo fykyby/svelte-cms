@@ -281,15 +281,15 @@ describe('lists', () => {
 		const current = { ...hello, collection: posts };
 		const onItemPage = readConnections(config, cards.fields, posts, { some: filtered });
 		expect(onItemPage).toEqual({ some: filtered });
-		expect(findConnectedLists(config, cards.fields, onItemPage, current).get('some')).toMatchObject(
-			{
-				filters: [
-					{ key: 'title', is: 'is', value: 'Hello' },
-					{ key: 'price', is: 'max', value: 9 }
-				],
-				exclude: 'a'
-			}
-		);
+		expect(
+			findConnectedLists(config, cards.fields, onItemPage, { item: current }).get('some')
+		).toMatchObject({
+			filters: [
+				{ key: 'title', is: 'is', value: 'Hello' },
+				{ key: 'price', is: 'max', value: 9 }
+			],
+			exclude: 'a'
+		});
 
 		// Other pages have no current item.
 		const { some } = read({ some: filtered });

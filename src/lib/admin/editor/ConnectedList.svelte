@@ -28,8 +28,8 @@
 		collection: CollectionDefinition;
 		/** Edited in place. */
 		connection: ListConnection;
-		/** Whether the page shows an item of the same collection. */
-		hasCurrent: boolean;
+		/** The collection whose items the page shows, one at a time. */
+		shown: CollectionDefinition | undefined;
 		issues: FieldIssues;
 		path: string;
 		/** Goes back to typing the items. */
@@ -43,13 +43,15 @@
 		label,
 		collection,
 		connection = $bindable(),
-		hasCurrent,
+		shown,
 		issues,
 		path,
 		ondisconnect
 	}: Props = $props();
 
 	const noun = $derived(collection.itemLabel.toLowerCase());
+	/** Whether the item that the page shows can be in the list. */
+	const hasCurrent = $derived(shown?.name === collection.name);
 
 	const orderLabels = $derived(getOrderLabels(collection, connection.orderBy));
 
@@ -155,7 +157,7 @@
 			<ListFilters
 				{collection}
 				bind:filters={() => connection.filters ?? [], (filters) => change({ filters })}
-				{hasCurrent}
+				{shown}
 				{issues}
 				pathOf={(index: number) => filterPath(path, index)}
 				footer={hasCurrent ? leaveOut : undefined}

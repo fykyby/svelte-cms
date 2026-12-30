@@ -22,6 +22,17 @@ async function fillPost(page: Page, text: string) {
 	await page.keyboard.type(text);
 }
 
+/** Chooses the item that a relation points to. */
+async function chooseItem(page: Page, within: Locator | Page, label: string, item: string) {
+	await within.getByRole('button', { name: `Choose ${label}`, exact: true }).click();
+	await dialog(page).getByRole('searchbox').fill(item);
+	const items = dialog(page).getByRole('listitem');
+	await expect(items).toHaveCount(1);
+	await items.getByRole('button', { name: item }).click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(within.getByRole('link', { name: item, exact: true })).toBeVisible();
+}
+
 async function save(page: Page) {
 	await button(page, 'Save').click();
 	await expect(page.getByText('Draft saved').last()).toBeVisible();
@@ -32,7 +43,8 @@ async function save(page: Page) {
 async function publish(page: Page) {
 	await button(page, 'Publish').click();
 	await button(page, 'Publish item').click();
-	await expect(page.getByText('is live')).toBeVisible();
+	// The message about the item before it can still be there.
+	await expect(page.getByText('is live').first()).toBeVisible();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 }
 
@@ -40,8 +52,7 @@ test('goes from the collections to an item', async ({ page }) => {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Collections' }).click();
 	await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible();
-	const row = page.getByRole('row').filter({ hasText: 'Posts' });
-	await expect(row).toContainText('/posts/[slug]');
+	const row = page.getByRole('row').filter({ hasText: '/posts/[slug]' });
 	await row.getByRole('link', { name: 'Posts' }).click();
 
 	await page.getByLabel('Search Posts').fill('page sections');
@@ -235,7 +246,7 @@ test('filters the posts in a list, and shows the same text on each', async ({ pa
 	await filter(1).getByRole('combobox', { name: 'Condition' }).click();
 	await expect(page.getByRole('option')).toHaveText(['Is', 'Is not']);
 	await page.keyboard.press('Escape');
-	await choose(filter(1), 'Value', 'News');
+	await chooseItem(page, filter(1), 'Value', 'News');
 	await button(page, 'Add to Filters').click();
 	await choose(filter(2), 'Condition', 'Contains');
 	await save(page);
@@ -341,6 +352,316 @@ test('shows related posts next to a post', async ({ page }) => {
 	const related = page.locator('section').filter({ hasText: 'Related posts' }).locator('h3');
 	await expect(related).toHaveText(['One page for every post', 'Write it once']);
 	await expect(page.getByText('Read more')).toHaveCount(2);
+});
+
+test('relates posts to a category, seen from both sides', async ({ page, request }) => {
+	const html = async (path: string) => (await request.get(path)).text();
+	const related = page.getByRole('region', { name: 'Posts', exact: true });
+
+	await page.goto('/_/admin/collections/categories', { waitUntil: 'networkidle' });
+	await button(page, 'New category').click();
+	await dialog(page).getByLabel('Name').fill('Tutorials');
+	await button(page, 'Create category').click();
+	await expect(page.getByRole('heading', { name: 'Category Tutorials', level: 1 })).toBeVisible();
+	await expect(related).toContainText('Nothing here yet.');
+	const category = page.url();
+
+	await createPost(page, 'Related to a category');
+	await chooseItem(page, page, 'Category', 'Tutorials');
+	// Its category is still a draft, which visitors don't see.
+	await expect(page.getByRole('group', { name: 'Category' })).toContainText('Draft');
+	await fillPost(page, 'About relations');
+	await save(page);
+	await publish(page);
+	expect(await html('/posts/related-to-a-category')).not.toContain('Tutorials');
+	expect((await request.get('/categories/tutorials')).status()).toBe(404);
+
+	// From the post to its category, and from there to its posts.
+	await page.getByRole('link', { name: 'Tutorials', exact: true }).click();
+	await expect(page).toHaveURL(category);
+	await expect(related.getByRole('listitem')).toHaveCount(1);
+	await publish(page);
+	expect(await html('/posts/related-to-a-category')).toContain('Tutorials');
+	const live = await html('/categories/tutorials');
+	expect(live).toContain('<title>Tutorials - Svelte CMS</title>');
+	expect(live).toContain('href="/posts/related-to-a-category"');
+	expect(live).not.toContain('Images in every size');
+	expect(await html('/posts?category=tutorials')).toContain('Related to a category');
+
+	await button(page, 'Delete').click();
+	await expect(page.getByRole('alertdialog')).toContainText(
+		'It is used in the Post “Related to a category”'
+	);
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+	await related.getByRole('link', { name: 'Related to a category' }).click();
+	await expect(page.getByRole('heading', { name: 'Post Related to a category' })).toBeVisible();
+
+	await page.goto(category, { waitUntil: 'networkidle' });
+	await button(page, 'Delete').click();
+	await button(page, 'Delete item').click();
+	await expect(page).toHaveURL('/_/admin/collections/categories');
+	const old = await request.get('/posts/related-to-a-category');
+	expect(old.status()).toBe(200);
+	expect(await old.text()).not.toContain('Tutorials');
+
+	await page.goto('/_/admin/collections/posts?search=Related+to+a', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: 'Related to a category' }).click();
+	const field = page.getByRole('group', { name: 'Category' });
+	await expect(field).toContainText('This category was deleted.');
+	await button(page, 'Remove Category').click();
+	await button(page, 'Remove category').click();
+	await expect(field).not.toContainText('deleted');
+	await expect(button(page, 'Choose Category')).toBeVisible();
+	await save(page);
+});
+
+test('chooses the posts of a category in bulk', async ({ page, request }) => {
+	const html = async (path: string) => (await request.get(path)).text();
+	const titles = ['Bulk one', 'Bulk two', 'Bulk three'];
+	for (const title of titles) {
+		await createPost(page, title);
+		if (title === 'Bulk three') continue;
+		await fillPost(page, 'In bulk');
+		await save(page);
+		await publish(page);
+	}
+
+	await page.goto('/_/admin/collections/categories', { waitUntil: 'networkidle' });
+	await button(page, 'New category').click();
+	await dialog(page).getByLabel('Name').fill('Bulk');
+	await button(page, 'Create category').click();
+	await expect(page.getByRole('heading', { name: 'Category Bulk', level: 1 })).toBeVisible();
+	const category = page.url();
+	await publish(page);
+
+	// All that match a search, and what visitors see changes at once.
+	const related = page.getByRole('region', { name: 'Posts', exact: true });
+	await button(page, 'Choose Posts').click();
+	await dialog(page).getByRole('searchbox').fill('Bulk ');
+	await expect(dialog(page).getByRole('listitem')).toHaveCount(3);
+	await dialog(page).getByRole('checkbox', { name: 'All on this page' }).click();
+	await expect(dialog(page)).toContainText('3 to add, 0 to remove');
+	await dialog(page).getByRole('checkbox', { name: 'Bulk one' }).click();
+	await expect(dialog(page)).toContainText('2 to add, 0 to remove');
+	await dialog(page).getByRole('checkbox', { name: 'Bulk one' }).click();
+	await dialog(page).getByRole('switch').click();
+	await dialog(page).getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('3 posts changed')).toBeVisible();
+	await expect(dialog(page)).toBeHidden();
+	await expect(related.getByRole('listitem')).toHaveCount(3);
+	const live = await html('/categories/bulk');
+	expect(live).toContain('Bulk one');
+	expect(live).toContain('Bulk two');
+	expect(live).not.toContain('Bulk three');
+
+	// Only in the draft, this time. Those that were chosen come first, in the order that is picked.
+	await button(page, 'Choose Posts').click();
+	const already = dialog(page).getByRole('list', { name: 'Chosen already' }).getByRole('listitem');
+	await expect(already).toHaveText([/Bulk three/, /Bulk two/, /Bulk one/]);
+	await dialog(page).getByRole('checkbox', { name: 'Bulk one' }).click();
+	await expect(already).toHaveCount(3);
+	await dialog(page).getByRole('checkbox', { name: 'Bulk one' }).click();
+	await button(page, 'Sort: Newest first').click();
+	await page.getByRole('menuitemradio', { name: 'Title: A to Z' }).click();
+	await expect(already).toHaveText([/Bulk one/, /Bulk three/, /Bulk two/]);
+	await button(page, 'Sort: Title: A to Z').click();
+	await page.getByRole('menuitemcheckbox', { name: 'Chosen ones at the top' }).click();
+	await expect(already).toHaveCount(0);
+	await dialog(page).getByRole('searchbox').fill('Bulk one');
+	await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+	await dialog(page).getByRole('checkbox', { name: 'Bulk one' }).click();
+	await expect(dialog(page)).toContainText('0 to add, 1 to remove');
+	await dialog(page).getByRole('button', { name: 'Save' }).click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(related.getByRole('listitem')).toHaveCount(2);
+	expect(await html('/categories/bulk')).toContain('Bulk one');
+
+	// The rest is in the list of posts, which remembers the filters on the way back.
+	await page.getByRole('link', { name: 'Show all in Posts' }).click();
+	const rows = page.locator('tbody tr');
+	await expect(rows).toHaveCount(2);
+	await expect(rows.first()).toContainText('Bulk');
+	await expect(button(page, 'Category: Bulk')).toBeVisible();
+	await button(page, 'Status').click();
+	await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+	await expect(rows).toHaveCount(1);
+	const list = page.url();
+	expect(list).toContain('status=draft');
+	await page.getByRole('link', { name: 'Bulk three' }).click();
+	await page.getByRole('link', { name: 'Back to Posts' }).click();
+	await expect(page).toHaveURL(list);
+	await page.getByLabel('Search Posts').fill('nothing like this');
+	await expect(page.getByText('Nothing found.')).toBeVisible();
+	await button(page, 'Clear filters').click();
+	await page.getByLabel('Search Posts').fill('Bulk one');
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toContainText('Unpublished changes');
+
+	await page.goto(category, { waitUntil: 'networkidle' });
+	await expect(related.getByRole('listitem')).toHaveCount(2);
+});
+
+test('relates posts to each other, in a circle', async ({ page, request }) => {
+	const html = async (path: string) => (await request.get(path)).text();
+	const editors: string[] = [];
+	for (const title of ['Circle one', 'Circle two']) {
+		await createPost(page, title);
+		await fillPost(page, 'Round and round');
+		await save(page);
+		await publish(page);
+		editors.push(page.url());
+	}
+
+	// The second one points to the first, but can't point to itself.
+	const field = page.getByRole('group', { name: 'Read next' });
+	await button(page, 'Choose Read next').click();
+	await dialog(page).getByRole('searchbox').fill('Circle');
+	await expect(dialog(page).getByRole('listitem')).toHaveText([/Circle one/]);
+	await dialog(page).getByRole('checkbox', { name: 'Circle one' }).click();
+	await button(page, 'Use 1 chosen').click();
+	await expect(field.getByRole('listitem')).toHaveText([/Circle one/]);
+	await save(page);
+	await publish(page);
+	expect(await html('/posts/circle-two')).toContain('href="/posts/circle-one"');
+	expect(await html('/posts/circle-one')).not.toContain('href="/posts/circle-two"');
+
+	// The other way around, from the side of what it points to.
+	const related = page.getByRole('region', { name: 'Posts: Read next' });
+	await expect(related).toContainText('Nothing here yet.');
+	await button(page, 'Choose Posts: Read next').click();
+	await dialog(page).getByRole('searchbox').fill('Circle');
+	await expect(dialog(page).getByRole('listitem')).toHaveText([/Circle one/]);
+	await dialog(page).getByRole('checkbox', { name: 'Circle one' }).click();
+	await dialog(page).getByRole('switch').click();
+	await dialog(page).getByRole('button', { name: 'Save' }).click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(related.getByRole('link', { name: 'Circle one' })).toBeVisible();
+	expect(await html('/posts/circle-one')).toContain('href="/posts/circle-two"');
+	expect(await html('/posts/circle-two')).toContain('href="/posts/circle-one"');
+
+	await page.goto(editors[0] ?? '', { waitUntil: 'networkidle' });
+	await expect(field.getByRole('listitem')).toHaveText([/Circle two/]);
+	await expect(related.getByRole('link', { name: 'Circle two' })).toBeVisible();
+});
+
+test('filters posts, and remembers which columns to show', async ({ page }) => {
+	await page.goto('/_/admin/collections/posts?search=Drafts+stay', { waitUntil: 'networkidle' });
+	const headers = page.getByRole('columnheader');
+	await expect(headers).toHaveText(['Title', 'Category', 'Tags', 'Date', 'Status', 'Actions']);
+	const row = page.locator('tbody tr');
+	await expect(row).toContainText('Guides');
+	await expect(row).toContainText('Editing');
+	await expect(row).toContainText('Mar 15, 2026');
+
+	await button(page, 'Columns').click();
+	await page.getByRole('menuitemcheckbox', { name: 'Tags' }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Slug' }).click();
+	await page.keyboard.press('Escape');
+	const chosen = ['Title', 'Slug', 'Category', 'Date', 'Status', 'Actions'];
+	await expect(headers).toHaveText(chosen);
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(headers).toHaveText(chosen);
+
+	// There can be too many items for a menu, so they are chosen in a dialog.
+	await button(page, 'Tags').click();
+	await page.getByRole('menuitem', { name: 'Choose a tag…' }).click();
+	await dialog(page).getByRole('button', { name: 'Visitors' }).click();
+	await expect(page.getByText('Nothing found.')).toBeVisible();
+	await button(page, 'Tags: Visitors').click();
+	await page.getByRole('menuitemradio', { name: 'No tag' }).click();
+	await expect(button(page, 'Tags: No tag')).toBeVisible();
+	await expect(page.getByText('Nothing found.')).toBeVisible();
+	await button(page, 'Clear filters').click();
+	await expect(row).toHaveCount(1);
+});
+
+test('points to many items, and to each only once if it is unique', async ({ page }) => {
+	const series = async (name: string) => {
+		await page.goto('/_/admin/collections/series', { waitUntil: 'networkidle' });
+		await button(page, 'New series').click();
+		await dialog(page).getByLabel('Name').fill(name);
+		await button(page, 'Create series').click();
+		await expect(page.getByRole('heading', { name: `Series ${name}` })).toBeVisible();
+	};
+	const add = async (...titles: string[]) => {
+		await button(page, 'Choose Posts').click();
+		for (const title of titles) {
+			await dialog(page).getByRole('searchbox').fill(title);
+			await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+			await dialog(page).getByRole('checkbox', { name: title }).click();
+		}
+		await dialog(page).getByRole('button', { name: /^Use/ }).click();
+		await expect(dialog(page)).toBeHidden();
+	};
+	await createPost(page, 'Unique one');
+	const post = page.url();
+	await createPost(page, 'Unique two');
+
+	await series('First unique');
+	const first = page.url();
+	await add('Unique one', 'Unique two');
+	const posts = page.getByRole('group', { name: 'Posts' }).getByRole('listitem');
+	await expect(posts).toHaveText([/Unique one/, /Unique two/]);
+	await page.getByRole('button', { name: 'Move Unique two, 2 of 2' }).press('ArrowUp');
+	await expect(posts).toHaveText([/Unique two/, /Unique one/]);
+	await button(page, 'Remove Unique two').click();
+	await expect(posts).toHaveText([/Unique one/]);
+	await save(page);
+	await publish(page);
+
+	// Another series can't have it.
+	await series('Second unique');
+	await button(page, 'Choose Posts').click();
+	await dialog(page).getByRole('searchbox').fill('Unique one');
+	await expect(dialog(page)).toContainText('Already used by “First unique”');
+	await expect(dialog(page).getByRole('checkbox', { name: 'Unique one' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+
+	// From the side of the post, one takes the place of the other.
+	await page.goto(post, { waitUntil: 'networkidle' });
+	const related = page.getByRole('region', { name: 'Series', exact: true });
+	await expect(related.getByRole('listitem')).toHaveText([/First unique/]);
+	await button(page, 'Choose Series').click();
+	await dialog(page).getByRole('searchbox').fill('Second unique');
+	await dialog(page).getByRole('checkbox', { name: 'Second unique' }).click();
+	await expect(dialog(page)).toContainText('1 to add, 1 to remove');
+	await dialog(page).getByRole('button', { name: 'Save' }).click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(related.getByRole('listitem')).toHaveText([/Second unique/]);
+
+	// The other one is still live with it, so this one can't be yet.
+	await related.getByRole('link', { name: 'Second unique' }).click();
+	await expect(page.getByRole('heading', { name: 'Series Second unique' })).toBeVisible();
+	const second = page.url();
+	await button(page, 'Publish').click();
+	await button(page, 'Publish item').click();
+	await expect(page.getByRole('alertdialog')).toContainText(
+		'The live version of the Series “First unique” already has this post'
+	);
+	await page.goto(first, { waitUntil: 'networkidle' });
+	await publish(page);
+	await page.goto(second, { waitUntil: 'networkidle' });
+	await publish(page);
+});
+
+test('filters a list by the category that the page shows', async ({ page }) => {
+	await page.goto(`/_/admin?search=${encodeURIComponent('/categories')}`, {
+		waitUntil: 'networkidle'
+	});
+	await page.getByRole('link', { name: '/categories/[slug]', exact: true }).click();
+	await page.getByRole('navigation', { name: 'Blocks' }).getByText('Cards').first().click();
+	const cards = page.getByRole('group', { name: 'Cards', exact: true });
+	await cards.getByText('Category is this category').click();
+	await expect(cards.getByRole('combobox', { name: 'Condition' })).toHaveText('Is this category');
+
+	await page.goto('/categories/news', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('News');
+	await expect(page.locator('main article h3')).toHaveText([
+		'One page for every post',
+		'Write it once',
+		'Images in every size'
+	]);
 });
 
 test('fits the form of a filled list on a phone', async ({ page }) => {
