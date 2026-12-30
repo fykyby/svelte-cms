@@ -79,6 +79,7 @@
 	fields={collection.fields}
 	data={item.data}
 	status={item.status}
+	preview={item.preview}
 	{save}
 	{deleted}
 	aside={sources.length ? related : undefined}

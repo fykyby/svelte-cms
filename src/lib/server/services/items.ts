@@ -47,7 +47,8 @@ import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, SlugError } from './errors.js';
 import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
-import { getItemPaths, getLiveTemplates } from './item-paths.js';
+import { getItemPaths, getTemplates } from './item-paths.js';
+import { findItemPreview } from './preview-targets.js';
 import { getLinkTargets } from './links.js';
 import { describeItem, findUsage } from './usage.js';
 
@@ -231,8 +232,10 @@ export function createItemService(db: Database, config: CmsConfig) {
 			const [summary] = row ? await toSummaries([row]) : [];
 			if (!row || !summary) return;
 
-			const { collection, draft } = row;
-			return { ...summary, collection, data: draft.data };
+			const { collection, slug, draft } = row;
+			const { data } = draft;
+			const preview = await findItemPreview(db, config, { collection, slug, data });
+			return { ...summary, collection, data, preview };
 		},
 
 		/** Adds a draft. */
@@ -464,7 +467,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 	/** Describes items with their addresses, in the same order. */
 	async function toSummaries(rows: Row[]): Promise<ItemSummary[]> {
 		const names = [...new Set(rows.map(({ collection }) => collection))];
-		const templates = await getLiveTemplates(db, names);
+		const templates = await getTemplates(db, names);
 		const paths = await getItemPaths(
 			db,
 			config,

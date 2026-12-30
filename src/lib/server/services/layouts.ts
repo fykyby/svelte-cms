@@ -4,7 +4,8 @@ import { ContentError, readDraftLayout, validateLayout } from '../../core/conten
 import type { LayoutDraft, LayoutSummary } from '../../core/layout-draft.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { Database } from '../db/index.js';
-import { layouts } from '../db/schema.js';
+import { layouts, pages } from '../db/schema.js';
+import { findPreviewWith } from './preview-targets.js';
 
 export type LayoutService = ReturnType<typeof createLayoutService>;
 
@@ -42,7 +43,13 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 				name,
 				label: definition.label,
 				status: row?.status ?? 'empty',
-				data: row?.draft.data ?? {}
+				data: row?.draft.data ?? {},
+				preview: await findPreviewWith(
+					db,
+					config,
+					sql`${pages.draft} ->> 'layout' = ${name}`,
+					'No page uses this layout yet'
+				)
 			};
 		},
 

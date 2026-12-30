@@ -1,7 +1,7 @@
 // Makes SvelteKit refuse to load this entry in the browser.
 import '$app/server';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { ADMIN_PATH } from '../core/paths.js';
+import { ADMIN_PATH, readPreviewPath } from '../core/paths.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import { isNotFound, isRedirected, provideServices } from './context.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
@@ -45,11 +45,19 @@ export function createCms(options: CmsOptions): Cms {
 
 			provideServices(event.locals, services);
 
-			if (event.route.id?.startsWith(ADMIN_PATH)) {
+			// The route of a preview is the app's own, for all of its pages.
+			const isPreview = readPreviewPath(event.url.pathname) !== undefined;
+			if (isPreview || event.route.id?.startsWith(ADMIN_PATH)) {
 				await (await services()).auth.renewSession(event);
 			}
 
 			const response = await resolve(event);
+
+			// Drafts must not stay in a cache, where someone else could get them.
+			if (isPreview) {
+				response.headers.set('cache-control', 'private, no-store');
+				response.headers.set('x-robots-tag', 'noindex');
+			}
 
 			// Browsers keep permanent redirects. Once a page moves back, that would send visitors in circles.
 			if (response.status === 301 && isRedirected(event.locals)) {

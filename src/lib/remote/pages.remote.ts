@@ -1,16 +1,8 @@
 import { error, redirect } from '@sveltejs/kit';
-import * as v from 'valibot';
 import { getRequestEvent, query } from '$app/server';
-import { listSchema, MAX_SEARCH_LENGTH } from '../core/pagination.js';
+import { addressSchema } from '../core/pagination.js';
 import { normalizePath } from '../core/paths.js';
 import { getServices, markNotFound, markRedirected } from '../server/context.js';
-
-/** What is in the address: its path, and the page of the lists on it and what the visitor chose. */
-const addressSchema = v.object({
-	path: v.pipe(v.string(), v.maxLength(2048)),
-	page: listSchema.entries.page,
-	params: v.record(v.string(), v.pipe(v.string(), v.maxLength(MAX_SEARCH_LENGTH)))
-});
 
 /** The live page at a path, a redirect, or the page for addresses that lead nowhere. Public: it must never return drafts. */
 export const getPage = query(addressSchema, async ({ path, page: number, params }) => {

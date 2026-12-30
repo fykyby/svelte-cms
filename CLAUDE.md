@@ -35,6 +35,7 @@
 - **The page for addresses that lead nowhere** is a normal page, chosen in the site settings, so its texts are edited like any other. `getPage` returns it, and the `handle` hook makes the status a 404, also at the page's own address. Until one is chosen and published, visitors get the app's `+error.svelte`. It can't be deleted while it is chosen. The page for a 500 stays in the app's code: it has to work without the database.
 - **The favicon is an image from the media library**, chosen in the site settings. PNG icons are made from its largest size (`core/site-icons.ts`) when a browser first asks for one, and kept next to the image. Their address has the image's folder, so they change when it is replaced. `CmsPage` and `CmsAdmin` link to them. Until one is chosen, browsers look for `/favicon.ico`, so apps put their own icon there: a `<link>` of their own would compete with the chosen one.
 - **Pages** have a path, a layout and an ordered list of blocks stored as JSON, with separate draft and published content.
+- **A preview shows the site as if every saved draft were published**, at `/_/preview` and the path, like `/_/preview/about`. Only editors can open it. The app's catch-all route already shows it, and `CmsPage` loads the code for it only then. Links in it stay in the preview. A block or layout that fails there, as its draft isn't finished, is replaced by a message, and the rest of the page still shows. Drafts must never come from `getPage`, which is public: `getPreview` is a query of its own.
 - **When a block's definition changes**, fill missing fields with defaults and skip unknown block types. Old content must never crash a page.
 - **Uploaded images are converted to WebP in several widths, and the original isn't kept.** New widths can only be made from the largest one, 2560 pixels. These files never change, so browsers can keep them forever.
 - **The media library takes any file.** Files other than JPEG, PNG, WebP, AVIF and TIFF are kept as they are, SVG and GIF included, and are always sent as downloads: opened on the site's own address, an HTML or SVG file could run scripts there.
@@ -91,6 +92,8 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - A dialog closes itself with `open = false`, and calls `onclose` from `onOpenChangeComplete`. The parent removes it only then, as it would otherwise be gone before it fades out.
 - Confirm what only changes the browser's state with `ConfirmDialog`.
 - After a write, refresh only the queries it changed. If only the browser knows a query's arguments, like a search or the open page of a list, send the form with `.updates(query)` and call `requested(query, limit).refreshAll()` on the server. If it changed none, send it with an empty `.updates()`: otherwise SvelteKit refreshes all of them, and the login page's `checkAuthPage` then sends the admin to the list of pages.
+- Services that read content for pages take a `ContentVersion` (`services/version.ts`), `draft` or `published`. Pass it on to every query they call, or a preview mixes the two.
+- Every draft that an editor loads says where its preview is, or why there is none (`preview-targets.ts`). A layout or shared block opens a page that uses it, and the page of a collection opens with its newest item. The menus in the lists look this up only once they are open.
 - A field's `read` gives what is saved, for the editor. Its `show` gives what components get. Drafts can have text that isn't allowed, like a `javascript:` link, so `show` must leave it out.
 - Keep `@sveltejs/kit` in `peerDependencies`. SvelteKit ignores a package's `.remote.ts` files without it.
 
@@ -118,7 +121,7 @@ src/lib/
 ## Commands
 
 - `npm run check`, `npm run lint`, `npm run format`
-- `npm run test:unit -- --run`, `npm run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added). Tests of the admin run at the same time, also those in one file, so each needs its own paths and file names. Animations are off, except in tests that turn them on
+- `npm run test:unit -- --run` (needs Postgres too, for a database of its own: the one in `DATABASE_URL` with `_unit_test` added), `npm run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added). Tests of the admin run at the same time, also those in one file, so each needs its own paths and file names. Animations are off, except in tests that turn them on
 - `npm run prepack` builds and checks the package, which the end-to-end tests don't do. `npm test` runs everything
 - `npm run db:seed` saves the showcase's example pages, replacing them if they exist
 - `npm run db:generate -- --name <what-changed>` after changing the database schema. It writes the migration and embeds it in the package; databases update when the CMS next connects. Never edit a migration that has been released.

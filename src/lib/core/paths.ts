@@ -58,6 +58,21 @@ export function editorPath(id: string, list: ListQuery): string {
 	return `${ADMIN_PATH}/pages/${id}${writeListQuery(list)}`;
 }
 
+/** The site as it would be with every draft published. The path of a page comes after it. */
+export const PREVIEW_PATH = '/_/preview';
+
+/** Where editors see the draft of what is at a path, like `/_/preview/about`. */
+export function previewPath(path: string): string {
+	return path === '/' ? PREVIEW_PATH : PREVIEW_PATH + path;
+}
+
+/** Whose preview is at a path: `/about` for `/_/preview/about`. Undefined if it isn't a preview. */
+export function readPreviewPath(path: string): string | undefined {
+	const normalized = normalizePath(path);
+	if (normalized !== PREVIEW_PATH && !normalized.startsWith(`${PREVIEW_PATH}/`)) return;
+	return normalizePath(normalized.slice(PREVIEW_PATH.length));
+}
+
 /** Turns `about/`, `/about` and `about` into `/about`. An empty path is the home page, `/`. */
 export function normalizePath(path: string): string {
 	return '/' + path.split('/').filter(Boolean).join('/');

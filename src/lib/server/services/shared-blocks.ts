@@ -19,6 +19,8 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, NameError } from './errors.js';
+import { findPreviewWith } from './preview-targets.js';
+import type { ContentVersion } from './version.js';
 
 export type SharedBlockService = ReturnType<typeof createSharedBlockService>;
 
@@ -91,7 +93,13 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 			if (!row) return;
 
 			const { draft, ...block } = row;
-			return { ...block, data: draft.data };
+			const preview = await findPreviewWith(
+				db,
+				config,
+				sql`${pages.draft} @> ${reference(id)}`,
+				'No page has this block yet'
+			);
+			return { ...block, data: draft.data, preview };
 		},
 
 		/** What visitors see, or the draft if it was never published. For a copy on a page. */
@@ -194,18 +202,19 @@ export async function getSharedInfo(db: Reader, ids: string[]): Promise<SharedBl
 	return db.select(info).from(sharedBlocks).where(inArray(sharedBlocks.id, ids));
 }
 
-/** The live content of these shared blocks. Those that were never published are missing. */
-export async function getLiveShared(
+/** The content of these shared blocks. Those that don't have the `version` are missing. */
+export async function getSharedContents(
 	db: Reader,
-	ids: string[]
+	ids: string[],
+	version: ContentVersion
 ): Promise<Map<string, SharedContent>> {
 	if (!ids.length) return new Map();
 	const rows = await db
-		.select({ id: sharedBlocks.id, published: sharedBlocks.published })
+		.select({ id: sharedBlocks.id, content: sharedBlocks[version] })
 		.from(sharedBlocks)
 		.where(inArray(sharedBlocks.id, ids));
 
-	return new Map(rows.flatMap(({ id, published }) => (published ? [[id, published]] : [])));
+	return new Map(rows.flatMap(({ id, content }) => (content ? [[id, content]] : [])));
 }
 
 /** Checks that these exist, and keeps them from being deleted until the transaction ends. */

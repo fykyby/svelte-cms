@@ -39,6 +39,7 @@
 	fields={definition?.fields ?? {}}
 	data={block.data}
 	status={block.status}
+	preview={block.preview}
 	{save}
 	{deleted}
 	empty={definition

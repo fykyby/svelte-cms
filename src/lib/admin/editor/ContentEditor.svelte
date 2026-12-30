@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { Button, toast } from '@fykyby/svelte-ui';
+	import { toast } from '@fykyby/svelte-ui';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import SaveIcon from '@lucide/svelte/icons/save';
 	import { untrack, type Snippet } from 'svelte';
 	import { findFieldIssues, readFields, type Fields } from '../../core/fields.js';
 	import type { LayoutStatus } from '../../core/layout-draft.js';
+	import type { PreviewTarget } from '../../core/preview.js';
 	import AdminPage from '../AdminPage.svelte';
+	import PreviewButton from '../preview/PreviewButton.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
@@ -30,6 +32,7 @@
 		/** As saved, so it may be older than the fields. */
 		data: Record<string, unknown>;
 		status: LayoutStatus;
+		preview: PreviewTarget;
 		save: SaveForm;
 		/** The hidden input that says what is saved. */
 		identity: Snippet;
@@ -41,7 +44,7 @@
 		empty: string;
 		/** Leaving no longer asks about unsaved changes, as there is nothing left to save. */
 		deleted?: boolean;
-		/** More buttons, after Publish and Save. */
+		/** More buttons, after Publish, Save and Preview. */
 		actions?: Snippet;
 		publishDialog: Snippet<[onclose: () => void]>;
 	}
@@ -54,6 +57,7 @@
 		fields,
 		data: savedData,
 		status: savedStatus,
+		preview,
 		save,
 		identity,
 		intro,
@@ -103,12 +107,13 @@
 
 {#snippet actions()}
 	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<Button.Root
+	<ToolbarButton
+		label="Publish"
+		Icon={GlobeIcon}
+		variant="default"
 		disabled={unsaved || savedStatus === 'published' || savedStatus === 'empty'}
 		onclick={askToPublish}
-	>
-		<GlobeIcon class="max-sm:hidden" data-icon="inline-start" /> Publish
-	</Button.Root>
+	/>
 	<ToolbarButton
 		label="Save"
 		Icon={SaveIcon}
@@ -117,6 +122,7 @@
 		loading={!!save.pending}
 		disabled={!unsaved}
 	/>
+	<PreviewButton target={preview} {unsaved} />
 	{@render moreActions?.()}
 {/snippet}
 

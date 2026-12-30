@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { PageStatus } from './page-settings.js';
+import type { PreviewTarget } from './preview.js';
 
 /** What the page editor shows for a shared block. */
 export interface SharedBlockInfo {
@@ -20,6 +21,8 @@ export interface SharedBlockSummary extends SharedBlockInfo {
 /** A shared block as the editor loads it. Its data is as saved, so it may be older than the config. */
 export interface SharedBlockDraft extends SharedBlockSummary {
 	data: Record<string, unknown>;
+	/** On one of the pages that have it. */
+	preview: PreviewTarget;
 }
 
 const name = v.pipe(

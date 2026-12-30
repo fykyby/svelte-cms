@@ -11,7 +11,7 @@ import { positionIn } from '../sorting.js';
 type Content = typeof items.published | typeof items.draft;
 
 /** The text of a field in an item. Empty if it has none. */
-export const savedText = (key: string, content: Content = items.published): SQL =>
+export const savedText = (key: string, content: Content): SQL =>
 	sql`coalesce(${content} -> 'data' ->> ${key}::text, '')`;
 
 /** Whether the relation of an item points to one of these ids. */
@@ -56,19 +56,16 @@ function relatedTitle(key: string, field: AnyRelation): SQL {
 }
 
 /**
- * Whether an item passes a filter, by default with its live version. What is saved can be older than its field, so
+ * Whether a version of an item passes a filter. What is saved can be older than its field, so
  * anything of another type counts as empty, just like where it is shown.
  */
-export function passesFilter(
-	filter: ItemFilter,
-	content: Content = items.published
-): SQL | undefined {
+export function passesFilter(filter: ItemFilter, content: Content): SQL | undefined {
 	const { key, is, value, through = [] } = filter;
 	const [step, ...rest] = through;
 	if (step && is !== 'never') {
 		// Those that lead nowhere aren't what the filter leaves out either.
 		if (is === 'not') return sql`not (${passesFilter({ ...filter, is: 'is' }, content)})`;
-		return leadsTo(step, passesFilter({ ...filter, through: rest }), content);
+		return leadsTo(step, passesFilter({ ...filter, through: rest }, content), content);
 	}
 
 	const json = sql`(${content} -> 'data' -> ${key}::text)`;
@@ -112,12 +109,12 @@ export function passesFilter(
 	}
 }
 
-/** Whether a relation points to a live item that passes a condition. */
+/** Whether a relation points to an item that has the same version and passes a condition with it. */
 function leadsTo({ key, field }: FilterStep, passes: SQL | undefined, content: Content): SQL {
 	// It doesn't depend on the item that is checked, so Postgres only looks for these once.
 	const found = sql`(select ${items.id}::text from ${items} where ${and(
 		eq(items.collection, field.collection.name),
-		isNotNull(items.published),
+		isNotNull(content),
 		passes
 	)})`;
 	if (field.kind === 'relation') return sql`${savedText(key, content)} in ${found}`;

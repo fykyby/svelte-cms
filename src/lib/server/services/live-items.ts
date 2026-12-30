@@ -16,32 +16,34 @@ import type { Database } from '../db/index.js';
 import { contains } from '../search.js';
 import { items } from '../db/schema.js';
 import { passesFilter, savedText } from './item-filters.js';
-import { getItemPaths, getLiveTemplates } from './item-paths.js';
+import { getItemPaths, getTemplates, type AddressedItem, type FoundItem } from './item-paths.js';
+import type { ContentVersion } from './version.js';
 
 type Reader = Pick<Database, 'select' | '$count'>;
 
 /** Visitors choose from a menu, which is no use with more options. */
 const MAX_OPTIONS = 100;
 
-const live = {
+const columnsOf = (version: ContentVersion) => ({
 	id: items.id,
 	slug: items.slug,
 	publishedAt: items.publishedAt,
-	published: items.published
-};
+	content: items[version]
+});
 
-const isLive = (collection: string) =>
-	and(eq(items.collection, collection), isNotNull(items.published));
+const isIn = (collection: string, version: ContentVersion) =>
+	and(eq(items.collection, collection), isNotNull(items[version]));
 
 /**
- * Loads the live items that others point to, and those that these point to themselves. Relations in
+ * Loads the items that others point to, and those that these point to themselves. Relations in
  * the same collection are only followed once, just like where they are shown, as posts can point to
  * each other in a circle.
  */
 export async function loadRelated(
 	db: Reader,
 	config: CmsConfig,
-	references: Reference[]
+	references: Reference[],
+	version: ContentVersion
 ): Promise<Map<string, RelatedItem>> {
 	const found = new Map<string, RelatedItem>();
 	/** Those of which all relations were followed. */
@@ -54,27 +56,27 @@ export async function loadRelated(
 		const names = [...collections.keys()];
 		const [rows, templates] = await Promise.all([
 			db
-				.select({ ...live, collection: items.collection })
+				.select({ ...columnsOf(version), collection: items.collection })
 				.from(items)
 				.where(
 					and(
 						inArray(items.id, [...new Set(missing.map(({ id }) => id))]),
 						inArray(items.collection, names),
-						isNotNull(items.published)
+						isNotNull(items[version])
 					)
 				),
-			getLiveTemplates(db, names)
+			getTemplates(db, names, version)
 		]);
 
-		const paths = await getItemPaths(db, config, rows.map(toAddressed), templates);
+		const paths = await getItemPaths(db, config, rows.map(toAddressed), templates, version);
 		for (const [index, row] of rows.entries()) {
 			found.set(row.id, { ...toLiveItem(row, paths[index]), collection: row.collection });
 		}
 		const direct = new Set(missing.filter(({ self }) => !self).map(({ id }) => id));
 		for (const id of direct) followed.add(id);
 		missing = rows
-			.flatMap(({ id, collection, published }) =>
-				findReferences(collections.get(collection)?.fields ?? {}, published?.data).filter(
+			.flatMap(({ id, collection, content }) =>
+				findReferences(collections.get(collection)?.fields ?? {}, content?.data).filter(
 					({ self }) => !self || direct.has(id)
 				)
 			)
@@ -83,25 +85,29 @@ export async function loadRelated(
 	return found;
 }
 
-/** The live items that visitors can choose for relations, by their title. */
+/** The items that visitors can choose for relations, by their title. */
 export async function loadOptions(
 	db: Reader,
-	collections: CollectionDefinition[]
+	collections: CollectionDefinition[],
+	version: ContentVersion
 ): Promise<Map<string, RelatedOption[]>> {
 	return new Map(
 		await Promise.all(
 			collections.map(async ({ name, fields }) => {
 				const titleField = findTitleField(fields);
 				const rows = await db
-					.select(live)
+					.select(columnsOf(version))
 					.from(items)
-					.where(isLive(name))
-					.orderBy(titleField ? sql`lower(${savedText(titleField)})` : items.slug, items.id)
+					.where(isIn(name, version))
+					.orderBy(
+						titleField ? sql`lower(${savedText(titleField, items[version])})` : items.slug,
+						items.id
+					)
 					.limit(MAX_OPTIONS);
-				const options = rows.map(({ id, slug, published }) => ({
+				const options = rows.map(({ id, slug, content }) => ({
 					id,
 					slug,
-					title: summarize(fields, published?.data ?? {}) ?? slug
+					title: summarize(fields, content?.data ?? {}) ?? slug
 				}));
 				return [name, options] as const;
 			})
@@ -114,15 +120,16 @@ export async function loadLists(
 	db: Reader,
 	config: CmsConfig,
 	queries: ReadonlyMap<ListId, ItemsQuery>,
-	page: number
+	page: number,
+	version: ContentVersion
 ): Promise<Map<ListId, ItemList<LiveItem>>> {
 	const names = [...new Set([...queries.values()].map(({ collection }) => collection.name))];
-	const templates = await getLiveTemplates(db, names);
+	const templates = await getTemplates(db, names, version);
 
 	return new Map(
 		await Promise.all(
 			[...queries].map(async ([id, query]) => {
-				return [id, await loadList(db, config, query, templates, page)] as const;
+				return [id, await loadList(db, config, query, templates, page, version)] as const;
 			})
 		)
 	);
@@ -133,28 +140,38 @@ async function loadList(
 	config: CmsConfig,
 	{ collection, perPage, paginated, orderBy, order, filters = [], search, exclude }: ItemsQuery,
 	templates: ReadonlyMap<string, string>,
-	page: number
+	page: number,
+	version: ContentVersion
 ): Promise<ItemList<LiveItem>> {
 	const current = paginated ? page : 1;
+	const saved = items[version];
+	// A draft that never went live would do so now.
+	const publishedAt =
+		version === 'draft' ? sql`coalesce(${items.publishedAt}, now())` : sql`${items.publishedAt}`;
 	// Empty fields are saved as null or an empty text, and always go last.
 	const key = orderBy
-		? sql`nullif(nullif(${items.published} -> 'data' -> ${orderBy}::text, 'null'), '""')`
-		: sql`${items.publishedAt}`;
+		? sql`nullif(nullif(${saved} -> 'data' -> ${orderBy}::text, 'null'), '""')`
+		: publishedAt;
 	const filter = and(
-		isLive(collection.name),
-		...filters.map((filter) => passesFilter(filter)),
-		search && contains(search.text, ...search.keys.map((key) => savedText(key))),
+		isIn(collection.name, version),
+		...filters.map((filter) => passesFilter(filter, saved)),
+		search && contains(search.text, ...search.keys.map((key) => savedText(key, saved))),
 		exclude === undefined ? undefined : ne(items.id, exclude)
 	);
 	const direction = order === 'asc' ? sql`asc` : sql`desc`;
 
 	const [rows, count] = await Promise.all([
 		db
-			.select(live)
+			.select(columnsOf(version))
 			.from(items)
 			.where(filter)
-			// The id keeps items with equal values from moving between pages.
-			.orderBy(sql`${key} ${direction} nulls last`, items.id)
+			.orderBy(
+				sql`${key} ${direction} nulls last`,
+				// Those that never went live would all do so at the same moment.
+				...(version === 'draft' ? [sql`${items.createdAt} ${direction}`] : []),
+				// The id keeps items with equal values from moving between pages.
+				items.id
+			)
 			.limit(perPage)
 			.offset((current - 1) * perPage),
 		paginated ? db.$count(items, filter) : undefined
@@ -163,7 +180,8 @@ async function loadList(
 		db,
 		config,
 		rows.map((row) => toAddressed({ ...row, collection: collection.name })),
-		templates
+		templates,
+		version
 	);
 	const total = count ?? rows.length;
 
@@ -179,21 +197,17 @@ async function loadList(
 const toAddressed = ({
 	collection,
 	slug,
-	published
-}: Pick<typeof items.$inferSelect, 'collection' | 'slug' | 'published'>) => ({
+	content
+}: FoundItem & { collection: string }): AddressedItem => ({
 	collection,
 	slug,
-	data: published?.data
+	data: content?.data
 });
 
 export function toLiveItem(
-	{
-		id,
-		slug,
-		publishedAt,
-		published
-	}: Pick<typeof items.$inferSelect, 'id' | 'slug' | 'publishedAt' | 'published'>,
+	{ id, slug, publishedAt, content }: FoundItem,
 	url: string | undefined
 ): LiveItem {
-	return { id, slug, url, publishedAt: publishedAt ?? new Date(0), data: published?.data ?? {} };
+	// Only a draft that never went live has no date, and would get the current one.
+	return { id, slug, url, publishedAt: publishedAt ?? new Date(), data: content?.data ?? {} };
 }

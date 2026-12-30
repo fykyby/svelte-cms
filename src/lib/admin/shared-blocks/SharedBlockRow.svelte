@@ -5,6 +5,8 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { sharedBlockPath } from '../../core/paths.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
+	import { getSharedBlockDraft } from '../../remote/admin-shared-blocks.remote.js';
+	import PreviewItem from '../preview/PreviewItem.svelte';
 	import SelectRow from '../bulk/SelectRow.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
@@ -44,6 +46,7 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
+				<PreviewItem draft={getSharedBlockDraft(block.id)} />
 				<DropdownMenu.Item onSelect={onrename}><PencilIcon /> Rename</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>

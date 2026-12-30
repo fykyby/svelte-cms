@@ -10,7 +10,8 @@ import {
 } from '../../core/links.js';
 import type { Database } from '../db/index.js';
 import { items, pages } from '../db/schema.js';
-import { getItemPaths, getLiveTemplates } from './item-paths.js';
+import { getItemPaths, getTemplates } from './item-paths.js';
+import type { ContentVersion } from './version.js';
 
 type Reader = Pick<Database, 'select'>;
 
@@ -24,11 +25,15 @@ export function createLinkService(db: Database, config: CmsConfig) {
 	};
 }
 
-/** Where links lead now. Those to pages and items that visitors can't open are missing. */
+/**
+ * Where links lead now. Those to pages and items that don't have the `version` are missing: with
+ * `published`, those that visitors can't open.
+ */
 export async function getLinkPaths(
 	db: Reader,
 	config: CmsConfig,
-	links: string[]
+	links: string[],
+	version: ContentVersion
 ): Promise<LinkPaths> {
 	const ids = splitTargets(links);
 	const [foundPages, foundItems] = await Promise.all([
@@ -37,7 +42,7 @@ export async function getLinkPaths(
 					.select({ id: pages.id, path: pages.path })
 					.from(pages)
 					.where(
-						and(inArray(pages.id, ids.page), isNotNull(pages.published), isNull(pages.collection))
+						and(inArray(pages.id, ids.page), isNotNull(pages[version]), isNull(pages.collection))
 					)
 			: [],
 		ids.item.length
@@ -46,17 +51,18 @@ export async function getLinkPaths(
 						id: items.id,
 						collection: items.collection,
 						slug: items.slug,
-						published: items.published
+						content: items[version]
 					})
 					.from(items)
-					.where(and(inArray(items.id, ids.item), isNotNull(items.published)))
+					.where(and(inArray(items.id, ids.item), isNotNull(items[version])))
 			: []
 	]);
 	const itemPaths = await getItemPaths(
 		db,
 		config,
-		foundItems.map(({ published, ...item }) => ({ ...item, data: published?.data })),
-		await getLiveTemplates(db, [...new Set(foundItems.map(({ collection }) => collection))])
+		foundItems.map(({ content, ...item }) => ({ ...item, data: content?.data })),
+		await getTemplates(db, [...new Set(foundItems.map(({ collection }) => collection))], version),
+		version
 	);
 
 	return new Map([

@@ -1,0 +1,83 @@
+<script lang="ts">
+	import { EmptyState } from '@fykyby/svelte-ui';
+	import FileXIcon from '@lucide/svelte/icons/file-x';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import type { CmsConfig } from '../../core/config.js';
+	import { readListQuery } from '../../core/pagination.js';
+	import { isReservedPath, previewPath } from '../../core/paths.js';
+	import { readListParams } from '../../core/visitors.js';
+	import { getPreview } from '../../remote/preview.remote.js';
+	import PageView from '../../site/PageView.svelte';
+	import BrokenPart from './BrokenPart.svelte';
+	import PreviewBar from './PreviewBar.svelte';
+
+	interface Props {
+		config: CmsConfig;
+		/** Whose preview it is, like `/about`. */
+		path: string;
+	}
+
+	/** What visitors would get at a path if every draft on the site were published. */
+	let { config, path }: Props = $props();
+
+	const preview = $derived(
+		await getPreview({
+			path,
+			page: readListQuery(page.url).page,
+			params: readListParams(config, page.url)
+		})
+	);
+
+	// Components get the same addresses as on the live site, so what they lead to has to be led back
+	// here. Back and Forward can still leave the preview.
+	const toPreview = ({ pathname, search, hash }: Pick<URL, 'pathname' | 'search' | 'hash'>) =>
+		isReservedPath(pathname) ? undefined : previewPath(pathname) + search + hash;
+
+	/**
+	 * Changes a link just before it is followed, also to a new tab. `beforeNavigate` alone isn't enough:
+	 * SvelteKit doesn't call it while another navigation is still going on.
+	 */
+	function correctLink({ target }: Event) {
+		const link = target instanceof Element ? target.closest('a') : null;
+		if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin) return;
+		const href = toPreview(link);
+		if (href) link.href = href;
+	}
+
+	// For components that call `goto`.
+	beforeNavigate(({ to, type, willUnload, cancel }) => {
+		const href = to && !willUnload && type !== 'popstate' ? toPreview(to.url) : undefined;
+		if (!href) return;
+		cancel();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		void goto(href);
+	});
+</script>
+
+<svelte:document onclickcapture={correctLink} onauxclickcapture={correctLink} />
+
+<svelte:head>
+	<meta name="robots" content="noindex" />
+	{#if !preview}<title>Nothing to preview</title>{/if}
+</svelte:head>
+
+{#if preview}
+	<PageView {config} page={preview.content}>
+		{#snippet broken(label)}<BrokenPart {label} />{/snippet}
+	</PageView>
+{:else}
+	<main>
+		<EmptyState.Root class="py-16">
+			<EmptyState.Icon><FileXIcon /></EmptyState.Icon>
+			<EmptyState.Header>
+				<EmptyState.Title level={1}>Nothing to preview</EmptyState.Title>
+				<EmptyState.Description>
+					There is no page or item at “{path}”, not even as a draft.
+				</EmptyState.Description>
+			</EmptyState.Header>
+		</EmptyState.Root>
+	</main>
+{/if}
+
+<PreviewBar {config} {preview} />

@@ -24,6 +24,7 @@ export default defineConfig({
 				'bulk.e2e.ts',
 				'collections.e2e.ts',
 				'pages.e2e.ts',
+				'preview.e2e.ts',
 				'editor.e2e.ts',
 				'item-paths.e2e.ts',
 				'links.e2e.ts',

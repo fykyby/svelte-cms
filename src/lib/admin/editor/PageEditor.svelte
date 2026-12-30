@@ -35,6 +35,7 @@
 	import Toolbar from '../Toolbar.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import { EditorState, type EditorBlock, type OwnBlock } from './editor-state.svelte.js';
+	import PreviewButton from '../preview/PreviewButton.svelte';
 	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
@@ -171,9 +172,13 @@
 
 {#snippet actions()}
 	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<Button.Root disabled={editor.unsaved || page.status === 'published'} onclick={askToPublish}>
-		<GlobeIcon class="max-sm:hidden" data-icon="inline-start" /> Publish
-	</Button.Root>
+	<ToolbarButton
+		label="Publish"
+		Icon={GlobeIcon}
+		variant="default"
+		disabled={editor.unsaved || page.status === 'published'}
+		onclick={askToPublish}
+	/>
 	<ToolbarButton
 		label="Save"
 		Icon={SaveIcon}
@@ -182,6 +187,7 @@
 		loading={!!save.pending}
 		disabled={!editor.unsaved}
 	/>
+	<PreviewButton target={page.preview} unsaved={editor.unsaved} />
 	{#if page.status !== 'draft'}
 		<ToolbarButton
 			label="Unpublish"

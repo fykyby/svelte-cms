@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { PageStatus } from './page-settings.js';
+import type { PreviewTarget } from './preview.js';
 
 /** `empty` means that nothing was ever saved for the layout. */
 export type LayoutStatus = PageStatus | 'empty';
@@ -13,6 +14,8 @@ export interface LayoutSummary {
 /** A layout as the editor loads it. Its data is as saved, so it may be older than the config. */
 export interface LayoutDraft extends LayoutSummary {
 	data: Record<string, unknown>;
+	/** On one of the pages that use it. */
+	preview: PreviewTarget;
 }
 
 export const layoutNameSchema = v.object({ name: v.pipe(v.string(), v.nonEmpty()) });

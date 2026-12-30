@@ -23,6 +23,13 @@ export const listSchema = v.object({
 	sort: v.optional(v.pipe(v.string(), v.maxLength(MAX_SORT_LENGTH)))
 });
 
+/** What is in the address of a page: its path, the page of the lists on it and what the visitor chose. */
+export const addressSchema = v.object({
+	path: v.pipe(v.string(), v.maxLength(2048)),
+	page: listSchema.entries.page,
+	params: v.record(v.string(), v.pipe(v.string(), v.maxLength(MAX_SEARCH_LENGTH)))
+});
+
 /** Which part of a list is shown. */
 export type ListQuery = v.InferOutput<typeof listSchema>;
 

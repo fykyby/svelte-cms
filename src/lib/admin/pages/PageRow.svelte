@@ -8,6 +8,8 @@
 	import type { ListQuery } from '../../core/pagination.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
+	import { getPageDraft } from '../../remote/admin-pages.remote.js';
+	import PreviewItem from '../preview/PreviewItem.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import SelectRow from '../bulk/SelectRow.svelte';
 	import VisitItem from './VisitItem.svelte';
@@ -56,6 +58,12 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
 				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
+				<!-- Only the page of a collection has to look for something to show. -->
+				<PreviewItem
+					draft={page.collection
+						? getPageDraft(page.id)
+						: { current: { preview: { path: page.path } } }}
+				/>
 				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
 				{#if page.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}>

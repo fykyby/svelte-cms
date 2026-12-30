@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
+import type { StoredItem } from '../../core/content.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
 import { isRecord } from '../../core/guards.js';
 import {
@@ -10,6 +11,7 @@ import {
 } from '../../core/item-paths.js';
 import type { Database } from '../db/index.js';
 import { items, pages } from '../db/schema.js';
+import type { ContentVersion } from './version.js';
 
 type Reader = Pick<Database, 'select'>;
 
@@ -17,12 +19,16 @@ type Reader = Pick<Database, 'select'>;
 export interface AddressedItem {
 	collection: string;
 	slug: string;
-	/** Its live content, or its draft if it was never published. */
+	/** The version of its content that the address is for. */
 	data: unknown;
 }
 
-/** The paths of the live pages for these collections, or for all, like `/posts/[slug]`. */
-export async function getLiveTemplates(db: Reader, names?: string[]): Promise<Map<string, string>> {
+/** The paths of the pages for these collections, or for all, like `/posts/[slug]`. By default only of live ones. */
+export async function getTemplates(
+	db: Reader,
+	names?: string[],
+	version: ContentVersion = 'published'
+): Promise<Map<string, string>> {
 	if (names && !names.length) return new Map();
 	const rows = await db
 		.select({ collection: pages.collection, path: pages.path })
@@ -30,7 +36,7 @@ export async function getLiveTemplates(db: Reader, names?: string[]): Promise<Ma
 		.where(
 			and(
 				names ? inArray(pages.collection, names) : isNotNull(pages.collection),
-				isNotNull(pages.published)
+				isNotNull(pages[version])
 			)
 		);
 	return new Map(rows.flatMap(({ collection, path }) => (collection ? [[collection, path]] : [])));
@@ -39,15 +45,16 @@ export async function getLiveTemplates(db: Reader, names?: string[]): Promise<Ma
 /**
  * The addresses of items, in the same order. `templates` has the paths of the pages for their
  * collections. An item has no address without such a page, or if an item that is part of the address
- * isn't live.
+ * doesn't have the `version`: by default, if it isn't live.
  */
 export async function getItemPaths(
 	db: Reader,
 	config: CmsConfig,
 	rows: AddressedItem[],
-	templates: ReadonlyMap<string, string>
+	templates: ReadonlyMap<string, string>,
+	version: ContentVersion = 'published'
 ): Promise<(string | undefined)[]> {
-	/** The live items that are part of an address, by their id. */
+	/** The items that are part of an address, by their id. */
 	const found = new Map<string, AddressedItem>();
 	const wanted = rows.map((item) => {
 		const template = templates.get(item.collection);
@@ -86,12 +93,12 @@ export async function getItemPaths(
 				id: items.id,
 				collection: items.collection,
 				slug: items.slug,
-				published: items.published
+				content: items[version]
 			})
 			.from(items)
-			.where(and(inArray(items.id, [...new Set(ids)]), isNotNull(items.published)));
-		for (const { id, collection, slug, published } of loaded) {
-			found.set(id, { collection, slug, data: published?.data });
+			.where(and(inArray(items.id, [...new Set(ids)]), isNotNull(items[version])));
+		for (const { id, collection, slug, content } of loaded) {
+			found.set(id, { collection, slug, data: content?.data });
 		}
 	}
 
@@ -119,26 +126,32 @@ function findTarget(
 	return id ? { id, collection: field.collection.name } : undefined;
 }
 
-/** A live item that an address may be for. */
+/** An item with the version of its content that was asked for. */
+export interface FoundItem extends Pick<typeof items.$inferSelect, 'id' | 'slug' | 'publishedAt'> {
+	content: StoredItem | null;
+}
+
+/** An item that an address may be for. */
 export interface ItemMatch {
 	/** The address that was looked up. */
 	asked: string;
 	/** Where the item is. If it isn't at `asked`, it moved, or another one there is meant. */
 	path: string | undefined;
 	collection: CollectionDefinition;
-	item: Pick<typeof items.$inferSelect, 'id' | 'slug' | 'publishedAt' | 'published'>;
+	item: FoundItem;
 }
 
 /**
- * The live items whose slug is in these addresses, at the place where the page of their collection
- * has it. The best match for an address comes first.
+ * The items whose slug is in these addresses, at the place where the page of their collection has
+ * it, by default only live ones. The best match for an address comes first.
  */
 export async function matchItems(
 	db: Reader,
 	config: CmsConfig,
-	paths: string[]
+	paths: string[],
+	version: ContentVersion = 'published'
 ): Promise<ItemMatch[]> {
-	const templates = await getLiveTemplates(db);
+	const templates = await getTemplates(db, undefined, version);
 	const sorted = [...templates].sort(([, a], [, b]) => compareTemplatePaths(a, b));
 	const candidates = paths.flatMap((asked) =>
 		sorted.flatMap(([name, template]) => {
@@ -155,12 +168,12 @@ export async function matchItems(
 			collection: items.collection,
 			slug: items.slug,
 			publishedAt: items.publishedAt,
-			published: items.published
+			content: items[version]
 		})
 		.from(items)
 		.where(
 			and(
-				isNotNull(items.published),
+				isNotNull(items[version]),
 				or(
 					...candidates.map(({ collection, slug }) =>
 						and(eq(items.collection, collection.name), eq(items.slug, slug))
@@ -171,8 +184,9 @@ export async function matchItems(
 	const itemPaths = await getItemPaths(
 		db,
 		config,
-		rows.map(({ collection, slug, published }) => ({ collection, slug, data: published?.data })),
-		templates
+		rows.map(({ collection, slug, content }) => ({ collection, slug, data: content?.data })),
+		templates,
+		version
 	);
 
 	return candidates.flatMap(({ asked, collection, slug }) => {

@@ -23,7 +23,7 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy } from '../sorting.js';
 import { isUniqueViolation, PathError } from './errors.js';
-import { findItemPaths, getItemPaths, getLiveTemplates, matchItems } from './item-paths.js';
+import { findItemPaths, getItemPaths, getTemplates, matchItems } from './item-paths.js';
 
 export type RedirectService = ReturnType<typeof createRedirectService>;
 
@@ -208,7 +208,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 		}
 
 		const { path: template, suffix } = splitTarget(redirect.to);
-		const templates = await getLiveTemplates(db);
+		const templates = await getTemplates(db);
 		const collection = [...templates].find(([, path]) => path === template)?.[0];
 		if (collection === undefined) return fillTarget({ redirect, values });
 

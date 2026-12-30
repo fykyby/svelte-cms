@@ -21,6 +21,7 @@
 	{fields}
 	data={layout.data}
 	status={layout.status}
+	preview={layout.preview}
 	{save}
 	empty="This layout has nothing to edit."
 >

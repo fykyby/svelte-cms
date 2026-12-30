@@ -67,6 +67,28 @@ test('changes the header and footer of every page', async ({ page, request }) =>
 	await expect(page.getByRole('row').filter({ hasText: 'Main' })).toContainText('Published');
 });
 
+test('previews the draft on a page that uses the layout', async ({ page, request }) => {
+	await openLayout(page);
+	const siteName = page.getByLabel('Site name');
+	const before = await siteName.inputValue();
+	await siteName.fill('Previewed site');
+	await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
+	await save(page).click();
+	await expect(status(page, 'Unpublished changes')).toBeVisible();
+
+	const opened = page.waitForEvent('popup');
+	await page.getByRole('link', { name: 'Preview', exact: true }).click();
+	const tab = await opened;
+	await expect(tab).toHaveURL('/_/preview');
+	await expect(tab.getByRole('banner')).toContainText('Previewed site');
+	expect(await (await request.get('/')).text()).not.toContain('Previewed site');
+	await tab.close();
+
+	await siteName.fill(before);
+	await save(page).click();
+	await expect(status(page, 'Published')).toBeVisible();
+});
+
 test('reorders links inside a footer column', async ({ page }) => {
 	await openLayout(page);
 	const columns = page.getByRole('group', { name: 'Footer columns' });

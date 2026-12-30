@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import type { PageStatus } from './page-settings.js';
 import { itemListSchema, ITEM_ORDERS, type ItemOrder, type RelatedTitle } from './item-lists.js';
 import { pathSchema } from './page-settings.js';
+import type { PreviewTarget } from './preview.js';
 import { findSlugProblem } from './slugs.js';
 
 /** A row in the admin panel's list of collections. */
@@ -44,6 +45,7 @@ export interface ItemRow extends ItemSummary {
 export interface ItemDraft extends ItemSummary {
 	collection: string;
 	data: Record<string, unknown>;
+	preview: PreviewTarget;
 }
 
 const collection = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200));

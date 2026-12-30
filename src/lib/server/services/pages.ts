@@ -39,6 +39,7 @@ import type {
 	PageSummary
 } from '../../core/page-settings.js';
 import type { Paginated } from '../../core/pagination.js';
+import type { PagePreview } from '../../core/preview.js';
 import { normalizePath } from '../../core/paths.js';
 import { findReferences } from '../../core/relations.js';
 import type { Usage } from '../../core/usage.js';
@@ -52,9 +53,11 @@ import { isUniqueViolation, PathError } from './errors.js';
 import { matchItems } from './item-paths.js';
 import { loadLists, loadOptions, loadRelated, toLiveItem } from './live-items.js';
 import { getLinkPaths } from './links.js';
+import { findPagePreview } from './preview-targets.js';
 import type { MediaService } from './media.js';
-import { getLiveShared, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
+import { getSharedContents, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
 import { findUsage } from './usage.js';
+import type { ContentVersion } from './version.js';
 
 export type PageService = ReturnType<typeof createPageService>;
 
@@ -79,6 +82,7 @@ const summary = {
 };
 
 interface FoundPage {
+	id: string;
 	page: StoredPage;
 	layout?: StoredLayout;
 	item?: PageItem;
@@ -109,14 +113,36 @@ export function createPageService(
 			number = 1,
 			params: ListParams = {}
 		): Promise<PageContent | undefined> {
-			const found = await findLivePage(path);
-			return found && load(found, number, params);
+			const found = await findPage(path, 'published');
+			return found && load(found, number, params, 'published');
+		},
+
+		/**
+		 * What `getPublished` would return if every draft on the site were published. Checks no
+		 * permissions, and visitors must never get it. The page for addresses that lead nowhere is
+		 * found at its own address, as editors want to see it too.
+		 */
+		async getPreview(
+			path: string,
+			number = 1,
+			params: ListParams = {}
+		): Promise<PagePreview | undefined> {
+			const found = await findPage(path, 'draft');
+			const content = found && (await load(found, number, params, 'draft'));
+			if (!content) return;
+
+			const { id: page, item } = found;
+			return {
+				content,
+				page,
+				...(item ? { item: { id: item.id, collection: item.collection.name } } : {})
+			};
 		},
 
 		/** The live page for addresses that lead nowhere, if there is one. */
 		async getNotFound(): Promise<PageContent | undefined> {
-			const found = await selectLive(and(isNotFoundPage, isNull(pages.collection)));
-			return found && load(found, 1, {});
+			const found = await selectPage(and(isNotFoundPage, isNull(pages.collection)), 'published');
+			return found && load(found, 1, {}, 'published');
 		},
 
 		/** The pages as their drafts describe them, by their path if there is no other order. Searches paths and titles. */
@@ -152,8 +178,11 @@ export function createPageService(
 			if (!row) return;
 
 			const { draft, ...page } = row;
-			const sharedBlocks = await getSharedInfo(db, findSharedIds(draft.blocks));
-			return { ...page, blocks: draft.blocks, sharedBlocks };
+			const [sharedBlocks, preview] = await Promise.all([
+				getSharedInfo(db, findSharedIds(draft.blocks)),
+				findPagePreview(db, config, page)
+			]);
+			return { ...page, blocks: draft.blocks, sharedBlocks, preview };
 		},
 
 		/** Adds an empty draft. */
@@ -286,19 +315,20 @@ export function createPageService(
 		}
 	};
 
-	/** Adds everything that a live page shows. */
+	/** Adds everything that a page shows, in the same version. */
 	async function load(
 		found: FoundPage,
 		number: number,
-		params: ListParams
+		params: ListParams,
+		version: ContentVersion
 	): Promise<PageContent | undefined> {
 		const { layout, item } = found;
-		const shared = await getLiveShared(db, findSharedIds(found.page.blocks));
+		const shared = await getSharedContents(db, findSharedIds(found.page.blocks), version);
 		const page = insertShared(found.page, shared);
 
-		const options = await loadOptions(db, findPageOptions(config, page));
+		const options = await loadOptions(db, findPageOptions(config, page), version);
 		const queries = findPageLists(config, page, { item, params, options });
-		const lists = await loadLists(db, config, queries, number);
+		const lists = await loadLists(db, config, queries, number, version);
 		const paginated = [...lists].filter(([id]) => queries.get(id)?.paginated);
 		if (
 			number > 1 &&
@@ -317,7 +347,8 @@ export function createPageService(
 		const related = await loadRelated(
 			db,
 			config,
-			shown.flatMap(({ fields, data }) => findReferences(fields, data))
+			shown.flatMap(({ fields, data }) => findReferences(fields, data)),
+			version
 		);
 		for (const { collection, data } of related.values()) {
 			shown.push({ fields: findCollection(config, collection)?.fields ?? {}, data });
@@ -331,7 +362,7 @@ export function createPageService(
 		];
 		const [files, links] = await Promise.all([
 			media.getFiles(findAll(findMediaIds)),
-			getLinkPaths(db, config, findAll(findTargetLinks))
+			getLinkPaths(db, config, findAll(findTargetLinks), version)
 		]);
 		return readPage(config, page, layout, files, {
 			lists,
@@ -344,33 +375,39 @@ export function createPageService(
 	}
 
 	/** A page of its own goes before the one for all items of a collection. */
-	async function findLivePage(path: string): Promise<FoundPage | undefined> {
+	async function findPage(path: string, version: ContentVersion): Promise<FoundPage | undefined> {
 		const normalized = normalizePath(path);
-		const own = await selectLive(
-			and(eq(pages.path, normalized), isNull(pages.collection), not(isNotFoundPage))
+		const own = await selectPage(
+			and(
+				eq(pages.path, normalized),
+				isNull(pages.collection),
+				version === 'published' ? not(isNotFoundPage) : undefined
+			),
+			version
 		);
 		if (own) return own;
 
-		const match = (await matchItems(db, config, [normalized])).find(
+		const match = (await matchItems(db, config, [normalized], version)).find(
 			(match) => match.path === normalized
 		);
 		if (!match) return;
 
 		const { collection, item } = match;
-		const found = await selectLive(eq(pages.collection, collection.name));
+		const found = await selectPage(eq(pages.collection, collection.name), version);
 		return found && { ...found, item: { ...toLiveItem(item, normalized), collection } };
 	}
 
-	async function selectLive(filter: SQL | undefined) {
+	async function selectPage(filter: SQL | undefined, version: ContentVersion) {
 		const [row] = await db
 			.select({
-				page: pages.published,
-				layout: layouts.published
+				id: pages.id,
+				page: pages[version],
+				layout: layouts[version]
 			})
 			.from(pages)
-			.leftJoin(layouts, eq(layouts.name, sql`${pages.published} ->> 'layout'`))
+			.leftJoin(layouts, eq(layouts.name, sql`${pages[version]} ->> 'layout'`))
 			.where(filter);
-		return row?.page ? { page: row.page, layout: row.layout ?? undefined } : undefined;
+		return row?.page ? { id: row.id, page: row.page, layout: row.layout ?? undefined } : undefined;
 	}
 
 	async function changeDraft(

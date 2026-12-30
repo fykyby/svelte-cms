@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import type { PageBlock } from './content.js';
 import { pageIdSchema, type PageSummary } from './page-settings.js';
+import type { PreviewTarget } from './preview.js';
 import type { SharedBlockInfo } from './shared-blocks.js';
 
 /** A page as the editor loads it. Its blocks are as saved, so they may be older than the config. */
@@ -8,6 +9,7 @@ export interface PageDraft extends PageSummary {
 	blocks: PageBlock[];
 	/** The shared blocks among them. */
 	sharedBlocks: SharedBlockInfo[];
+	preview: PreviewTarget;
 }
 
 const blockId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(64));

@@ -11,7 +11,9 @@
 	import { describeColumn, type ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getChangeSlugLabel } from '../../core/slugs.js';
+	import { getItemDraft } from '../../remote/admin-collections.remote.js';
 	import VisitItem from '../pages/VisitItem.svelte';
+	import PreviewItem from '../preview/PreviewItem.svelte';
 	import SelectRow from '../bulk/SelectRow.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
@@ -99,6 +101,7 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
 				{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
+				<PreviewItem draft={getItemDraft(item.id)} />
 				<DropdownMenu.Item onSelect={onmove}>
 					<LinkIcon />
 					{getChangeSlugLabel(collection)}
