@@ -19,8 +19,8 @@ export interface CmsOptions extends AuthOptions {
 	/** Where uploaded files are kept: `localFiles(…)` or `s3(…)`. Defaults to a `media` folder. */
 	storage?: MediaStorage;
 	/**
-	 * The largest file that can be uploaded: bytes, or text like `20M`. Defaults to `100M`. In
-	 * production, `BODY_SIZE_LIMIT` has to be a little higher.
+	 * The largest file that can be uploaded: bytes, or text like `20M`. Defaults to `100M`. The
+	 * Node server has a limit of its own, `BODY_SIZE_LIMIT`: set it, and pass the same value here.
 	 */
 	maxUploadSize?: string | number;
 }

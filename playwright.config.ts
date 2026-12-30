@@ -64,8 +64,7 @@ export default defineConfig({
 			SMTP_PORT: String(SMTP_PORT),
 			SMTP_USER: '',
 			EMAIL_FROM: 'CMS <cms@example.test>',
-			BODY_SIZE_LIMIT: '101M',
-			MAX_UPLOAD_SIZE: '8M',
+			BODY_SIZE_LIMIT: '8M',
 			BETTER_AUTH_SECRET: 'only-for-tests-and-long-enough-to-be-accepted'
 		}
 	}

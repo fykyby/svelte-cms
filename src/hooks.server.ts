@@ -1,9 +1,9 @@
 import { dev } from '$app/env';
 import {
 	BETTER_AUTH_SECRET,
+	BODY_SIZE_LIMIT,
 	DATABASE_URL,
 	EMAIL_FROM,
-	MAX_UPLOAD_SIZE,
 	MEDIA_DIRECTORY,
 	ORIGIN,
 	RESEND_API_KEY,
@@ -43,7 +43,7 @@ export const { handle } = createCms({
 	databaseUrl: DATABASE_URL,
 	secret: BETTER_AUTH_SECRET,
 	origin: ORIGIN,
-	maxUploadSize: MAX_UPLOAD_SIZE,
+	maxUploadSize: BODY_SIZE_LIMIT,
 	email: chooseEmailSender(),
 	storage: S3_BUCKET
 		? s3({

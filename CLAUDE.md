@@ -113,7 +113,7 @@ src/lib/
 
 ## Uploads
 
-SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default, `MAX_UPLOAD_SIZE` in the showcase), and `BODY_SIZE_LIMIT` has to be a little higher. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded.
+SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default). Apps should pass it the value of `BODY_SIZE_LIMIT`, as the showcase does, so that one variable sets both. A request is about a kilobyte larger than its file, so the server refuses a file of exactly the limit, which is fine. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded.
 
 ## UI
 

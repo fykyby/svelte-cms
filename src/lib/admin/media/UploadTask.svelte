@@ -25,7 +25,7 @@
 		} catch (error) {
 			onfailure(
 				(error as { status?: number }).status === 413
-					? 'The server refuses files this large. Raise its BODY_SIZE_LIMIT.'
+					? 'The file is too large for the server. Its BODY_SIZE_LIMIT has to be raised to allow it.'
 					: 'The file could not be uploaded'
 			);
 		}

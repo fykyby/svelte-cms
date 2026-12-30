@@ -16,9 +16,9 @@ export const variables = defineEnvVars({
 		description: 'The folder for uploaded files. Defaults to `media`.',
 		schema: optional
 	},
-	MAX_UPLOAD_SIZE: {
+	BODY_SIZE_LIMIT: {
 		description:
-			'The largest file for the media library, like `20M`. Defaults to `100M`. `BODY_SIZE_LIMIT` has to be a little higher.',
+			'The largest request that the Node server accepts, like `20M`, and so the largest file for the media library. Without it, the server refuses requests over 512 KB.',
 		schema: optional
 	},
 	EMAIL_FROM: {
