@@ -34,7 +34,7 @@
 	description={page
 		? 'A new path works right away, and the old one stops working.'
 		: collection
-			? 'Such as /posts/[slug]. The slug of each item takes the place of [slug].'
+			? 'Such as /posts/[slug]. The slug or ID of each item takes the place of [slug].'
 			: 'Such as /about, or / for the home page.'}
 	{...fields.path.as('text', page?.path)}
 	issues={fields.path.issues()}

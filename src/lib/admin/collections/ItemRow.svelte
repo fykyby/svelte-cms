@@ -10,6 +10,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { describeColumn, type ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
+	import { getChangeSlugLabel } from '../../core/slugs.js';
 	import VisitItem from '../pages/VisitItem.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
@@ -83,7 +84,10 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
 				{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
-				<DropdownMenu.Item onSelect={onmove}><LinkIcon /> Change slug</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={onmove}>
+					<LinkIcon />
+					{getChangeSlugLabel(collection)}
+				</DropdownMenu.Item>
 				{#if item.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
 				{/if}

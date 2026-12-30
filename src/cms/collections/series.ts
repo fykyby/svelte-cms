@@ -6,6 +6,8 @@ export const series = defineCollection({
 	name: 'series',
 	label: 'Series',
 	itemLabel: 'Series',
+	// Their names change, and nobody needs to read their address.
+	slug: 'id',
 	fields: {
 		name: text({ required: true }),
 		posts: relation(posts, { many: true, unique: true })

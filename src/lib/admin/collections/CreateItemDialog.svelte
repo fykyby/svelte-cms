@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { createItemSchema } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
@@ -7,10 +8,11 @@
 	import { toLabel } from '../../core/labels.js';
 	import type { ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
-	import { toSlug } from '../../core/slugs.js';
+	import { createSlugId, toSlug } from '../../core/slugs.js';
 	import { createItem } from '../../remote/admin-collections.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import FormField from '../FormField.svelte';
+	import SlugField from './SlugField.svelte';
 
 	type InputEvent = Event & { currentTarget: HTMLInputElement };
 
@@ -33,8 +35,9 @@
 	const uid = $props.id();
 	const create = createItem.for(uid);
 
-	/** The slug follows the title until someone types their own. */
-	let ownSlug = false;
+	const generated = untrack(() => (collection.slug === 'id' ? createSlugId() : ''));
+	/** The slug follows the title until someone types their own. An ID has nothing to do with it. */
+	let ownSlug = generated !== '';
 
 	const form = create.preflight(createItemSchema).enhance(async (form) => {
 		if (!(await form.submit().updates()) || !create.result) return;
@@ -69,11 +72,16 @@
 					issues={create.fields.title.issues()}
 				/>
 			{/if}
-			<FormField
-				label="Slug"
-				description="The last part of its address, such as my-first-{toSlug(noun) || 'item'}."
-				{...create.fields.slug.as('text')}
-				oninput={({ currentTarget }: InputEvent) => (ownSlug = currentTarget.value !== '')}
+			<SlugField
+				{collection}
+				description={collection.slug === 'id'
+					? 'The last part of its address. You can also type your own.'
+					: `The last part of its address, such as my-first-${toSlug(noun) || 'item'}.`}
+				{...create.fields.slug.as('text', generated)}
+				oninput={({ currentTarget }: InputEvent) => {
+					ownSlug = collection.slug === 'id' || currentTarget.value !== '';
+				}}
+				ongenerate={(id: string) => create.fields.slug.set(id)}
 				issues={create.fields.slug.issues()}
 			/>
 			<Dialog.Footer>

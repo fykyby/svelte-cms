@@ -6,6 +6,7 @@ import {
 	findColumnIds,
 	findColumns,
 	findListFilters,
+	getColumnLabel,
 	getDefaultColumns,
 	NONE,
 	readColumns,
@@ -123,4 +124,10 @@ describe('columns', () => {
 			expect(describeColumn({}, field, undefined)).toBe('');
 		}
 	});
+});
+
+it('names the column of the slug after what fills it in', () => {
+	const options = { name: 'jobs', label: 'Jobs', fields: { name: text() } };
+	expect(getColumnLabel(defineCollection(options), 'slug')).toBe('Slug');
+	expect(getColumnLabel(defineCollection({ ...options, slug: 'id' }), 'slug')).toBe('ID');
 });

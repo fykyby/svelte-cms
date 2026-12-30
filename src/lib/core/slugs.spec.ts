@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	createSlugId,
 	fillTemplatePath,
 	findSlugProblem,
 	findTemplatePathProblem,
@@ -36,6 +37,13 @@ describe('findTemplatePathProblem', () => {
 			expect(findTemplatePathProblem(path)).toBeTruthy();
 		}
 	);
+});
+
+it('makes IDs that can be used as slugs', () => {
+	const ids = Array.from({ length: 200 }, createSlugId);
+	expect(ids.every((id) => /^[2-9a-km-np-z]{8}$/.test(id))).toBe(true);
+	expect(ids.some((id) => findSlugProblem(id))).toBe(false);
+	expect(new Set(ids).size).toBe(ids.length);
 });
 
 it.each(['', 'a/b', '_hidden', '..', 'a b', '[slug]'])('refuses the slug "%s"', (slug) => {

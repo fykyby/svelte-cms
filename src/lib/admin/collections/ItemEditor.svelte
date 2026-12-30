@@ -11,6 +11,7 @@
 	import { readItemListQuery } from '../../core/item-lists.js';
 	import { collectionPath } from '../../core/paths.js';
 	import { findRelationSources } from '../../core/relations.js';
+	import { getChangeSlugLabel } from '../../core/slugs.js';
 	import { saveItem } from '../../remote/admin-collections.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import FormPanel from '../editor/FormPanel.svelte';
@@ -90,7 +91,11 @@
 		{#if item.status !== 'draft'}
 			<ToolbarButton label="Unpublish" Icon={GlobeOffIcon} onclick={() => (dialog = 'unpublish')} />
 		{/if}
-		<ToolbarButton label="Change slug" Icon={LinkIcon} onclick={() => (dialog = 'move')} />
+		<ToolbarButton
+			label={getChangeSlugLabel(collection)}
+			Icon={LinkIcon}
+			onclick={() => (dialog = 'move')}
+		/>
 		{#if item.status !== 'draft' && item.path}
 			<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={item.path} target="_blank" />
 		{/if}
@@ -102,7 +107,7 @@
 </ContentEditor>
 
 {#if dialog === 'move'}
-	<MoveItemDialog {item} onclose={close} />
+	<MoveItemDialog {collection} {item} onclose={close} />
 {:else if dialog === 'unpublish'}
 	<UnpublishItemDialog {item} onclose={close} />
 {:else if dialog === 'delete'}

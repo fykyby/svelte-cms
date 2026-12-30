@@ -141,7 +141,7 @@
 {#if dialog?.type === 'create'}
 	<CreateItemDialog {collection} list={opened} onclose={close} />
 {:else if dialog?.type === 'move'}
-	<MoveItemDialog item={dialog.item} onclose={close} />
+	<MoveItemDialog {collection} item={dialog.item} onclose={close} />
 {:else if dialog?.type === 'publish'}
 	<PublishItemDialog item={dialog.item} onclose={close} />
 {:else if dialog?.type === 'unpublish'}

@@ -505,7 +505,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 }
 
 function slugTaken(slug: string): SlugError {
-	return new SlugError(`There is already an item with the slug "${slug}"`);
+	return new SlugError(`There is already an item at "${slug}"`);
 }
 
 function gone(): ContentError {

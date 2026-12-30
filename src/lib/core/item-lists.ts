@@ -16,6 +16,7 @@ import {
 	readIds,
 	type AnyRelation
 } from './relations.js';
+import { SLUG_LABELS } from './slugs.js';
 import { getSourceLabel } from './sources.js';
 
 /** Columns besides the title and the status. A slug isn't a field, but can be shown like one. */
@@ -50,7 +51,7 @@ export function getDefaultColumns(collection: CollectionDefinition): string[] {
 }
 
 export const getColumnLabel = (collection: CollectionDefinition, key: string): string =>
-	key === SLUG ? 'Slug' : getSourceLabel(collection, key);
+	key === SLUG ? SLUG_LABELS[collection.slug] : getSourceLabel(collection, key);
 
 /** An item that another one points to, in a list. */
 export interface RelatedTitle {

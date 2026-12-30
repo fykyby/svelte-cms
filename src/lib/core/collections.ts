@@ -44,7 +44,7 @@ export interface ItemDraft extends ItemSummary {
 const collection = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200));
 
 const slug = v.pipe(
-	v.string('Enter a slug'),
+	v.string('Enter the last part of the address'),
 	v.trim(),
 	v.maxLength(200, 'Use at most 200 characters'),
 	v.check(

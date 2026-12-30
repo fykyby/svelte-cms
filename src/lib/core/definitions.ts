@@ -3,6 +3,7 @@ import type { Fields, FieldValues } from './fields.js';
 import { assertItemFields, type ItemValues } from './items.js';
 import { connectSelf } from './relations.js';
 import { assertSettings } from './settings.js';
+import type { SlugSource } from './slugs.js';
 
 interface DefinitionOptions<F extends Fields> {
 	/** Saved with the content, so changing it disconnects content that already exists. */
@@ -18,6 +19,11 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	/** What one item is called in the admin panel, such as `Post`. Defaults to `Item`. */
 	itemLabel?: string;
 	/**
+	 * What fills in the last part of a new item's address. `title` makes `my-first-post` out of its
+	 * title, and `id` makes a random ID like `k7m2xq9d`. Editors can change it. Defaults to `title`.
+	 */
+	slug?: SlugSource;
+	/**
 	 * What browsers and search engines get for an item's page. Without it, the title is the item's
 	 * first text.
 	 */
@@ -27,6 +33,7 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
 	version: number;
 	itemLabel: string;
+	slug: SlugSource;
 	columns?: readonly string[];
 	type: 'collection';
 }
@@ -108,6 +115,7 @@ export function defineCollection<F extends Fields>(
 	const collection: CollectionDefinition<F> = {
 		version: 1,
 		itemLabel: 'Item',
+		slug: 'title',
 		...options,
 		type: 'collection'
 	};

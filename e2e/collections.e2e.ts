@@ -91,7 +91,7 @@ test('publishes a post on a page of its own', async ({ page, request }) => {
 	await button(page, 'Change slug').click();
 	await dialog(page).getByLabel('Slug').fill('blocks');
 	await dialog(page).getByRole('button', { name: 'Save' }).click();
-	await expect(dialog(page)).toContainText('There is already an item with the slug "blocks"');
+	await expect(dialog(page)).toContainText('There is already an item at "blocks"');
 	await dialog(page).getByLabel('Slug').fill('renamed-post');
 	await dialog(page).getByRole('button', { name: 'Save' }).click();
 	await button(page, 'Create redirect').click();
@@ -648,6 +648,37 @@ test('many chosen items scroll in their field, and can be folded', async ({ page
 	await dialog(page).getByRole('checkbox', { name: 'Write it once' }).click();
 	await button(page, 'Use 6 chosen').click();
 	await expect(items).toHaveCount(6);
+});
+
+test('fills in a random ID instead of a slug', async ({ page }) => {
+	await page.goto('/_/admin/collections/series', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('columnheader', { name: 'ID', exact: true })).toBeVisible();
+
+	await button(page, 'New series').click();
+	const id = dialog(page).getByLabel('ID', { exact: true });
+	await expect(id).toHaveValue(/^[2-9a-z]{8}$/);
+	const first = await id.inputValue();
+	await dialog(page).getByLabel('Name').fill('With an ID');
+	await expect(id).toHaveValue(first);
+	await button(page, 'Generate another ID').click();
+	await expect(id).not.toHaveValue(first);
+	await expect(id).toHaveValue(/^[2-9a-z]{8}$/);
+	const second = await id.inputValue();
+	await button(page, 'Create series').click();
+	await expect(page.getByRole('heading', { name: 'Series: With an ID' })).toBeVisible();
+
+	await button(page, 'Change ID').click();
+	await expect(id).toHaveValue(second);
+	await id.fill('first-steps');
+	await dialog(page).getByRole('button', { name: 'Save' }).click();
+	await expect(dialog(page)).toContainText('There is already an item at "first-steps"');
+	await id.fill('ID-0042');
+	await dialog(page).getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('ID changed')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Back to Series' }).click();
+	const row = page.getByRole('row').filter({ hasText: 'With an ID' });
+	await expect(row).toContainText('ID-0042');
 });
 
 test('points to many items, and to each only once if it is unique', async ({ page }) => {
