@@ -80,7 +80,7 @@
 			isActive: path === USERS_PATH
 		},
 		{
-			label: 'Site settings',
+			label: 'Settings',
 			href: SITE_SETTINGS_PATH,
 			icon: SettingsIcon,
 			isActive: path === SITE_SETTINGS_PATH

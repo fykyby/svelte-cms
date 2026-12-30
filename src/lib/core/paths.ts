@@ -21,7 +21,7 @@ export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
 /** The signed-in user's own account. */
 export const ACCOUNT_PATH = `${ADMIN_PATH}/account`;
 export const USERS_PATH = `${ADMIN_PATH}/users`;
-export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/site-settings`;
+export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/settings`;
 
 /** Where a shared block is edited. */
 export function sharedBlockPath(id: string): string {

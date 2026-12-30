@@ -13,7 +13,7 @@
 	const close = () => (dialog = undefined);
 </script>
 
-<AdminPage title="Site settings">
+<AdminPage title="Settings">
 	<ItemList.Root card>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">

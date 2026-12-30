@@ -109,8 +109,8 @@ test('invites an editor, changes the role and removes the account', async ({ pag
 	await expect(invited.getByRole('button', { name: 'New page' })).toBeVisible();
 	await expect(invited.getByRole('link', { name: 'Redirects' })).toBeVisible();
 	await expect(invited.getByRole('link', { name: 'Users' })).toBeHidden();
-	await expect(invited.getByRole('link', { name: 'Site settings' })).toBeHidden();
-	for (const path of ['/_/admin/users', '/_/admin/site-settings']) {
+	await expect(invited.getByRole('link', { name: 'Settings', exact: true })).toBeHidden();
+	for (const path of ['/_/admin/users', '/_/admin/settings']) {
 		expect((await invited.goto(path))?.status()).toBe(403);
 	}
 
@@ -146,7 +146,7 @@ test('invites an editor, changes the role and removes the account', async ({ pag
 	await expect(dialog).toBeHidden();
 	await expect(row(page, editor.email)).toContainText('Admin');
 	expect((await invited.goto('/_/admin/users'))?.status()).toBe(200);
-	await expect(invited.getByRole('link', { name: 'Site settings' })).toBeVisible();
+	await expect(invited.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
 
 	await choose(page, editor.email, 'Remove');
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove user' }).click();

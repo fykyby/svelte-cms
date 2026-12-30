@@ -90,7 +90,7 @@
 	<AdminShell {config}><RedirectsPage /></AdminShell>
 {:else if path === 'users'}
 	<AdminShell {config}><UsersPage /></AdminShell>
-{:else if path === 'site-settings'}
+{:else if path === 'settings'}
 	<AdminShell {config}><SiteSettingsPage /></AdminShell>
 {:else if path === 'account'}
 	<AdminShell {config}><AccountPage /></AdminShell>
