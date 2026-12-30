@@ -15,7 +15,7 @@
 </script>
 
 <ContentEditor
-	title="Layout {layout.label}"
+	title="Layout: {layout.label}"
 	back={{ href: LAYOUTS_PATH, label: 'Back to layouts' }}
 	label={layout.label}
 	{fields}

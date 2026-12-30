@@ -221,13 +221,16 @@ const FORMATS: Partial<Record<Field['kind'], string>> = {
 	select: 'option'
 };
 
-/** A value of `readColumns` as text. Empty if there is none. */
+/**
+ * A value of `readColumns` as text. Empty if there is none, also while the values of a column that
+ * was just turned on are still loading.
+ */
 export function describeColumn(
 	config: Pick<CmsConfig, 'locale'>,
 	field: Field | undefined,
 	value: unknown
 ): string {
-	if (!field) return '';
+	if (!field || value === undefined) return '';
 	if (isRelation(field)) return (value as RelatedTitle[]).map(({ title }) => title).join(', ');
 	if (field.kind === 'bool') return value ? 'Yes' : 'No';
 

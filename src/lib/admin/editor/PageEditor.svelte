@@ -215,7 +215,12 @@
 	/>
 {/snippet}
 
-<AdminPage title="Page {page.path}" back={{ href: listPath, label: 'Back to pages' }} {status} fill>
+<AdminPage
+	title="Page: {page.path}"
+	back={{ href: listPath, label: 'Back to pages' }}
+	{status}
+	fill
+>
 	<Toolbar {actions} docked />
 
 	{#if current}

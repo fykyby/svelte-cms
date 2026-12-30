@@ -96,7 +96,7 @@ test('the editor leads back to the page of the list it was opened from', async (
 		.nth(2)
 		.innerText();
 	await page.getByRole('link', { name: path }).click();
-	await expect(page.getByRole('heading', { name: `Page ${path}` })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Page: ${path}` })).toBeVisible();
 	await page.reload({ waitUntil: 'networkidle' });
 	await back.click();
 	await expect(page).toHaveURL('/_/admin?page=2');

@@ -33,7 +33,7 @@
 </script>
 
 <ContentEditor
-	title="Shared block {block.name}"
+	title="Shared block: {block.name}"
 	back={{ href: SHARED_BLOCKS_PATH, label: 'Back to shared blocks' }}
 	label={block.name}
 	fields={definition?.fields ?? {}}

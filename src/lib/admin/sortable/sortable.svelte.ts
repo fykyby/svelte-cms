@@ -10,7 +10,7 @@ interface Drag {
 	shift: number;
 }
 
-/** How close to the edge the pointer scrolls the list, and how fast. */
+/** How close to the edge the pointer scrolls the list, at most a quarter of its height, and how fast. */
 const EDGE = 96;
 const SPEED = 12;
 
@@ -82,8 +82,9 @@ export class Sortable {
 
 		const scroll = () => {
 			const { top, bottom } = visibleBox(scroller);
-			if (y < top + EDGE && y < startY) scroller.scrollBy(0, -SPEED);
-			else if (y > bottom - EDGE && y > startY) scroller.scrollBy(0, SPEED);
+			const edge = Math.min(EDGE, (bottom - top) / 4);
+			if (y < top + edge && y < startY) scroller.scrollBy(0, -SPEED);
+			else if (y > bottom - edge && y > startY) scroller.scrollBy(0, SPEED);
 			update();
 			frame = requestAnimationFrame(scroll);
 		};
@@ -146,8 +147,9 @@ function findScroller(list: HTMLElement): Element {
 	return document.scrollingElement ?? document.documentElement;
 }
 
+/** The part of it that is in the window, as the pointer can't get to the rest. */
 function visibleBox(scroller: Element): Box {
-	return scroller === document.scrollingElement
-		? { top: 0, bottom: innerHeight }
-		: scroller.getBoundingClientRect();
+	if (scroller === document.scrollingElement) return { top: 0, bottom: innerHeight };
+	const { top, bottom } = scroller.getBoundingClientRect();
+	return { top: Math.max(top, 0), bottom: Math.min(bottom, innerHeight) };
 }

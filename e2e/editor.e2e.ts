@@ -19,8 +19,8 @@ async function createPage(page: Page, title: string, path: string) {
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
 	await page.getByRole('button', { name: 'Create page' }).click();
-	await expect(page.getByRole('heading', { name: `Page ${path}`, level: 1 })).toBeVisible();
-	await expect(page).toHaveTitle(`Page ${path} - CMS`);
+	await expect(page.getByRole('heading', { name: `Page: ${path}`, level: 1 })).toBeVisible();
+	await expect(page).toHaveTitle(`Page: ${path} - CMS`);
 }
 
 async function addBlock(page: Page, name: string, title: string) {

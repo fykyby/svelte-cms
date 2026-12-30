@@ -16,7 +16,7 @@ async function createPage(page: Page, path: string) {
 	await page.getByLabel('Title').fill('Shared');
 	await page.getByLabel('Path').fill(path);
 	await page.getByRole('button', { name: 'Create page' }).click();
-	await expect(page.getByRole('heading', { name: `Page ${path}`, level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Page: ${path}`, level: 1 })).toBeVisible();
 }
 
 async function addBlock(page: Page, search: string, option: string | RegExp) {
@@ -50,7 +50,7 @@ async function openShared(page: Page, name: string) {
 		waitUntil: 'networkidle'
 	});
 	await page.getByRole('link', { name, exact: true }).click();
-	await expect(page.getByRole('heading', { name: `Shared block ${name}` })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Shared block: ${name}` })).toBeVisible();
 }
 
 test('changes a block on every page that has it', async ({ page, request }) => {
@@ -136,7 +136,7 @@ test('deletes a block from its editor', async ({ page }) => {
 	await page.getByRole('button', { name: 'New shared block' }).click();
 	await page.getByRole('dialog').getByLabel('Name').fill(name);
 	await page.getByRole('button', { name: 'Create block' }).click();
-	await expect(page.getByRole('heading', { name: `Shared block ${name}` })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Shared block: ${name}` })).toBeVisible();
 
 	// Unsaved changes are kept when it isn't deleted, and nobody asks about them when it is.
 	await page.getByLabel('Title').fill('Unsaved');
@@ -162,14 +162,14 @@ test('creates and renames a block, and explains mistakes', async ({ page }) => {
 	};
 
 	await create('Opening times');
-	await expect(page.getByRole('heading', { name: 'Shared block Opening times' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Shared block: Opening times' })).toBeVisible();
 	await button(page, 'Publish').click();
 	await expect(page.getByText('This field is required')).toBeVisible();
 
 	await button(page, 'Rename').click();
 	await dialog.getByLabel('Name').fill('Opening hours');
 	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('heading', { name: 'Shared block Opening hours' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Shared block: Opening hours' })).toBeVisible();
 
 	await page.getByRole('link', { name: 'Back to shared blocks' }).click();
 	await create('Opening hours');

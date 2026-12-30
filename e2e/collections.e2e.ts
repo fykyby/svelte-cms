@@ -12,7 +12,7 @@ async function createPost(page: Page, title: string) {
 	await button(page, 'New post').click();
 	await dialog(page).getByLabel('Title').fill(title);
 	await button(page, 'Create post').click();
-	await expect(page.getByRole('heading', { name: `Post ${title}`, level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: `Post: ${title}`, level: 1 })).toBeVisible();
 }
 
 async function fillPost(page: Page, text: string) {
@@ -146,7 +146,7 @@ test('fills the cards of a block with posts', async ({ page, request }) => {
 	await dialog(page).getByLabel('Title').fill('Cards');
 	await dialog(page).getByLabel('Path').fill('/filled-cards');
 	await button(page, 'Create page').click();
-	await expect(page.getByRole('heading', { name: 'Page /filled-cards' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Page: /filled-cards' })).toBeVisible();
 
 	await button(page, 'Add block').click();
 	await page.getByRole('option', { name: 'Cards', exact: true }).click();
@@ -224,7 +224,7 @@ test('filters the posts in a list, and shows the same text on each', async ({ pa
 	await dialog(page).getByLabel('Title').fill('Filtered');
 	await dialog(page).getByLabel('Path').fill('/filtered-cards');
 	await button(page, 'Create page').click();
-	await expect(page.getByRole('heading', { name: 'Page /filtered-cards' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Page: /filtered-cards' })).toBeVisible();
 	await button(page, 'Add block').click();
 	await page.getByRole('option', { name: 'Cards', exact: true }).click();
 	await button(page, 'Connect Cards').click();
@@ -362,7 +362,7 @@ test('relates posts to a category, seen from both sides', async ({ page, request
 	await button(page, 'New category').click();
 	await dialog(page).getByLabel('Name').fill('Tutorials');
 	await button(page, 'Create category').click();
-	await expect(page.getByRole('heading', { name: 'Category Tutorials', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Category: Tutorials', level: 1 })).toBeVisible();
 	await expect(related).toContainText('Nothing here yet.');
 	const category = page.url();
 
@@ -395,7 +395,7 @@ test('relates posts to a category, seen from both sides', async ({ page, request
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await related.getByRole('link', { name: 'Related to a category' }).click();
-	await expect(page.getByRole('heading', { name: 'Post Related to a category' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Post: Related to a category' })).toBeVisible();
 
 	await page.goto(category, { waitUntil: 'networkidle' });
 	await button(page, 'Delete').click();
@@ -431,7 +431,7 @@ test('chooses the posts of a category in bulk', async ({ page, request }) => {
 	await button(page, 'New category').click();
 	await dialog(page).getByLabel('Name').fill('Bulk');
 	await button(page, 'Create category').click();
-	await expect(page.getByRole('heading', { name: 'Category Bulk', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Category: Bulk', level: 1 })).toBeVisible();
 	const category = page.url();
 	await publish(page);
 
@@ -574,6 +574,80 @@ test('filters posts, and remembers which columns to show', async ({ page }) => {
 	await expect(page.getByText('Nothing found.')).toBeVisible();
 	await button(page, 'Clear filters').click();
 	await expect(row).toHaveCount(1);
+
+	// The column is there before its values have loaded.
+	await button(page, 'Columns').click();
+	await page.getByRole('menuitemcheckbox', { name: 'Tags' }).click();
+	await page.keyboard.press('Escape');
+	await expect(headers).toHaveText([
+		'Title',
+		'Slug',
+		'Category',
+		'Tags',
+		'Date',
+		'Status',
+		'Actions'
+	]);
+	await expect(row).toContainText('Editing');
+});
+
+test('many chosen items scroll in their field, and can be folded', async ({ page }) => {
+	const titles = [
+		'One page for every post',
+		'Write it once',
+		'Images in every size',
+		'Old links keep working',
+		'Drafts stay private',
+		'Layouts are shared',
+		'Blocks are page sections'
+	];
+	await createPost(page, 'Points to many');
+	const field = page.getByRole('group', { name: 'Read next' });
+	const items = field.getByRole('listitem');
+	const choose = async (...names: string[]) => {
+		await button(page, 'Choose Read next').click();
+		for (const name of names) {
+			await dialog(page).getByRole('searchbox').fill(name);
+			await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+			await dialog(page).getByRole('checkbox', { name }).click();
+		}
+		await dialog(page).getByRole('button', { name: /^Use/ }).click();
+		await expect(dialog(page)).toBeHidden();
+	};
+	const fold = field.getByRole('button', { name: /^Read next/ });
+	await expect(fold).toBeHidden();
+
+	await choose(...titles.slice(0, 6));
+	await expect(items).toHaveCount(6);
+	const height = async () => (await field.boundingBox())?.height ?? 0;
+	const withSix = await height();
+
+	// Another one hardly makes it higher.
+	await choose('Blocks are page sections');
+	await expect(items).toHaveCount(7);
+	expect((await height()) - withSix).toBeLessThan(30);
+	await expect(items.last()).not.toBeInViewport({ ratio: 1 });
+
+	// Dragging scrolls the items, so that one can go from the first place to the last.
+	const scroller = field.getByRole('list').locator('..');
+	await scroller.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+	const list = await scroller.boundingBox();
+	if (!list) throw new Error('The items are not visible');
+	await items.first().getByRole('button', { name: /^Move/ }).hover();
+	await page.mouse.down();
+	await page.mouse.move(list.x + 20, list.y + list.height - 8, { steps: 8 });
+	await expect(items.last()).toBeInViewport({ ratio: 0.9 });
+	await page.mouse.up();
+	await expect(items).toHaveText([...titles.slice(1), titles[0] ?? '']);
+
+	await fold.click();
+	await expect(items).toHaveCount(0);
+	await expect(fold).toHaveText(/7/);
+	// Choosing unfolds them, to show what was chosen.
+	await button(page, 'Choose Read next').click();
+	await dialog(page).getByRole('checkbox', { name: 'Write it once' }).click();
+	await button(page, 'Use 6 chosen').click();
+	await expect(items).toHaveCount(6);
 });
 
 test('points to many items, and to each only once if it is unique', async ({ page }) => {
@@ -582,7 +656,7 @@ test('points to many items, and to each only once if it is unique', async ({ pag
 		await button(page, 'New series').click();
 		await dialog(page).getByLabel('Name').fill(name);
 		await button(page, 'Create series').click();
-		await expect(page.getByRole('heading', { name: `Series ${name}` })).toBeVisible();
+		await expect(page.getByRole('heading', { name: `Series: ${name}` })).toBeVisible();
 	};
 	const add = async (...titles: string[]) => {
 		await button(page, 'Choose Posts').click();
@@ -632,7 +706,7 @@ test('points to many items, and to each only once if it is unique', async ({ pag
 
 	// The other one is still live with it, so this one can't be yet.
 	await related.getByRole('link', { name: 'Second unique' }).click();
-	await expect(page.getByRole('heading', { name: 'Series Second unique' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Series: Second unique' })).toBeVisible();
 	const second = page.url();
 	await button(page, 'Publish').click();
 	await button(page, 'Publish item').click();
@@ -692,7 +766,7 @@ test('puts a normal page before an item with the same path', async ({ page, requ
 	await dialog(page).getByLabel('Title').fill('Own page');
 	await dialog(page).getByLabel('Path').fill('/posts/drafts');
 	await button(page, 'Create page').click();
-	await expect(page.getByRole('heading', { name: 'Page /posts/drafts' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Page: /posts/drafts' })).toBeVisible();
 	expect(await (await request.get('/posts/drafts')).text()).toContain('Drafts stay private');
 
 	// There is no post to connect a block to here.

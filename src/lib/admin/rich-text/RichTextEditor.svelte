@@ -38,6 +38,23 @@
 		editor?.view.focus();
 	}
 
+	const editorProps = $derived({
+		attributes: {
+			'aria-label': label,
+			'aria-multiline': 'true',
+			'aria-invalid': String(invalid),
+			// Items have no space between them on the page either.
+			class:
+				'prose min-h-48 max-w-none rounded-field glass-thin px-4 py-3 focus-ring invalid-ring [&_li>p]:m-0'
+		},
+		handleKeyDown: (_: unknown, event: KeyboardEvent) => {
+			if (event.key !== 'k' || !(event.metaKey || event.ctrlKey)) return false;
+			event.preventDefault();
+			editLink();
+			return true;
+		}
+	});
+
 	const start: Attachment<HTMLElement> = (element) =>
 		untrack(() => {
 			const saved = $state.snapshot(value);
@@ -67,6 +84,8 @@
 							]
 						: [])
 				],
+				// From the start, as styles that are added later would fade in.
+				editorProps,
 				onUpdate: ({ editor }) => (value = readRichText(editor.getJSON(), { images })),
 				onTransaction: () => (revision += 1)
 			});
@@ -79,24 +98,7 @@
 		});
 
 	$effect(() => {
-		editor?.setOptions({
-			editorProps: {
-				attributes: {
-					'aria-label': label,
-					'aria-multiline': 'true',
-					'aria-invalid': String(invalid),
-					// Items have no space between them on the page either.
-					class:
-						'prose min-h-48 max-w-none rounded-field glass-thin px-4 py-3 focus-ring invalid-ring [&_li>p]:m-0'
-				},
-				handleKeyDown: (_, event) => {
-					if (event.key !== 'k' || !(event.metaKey || event.ctrlKey)) return false;
-					event.preventDefault();
-					editLink();
-					return true;
-				}
-			}
-		});
+		editor?.setOptions({ editorProps });
 	});
 
 	function editLink() {

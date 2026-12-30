@@ -117,4 +117,10 @@ describe('columns', () => {
 		).toEqual(['News', 'Talk', 'No', 'May 31, 2026', '1,500']);
 		expect(describeColumn({}, fields.seats, null)).toBe('');
 	});
+
+	it('are empty until their values have loaded', () => {
+		for (const field of Object.values(fields)) {
+			expect(describeColumn({}, field, undefined)).toBe('');
+		}
+	});
 });

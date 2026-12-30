@@ -25,13 +25,19 @@
 </script>
 
 <Table.Row>
-	<!-- `max-w-0` lets a long path be cut off instead of widening the table. -->
-	<Table.Cell class="w-full max-w-0">
+	<!-- `max-w-0` lets a long path or title be cut off instead of widening the table. -->
+	<Table.Cell class="w-full max-w-0 sm:w-1/2">
 		<Link.Root href={editorPath(page.id, list)} variant="subtle" class="block truncate font-medium">
 			{page.path}
 		</Link.Root>
-		<!-- Small screens have no room for the column. -->
-		<div class="mt-2 sm:hidden"><StatusBadge status={page.status} /></div>
+		<!-- Small screens have no room for the other columns. -->
+		<div class="mt-2 flex items-center gap-2 sm:hidden">
+			<StatusBadge status={page.status} />
+			<span class="truncate text-footnote text-muted-foreground">{page.title}</span>
+		</div>
+	</Table.Cell>
+	<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
+		<div class="truncate text-muted-foreground" title={page.title}>{page.title}</div>
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden"><StatusBadge status={page.status} /></Table.Cell>
 	<Table.Cell>

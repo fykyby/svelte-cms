@@ -72,7 +72,7 @@
 {/snippet}
 
 <ContentEditor
-	title="{collection.itemLabel} {item.title}"
+	title="{collection.itemLabel}: {item.title}"
 	back={{ href: listPath, label: `Back to ${collection.label}` }}
 	label={collection.itemLabel}
 	fields={collection.fields}

@@ -49,6 +49,7 @@
 				<Table.Header>
 					<Table.Row>
 						<Table.Head>Path</Table.Head>
+						<Table.Head class="max-sm:hidden">Title</Table.Head>
 						<Table.Head class="max-sm:hidden">Status</Table.Head>
 						<Table.Head><span class="sr-only">Actions</span></Table.Head>
 					</Table.Row>
