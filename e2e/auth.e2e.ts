@@ -17,22 +17,22 @@ test.describe.serial('admin login', () => {
 
 		await page.getByLabel('Password').fill(admin.password);
 		await page.getByRole('button', { name: 'Log in' }).click();
-		await expect(page.getByText(admin.email)).toBeVisible();
+		await expect(page.getByRole('button', { name: admin.name, exact: true })).toBeVisible();
 
 		const session = (await context.cookies()).find(({ name }) => name.includes('session_token'));
 		expect(session).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
 
 		await page.reload();
-		await expect(page.getByText(admin.email)).toBeVisible();
+		await expect(page.getByRole('button', { name: admin.name, exact: true })).toBeVisible();
 		await page.goto('/_/admin/login');
 		await expect(page).toHaveURL('/_/admin');
 
 		await page.waitForLoadState('networkidle');
-		await page.getByRole('button', { name: admin.email }).click();
+		await page.getByRole('button', { name: admin.name, exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Toggle theme' }).click();
 		await expect(page.locator('html')).toHaveClass(/dark/);
 
-		await page.getByRole('button', { name: admin.email }).click();
+		await page.getByRole('button', { name: admin.name, exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Log out' }).click();
 		await expect(page).toHaveURL('/_/admin/login');
 
@@ -51,7 +51,7 @@ test.describe.serial('admin login', () => {
 		await expect(page.getByLabel('Password')).toHaveValue('');
 
 		await logIn(page, admin.email, admin.password);
-		await expect(page.getByText(admin.email)).toBeVisible();
+		await expect(page.getByRole('button', { name: admin.name, exact: true })).toBeVisible();
 	});
 
 	test("doesn't expose Better Auth's own endpoints", async ({ request, baseURL }) => {

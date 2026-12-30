@@ -47,15 +47,15 @@ test('changes the name, email and password, and resets a forgotten one', async (
 
 	await page.goto('/_/admin/login', { waitUntil: 'networkidle' });
 	await logIn(page, user.email, user.password);
-	await expect(page.getByRole('button', { name: user.email })).toBeVisible();
+	await expect(page.getByRole('button', { name: user.name, exact: true })).toBeVisible();
 
 	const other = await browser.newContext();
 	const otherPage = await other.newPage();
 	await otherPage.goto('/_/admin/login', { waitUntil: 'networkidle' });
 	await logIn(otherPage, user.email, user.password);
-	await expect(otherPage.getByRole('button', { name: user.email })).toBeVisible();
+	await expect(otherPage.getByRole('button', { name: user.name, exact: true })).toBeVisible();
 
-	await page.getByRole('button', { name: user.email }).click();
+	await page.getByRole('button', { name: user.name, exact: true }).click();
 	await page.getByRole('menuitem', { name: 'Account' }).click();
 	await expect(page).toHaveURL('/_/admin/account');
 
@@ -146,7 +146,7 @@ test('changes the name, email and password, and resets a forgotten one', async (
 	await expect(page).toHaveURL('/_/admin/login');
 	await page.waitForLoadState('networkidle');
 	await logIn(page, newEmail, reset);
-	await expect(page.getByRole('button', { name: newEmail })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Grace Hopper', exact: true })).toBeVisible();
 	await other.close();
 });
 

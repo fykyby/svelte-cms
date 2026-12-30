@@ -9,7 +9,7 @@
 	import { ACCOUNT_PATH } from '../core/paths.js';
 	import { signOut } from '../remote/auth.remote.js';
 
-	let { email }: { email: string } = $props();
+	let { name }: { name: string } = $props();
 
 	let signOutForm: HTMLFormElement;
 </script>
@@ -24,7 +24,7 @@
 				{#snippet child({ props })}
 					<Sidebar.MenuButton {...props}>
 						<CircleUserIcon />
-						<span class="truncate">{email}</span>
+						<span class="truncate">{name}</span>
 						<ChevronsUpDownIcon class="ml-auto" />
 					</Sidebar.MenuButton>
 				{/snippet}
@@ -37,16 +37,16 @@
 				collisionPadding={8}
 				class="w-(--bits-dropdown-menu-anchor-width)"
 			>
+				<DropdownMenu.Item onSelect={() => toggleTheme()}>
+					<SunIcon class="dark:hidden" />
+					<MoonIcon class="hidden dark:block" />
+					Toggle theme
+				</DropdownMenu.Item>
 				<DropdownMenu.Item>
 					{#snippet child({ props })}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route -->
 						<a {...props} href={ACCOUNT_PATH}><UserCogIcon /> Account</a>
 					{/snippet}
-				</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={() => toggleTheme()}>
-					<SunIcon class="dark:hidden" />
-					<MoonIcon class="hidden dark:block" />
-					Toggle theme
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => signOutForm.requestSubmit()}>

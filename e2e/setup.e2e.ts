@@ -23,7 +23,7 @@ test('lets only the first visitor create an account', async ({ page, browser }) 
 
 	await page.getByLabel('Password').fill(admin.password);
 	await page.getByRole('button', { name: 'Create account' }).click();
-	await expect(page.getByText(admin.email)).toBeVisible();
+	await expect(page.getByRole('button', { name: admin.name, exact: true })).toBeVisible();
 	await expect(page).toHaveURL('/_/admin');
 
 	await page.context().storageState({ path: adminSession });

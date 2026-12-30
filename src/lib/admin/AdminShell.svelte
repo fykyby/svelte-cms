@@ -97,7 +97,7 @@
 		</Sidebar.Content>
 
 		<Sidebar.Footer>
-			<AccountMenu email={admin.email} />
+			<AccountMenu name={admin.name} />
 		</Sidebar.Footer>
 	</Sidebar.Root>
 
