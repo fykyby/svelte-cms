@@ -35,7 +35,7 @@
 	/** Stands for a value that is typed here, next to the keys of the item's fields. */
 	const STATIC = Symbol('static');
 	/** Inputs that fit next to the menu. */
-	const SMALL: Field['kind'][] = ['text', 'link', 'number', 'date', 'time', 'select'];
+	const SMALL: Field['kind'][] = ['text', 'number', 'date', 'time', 'select'];
 
 	const fixed = $derived(connection && isFixedValue(connection) ? connection : undefined);
 	const source = $derived(connection && !isFixedValue(connection) ? connection : undefined);

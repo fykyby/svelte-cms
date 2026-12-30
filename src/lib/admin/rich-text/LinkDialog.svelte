@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
-	import { isSafeLink } from '../../core/guards.js';
+	import { isLink, readLinkTarget } from '../../core/links.js';
 	import FormField from '../FormField.svelte';
+	import LinkControl from '../links/LinkControl.svelte';
 
 	interface Props {
-		/** Where the link leads now. Empty for a new one. */
+		/** Where the link leads now, as it is saved. Empty for a new one. */
 		href: string;
 		/** Whether to ask for the text, too, as none is selected. */
 		withText: boolean;
@@ -17,20 +18,27 @@
 
 	let open = $state(true);
 	// svelte-ignore state_referenced_locally
-	let address = $state(href);
+	let link = $state(href);
 	let text = $state('');
 	type InputEvent = Event & { currentTarget: HTMLInputElement };
-	let problem = $state<string>();
+	let problems = $state.raw<{ link?: string; text?: string }>({});
 
 	function save(event: SubmitEvent) {
 		event.preventDefault();
-		const next = address.trim();
-		if (!isSafeLink(next)) {
-			problem = 'Start with /, #, https://, mailto: or tel:';
-			return;
-		}
+		const next = link.trim();
+		// An address can stand for itself, but not the id of a page.
+		const shown = text.trim() || (readLinkTarget(next) ? '' : next);
+		problems = {
+			link: !next
+				? 'Choose a page or enter an address'
+				: isLink(next)
+					? undefined
+					: 'Start with /, #, https://, mailto: or tel:',
+			text: withText && next && !shown ? 'Enter a text' : undefined
+		};
+		if (problems.link || problems.text) return;
 		open = false;
-		onsave({ href: next, text: text.trim() || next });
+		onsave({ href: next, text: shown });
 	}
 
 	function remove() {
@@ -44,20 +52,21 @@
 		<Dialog.Header>
 			<Dialog.Title>{href ? 'Edit link' : 'Add link'}</Dialog.Title>
 			<Dialog.Description>
-				A path such as /about, or a full address such as https://example.com.
+				Choose a page of the site, or enter an address such as https://example.com.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form onsubmit={save} class="grid gap-6" novalidate>
+		<form onsubmit={save} class="grid grid-cols-1 gap-6" novalidate>
 			{#if withText}<FormField
 					label="Text"
 					value={text}
 					oninput={(event: InputEvent) => (text = event.currentTarget.value)}
+					issues={problems.text ? [{ message: problems.text }] : []}
 				/>{/if}
-			<FormField
-				label="Address"
-				value={address}
-				oninput={(event: InputEvent) => (address = event.currentTarget.value)}
-				issues={problem ? [{ message: problem }] : []}
+			<LinkControl
+				label="Leads to"
+				bind:value={link}
+				issues={problems.link ? [problems.link] : undefined}
+				onchoose={(title: string) => (text ||= title)}
 			/>
 			<Dialog.Footer>
 				{#if href}

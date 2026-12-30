@@ -4,6 +4,7 @@
 	import type { StoredRichText } from '../../core/rich-text.js';
 	import RelationControl from '../collections/RelationControl.svelte';
 	import RelationsControl from '../collections/RelationsControl.svelte';
+	import LinkControl from '../links/LinkControl.svelte';
 	import RichTextControl from '../rich-text/RichTextControl.svelte';
 	import type { Field as FieldDefinition } from '../../core/fields.js';
 	import { collectionPath } from '../../core/paths.js';
@@ -105,6 +106,8 @@
 		bind:value={text.value}
 		issues={issues[path]}
 	/>
+{:else if field.kind === 'link'}
+	<LinkControl {label} {hideLabel} bind:value={text.value} issues={issues[path]} />
 {:else if field.kind === 'relation'}
 	<RelationControl
 		{field}
@@ -162,10 +165,7 @@
 				</Select.Content>
 			</Select.Root>
 		{:else}
-			<Input.Root
-				bind:value={text.value}
-				placeholder={field.kind === 'link' ? '/about or https://example.com' : undefined}
-			/>
+			<Input.Root bind:value={text.value} />
 		{/if}
 		<Field.Error errors={issues[path]} />
 	</Field.Root>

@@ -29,6 +29,6 @@
 	variant={settings.layout === 'split' ? 'split' : 'default'}
 	{title}
 	description={description || undefined}
-	actions={buttons.length || download ? actions : undefined}
+	actions={buttons.some(({ href }) => href) || download ? actions : undefined}
 	media={image ? media : undefined}
 />

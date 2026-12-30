@@ -2,6 +2,7 @@
 	import { error } from '@sveltejs/kit';
 	import { findCollection, type CmsConfig } from '../core/config.js';
 	import AdminShell from './AdminShell.svelte';
+	import { provideConfig } from './config-context.js';
 	import ConfirmEmailPage from './auth/ConfirmEmailPage.svelte';
 	import ForgotPasswordPage from './auth/ForgotPasswordPage.svelte';
 	import LoginPage from './auth/LoginPage.svelte';
@@ -27,6 +28,7 @@
 	}
 
 	let { config, path }: Props = $props();
+	provideConfig(() => config);
 
 	const pageId = $derived(/^pages\/([^/]+)$/.exec(path)?.[1]);
 	const sharedBlockId = $derived(/^shared-blocks\/([^/]+)$/.exec(path)?.[1]);

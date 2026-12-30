@@ -3,8 +3,8 @@ import { findCollection, type CmsConfig } from '../../core/config.js';
 import {
 	checkItemBlocks,
 	ContentError,
+	findInPage,
 	findPageLists,
-	findPageMedia,
 	findPageOptions,
 	findSharedIds,
 	insertShared,
@@ -20,13 +20,19 @@ import {
 	type StoredLayout,
 	type StoredPage
 } from '../../core/content.js';
-import { findMediaIds, type Fields } from '../../core/fields.js';
+import {
+	findMediaIds,
+	findTargetLinks,
+	type Fields,
+	type FindInFields
+} from '../../core/fields.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { normalizePath } from '../../core/paths.js';
 import { findReferences } from '../../core/relations.js';
 import { findTemplatePathProblem, isTemplatePath, matchTemplatePath } from '../../core/slugs.js';
+import type { Usage } from '../../core/usage.js';
 import type { ListParams } from '../../core/visitors.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
@@ -34,8 +40,10 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import { findLiveItem, loadLists, loadOptions, loadRelated } from './live-items.js';
+import { getLinkPaths } from './links.js';
 import type { MediaService } from './media.js';
 import { getLiveShared, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
+import { findUsage } from './usage.js';
 
 export type PageService = ReturnType<typeof createPageService>;
 
@@ -108,13 +116,24 @@ export function createPageService(
 				shown.push({ fields: findCollection(config, collection)?.fields ?? {}, data });
 			}
 
-			const files = await media.getFiles([
+			const findAll = (find: FindInFields) => [
 				...new Set([
-					...findPageMedia(config, page, layout),
-					...shown.flatMap(({ fields, data }) => findMediaIds(fields, data))
+					...findInPage(config, page, layout, find),
+					...shown.flatMap(({ fields, data }) => find(fields, data))
 				])
+			];
+			const [files, links] = await Promise.all([
+				media.getFiles(findAll(findMediaIds)),
+				getLinkPaths(db, findAll(findTargetLinks))
 			]);
-			return readPage(config, page, layout, files, { lists, related, item, params, options });
+			return readPage(config, page, layout, files, {
+				lists,
+				related,
+				links,
+				item,
+				params,
+				options
+			});
 		},
 
 		/** The pages by their path, as their drafts describe them. Searches paths and titles. */
@@ -255,6 +274,9 @@ export function createPageService(
 		async unpublish(id: string): Promise<void> {
 			await updatePage(id, { published: null, publishedAt: null });
 		},
+
+		/** What links to a page. */
+		findUsage: (id: string): Promise<Usage> => findUsage(db, config, id),
 
 		/** Removes a page for good, live version included. */
 		async delete(id: string): Promise<void> {

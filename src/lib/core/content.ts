@@ -3,7 +3,7 @@ import {
 	fillConnections,
 	findConnectedLists,
 	findConnectionIssues,
-	findConnectionMedia,
+	findInConnections,
 	findOptionCollections,
 	listKey,
 	omitConnected,
@@ -14,11 +14,11 @@ import { findBlock, findCollection, findLayout, type CmsConfig } from './config.
 import type { BlockDefinition, CollectionDefinition, LayoutDefinition } from './definitions.js';
 import {
 	fieldsSchema,
-	findMediaIds,
 	readFields,
 	showFields,
 	summarize,
 	type Fields,
+	type FindInFields,
 	type MediaFiles
 } from './fields.js';
 import {
@@ -426,27 +426,26 @@ export function findPageLists(
 	return lists;
 }
 
-/** The ids of the files a page needs, its layout's included. */
-export function findPageMedia(
+/** Finds something in all that editors entered for a page, its layout's content included. */
+export function findInPage(
 	config: CmsConfig,
 	page: CompletePage,
-	layout: StoredLayout | undefined
+	layout: StoredLayout | undefined,
+	find: FindInFields
 ): string[] {
 	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
-	const ids = [
-		...findMediaIds(layoutFields, layout?.data),
+	return [
+		...find(layoutFields, layout?.data),
 		...page.blocks.flatMap(({ type, data, connections, settings }) => {
 			const definition = findBlock(config, type)?.definition;
 			if (!definition) return [];
 			return [
-				...findMediaIds(definition.fields, data),
-				...findMediaIds(definition.settings, settings),
-				...findConnectionMedia(config, definition.fields, connections)
+				...find(definition.fields, data),
+				...find(definition.settings, settings),
+				...findInConnections(config, definition.fields, connections, find)
 			];
 		})
 	];
-
-	return [...new Set(ids)];
 }
 
 /**
@@ -483,7 +482,7 @@ export function readPage(
 				...shown,
 				...(definition.item ? { item: shownItem } : {}),
 				...(Object.keys(definition.settings).length
-					? { settings: showFields(definition.settings, settings, files) }
+					? { settings: showFields(definition.settings, settings, files, loaded) }
 					: {})
 			};
 			return [{ id, type, data: props }];

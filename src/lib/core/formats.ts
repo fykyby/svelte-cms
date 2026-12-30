@@ -1,4 +1,5 @@
 import type { Field } from './fields.js';
+import type { LoadedItems } from './items.js';
 import { toLabel } from './labels.js';
 
 /** The kinds of fields that can be turned into text, and what a format gets for them. */
@@ -94,8 +95,13 @@ export function getFormats({
 }
 
 /** Shows the saved value of a field as text. A mistake in an app's format must not break a page. */
-export function applyFormat(format: Format, field: Field, saved: unknown): string {
-	const value = field.show(saved, new Map());
+export function applyFormat(
+	format: Format,
+	field: Field,
+	saved: unknown,
+	loaded?: LoadedItems
+): string {
+	const value = field.show(saved, new Map(), loaded);
 	if (value === undefined || value === '') return '';
 
 	try {

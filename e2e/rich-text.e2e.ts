@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { linkInput, typeLink } from './link.js';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const body = (page: Page) => page.getByRole('textbox', { name: 'Body' });
@@ -68,10 +69,10 @@ test('formats text, and shows it the same on the page', async ({ page }) => {
 	const dialog = page.getByRole('dialog');
 	await page.keyboard.press('Control+k');
 	await dialog.getByLabel('Text').fill('a link');
-	await dialog.getByLabel('Address').fill('javascript:alert(1)');
+	await typeLink(dialog, 'javascript:alert(1)', 'Leads to');
 	await button(page, 'Add link').click();
 	await expect(dialog.getByRole('alert')).toContainText('Start with /');
-	await dialog.getByLabel('Address').fill('/about');
+	await linkInput(dialog, 'Leads to').fill('/about');
 	await button(page, 'Add link').click();
 	await expect(dialog).toBeHidden();
 	await expect(body(page)).toBeFocused();

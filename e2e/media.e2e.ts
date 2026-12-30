@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { typeLink } from './link.js';
 
 /** Noise doesn't compress, so this is also a large upload. */
 const photo = (width: number, height: number) =>
@@ -213,7 +214,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	expect(await after.text()).toContain('With a picture');
 	expect(await after.text()).not.toContain('/_/media/');
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin?search=/picture', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/picture' }).click();
 	await expect(field).toContainText('This image was deleted.');
 });
@@ -358,7 +359,7 @@ test('links to a file in a block', async ({ page }) => {
 	await page.keyboard.press('Escape');
 	await hero.getByRole('button', { name: 'Add to Buttons' }).click();
 	await hero.getByLabel('Label').fill('Same file');
-	await hero.getByLabel('Link', { exact: true }).fill(url);
+	await typeLink(hero, url);
 
 	await page.getByRole('button', { name: 'Add block' }).click();
 	await page.getByRole('option', { name: 'Call to action', exact: true }).click();

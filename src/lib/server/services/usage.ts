@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { and, ne, sql, type SQL } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { summarize } from '../../core/fields.js';
@@ -6,13 +6,20 @@ import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { items, layouts, pages, sharedBlocks } from '../db/schema.js';
 
-/** Where a file or an item is used. Its id is unique, so it can be searched for as text. */
+/**
+ * Where a file, an item or a page is used, apart from links to itself. Its id is unique, so it can be
+ * searched for as text.
+ */
 export async function findUsage(db: Database, config: CmsConfig, id: string): Promise<Usage> {
 	const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items): SQL =>
 		sql`concat(${content.draft}::text, ${content.published}::text) like ${`%${id}%`}`;
 
 	const [usedPages, usedLayouts, usedShared, usedItems] = await Promise.all([
-		db.select({ path: pages.path }).from(pages).where(uses(pages)).orderBy(pages.path),
+		db
+			.select({ path: pages.path })
+			.from(pages)
+			.where(and(uses(pages), ne(pages.id, id)))
+			.orderBy(pages.path),
 		db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
 		db
 			.select({ name: sharedBlocks.name })
@@ -22,7 +29,7 @@ export async function findUsage(db: Database, config: CmsConfig, id: string): Pr
 		db
 			.select({ collection: items.collection, slug: items.slug, draft: items.draft })
 			.from(items)
-			.where(uses(items))
+			.where(and(uses(items), ne(items.id, id)))
 			.orderBy(items.collection, items.slug)
 	]);
 	const names = new Set(usedLayouts.map(({ name }) => name));

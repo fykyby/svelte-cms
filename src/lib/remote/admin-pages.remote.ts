@@ -25,6 +25,12 @@ export const getPageDraft = query(v.string(), async (id) => {
 	return page;
 });
 
+/** What links to a page. */
+export const getPageUsage = query(pageIdSchema.entries.id, async (id) => {
+	await requireAdmin();
+	return (await getServices()).pages.findUsage(id);
+});
+
 /*
  * Every form returns the page's id. `submit()` also counts a redirect to the login page as a success,
  * so the admin panel must check that there is a `result` before it says that something was saved.

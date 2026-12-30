@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import type { CollectionDefinition } from './definitions.js';
 import type { ItemFilter } from './filters.js';
+import type { LinkPaths } from './links.js';
 import type { VisitorControls } from './visitors.js';
 import {
 	showFields,
@@ -87,11 +88,12 @@ export interface RelatedItem extends LiveItem {
 	collection: string;
 }
 
-/** What was loaded from collections, for the fields that show it. */
+/** What was loaded besides files, for the fields that show it. */
 export interface LoadedItems {
 	lists?: ItemLists;
 	/** By their id. */
 	related?: ReadonlyMap<string, RelatedItem>;
+	links?: LinkPaths;
 }
 
 const RESERVED: (keyof ItemInfo)[] = ['id', 'slug', 'url', 'publishedAt'];

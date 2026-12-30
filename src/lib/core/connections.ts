@@ -3,10 +3,10 @@ import { toDay } from './days.js';
 import type { CollectionDefinition } from './definitions.js';
 import {
 	findFieldIssues,
-	findMediaIds,
 	type ArrayField,
 	type Field,
-	type Fields
+	type Fields,
+	type FindInFields
 } from './fields.js';
 import { isIncomplete, readFilters, resolveFilters, type ListFilter } from './filters.js';
 import { applyFormat, getFormats, type Format } from './formats.js';
@@ -311,17 +311,18 @@ export function findOptionCollections(
 	);
 }
 
-/** The ids of the files that editors chose for all items of a list. */
-export function findConnectionMedia(
+/** Finds something in the values that editors set for all items of a list. */
+export function findInConnections(
 	config: CmsConfig,
 	fields: Fields,
-	connections: unknown
+	connections: unknown,
+	find: FindInFields
 ): string[] {
 	return Object.entries(readConnections(config, fields, undefined, connections)).flatMap(
 		([key, connection]) => {
 			const field = fields[key];
 			if (field?.kind !== 'array' || !isListConnection(connection)) return [];
-			return findMediaIds(field.fields, getFixedValues(connection));
+			return find(field.fields, getFixedValues(connection));
 		}
 	);
 }
@@ -404,7 +405,7 @@ function readSource(
 	const found = shown.map(({ data, url, publishedAt }) => {
 		const day = toDay(publishedAt, config.timeZone);
 		const value = { ...data, url, publishedAt: day }[key];
-		return format && source ? applyFormat(format, source, value) : value;
+		return format && source ? applyFormat(format, source, value, loaded) : value;
 	});
 	return many ? found.filter(Boolean).join(', ') : found[0];
 }

@@ -7,6 +7,7 @@ import type { MediaStorage } from './media/storage.js';
 import { readUploadLimit } from './media/upload-limit.js';
 import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
+import { createLinkService, type LinkService } from './services/links.js';
 import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
@@ -30,6 +31,7 @@ export interface Services {
 	pages: PageService;
 	layouts: LayoutService;
 	items: ItemService;
+	links: LinkService;
 	media: MediaService;
 	redirects: RedirectService;
 	sharedBlocks: SharedBlockService;
@@ -81,6 +83,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),
 		items: createItemService(db, options.config),
+		links: createLinkService(db, options.config),
 		media,
 		redirects: createRedirectService(db),
 		sharedBlocks: createSharedBlockService(db, options.config)

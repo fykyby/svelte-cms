@@ -1,11 +1,12 @@
 import * as v from 'valibot';
 import type { CmsConfig } from './config.js';
 import type { CollectionDefinition } from './definitions.js';
-import { isId, type Field } from './fields.js';
+import { findTargetLinks, isId, type Field } from './fields.js';
 import type { ItemFilter } from './filters.js';
 import { applyFormat, getFormats } from './formats.js';
 import { findTitleField } from './items.js';
 import { toLabel } from './labels.js';
+import { readLinkTarget, type LinkPaths } from './links.js';
 import type { PageStatus } from './page-settings.js';
 import { listSchema, readListQuery, writeListQuery, type ListQuery } from './pagination.js';
 import {
@@ -191,17 +192,34 @@ export function findColumnIds(
 	});
 }
 
-/** What a row has in its columns. Relations become the items they point to. */
+/** The links to pages and items that the columns of a row need the paths of. */
+export function findColumnLinks(
+	{ fields }: CollectionDefinition,
+	columns: string[],
+	data: Record<string, unknown>
+): string[] {
+	const shown = Object.entries(fields).filter(
+		([key, { kind }]) => kind === 'link' && columns.includes(key)
+	);
+	return findTargetLinks(Object.fromEntries(shown), data);
+}
+
+/** What a row has in its columns. Relations become the items they point to, and links their path. */
 export function readColumns(
 	{ fields }: CollectionDefinition,
 	columns: string[],
 	data: Record<string, unknown>,
-	titles: ReadonlyMap<string, string>
+	titles: ReadonlyMap<string, string>,
+	paths: LinkPaths = new Map()
 ): Record<string, unknown> {
 	return Object.fromEntries(
 		columns.flatMap((key) => {
 			const field = fields[key];
 			if (!field) return [];
+			if (field.kind === 'link') {
+				const link = field.read(data[key]);
+				return [[key, readLinkTarget(link) ? (paths.get(link) ?? '') : link]];
+			}
 			if (!isRelation(field)) return [[key, field.read(data[key])]];
 
 			const related = readIds(field, data[key]).flatMap((id): RelatedTitle[] => {

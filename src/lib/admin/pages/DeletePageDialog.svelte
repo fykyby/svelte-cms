@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { describeUsage } from '../../core/usage.js';
 	import type { PageSummary } from '../../core/page-settings.js';
-	import { deletePage, listPages } from '../../remote/admin-pages.remote.js';
+	import { deletePage, getPageUsage, listPages } from '../../remote/admin-pages.remote.js';
 
 	interface Props {
 		page: PageSummary;
@@ -13,6 +14,8 @@
 	let { page, onclose }: Props = $props();
 
 	let open = $state(true);
+
+	const places = $derived(describeUsage(await getPageUsage(page.id)));
 	let deleted = false;
 
 	const remove = deletePage.for(untrack(() => page.id));
@@ -33,6 +36,9 @@
 				The page and its content are removed. You can't undo this.
 				{#if page.collection}
 					The items of its collection stay, but visitors can no longer open them.
+				{/if}
+				{#if places}
+					The links to it in {places} will stop working at once.
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>

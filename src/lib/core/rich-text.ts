@@ -1,5 +1,6 @@
 import * as v from 'valibot';
-import { isRecord, isSafeLink } from './guards.js';
+import { isRecord } from './guards.js';
+import { isLink, showLink, type LinkPaths } from './links.js';
 import { mediaIdSchema, type CmsFile, type CmsImage } from './media.js';
 
 /*
@@ -110,11 +111,36 @@ export function findImageIds({ content }: StoredRichText): string[] {
 	return [...walk(content)].flatMap((block) => (block.type === 'image' ? [block.attrs.id] : []));
 }
 
-/** Replaces the ids of images by their attributes. Images that were deleted are left out. */
+/** Where the links in the text lead, as they are saved. */
+export function findLinks({ content }: StoredRichText): string[] {
+	return [...walk(content)].flatMap((block) =>
+		block.type === 'paragraph' || block.type === 'heading'
+			? block.content.flatMap((node) =>
+					node.type === 'text'
+						? node.marks.flatMap((mark) => (mark.type === 'link' ? [mark.attrs.href] : []))
+						: []
+				)
+			: []
+	);
+}
+
+/**
+ * Replaces the ids of images by their attributes, and links to pages and items by their paths.
+ * Images that were deleted are left out. Of links that lead nowhere, only the text stays.
+ */
 export function showRichText(
 	{ content }: StoredRichText,
-	files: ReadonlyMap<string, CmsFile>
+	files: ReadonlyMap<string, CmsFile>,
+	links?: LinkPaths
 ): RichTextContent {
+	const showMark = (mark: RichTextMark): RichTextMark[] => {
+		if (mark.type !== 'link') return [mark];
+		const href = showLink(mark.attrs.href, links);
+		return href ? [{ type: 'link', attrs: { href } }] : [];
+	};
+	const showInline = (node: RichTextInline): RichTextInline =>
+		node.type === 'text' ? { ...node, marks: node.marks.flatMap(showMark) } : node;
+
 	const showImage = ({
 		attrs: { id, caption }
 	}: RichTextImage<StoredImage>): RichTextImage<ShownImage>[] => {
@@ -125,6 +151,9 @@ export function showRichText(
 	const show = (blocks: RichTextBlock<StoredImage>[]): RichTextContent['content'] =>
 		blocks.flatMap((block): RichTextContent['content'] => {
 			switch (block.type) {
+				case 'paragraph':
+				case 'heading':
+					return [{ ...block, content: block.content.map(showInline) }];
 				case 'image':
 					return showImage(block);
 				case 'imageRow':
@@ -141,8 +170,6 @@ export function showRichText(
 							content: block.content.map((item) => ({ ...item, content: show(item.content) }))
 						}
 					];
-				default:
-					return [block];
 			}
 		});
 
@@ -205,7 +232,7 @@ function parse(
 		if (type === 'bold' || type === 'italic') return [{ type }];
 		if (type !== 'link' || !isRecord(attrs)) return refuse();
 		const { href } = attrs;
-		return typeof href === 'string' && isSafeLink(href) ? [{ type, attrs: { href } }] : refuse();
+		return typeof href === 'string' && isLink(href) ? [{ type, attrs: { href } }] : refuse();
 	}
 
 	function readInline({ type, text, marks }: Record<string, unknown>): RichTextInline[] {

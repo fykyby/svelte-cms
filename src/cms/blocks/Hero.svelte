@@ -28,5 +28,5 @@
 	{...sectionProps(settings)}
 	variant={settings.layout === 'split' ? 'split' : 'default'}
 	media={image ? media : undefined}
-	actions={buttons.length ? actions : undefined}
+	actions={buttons.some(({ href }) => href) ? actions : undefined}
 />

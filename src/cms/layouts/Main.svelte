@@ -5,12 +5,19 @@
 	import type { main } from './main.ts';
 
 	let { siteName, menu, footerColumns, copyright, children }: LayoutProps<typeof main> = $props();
+
+	/** Links to pages that aren't live have no `href`. */
+	const findWorking = <Link extends { href: string }>(links: Link[]) =>
+		links.filter(({ href }) => href);
+	const columns = $derived(
+		footerColumns.map((column) => ({ ...column, links: findWorking(column.links) }))
+	);
 </script>
 
 <Header.Root>
 	<Header.Brand href="/">{siteName}</Header.Brand>
 	<Header.Nav>
-		{#each menu as { label, href }, index (index)}
+		{#each findWorking(menu) as { label, href }, index (index)}
 			<Header.NavLink {href} active={href === page.url.pathname}>{label}</Header.NavLink>
 		{/each}
 	</Header.Nav>
@@ -24,7 +31,7 @@
 	{@render children()}
 </main>
 
-<Footer.Root columns={footerColumns} copyright={copyright || undefined}>
+<Footer.Root {columns} copyright={copyright || undefined}>
 	{#snippet brand()}
 		<span class="text-headline text-foreground">{siteName}</span>
 	{/snippet}

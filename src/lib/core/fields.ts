@@ -1,10 +1,12 @@
 import * as v from 'valibot';
 import type { CollectionDefinition } from './definitions.js';
 import type { ItemList, ItemsQuery, LoadedItems } from './items.js';
-import { isRecord, isSafeLink } from './guards.js';
+import { isRecord } from './guards.js';
+import { isLink, readLinkTarget, showLink } from './links.js';
 import type { CmsFile, CmsImage } from './media.js';
 import {
 	findImageIds,
+	findLinks,
 	firstLine,
 	hasContent,
 	isRichText,
@@ -175,9 +177,14 @@ export function textarea(options: TextOptions = {}): TextField {
 	return textField('textarea', options);
 }
 
-/** A path on the site, an anchor, a web address, or a `mailto:` or `tel:` link. */
+/**
+ * A page or an item of a collection, which editors choose, or an address that they type: a path, an
+ * anchor, a web address, or a `mailto:` or `tel:` link. Components get where it leads now. It is
+ * empty if the page or item isn't live or was deleted, even if the field is required.
+ */
 export function link(options: TextOptions = {}): TextField {
-	return textField('link', options, isSafeLink);
+	const field = textField('link', options, isLink);
+	return { ...field, show: (value, _, loaded) => showLink(field.read(value), loaded?.links) };
 }
 
 /** On or off. Off by default. */
@@ -341,7 +348,7 @@ export function richText({
 		images,
 		schema: required ? schema : v.optional(schema, () => read(undefined)),
 		read,
-		show: (value, files) => showRichText(read(value), files)
+		show: (value, files, loaded) => showRichText(read(value), files, loaded?.links)
 	};
 }
 
@@ -463,15 +470,32 @@ export function showFields<F extends Fields>(
 	) as FieldValues<F>;
 }
 
-/** The ids of the files in a set of values, lists included. */
-export function findMediaIds(fields: Fields, data: unknown): string[] {
+/** Finds something in a set of values, lists included. */
+export type FindInFields = (fields: Fields, data: unknown) => string[];
+
+/** The ids of the files in a set of values. */
+export const findMediaIds: FindInFields = (fields, data) =>
+	collect(fields, data, (field, value) => {
+		if (field.kind === 'image' || field.kind === 'file') return [field.read(value)].filter(Boolean);
+		return field.kind === 'richText' ? findImageIds(field.read(value)) : [];
+	});
+
+/** The links to pages and items in a set of values. */
+export const findTargetLinks: FindInFields = (fields, data) =>
+	collect(fields, data, (field, value) => {
+		if (field.kind === 'link') return [field.read(value)];
+		return field.kind === 'richText' ? findLinks(field.read(value)) : [];
+	}).filter((link) => readLinkTarget(link));
+
+function collect(
+	fields: Fields,
+	data: unknown,
+	find: (field: Field, value: unknown) => string[]
+): string[] {
 	return Object.values(
 		mapFields(fields, data, (field, value) => {
-			if (field.kind === 'image' || field.kind === 'file')
-				return [field.read(value)].filter(Boolean);
-			if (field.kind === 'richText') return findImageIds(field.read(value));
-			if (field.kind !== 'array' || !Array.isArray(value)) return [];
-			return value.flatMap((item) => findMediaIds(field.fields, item));
+			if (field.kind !== 'array') return find(field, value);
+			return Array.isArray(value) ? value.flatMap((item) => collect(field.fields, item, find)) : [];
 		})
 	).flat();
 }

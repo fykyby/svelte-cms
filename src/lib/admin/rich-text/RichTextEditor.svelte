@@ -4,7 +4,7 @@
 	import { StarterKit } from '@tiptap/starter-kit';
 	import { getAllContexts, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { isSafeLink } from '../../core/guards.js';
+	import { isLink } from '../../core/links.js';
 	import type { MediaItem } from '../../core/media.js';
 	import { readRichText, type StoredRichText } from '../../core/rich-text.js';
 	import MediaPicker from '../media/MediaPicker.svelte';
@@ -71,7 +71,7 @@
 						underline: false,
 						dropcursor: { color: false, width: 4, class: 'drop-line rounded-control bg-primary' },
 						heading: { levels: [2, 3] },
-						link: { openOnClick: false, isAllowedUri: (url) => isSafeLink(url) }
+						link: { openOnClick: false, isAllowedUri: (url) => isLink(url) }
 					}),
 					...(images
 						? [

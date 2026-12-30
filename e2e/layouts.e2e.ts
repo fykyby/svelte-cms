@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { drag } from './drag.js';
+import { typeLink } from './link.js';
 
 // These change the header and footer of every page, so they run one by one after the other tests.
 test.describe.configure({ mode: 'serial' });
@@ -86,8 +87,8 @@ test('reorders links inside a footer column', async ({ page }) => {
 	await publish(page).click();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await expect(page.getByText('This field is required')).toHaveCount(1);
-	await expect(added.getByLabel('Link', { exact: true })).toBeFocused();
-	await added.getByLabel('Link', { exact: true }).fill('mailto:hello@example.test');
+	await expect(added.getByRole('button', { name: 'Choose page for Link' })).toBeFocused();
+	await typeLink(added, 'mailto:hello@example.test');
 
 	await save(page).click();
 	await expect(save(page)).toBeDisabled();

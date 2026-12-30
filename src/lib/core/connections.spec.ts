@@ -6,7 +6,7 @@ import {
 	connectList,
 	findConnectedLists,
 	findConnectionIssues,
-	findConnectionMedia,
+	findInConnections,
 	matchConnections,
 	readConnections,
 	showsDirectly
@@ -19,7 +19,17 @@ import {
 	type PageInput
 } from './content.js';
 import { defineBlock, defineCollection, defineLayout } from './definitions.js';
-import { array, date, image, link, number, select, text, textarea } from './fields.js';
+import {
+	array,
+	date,
+	findMediaIds,
+	image,
+	link,
+	number,
+	select,
+	text,
+	textarea
+} from './fields.js';
 import { defineFormat } from './formats.js';
 import type { ItemList, LiveItem } from './items.js';
 
@@ -266,7 +276,7 @@ describe('lists', () => {
 		const id = '7b7bd4b4-7dd0-4c5e-9d5e-0a8d7f3b1c11';
 		const fields = { some: array({ photo: image(), title: text() }) };
 		const chosen = { some: { collection: 'posts', fields: { photo: { value: id } } } };
-		expect(findConnectionMedia(config, fields, chosen)).toEqual([id]);
+		expect(findInConnections(config, fields, chosen, findMediaIds)).toEqual([id]);
 	});
 
 	it('can be filtered, and leave out the current item', () => {

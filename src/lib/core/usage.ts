@@ -1,4 +1,4 @@
-/** Where a file or an item is used, drafts included. */
+/** Where a file, an item or a page is used, drafts included. */
 export interface Usage {
 	pages: string[];
 	layouts: string[];

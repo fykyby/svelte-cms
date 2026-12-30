@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { drag } from './drag.js';
+import { linkInput, typeLink } from './link.js';
 
 /** The form of the selected block. */
 const form = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -165,9 +166,7 @@ test('edits a list inside a block', async ({ page }) => {
 		await item(index + 1)
 			.getByLabel('Label')
 			.fill(label);
-		await item(index + 1)
-			.getByLabel('Link')
-			.fill('/about');
+		await typeLink(item(index + 1), '/about');
 		await item(index + 1)
 			.getByRole('button', { name: label, exact: true })
 			.click();
@@ -355,7 +354,7 @@ test('only the form scrolls if it is too long', async ({ page }) => {
 	await hero.getByRole('button', { name: 'Add to Buttons' }).click();
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
-	await hero.getByLabel('Link', { exact: true }).last().scrollIntoViewIfNeeded();
+	await hero.getByRole('group', { name: 'Link', exact: true }).last().scrollIntoViewIfNeeded();
 	await expect(hero.getByLabel('Title')).not.toBeInViewport();
 	await publish(page).click();
 	await expect(hero.getByLabel('Title')).toBeFocused();
@@ -417,7 +416,7 @@ test('saves mistakes, but only publishes once they are fixed', async ({ page, re
 	await addBlock(page, 'Hero', '');
 	await form(page, 'Hero').getByRole('button', { name: 'Add to Buttons' }).click();
 	await form(page, 'Hero').getByLabel('Label').fill('Run');
-	await form(page, 'Hero').getByLabel('Link').fill('javascript:alert(1)');
+	await typeLink(form(page, 'Hero'), 'javascript:alert(1)');
 	await expect(page.getByText('This field is required')).toBeHidden();
 
 	// The mistakes are in another block, in a folded item.
@@ -444,10 +443,10 @@ test('saves mistakes, but only publishes once they are fixed', async ({ page, re
 	await expect(page.getByText('This field is required')).toBeVisible();
 	await expect(page.getByText('This value is not allowed')).toBeVisible();
 	await expect(form(page, 'Hero').getByLabel('Title')).toBeFocused();
-	await expect(form(page, 'Hero').getByLabel('Link')).toHaveValue('javascript:alert(1)');
+	await expect(linkInput(form(page, 'Hero'))).toHaveValue('javascript:alert(1)');
 
 	await form(page, 'Hero').getByLabel('Title').fill('Right');
-	await form(page, 'Hero').getByLabel('Link').fill('/about');
+	await linkInput(form(page, 'Hero')).fill('/about');
 	await expect(page.getByText('This field is required')).toBeHidden();
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();

@@ -19,6 +19,7 @@ import type { CollectionDefinition } from '../../core/definitions.js';
 import { summarize } from '../../core/fields.js';
 import {
 	findColumnIds,
+	findColumnLinks,
 	readColumns,
 	resolveListFilters,
 	type RelatedTitle
@@ -44,6 +45,7 @@ import { contains } from '../search.js';
 import { isUniqueViolation, SlugError } from './errors.js';
 import { passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getLiveTemplates } from './live-items.js';
+import { getLinkTargets } from './links.js';
 import { describeItem, findUsage } from './usage.js';
 
 export type ItemService = ReturnType<typeof createItemService>;
@@ -168,20 +170,25 @@ export function createItemService(db: Database, config: CmsConfig) {
 					)
 					.limit(limit)
 					.offset(offset);
-				const [titles, taken] = await Promise.all([
+				const links = collection
+					? rows.flatMap(({ draft }) => findColumnLinks(collection, columns, draft.data))
+					: [];
+				const [titles, targets, taken] = await Promise.all([
 					getTitles(
 						collection
 							? rows.flatMap(({ draft }) => findColumnIds(collection, columns, draft.data))
 							: []
 					),
+					getLinkTargets(db, config, links),
 					findTaken(
 						takenFor,
 						rows.map(({ id }) => id)
 					)
 				]);
+				const paths = new Map([...targets].map(([link, { path }]) => [link, path ?? '']));
 				return rows.map((row) => ({
 					...toSummary(row, template),
-					values: collection ? readColumns(collection, columns, row.draft.data, titles) : {},
+					values: collection ? readColumns(collection, columns, row.draft.data, titles, paths) : {},
 					takenBy: taken.get(row.id),
 					isFirst: row.isFirst
 				}));

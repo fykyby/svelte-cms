@@ -124,7 +124,11 @@ test('refuses every change once the session is gone', async ({ page, context }) 
 		},
 		publish: () => choose(page, '/draft', 'Publish'),
 		delete: async () => {
+			// The dialog itself already needs the session, to say where the page is used.
+			await context.addCookies(session);
 			await choose(page, '/draft', 'Delete');
+			await expect(page.getByRole('button', { name: 'Delete page' })).toBeVisible();
+			await context.clearCookies();
 			await page.getByRole('button', { name: 'Delete page' }).click();
 		}
 	};

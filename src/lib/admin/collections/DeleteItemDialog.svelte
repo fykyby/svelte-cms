@@ -34,7 +34,8 @@
 			<AlertDialog.Title>Delete {item.title}?</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if places}
-					It is used in {places}, and will disappear from there at once. You can't undo this.
+					It is used in {places}, and will disappear from there at once, links to it included. You
+					can't undo this.
 				{:else}
 					The item and its content are removed. You can't undo this.
 				{/if}
