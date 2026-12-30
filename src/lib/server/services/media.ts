@@ -1,15 +1,19 @@
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
 	describeUploadLimit,
 	IMAGE_TYPES,
+	MEDIA_EXTENSIONS,
 	MEDIA_FILES_PATH,
 	type CmsFile,
 	type CmsImage,
-	type MediaItem
+	type ListMediaQuery,
+	type MediaItem,
+	type MediaType,
+	type MediaView
 } from '../../core/media.js';
-import type { ListQuery, Paginated } from '../../core/pagination.js';
+import type { Paginated } from '../../core/pagination.js';
 import { SITE_ICONS, type SiteIcon } from '../../core/site-icons.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
@@ -19,7 +23,7 @@ import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import type { FileHeaders, MediaStorage } from '../media/storage.js';
-import { findUsage } from './usage.js';
+import { findUsage, isMentioned } from './usage.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
 
@@ -49,6 +53,30 @@ const ICON_KEY = /^([^/]+)\/icon-(\d+)\.png$/;
 
 /** Browsers without `srcset` get the largest size up to this width. */
 const FALLBACK_WIDTH = 1280;
+
+const lowerName = sql`lower(${media.name})`;
+
+/** Without the dot. Empty for converted images, and files that have none. */
+const extension = sql`coalesce(lower(substring(${media.keyName} from '[.]([^.]+)$')), '')`;
+
+function isOfType(type: MediaType): SQL {
+	const isImage = isNotNull(media.widths);
+	if (type === 'other') {
+		return sql`not (${isImage} or ${inArray(extension, Object.values(MEDIA_EXTENSIONS).flat())})`;
+	}
+	const hasExtension = inArray(extension, MEDIA_EXTENSIONS[type]);
+	return type === 'image' ? sql`(${isImage} or ${hasExtension})` : hasExtension;
+}
+
+function matchFilters({ type, usage, alt }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
+	const isUsed = isMentioned(media.id);
+	return [
+		type && isOfType(type),
+		usage && (usage === 'used' ? isUsed : sql`not ${isUsed}`),
+		alt && isNotNull(media.widths),
+		alt && (alt === 'empty' ? sql`${media.alt} = ''` : sql`${media.alt} <> ''`)
+	];
+}
 
 export function createMediaService(
 	db: Database,
@@ -101,15 +129,18 @@ export function createMediaService(
 			return id;
 		},
 
-		/** The newest files, or those whose name or alt text contains the search. */
+		/** The files that pass all filters, and whose name or alt text contains the search. */
 		async list({
 			search,
 			imagesOnly,
-			page
-		}: ListQuery & { imagesOnly: boolean }): Promise<Paginated<MediaItem>> {
+			page,
+			order,
+			...filters
+		}: ListMediaQuery): Promise<Paginated<MediaItem>> {
 			const filter = and(
 				contains(search, media.name, media.alt),
-				imagesOnly ? isNotNull(media.widths) : undefined
+				imagesOnly ? isNotNull(media.widths) : undefined,
+				...matchFilters(filters)
 			);
 
 			return paginate(page, db.$count(media, filter), async ({ limit, offset }) => {
@@ -117,7 +148,18 @@ export function createMediaService(
 					.select()
 					.from(media)
 					.where(filter)
-					.orderBy(desc(media.createdAt), desc(media.id))
+					.orderBy(
+						...{
+							newest: [desc(media.createdAt)],
+							oldest: [asc(media.createdAt)],
+							name: [asc(lowerName)],
+							'name-desc': [desc(lowerName)],
+							largest: [desc(media.size)],
+							smallest: [asc(media.size)]
+						}[order],
+						// The id keeps files with equal values from moving between pages.
+						order === 'oldest' ? asc(media.id) : desc(media.id)
+					)
 					.limit(limit)
 					.offset(offset);
 				return rows.map(toItem);

@@ -185,3 +185,95 @@ test('links keep a search whose results are still loading', async ({ page }) => 
 		});
 	}
 });
+
+test('sorts and filters the media library', async ({ page }) => {
+	const image = { type: 'image/webp', width: 4, height: 3, widths: [4] };
+	const file = (name: string) => ({ type: 'application/octet-stream', key_name: name });
+	const [used, , , , , nameless] = await Promise.all(
+		[
+			{ name: 'shelf b photo', size: 300, alt: 'A shelf', ...image },
+			{ name: 'shelf A photo', size: 200, alt: '', ...image },
+			{ name: 'shelf c drawing', size: 50, ...file('c.svg') },
+			{ name: 'shelf d report', size: 900, ...file('d.PDF') },
+			{ name: 'shelf e letter', size: 10, ...file('e.docx') },
+			// Its name is an extension, but it has none.
+			{ name: 'shelf f nameless', size: 20, ...file('zip') }
+		].map(async (values, index) => {
+			const row = {
+				folder: crypto.randomUUID(),
+				created_at: new Date(Date.UTC(2020, 0, index + 1)),
+				...values
+			};
+			const [saved] = await sql`insert into cms.media ${sql(row)} returning id`;
+			return String(saved?.id);
+		})
+	);
+	const block = (image: string) => ({ type: 'hero', version: 1, data: { title: 'Shelf', image } });
+	const content = (image: string) => ({
+		title: 'Shelf',
+		description: '',
+		layout: 'main',
+		blocks: [block(image)]
+	});
+	// One only in a draft, and one only in what is live.
+	await sql`insert into cms.pages ${sql({
+		path: '/shelf',
+		draft: content(used ?? ''),
+		published: content(nameless ?? '')
+	})}`;
+
+	const names = page.getByRole('list', { name: 'Library' }).locator('button[aria-label^=shelf]');
+	const expectFiles = (...letters: string[]) =>
+		expect(names).toHaveText(letters.map((letter) => new RegExp(`shelf ${letter} `)));
+	const choose = async (menu: string | RegExp, option: string) => {
+		await page.getByRole('button', { name: menu }).click();
+		await page.getByRole('menuitemradio', { name: option, exact: true }).click();
+	};
+	const clear = page.getByRole('button', { name: 'Clear filters' });
+
+	await open(page, '/_/admin/media');
+	await page.getByRole('searchbox').fill('shelf');
+	await expectFiles('f', 'e', 'd', 'c', 'A', 'b');
+	for (const [order, letters] of [
+		['Oldest first', 'bAcdef'],
+		['Name: A to Z', 'Abcdef'],
+		['Name: Z to A', 'fedcbA'],
+		['Largest first', 'dbAcfe'],
+		['Smallest first', 'efcAbd']
+	] as const) {
+		await choose(/^Sort: /, order);
+		await expectFiles(...letters);
+	}
+
+	await choose(/^Type/, 'Images');
+	await expectFiles('c', 'A', 'b');
+	await choose(/^Type/, 'PDFs');
+	await expectFiles('d');
+	await choose(/^Type/, 'Documents');
+	await expectFiles('e');
+	await choose(/^Type/, 'Other files');
+	await expectFiles('f');
+	await choose(/^Type/, 'Videos');
+	await expect(page.getByText('No files found.')).toBeVisible();
+	await clear.click();
+	await expectFiles('e', 'f', 'c', 'A', 'b', 'd');
+
+	await choose(/^Usage/, 'Used');
+	await expectFiles('f', 'b');
+	await choose(/^Usage/, 'Not used');
+	await expectFiles('e', 'c', 'A', 'd');
+	await choose(/^Alt text/, 'Empty');
+	await expectFiles('A');
+	await choose(/^Usage/, 'Any');
+	await choose(/^Alt text/, 'Filled in');
+	await expectFiles('b');
+
+	// What was just uploaded is on the screen, whatever was chosen before.
+	await page.getByRole('button', { name: 'Upload files' }).click();
+	await page
+		.getByLabel(/Drop files here/)
+		.setInputFiles({ name: 'shelf g new.txt', mimeType: 'text/plain', buffer: Buffer.from('g') });
+	await expectFiles('g', 'f', 'e', 'd', 'c', 'A', 'b');
+	await expect(clear).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Sort: Newest first' })).toBeVisible();
+});

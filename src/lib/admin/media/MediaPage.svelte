@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button, Spinner, toast, Tooltip } from '@fykyby/svelte-ui';
 	import UploadIcon from '@lucide/svelte/icons/upload';
-	import type { MediaItem } from '../../core/media.js';
+	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import AdminPage from '../AdminPage.svelte';
 	import DeleteMediaDialog from './DeleteMediaDialog.svelte';
 	import MediaActions from './MediaActions.svelte';
@@ -15,6 +15,7 @@
 	const close = () => (dialog = undefined);
 	let uploading = $state(false);
 	let listPage = $state(1);
+	let view = $state.raw(DEFAULT_MEDIA_VIEW);
 
 	function askToDelete() {
 		if (dialog?.type === 'edit') dialog = { type: 'delete', item: dialog.item };
@@ -25,7 +26,9 @@
 
 	function finishUpload() {
 		toast.success('Upload finished');
+		// So that the new files are on the screen.
 		listPage = 1;
+		view = DEFAULT_MEDIA_VIEW;
 		uploading = false;
 	}
 
@@ -50,6 +53,7 @@
 	<Tooltip.Provider>
 		<MediaLibrary
 			bind:page={listPage}
+			bind:view
 			{toolbar}
 			onselect={(item: MediaItem) => (dialog = { type: 'edit', item })}
 		>

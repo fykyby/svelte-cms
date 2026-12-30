@@ -492,3 +492,73 @@ test('the header is as tall without buttons', async ({ page }) => {
 	}
 	expect(new Set(heights).size).toBe(1);
 });
+
+test('shows a whole image in the library, the picker and its dialog', async ({ page, context }) => {
+	await openMedia(page);
+	await upload(page, [
+		{ name: 'preview-wide.jpg', mimeType: 'image/jpeg', buffer: await photo(1800, 600) },
+		{ name: 'preview-text.txt', mimeType: 'text/plain', buffer: Buffer.from('text') }
+	]);
+	await expect(page.getByText('Upload finished')).toBeVisible();
+	const button = page.getByRole('button', { name: 'Preview preview-wide' });
+	const preview = page.getByRole('dialog', { name: 'preview-wide' });
+	await expect(thumbnail(page, 'preview-text.txt')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Preview preview-text.txt' })).toBeHidden();
+
+	// Few files leave the panel as high as many do, with the same distance to its corners.
+	const panel = page.getByRole('list', { name: 'Library' }).locator('..');
+	const height = async () => Math.round((await panel.boundingBox())?.height ?? 0);
+	await page.getByRole('searchbox').fill('preview-');
+	await expect(page.getByRole('list', { name: 'Library' }).getByRole('listitem')).toHaveCount(2);
+	const bottom = await panel.evaluate((element) => element.getBoundingClientRect().bottom);
+	expect(await height()).toBeGreaterThan(384);
+	expect(await page.evaluate(() => innerHeight - 24)).toBeCloseTo(bottom, 0);
+	expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+	const corners = await panel.evaluate((element) => {
+		const radius = (part: Element) => parseFloat(getComputedStyle(part).borderTopLeftRadius);
+		const card = element.querySelector('[data-slot=card]');
+		return (
+			radius(element) - (card ? radius(card) : 0) - parseFloat(getComputedStyle(element).padding)
+		);
+	});
+	expect(corners).toBe(0);
+
+	await button.click();
+	const image = preview.getByRole('img', { name: 'preview-wide' });
+	await expect(image).toBeInViewport({ ratio: 1 });
+	expect((await image.boundingBox())?.width).toBeGreaterThan(1000);
+	const [tab] = await Promise.all([
+		context.waitForEvent('page'),
+		preview.getByRole('link', { name: 'Open in new tab' }).click()
+	]);
+	await expect(tab).toHaveURL(/\/_\/media\/[\da-f-]+\/1800\.webp$/);
+	await tab.close();
+	await page.keyboard.press('Escape');
+	await expect(preview).toBeHidden();
+
+	// Only the preview closes, not the dialog below it.
+	await thumbnail(page, 'preview-wide').click();
+	const dialog = page.getByRole('dialog', { name: 'Image', exact: true });
+	await dialog.getByRole('button', { name: 'Preview preview-wide' }).click();
+	await expect(preview).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(preview).toBeHidden();
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Preview');
+	await page.getByLabel('Path').fill('/image-preview');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose image' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose an image' });
+	await picker.getByRole('searchbox').fill('preview-wide');
+	await button.click();
+	await expect(preview).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(preview).toBeHidden();
+	await expect(picker).toBeVisible();
+});

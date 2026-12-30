@@ -1,4 +1,4 @@
-import { and, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, inArray, notInArray, or, sql, type Column, type SQL } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { summarize } from '../../core/fields.js';
@@ -51,6 +51,21 @@ export async function findUsage(db: Database, config: CmsConfig, ids: string[]):
 			.map((item) => describeItem(config, item)),
 		siteSettings: usedSettings > 0
 	};
+}
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+/**
+ * Whether anything uses the file with an id, by the same rules as `findUsage`. For filtering whole
+ * lists: it collects the ids in all content once, instead of searching the content for each file.
+ */
+export function isMentioned(id: Column): SQL {
+	const mentions = [pages, layouts, sharedBlocks, items].map(
+		(table) =>
+			sql`select (regexp_matches(concat_ws(' ', ${table.draft}::text, ${table.published}::text), ${UUID}::text, 'g'))[1] from ${table}`
+	);
+	const favicon = sql`select ${siteSettings.favicon}::text from ${siteSettings} where ${siteSettings.favicon} is not null`;
+	return sql`(${id}::text in (${sql.join([...mentions, favicon], sql` union all `)}))`;
 }
 
 /** Names items in messages, such as `Post “Hello”`. */

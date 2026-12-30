@@ -10,7 +10,7 @@
 	} from '../../core/item-lists.js';
 	import { toLabel } from '../../core/labels.js';
 	import { isRelation } from '../../core/relations.js';
-	import FilterMenu from './FilterMenu.svelte';
+	import FilterMenu from '../FilterMenu.svelte';
 	import RelationFilter from './RelationFilter.svelte';
 
 	interface Props {

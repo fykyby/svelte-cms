@@ -1,20 +1,32 @@
 <script lang="ts">
-	import { Card } from '@fykyby/svelte-ui';
+	import { Button, Card } from '@fykyby/svelte-ui';
+	import MaximizeIcon from '@lucide/svelte/icons/maximize-2';
 	import type { Snippet } from 'svelte';
-	import type { MediaItem } from '../../core/media.js';
+	import {
+		DEFAULT_MEDIA_VIEW,
+		MEDIA_ORDERS,
+		type MediaItem,
+		type MediaOrder,
+		type MediaView
+	} from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
 	import ListPagination from '../ListPagination.svelte';
 	import SearchInput from '../SearchInput.svelte';
+	import SortMenu from '../SortMenu.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import MediaDetails from './MediaDetails.svelte';
+	import MediaFilters from './MediaFilters.svelte';
+	import MediaPreview from './MediaPreview.svelte';
 	import MediaThumbnail from './MediaThumbnail.svelte';
 
 	interface Props {
 		imagesOnly?: boolean;
 		/** Always as high as the room there is, and closer together. */
 		inDialog?: boolean;
-		/** Which page of the list is open. New files are on the first one. */
+		/** Which page of the list is open. */
 		page?: number;
+		/** New files are at the start of the default one. */
+		view?: MediaView;
 		onselect: (item: MediaItem) => void;
 		/** Buttons next to the search. */
 		toolbar?: Snippet;
@@ -22,11 +34,12 @@
 		actions?: Snippet<[MediaItem]>;
 	}
 
-	/** Searches and lists files. Used by the Media page and the picker. */
+	/** Searches, sorts, filters and lists files. Used by the Media page and the picker. */
 	let {
 		imagesOnly = false,
 		inDialog = false,
 		page = $bindable(1),
+		view = $bindable(DEFAULT_MEDIA_VIEW),
 		onselect,
 		toolbar,
 		actions
@@ -38,12 +51,20 @@
 	let search = $state('');
 	let element: HTMLElement;
 	let panel = $state<HTMLElement>();
+	let previewed = $state.raw<MediaItem>();
 
-	const list = $derived(await listMedia({ search, imagesOnly, page }));
+	const list = $derived(await listMedia({ search, imagesOnly, page, ...view }));
+	const isNarrowed = $derived(!!(search || view.type || view.usage || view.alt));
 
 	function find(text: string) {
 		search = text;
 		page = 1;
+	}
+
+	function change(changes: Partial<MediaView>) {
+		view = { ...view, ...changes };
+		page = 1;
+		panel?.scrollTo(0, 0);
 	}
 
 	function open(number: number) {
@@ -64,9 +85,9 @@
 		inDialog ? 'min-h-60 flex-1 gap-4' : 'scroll-mt-22 gap-6 cms-fill:grow'
 	]}
 >
-	{#if list.total || search || toolbar}
+	{#if list.total || isNarrowed || toolbar}
 		<Toolbar actions={toolbar}>
-			{#if list.total || search}
+			{#if list.total || isNarrowed}
 				<!-- As wide as the files, unless it shares its row with buttons. -->
 				<SearchInput
 					label="Search {noun}"
@@ -76,6 +97,28 @@
 				/>
 			{/if}
 		</Toolbar>
+		{#if list.total || isNarrowed}
+			<!-- Not a `Toolbar`, so that the order stays on the right when the filters wrap. -->
+			<div class="flex items-start justify-between gap-3">
+				{#if imagesOnly}
+					<!-- They are all of the same type, so there is nothing to filter by. -->
+					<p class="self-center text-footnote text-muted-foreground">
+						{list.total}
+						{list.total === 1 ? 'image' : 'images'}
+					</p>
+				{:else}
+					<div class="flex flex-wrap gap-3 max-sm:gap-2">
+						<MediaFilters {view} typeOnly={inDialog} onchange={change} />
+					</div>
+				{/if}
+				<SortMenu
+					size="sm"
+					orders={MEDIA_ORDERS}
+					value={view.order}
+					onchange={(order: MediaOrder) => change({ order })}
+				/>
+			</div>
+		{/if}
 	{/if}
 
 	<!-- Only the files scroll, so that the search and pages stay in view. On the page, there is always
@@ -91,25 +134,30 @@
 			bind:this={panel}
 			class={[
 				'relative',
+				// The corners of the cards are smaller by the padding, so that both are parallel.
 				inDialog
-					? 'flex-1 overflow-y-auto rounded-panel border p-4'
-					: 'cms-fill:min-h-0 cms-fill:overflow-y-auto cms-fill:overscroll-contain cms-fill:rounded-card cms-fill:border cms-fill:p-4'
+					? 'flex-1 overflow-y-auto rounded-panel border p-2'
+					: 'cms-fill:min-h-0 cms-fill:flex-1 cms-fill:overflow-y-auto cms-fill:overscroll-contain cms-fill:rounded-dialog cms-fill:border cms-fill:p-4',
+				!list.items.length && 'flex flex-col justify-center'
 			]}
 		>
 			{#if list.items.length}
 				<ul
-					class="grid grid-cols-2 gap-4 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6"
+					class={[
+						'grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6',
+						inDialog ? 'gap-2' : 'gap-4'
+					]}
 					aria-label="Library"
 				>
 					{#each list.items as item (item.id)}
-						<li>
+						<li class="relative">
 							<!-- The button has the card's corners, as the card would cut off its focus ring. -->
-							<Card.Root class="h-full gap-0 overflow-visible py-0">
+							<Card.Root class="h-full gap-0 overflow-visible rounded-item py-0">
 								<button
 									type="button"
 									class={[
-										'grid w-full flex-1 grid-cols-1 content-start rounded-t-card text-left focus-ring',
-										!actions && 'rounded-b-card'
+										'grid w-full flex-1 grid-cols-1 content-start rounded-t-item text-left focus-ring',
+										!actions && 'rounded-b-item'
 									]}
 									aria-label={item.name}
 									onclick={() => onselect(item)}
@@ -117,7 +165,7 @@
 									<MediaThumbnail
 										{item}
 										sizes="(min-width: 640px) 240px, 50vw"
-										class="w-full rounded-t-card transition-opacity duration-200 ease-glass hover:opacity-80"
+										class="w-full rounded-t-item transition-opacity duration-200 ease-glass hover:opacity-80"
 									/>
 									<span class="truncate px-4 pt-3 text-subhead">{item.name}</span>
 									<span class="px-4 pt-2 pb-4"><MediaDetails {item} /></span>
@@ -126,12 +174,24 @@
 									<div class="border-t p-2">{@render actions(item)}</div>
 								{/if}
 							</Card.Root>
+							{#if item.image}
+								<Button.Root
+									variant="ghost"
+									size="icon-sm"
+									class="absolute top-2 right-2 glass hover:tint"
+									title="Preview"
+									aria-label="Preview {item.name}"
+									onclick={() => (previewed = item)}
+								>
+									<MaximizeIcon />
+								</Button.Root>
+							{/if}
 						</li>
 					{/each}
 				</ul>
 			{:else}
 				<p class="text-center text-subhead text-muted-foreground">
-					{search ? `No ${noun} found.` : `No ${noun} yet.`}
+					{isNarrowed ? `No ${noun} found.` : `No ${noun} yet.`}
 				</p>
 			{/if}
 		</div>
@@ -139,3 +199,7 @@
 
 	<ListPagination {list} onchange={open} />
 </div>
+
+{#if previewed?.image}
+	<MediaPreview item={previewed} image={previewed.image} onclose={() => (previewed = undefined)} />
+{/if}

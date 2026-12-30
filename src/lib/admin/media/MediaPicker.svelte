@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Dialog } from '@fykyby/svelte-ui';
-	import type { MediaItem } from '../../core/media.js';
+	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import MediaLibrary from './MediaLibrary.svelte';
 	import MediaUploader from './MediaUploader.svelte';
@@ -21,12 +21,19 @@
 
 	const queue = new UploadQueue();
 	let page = $state(1);
+	let view = $state.raw(DEFAULT_MEDIA_VIEW);
 	/** Waits for an answer. */
 	let chosen = $state.raw<MediaItem>();
 
 	function choose(item: MediaItem) {
 		if (current && item.id !== current) chosen = item;
 		else use(item);
+	}
+
+	/** So that the new files are on the screen. */
+	function showNew() {
+		page = 1;
+		view = DEFAULT_MEDIA_VIEW;
 	}
 
 	function use(item: MediaItem) {
@@ -42,8 +49,8 @@
 			<Dialog.Description>Upload a new one, or click one from the library.</Dialog.Description>
 		</Dialog.Header>
 		<MediaUploader {queue} {imagesOnly} />
-		<MediaLibrary bind:page inDialog {imagesOnly} onselect={choose} />
-		<UploadTasks {queue} onfinish={() => (page = 1)} />
+		<MediaLibrary bind:page bind:view inDialog {imagesOnly} onselect={choose} />
+		<UploadTasks {queue} onfinish={showNew} />
 	</Dialog.Content>
 </Dialog.Root>
 

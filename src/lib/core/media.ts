@@ -45,10 +45,74 @@ export interface MediaItem extends CmsFile {
 
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
+export const MEDIA_ORDERS = {
+	newest: 'Newest first',
+	oldest: 'Oldest first',
+	name: 'Name: A to Z',
+	'name-desc': 'Name: Z to A',
+	largest: 'Largest first',
+	smallest: 'Smallest first'
+};
+
+export type MediaOrder = keyof typeof MEDIA_ORDERS;
+
+/** What the library can be filtered by. `other` is for files that are none of the others. */
+export const MEDIA_TYPES = {
+	image: 'Images',
+	video: 'Videos',
+	audio: 'Audio',
+	pdf: 'PDFs',
+	document: 'Documents',
+	archive: 'Archives',
+	other: 'Other files'
+};
+
+export type MediaType = keyof typeof MEDIA_TYPES;
+
+/**
+ * Which files are of a type. By their extension, as the library shows it, and as browsers don't know
+ * the type of many files. Images that were converted don't have one.
+ */
+export const MEDIA_EXTENSIONS: Record<Exclude<MediaType, 'other'>, string[]> = {
+	image: ['svg', 'gif', 'bmp', 'ico', 'heic', 'heif', 'jxl', 'psd', 'ai', 'eps'],
+	video: ['mp4', 'm4v', 'webm', 'mov', 'avi', 'mkv', 'mpg', 'mpeg', 'ogv', 'wmv'],
+	audio: ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'flac', 'aac', 'wma', 'aiff'],
+	pdf: ['pdf'],
+	document: [
+		...['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages', 'epub'],
+		...['xls', 'xlsx', 'ods', 'csv', 'numbers'],
+		...['ppt', 'pptx', 'odp', 'key']
+	],
+	archive: ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz']
+};
+
+export const MEDIA_USAGES = { used: 'Used', unused: 'Not used' };
+
+/** Only images have an alt text. */
+export const MEDIA_ALTS = { empty: 'Empty', filled: 'Filled in' };
+
+const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
+
+const mediaViewSchema = v.object({
+	order: v.optional(v.picklist(keysOf(MEDIA_ORDERS)), 'newest'),
+	type: v.optional(v.picklist(keysOf(MEDIA_TYPES))),
+	usage: v.optional(v.picklist(keysOf(MEDIA_USAGES))),
+	alt: v.optional(v.picklist(keysOf(MEDIA_ALTS)))
+});
+
+/** How the library is sorted and filtered. */
+export type MediaView = v.InferOutput<typeof mediaViewSchema>;
+
+/** Starts with what was just uploaded. */
+export const DEFAULT_MEDIA_VIEW: MediaView = { order: 'newest' };
+
 export const listMediaSchema = v.object({
 	imagesOnly: v.boolean(),
-	...listSchema.entries
+	...mediaViewSchema.entries,
+	...v.omit(listSchema, ['sort']).entries
 });
+
+export type ListMediaQuery = v.InferOutput<typeof listMediaSchema>;
 
 export const uploadMediaSchema = v.object({
 	/** The id of the file that this one takes the place of. */
@@ -76,6 +140,11 @@ export function describeUploadLimit(bytes: number): string {
 export function formatBytes(bytes: number): string {
 	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 	return `${Number((bytes / 1024 / 1024).toFixed(1))} MB`;
+}
+
+/** The address of the largest size of an image, to open it by itself. */
+export function getLargestUrl({ src, srcset }: Pick<CmsImage, 'src' | 'srcset'>): string {
+	return srcset.split(', ').at(-1)?.split(' ')[0] || src;
 }
 
 /** Such as `pdf`. Empty if the file has none. */

@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { Button, Checkbox, DropdownMenu } from '@fykyby/svelte-ui';
-	import ArrowUpDownIcon from '@lucide/svelte/icons/arrow-up-down';
+	import { Checkbox, DropdownMenu } from '@fykyby/svelte-ui';
 	import type { ItemRow, ListItemsQuery } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { ITEM_ORDERS, type ItemOrder } from '../../core/item-lists.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
 	import ListPagination from '../ListPagination.svelte';
 	import SearchInput from '../SearchInput.svelte';
+	import SortMenu from '../SortMenu.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 
 	interface Props {
@@ -110,38 +110,21 @@
 				page = 1;
 			}}
 		/>
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button.Root
-						{...props}
-						variant="outline"
-						title="Sort"
-						aria-label="Sort: {ITEM_ORDERS[order]}"
-						class="max-sm:w-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
-					>
-						<ArrowUpDownIcon data-icon="inline-start" />
-						<span class="max-sm:hidden">{ITEM_ORDERS[order]}</span>
-					</Button.Root>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-56">
-				<DropdownMenu.RadioGroup bind:value={() => order, (value) => sort(value, chosenFirst)}>
-					{#each Object.entries(ITEM_ORDERS) as [value, label] (value)}
-						<DropdownMenu.RadioItem closeOnSelect {value}>{label}</DropdownMenu.RadioItem>
-					{/each}
-				</DropdownMenu.RadioGroup>
-				{#if first}
-					<DropdownMenu.Separator />
-					<DropdownMenu.CheckboxItem
-						closeOnSelect
-						bind:checked={() => chosenFirst, (value) => sort(order, value)}
-					>
-						Chosen ones at the top
-					</DropdownMenu.CheckboxItem>
-				{/if}
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
+		<SortMenu
+			orders={ITEM_ORDERS}
+			value={order}
+			onchange={(value: ItemOrder) => sort(value, chosenFirst)}
+		>
+			{#if first}
+				<DropdownMenu.Separator />
+				<DropdownMenu.CheckboxItem
+					closeOnSelect
+					bind:checked={() => chosenFirst, (value) => sort(order, value)}
+				>
+					Chosen ones at the top
+				</DropdownMenu.CheckboxItem>
+			{/if}
+		</SortMenu>
 	</div>
 	{#if list.items.length}
 		<div class="overflow-hidden rounded-panel border">

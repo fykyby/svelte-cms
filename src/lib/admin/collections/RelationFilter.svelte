@@ -3,7 +3,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { isId } from '../../core/fields.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
-	import FilterMenu from './FilterMenu.svelte';
+	import FilterMenu from '../FilterMenu.svelte';
 	import ItemPicker from './ItemPicker.svelte';
 
 	interface Props {

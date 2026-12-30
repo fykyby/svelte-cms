@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" generics="T extends string">
 	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import type { Snippet } from 'svelte';
@@ -6,13 +6,14 @@
 	interface Props {
 		label: string;
 		/** Undefined while everything is shown. */
-		value: string | undefined;
-		options: { value: string; label: string }[];
-		onchange: (value: string | undefined) => void;
+		value: T | undefined;
+		options: { value: T; label: string }[];
+		onchange: (value: T | undefined) => void;
 		/** More to do, below the options. */
 		children?: Snippet;
 	}
 
+	/** Filters a list by one of a few values. */
 	let { label, value, options, onchange, children }: Props = $props();
 
 	const ANY = 'any';

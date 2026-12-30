@@ -4,6 +4,7 @@
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
 	import FormField from '../FormField.svelte';
 	import MediaDetails from './MediaDetails.svelte';
+	import MediaPreview from './MediaPreview.svelte';
 
 	interface Props {
 		item: MediaItem;
@@ -16,6 +17,7 @@
 
 	let open = $state(true);
 	let deleting = false;
+	let previewing = $state(false);
 
 	function askToDelete() {
 		deleting = true;
@@ -46,13 +48,21 @@
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if item.image}
-			<img
-				src={item.image.src}
-				srcset={item.image.srcset}
-				sizes="(min-width: 640px) 400px, 100vw"
-				alt={item.image.alt}
-				class="max-h-64 w-full rounded-card bg-fill object-contain"
-			/>
+			<button
+				type="button"
+				class="rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
+				title="Preview"
+				aria-label="Preview {item.name}"
+				onclick={() => (previewing = true)}
+			>
+				<img
+					src={item.image.src}
+					srcset={item.image.srcset}
+					sizes="(min-width: 640px) 400px, 100vw"
+					alt=""
+					class="max-h-64 w-full rounded-card bg-fill object-contain"
+				/>
+			</button>
 		{/if}
 		<form {...form} class="grid gap-6" novalidate>
 			{#each update.fields.issues() ?? [] as { message } (message)}
@@ -87,3 +97,7 @@
 		</form>
 	</Dialog.Content>
 </Dialog.Root>
+
+{#if previewing && item.image}
+	<MediaPreview {item} image={item.image} onclose={() => (previewing = false)} />
+{/if}
