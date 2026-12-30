@@ -2,7 +2,6 @@
 	import { Pagination, Posts, Section } from '@fykyby/svelte-ui';
 	import { listHref, type BlockProps } from '#lib/index.ts';
 	import ListControls from '../components/ListControls.svelte';
-	import Anchor from '../components/Anchor.svelte';
 	import { sectionProps } from '../section.ts';
 	import type { cards as definition } from './cards.ts';
 
@@ -41,7 +40,6 @@
 	/>
 {/snippet}
 
-<Anchor name={settings.anchor} />
 {#if cards.controls}
 	<!-- The space between the controls and the list always stays the same. -->
 	<Section.Root {...sectionProps(settings, cards.items.length > 0 && 'pb-12')}>
@@ -52,7 +50,8 @@
 {#if cards.items.length || !cards.controls}
 	<Posts.Root
 		{...sectionProps(
-			settings,
+			// The section with the controls already has the anchor.
+			cards.controls ? { ...settings, anchor: '' } : settings,
 			!!cards.controls && 'pt-0',
 			isWide && '[&>div>.grid]:max-w-none',
 			columns

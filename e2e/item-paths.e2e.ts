@@ -73,7 +73,7 @@ test('explains which relations can be in a path', async ({ page }) => {
 
 test('fills a list with the lessons of a section', async ({ page, request }) => {
 	const cards = page.getByRole('group', { name: 'Cards', exact: true });
-	const filter = cards.getByRole('listitem', { name: 'Filter 1' });
+	const filter = cards.getByRole('group', { name: 'Filter 1' });
 	const choose = async (name: string, option: string) => {
 		await filter.getByRole('combobox', { name, exact: true }).click();
 		await page.getByRole('option', { name: option, exact: true }).click();

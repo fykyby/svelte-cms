@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@fykyby/svelte-ui';
+	import { Button, DragDrop } from '@fykyby/svelte-ui';
 	import BlocksIcon from '@lucide/svelte/icons/blocks';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
@@ -10,9 +10,6 @@
 	import type { BlockDefinition, CollectionDefinition } from '../../core/definitions.js';
 	import { summarize } from '../../core/fields.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
-	import DragHandle from '../sortable/DragHandle.svelte';
-	import { moveItem } from '../sortable/order.js';
-	import { Sortable } from '../sortable/sortable.svelte.js';
 	import type { EditorBlock, EditorState, OwnBlock } from './editor-state.svelte.js';
 
 	interface Props {
@@ -32,7 +29,7 @@
 	let { config, editor, collection, shared, showIssues, onopen, addButton, onremove }: Props =
 		$props();
 
-	const sortable = new Sortable((from, to) => moveItem(editor.blocks, from, to));
+	const selected = $derived(editor.blocks[editor.index]?.id);
 
 	/** Its first text. What is connected is different for each item. */
 	function describeContent({ fields }: BlockDefinition, { data, connections }: OwnBlock) {
@@ -71,26 +68,28 @@
 	aria-label="Blocks"
 	class="flex min-h-0 flex-col gap-2 rounded-chrome glass p-2 lg:sticky lg:top-36 lg:max-h-64 cms-fill:static cms-fill:max-h-none"
 >
-	<!-- Scrolls around the list, not in it: dragging needs the list itself to move. -->
-	<div class="min-h-0 overflow-y-auto overscroll-contain rounded-inset">
-		<ol class="grid grid-cols-1 gap-1">
-			{#each editor.blocks as block, index (block.id)}
+	<!-- `relative` keeps the hidden text for screen readers from making the page longer. -->
+	<DragDrop.Root class="relative min-h-0 overflow-y-auto overscroll-contain rounded-inset">
+		<DragDrop.List
+			bind:items={editor.blocks}
+			getKey={(block: EditorBlock) => block.id}
+			getLabel={(block: EditorBlock) => describe(block).label}
+			class="gap-1"
+			itemClass="rounded-inset data-lifted:bg-popover data-lifted:shadow-md"
+		>
+			{#snippet item(block: EditorBlock)}
 				{const info = $derived(describe(block))}
 				{const label = $derived(info.label)}
-				<li
-					data-sortable-item
-					aria-label={label}
-					style={sortable.style(index)}
+				<div
 					class={[
-						'flex items-center rounded-inset px-1',
-						index === editor.index && 'lg:bg-sidebar-accent',
-						sortable.isDragged(index) ? 'bg-popover shadow-md' : 'hover:bg-sidebar-accent'
+						'flex items-center rounded-inset px-1 hover:bg-sidebar-accent',
+						block.id === selected && 'lg:bg-sidebar-accent'
 					]}
 				>
-					<DragHandle {sortable} {index} {label} count={editor.blocks.length} />
+					<DragDrop.Handle />
 					<button
 						type="button"
-						aria-current={index === editor.index}
+						aria-current={block.id === selected}
 						class="flex h-14 min-w-0 flex-1 items-center gap-2 rounded-inset px-1 text-left focus-ring"
 						onclick={() => {
 							editor.select(block.id);
@@ -117,13 +116,13 @@
 						variant="ghost"
 						size="icon"
 						aria-label="Remove {label}"
-						onclick={() => onremove(index, label)}
+						onclick={() => onremove(editor.blocks.indexOf(block), label)}
 					>
 						<TrashIcon />
 					</Button.Root>
-				</li>
-			{/each}
-		</ol>
-	</div>
+				</div>
+			{/snippet}
+		</DragDrop.List>
+	</DragDrop.Root>
 	{@render addButton()}
 </nav>

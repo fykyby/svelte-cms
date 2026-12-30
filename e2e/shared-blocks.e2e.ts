@@ -60,7 +60,9 @@ test('changes a block on every page that has it', async ({ page, request }) => {
 
 	await createPage(page, '/shared-one');
 	await share(page, 'First text', name);
-	await expect(blocks(page).getByRole('listitem', { name })).toContainText('Shared Hero');
+	await expect(blocks(page).getByRole('listitem').filter({ hasText: name })).toContainText(
+		'Shared Hero'
+	);
 	await expect(panel(page, name)).toContainText('goes live together with the first page');
 	await save(page);
 	// Never published, so it goes live with the page.

@@ -239,7 +239,7 @@ test('filters the posts in a list, and shows the same text on each', async ({ pa
 	await choose(cards, 'Link text', 'Static');
 	await linkText.getByLabel('Value').fill('Read all of it');
 
-	const filter = (index: number) => cards.getByRole('listitem', { name: `Filter ${index}` });
+	const filter = (index: number) => cards.getByRole('group', { name: `Filter ${index}` });
 	await button(page, 'Add to Filters').click();
 	await choose(filter(1), 'Field', 'Category');
 	// There is no current post on this page.
@@ -709,7 +709,9 @@ test('points to many items, and to each only once if it is unique', async ({ pag
 	await add('Unique one', 'Unique two');
 	const posts = page.getByRole('group', { name: 'Posts' }).getByRole('listitem');
 	await expect(posts).toHaveText([/Unique one/, /Unique two/]);
-	await page.getByRole('button', { name: 'Move Unique two, 2 of 2' }).press('ArrowUp');
+	await button(page, 'Move Unique two').press('Space');
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('Space');
 	await expect(posts).toHaveText([/Unique two/, /Unique one/]);
 	await button(page, 'Remove Unique two').click();
 	await expect(posts).toHaveText([/Unique one/]);

@@ -1,13 +1,10 @@
 <script lang="ts" generics="Item extends object">
-	import { Button, Collapsible } from '@fykyby/svelte-ui';
+	import { Button, Collapsible, DragDrop } from '@fykyby/svelte-ui';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import DragHandle from '../sortable/DragHandle.svelte';
-	import { moveItem } from '../sortable/order.js';
-	import { Sortable } from '../sortable/sortable.svelte.js';
 	import CollapsibleSection from './CollapsibleSection.svelte';
 
 	interface Props {
@@ -49,14 +46,13 @@
 		footer
 	}: Props = $props();
 
-	const sortable = new Sortable((from, to) => moveItem(items, from, to));
-
 	let open = $state(true);
 	/** The unfolded items. Kept by item, so that they stay unfolded when they move. */
 	const unfolded = new SvelteSet<object>();
-	let list = $state<HTMLElement>();
+	let list = $state<HTMLUListElement | null>(null);
 
 	const full = $derived(max !== undefined && items.length >= max);
+	const nameOf = (item: Item) => `${itemLabel} ${items.indexOf(item) + 1}`;
 
 	// Mistakes must not stay hidden in a folded item.
 	$effect(() => {
@@ -102,24 +98,29 @@
 	actions={buttons}
 >
 	{#if items.length}
-		<ol bind:this={list} class="grid grid-cols-1 gap-2 pt-2">
-			{#each items as item, index (item)}
-				{const name = $derived(`${itemLabel} ${index + 1}`)}
-				{const summary = $derived(summarize(item))}
-				<li
-					data-sortable-item
-					aria-label={name}
-					style={sortable.style(index)}
-					class={['rounded-panel border', sortable.isDragged(index) && 'bg-popover shadow-md']}
-				>
+		<DragDrop.Root class="relative">
+			<DragDrop.List
+				bind:ref={list}
+				bind:items
+				getLabel={nameOf}
+				class="gap-2 pt-2"
+				itemClass="rounded-panel border data-lifted:bg-popover data-lifted:shadow-md"
+			>
+				{#snippet item(item: Item)}
+					<!-- Its place in `items`, which only change once it is dropped. -->
+					{const index = $derived(items.indexOf(item))}
+					{const name = $derived(nameOf(item))}
+					{const summary = $derived(summarize(item))}
 					<Collapsible.Root
+						role="group"
+						aria-label={name}
 						bind:open={
 							() => unfolded.has(item),
 							(open) => (open ? unfolded.add(item) : unfolded.delete(item))
 						}
 					>
 						<div class="flex h-12 items-center px-1">
-							<DragHandle {sortable} {index} label={name} count={items.length} />
+							<DragDrop.Handle />
 							<Collapsible.Trigger
 								class="group flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control px-1 text-left text-subhead focus-ring"
 							>
@@ -143,9 +144,9 @@
 							<div class="px-4 pt-2 pb-4">{@render form(item, index)}</div>
 						</Collapsible.Content>
 					</Collapsible.Root>
-				</li>
-			{/each}
-		</ol>
+				{/snippet}
+			</DragDrop.List>
+		</DragDrop.Root>
 	{:else}
 		<p class="pt-2 text-footnote text-muted-foreground">{empty}</p>
 	{/if}

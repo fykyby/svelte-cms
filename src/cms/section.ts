@@ -18,6 +18,7 @@ interface SectionSettings {
 	spaceAbove: 'normal' | 'small' | 'none';
 	spaceBelow: 'normal' | 'small' | 'none';
 	background: 'normal' | 'dark';
+	anchor: string;
 	width?: 'normal' | 'narrow' | 'full';
 }
 
@@ -32,9 +33,14 @@ const WIDTH = {
 
 /** Turns the settings into props for a section of the kit. `classes` win over the settings. */
 export function sectionProps(settings: SectionSettings, ...classes: (string | false)[]) {
-	const { spaceAbove, spaceBelow, background, width = 'normal' } = settings;
+	const { spaceAbove, spaceBelow, background, anchor, width = 'normal' } = settings;
+	/** Editors may type it like in a link, or with spaces. */
+	const id = anchor.trim().replace(/^#/, '').replace(/\s+/g, '-') || undefined;
+
 	return {
-		class: [ABOVE[spaceAbove], BELOW[spaceBelow], WIDTH[width], ...classes]
+		id,
+		// Links to the section stop below the sticky header.
+		class: [id && 'scroll-mt-14', ABOVE[spaceAbove], BELOW[spaceBelow], WIDTH[width], ...classes]
 			.filter(Boolean)
 			.join(' '),
 		tone: background === 'dark' ? ('inverted' as const) : ('default' as const)

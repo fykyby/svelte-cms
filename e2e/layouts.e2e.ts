@@ -91,9 +91,9 @@ test('previews the draft on a page that uses the layout', async ({ page, request
 
 test('reorders links inside a footer column', async ({ page }) => {
 	await openLayout(page);
-	const columns = page.getByRole('group', { name: 'Footer columns' });
+	const columns = page.getByRole('group', { name: 'Footer columns', exact: true });
 	await columns.getByRole('button', { name: 'Pages', exact: true }).click();
-	const links = columns.getByRole('group', { name: 'Links' });
+	const links = columns.getByRole('group', { name: 'Links', exact: true });
 	await expect(links.getByRole('listitem')).toContainText(['Home', 'About']);
 
 	await drag(page, links.getByRole('listitem').nth(1), links.getByRole('listitem').nth(0));

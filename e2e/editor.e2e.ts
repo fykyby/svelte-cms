@@ -5,7 +5,10 @@ import { linkInput, typeLink } from './link.js';
 /** The form of the selected block. */
 const form = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const blocks = (page: Page) => page.getByRole('navigation', { name: 'Blocks' });
-const row = (page: Page, name: string) => blocks(page).getByRole('listitem', { name, exact: true });
+const row = (page: Page, name: string) =>
+	blocks(page)
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('button', { name: `Move ${name}`, exact: true }) });
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 const publish = (page: Page) => page.getByRole('button', { name: 'Publish', exact: true });
 
@@ -98,11 +101,14 @@ test('reorders blocks by dragging and with the keyboard', async ({ page }) => {
 	await expect(form(page, 'Call to action').getByLabel('Title')).toHaveValue('Two');
 
 	const handle = row(page, 'Call to action').getByRole('button', { name: /^Move/ });
-	await handle.press('ArrowDown');
+	await handle.press('Space');
+	await page.keyboard.press('ArrowDown');
 	await expect(order()).toContainText(['One', 'Two']);
 	await expect(handle).toBeFocused();
-	await handle.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Space');
 	await expect(order()).toContainText(['One', 'Two']);
+	await expect(handle).toBeFocused();
 
 	// Escape puts it back.
 	await handle.hover();
@@ -158,8 +164,8 @@ test('finds blocks by their name', async ({ page }) => {
 test('edits a list inside a block', async ({ page }) => {
 	await createPage(page, 'Lists', '/editor-lists');
 	await addBlock(page, 'Hero', 'Lists');
-	const list = form(page, 'Hero').getByRole('group', { name: 'Buttons' });
-	const item = (index: number) => list.getByRole('listitem', { name: `Buttons ${index}` });
+	const list = form(page, 'Hero').getByRole('group', { name: 'Buttons', exact: true });
+	const item = (index: number) => list.getByRole('group', { name: `Buttons ${index}` });
 
 	for (const [index, label] of ['First', 'Second', 'Third'].entries()) {
 		await list.getByRole('button', { name: 'Add to Buttons' }).click();
@@ -174,6 +180,16 @@ test('edits a list inside a block', async ({ page }) => {
 		await expect(item(index + 1).getByLabel('Label')).toBeHidden();
 	}
 
+	await drag(page, item(1), item(3));
+	await expect(list.getByRole('listitem')).toContainText(['Second', 'Third', 'First']);
+
+	// An unfolded one stays unfolded when it moves.
+	await item(3).getByRole('button', { name: 'First', exact: true }).click();
+	await drag(page, item(3), item(1));
+	await expect(item(1).getByLabel('Label')).toHaveValue('First');
+	await expect(item(3).getByLabel('Label')).toBeHidden();
+	await item(1).getByRole('button', { name: 'First', exact: true }).click();
+	await expect(item(1).getByLabel('Label')).toBeHidden();
 	await drag(page, item(1), item(3));
 	await expect(list.getByRole('listitem')).toContainText(['Second', 'Third', 'First']);
 
@@ -195,7 +211,7 @@ test('edits numbers, dates, times, switches and a list with limits', async ({ pa
 	const event = form(page, 'Event');
 	const part = (group: string, name: string) =>
 		event.getByRole('group', { name: group }).getByRole('spinbutton', { name });
-	const list = event.getByRole('group', { name: 'Program' });
+	const list = event.getByRole('group', { name: 'Program', exact: true });
 	const add = list.getByRole('button', { name: 'Add to Program' });
 
 	// The date and the list are required, and the date comes first.
@@ -264,7 +280,7 @@ test.describe('in a Polish browser', () => {
 		await parts('Time').first().click();
 		await page.keyboard.type('1430');
 		await expect(parts('Time')).toHaveText(['14', '30']);
-		await expect(event.getByRole('listitem', { name: 'Program 1' })).toContainText('14:30');
+		await expect(event.getByRole('group', { name: 'Program 1' })).toContainText('14:30');
 	});
 });
 
@@ -290,8 +306,9 @@ test('the block list fits in the window, and scrolls while dragging', async ({ p
 	await items.first().scrollIntoViewIfNeeded();
 	await items.first().getByRole('button', { name: /^Move/ }).hover();
 	await page.mouse.down();
-	const { x, y } = (await addButton.boundingBox()) ?? { x: 0, y: 0 };
-	await page.mouse.move(x + 20, y, { steps: 8 });
+	const scroller = await blocks(page).getByRole('list').locator('..').boundingBox();
+	if (!scroller) throw new Error('The list is not visible');
+	await page.mouse.move(scroller.x + 20, scroller.y + scroller.height - 8, { steps: 8 });
 	await expect(items.last()).toBeInViewport({ ratio: 1 });
 	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	await page.mouse.up();

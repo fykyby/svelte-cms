@@ -90,7 +90,7 @@
 		"tailwindcss": "^4.0.0"
 	},
 	"dependencies": {
-		"@fykyby/svelte-ui": "^1.1.1",
+		"@fykyby/svelte-ui": "^1.2.1",
 		"@internationalized/date": "^3.12.4",
 		"@lucide/svelte": "^1.93.0",
 		"@tiptap/core": "^3.35.3",
