@@ -48,8 +48,9 @@
 	const columns = $derived(ownColumns ?? getDefaultColumns(collection));
 
 	const query = $derived(readItemListQuery(page.url));
+	/** For links, which must not lead to the last search while the results of the next one load. */
+	const latest = $derived(readItemListQuery($state.eager(page.url)));
 	const list = $derived(await listItems({ collection: collection.name, ...query, columns }));
-	const opened = $derived({ ...query, page: list.page });
 	const isNarrowed = $derived(
 		!!query.search || !!query.status || Object.keys(query.filters).length > 0
 	);
@@ -158,7 +159,7 @@
 						{collection}
 						{item}
 						{columns}
-						list={opened}
+						list={latest}
 						selected={selection.has(item)}
 						onselect={(selected: boolean) => selection.set(item, selected)}
 						onmove={() => (dialog = { type: 'move', item })}
@@ -171,7 +172,7 @@
 		</TablePanel>
 		<ListPagination
 			{list}
-			write={(number: number) => writeItemListQuery({ ...query, page: number })}
+			write={(number: number) => writeItemListQuery({ ...latest, page: number })}
 		/>
 	{:else if isNarrowed}
 		<p class="text-center text-subhead text-muted-foreground">Nothing found.</p>
@@ -187,7 +188,7 @@
 </AdminPage>
 
 {#if dialog?.type === 'create'}
-	<CreateItemDialog {collection} list={opened} onclose={close} />
+	<CreateItemDialog {collection} list={latest} onclose={close} />
 {:else if dialog?.type === 'move'}
 	<MoveItemDialog {collection} item={dialog.item} onclose={close} />
 {:else if dialog?.type === 'publish'}

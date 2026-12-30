@@ -20,6 +20,8 @@
 	import UserRow from './UserRow.svelte';
 
 	const query = $derived(readListQuery(page.url));
+	/** For links, which must not lead to the last search while the results of the next one load. */
+	const latest = $derived(readListQuery($state.eager(page.url)));
 	const list = $derived(await listUsers(query));
 	const current = $derived(await getCurrentUser());
 
@@ -63,7 +65,7 @@
 				{/each}
 			</Table.Body>
 		</TablePanel>
-		<ListPagination {list} {query} />
+		<ListPagination {list} query={latest} />
 	{:else}
 		<p class="text-center text-subhead text-muted-foreground">No users found.</p>
 	{/if}

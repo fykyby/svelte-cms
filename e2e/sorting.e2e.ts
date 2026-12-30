@@ -138,3 +138,50 @@ test('sorts shared blocks and redirects', async ({ page }) => {
 	await check(page, 'To', [b, a], [a, b]);
 	await check(page, 'Type', [b, a], [a, b]);
 });
+
+/** Keeps the results of what comes next from loading, until the returned function is called. */
+async function holdResults(page: Page) {
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route(/\/remote\//, async (route) => {
+		await released;
+		await route.continue();
+	});
+	return release;
+}
+
+test('links keep a search whose results are still loading', async ({ page }) => {
+	const lists = [
+		{ path: '/_/admin', label: 'Search pages', row: '/about', from: 'abou', to: '/about' },
+		{
+			path: '/_/admin/collections/posts',
+			label: 'Search Posts',
+			row: 'Old links keep working',
+			from: 'old links',
+			to: 'old links keep'
+		}
+	];
+	for (const { path, label, row, from, to } of lists) {
+		await test.step(path, async () => {
+			await open(page, `${path}?search=${encodeURIComponent(from)}`);
+			const release = await holdResults(page);
+			const search = `?search=${encodeURIComponent(to)}`;
+			await page.getByLabel(label).fill(to);
+			await expect(page).toHaveURL(path + search);
+
+			const link = page.getByRole('link', { name: row, exact: true });
+			const href = async () => (await link.getAttribute('href')) ?? '';
+			await expect.poll(href).toContain(search);
+
+			// The headings are buttons, which have to keep it, too.
+			await heading(page, 'Title').getByRole('button').click();
+			await expect(page).toHaveURL(`${path}${search}&sort=title`);
+			await expect.poll(href).toContain(`${search}&sort=title`);
+
+			release();
+			await expect(heading(page, 'Title')).toHaveAttribute('aria-sort', 'ascending');
+			await expect.poll(href).toContain(`${search}&sort=title`);
+			await page.unroute(/\/remote\//);
+		});
+	}
+});

@@ -28,8 +28,9 @@
 	let { config }: { config: CmsConfig } = $props();
 
 	const query = $derived(readListQuery(page.url));
+	/** For links, which must not lead to the last search while the results of the next one load. */
+	const latest = $derived(readListQuery($state.eager(page.url)));
 	const list = $derived(await listPages(query));
-	const opened = $derived({ ...query, page: list.page });
 
 	const selection = new Selection(
 		() => list.items,
@@ -81,7 +82,7 @@
 				{#each list.items as item (item.id)}
 					<PageRow
 						page={item}
-						list={opened}
+						list={latest}
 						selected={selection.has(item)}
 						onselect={(selected: boolean) => selection.set(item, selected)}
 						onedit={() => (dialog = { type: 'edit', page: item })}
@@ -92,7 +93,7 @@
 				{/each}
 			</Table.Body>
 		</TablePanel>
-		<ListPagination {list} {query} />
+		<ListPagination {list} query={latest} />
 	{:else if query.search}
 		<p class="text-center text-subhead text-muted-foreground">No pages found.</p>
 	{:else}
@@ -107,7 +108,7 @@
 </AdminPage>
 
 {#if dialog?.type === 'create'}
-	<CreatePageDialog {config} list={opened} onclose={close} />
+	<CreatePageDialog {config} list={latest} onclose={close} />
 {:else if dialog?.type === 'edit'}
 	<EditPageDialog {config} page={dialog.page} onclose={close} />
 {:else if dialog?.type === 'publish'}

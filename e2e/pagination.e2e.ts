@@ -266,3 +266,21 @@ test('rows of layouts are as tall as those of pages', async ({ page }) => {
 	};
 	expect(await height('/_/admin/layouts')).toBe(await height('/_/admin'));
 });
+
+test('the links to other pages keep a search whose results are still loading', async ({ page }) => {
+	await page.goto('/_/admin?search=zz-lis', { waitUntil: 'networkidle' });
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route(/\/remote\//, async (route) => {
+		await released;
+		await route.continue();
+	});
+	await page.getByLabel('Search pages').fill('zz-list');
+	await expect(page).toHaveURL('/_/admin?search=zz-list');
+
+	await expect(next(page)).toHaveAttribute('href', '?search=zz-list&page=2');
+	await next(page).click();
+	release();
+	await expect(page).toHaveURL('/_/admin?search=zz-list&page=2');
+	await expect(pagination(page).locator('[aria-current="page"]')).toHaveText('2');
+});

@@ -25,6 +25,8 @@
 	let { config }: { config: CmsConfig } = $props();
 
 	const query = $derived(readListQuery(page.url));
+	/** For links, which must not lead to the last search while the results of the next one load. */
+	const latest = $derived(readListQuery($state.eager(page.url)));
 	const list = $derived(await listSharedBlocks(query));
 
 	const selection = new Selection(
@@ -93,7 +95,7 @@
 				{/each}
 			</Table.Body>
 		</TablePanel>
-		<ListPagination {list} {query} />
+		<ListPagination {list} query={latest} />
 	{:else if query.search}
 		<p class="text-center text-subhead text-muted-foreground">No shared blocks found.</p>
 	{:else}
