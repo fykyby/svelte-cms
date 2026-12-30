@@ -33,6 +33,8 @@
 		save: SaveForm;
 		/** The hidden input that says what is saved. */
 		identity: Snippet;
+		/** Shown above the fields, for what isn't part of the draft. */
+		intro?: Snippet;
 		/** Shown next to the form, or below it on small screens. */
 		aside?: Snippet;
 		/** Shown if there are no fields. */
@@ -54,6 +56,7 @@
 		status: savedStatus,
 		save,
 		identity,
+		intro,
 		aside,
 		empty,
 		deleted = false,
@@ -133,6 +136,7 @@
 	>
 		<div bind:this={formPane} class="flex flex-col cms-fill:min-h-0">
 			<FormPanel {label}>
+				{#if intro}<div class="mb-6 grid grid-cols-1 gap-6">{@render intro()}</div>{/if}
 				{#if Object.keys(fields).length}
 					<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
 				{:else}

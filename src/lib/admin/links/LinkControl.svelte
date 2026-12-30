@@ -103,7 +103,7 @@
 					{summary.title}
 				</Link.Root>
 				<span class="truncate text-footnote text-muted-foreground">
-					{summary.path ?? 'Its collection has no page yet'}
+					{summary.path ?? "Visitors can't open it yet"}
 				</span>
 			</span>
 			<!-- Visitors don't get the link until it leads somewhere. -->

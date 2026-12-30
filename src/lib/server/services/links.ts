@@ -8,9 +8,9 @@ import {
 	type LinkTarget,
 	type LinkTargetSummary
 } from '../../core/links.js';
-import { fillTemplatePath } from '../../core/slugs.js';
 import type { Database } from '../db/index.js';
 import { items, pages } from '../db/schema.js';
+import { getItemPaths, getLiveTemplates } from './item-paths.js';
 
 type Reader = Pick<Database, 'select'>;
 
@@ -25,7 +25,11 @@ export function createLinkService(db: Database, config: CmsConfig) {
 }
 
 /** Where links lead now. Those to pages and items that visitors can't open are missing. */
-export async function getLinkPaths(db: Reader, links: string[]): Promise<LinkPaths> {
+export async function getLinkPaths(
+	db: Reader,
+	config: CmsConfig,
+	links: string[]
+): Promise<LinkPaths> {
 	const ids = splitTargets(links);
 	const [foundPages, foundItems] = await Promise.all([
 		ids.page.length
@@ -38,21 +42,29 @@ export async function getLinkPaths(db: Reader, links: string[]): Promise<LinkPat
 			: [],
 		ids.item.length
 			? db
-					.select({ id: items.id, slug: items.slug, template: pages.path })
+					.select({
+						id: items.id,
+						collection: items.collection,
+						slug: items.slug,
+						published: items.published
+					})
 					.from(items)
-					.innerJoin(pages, eq(pages.collection, items.collection))
-					.where(
-						and(inArray(items.id, ids.item), isNotNull(items.published), isNotNull(pages.published))
-					)
+					.where(and(inArray(items.id, ids.item), isNotNull(items.published)))
 			: []
 	]);
+	const itemPaths = await getItemPaths(
+		db,
+		config,
+		foundItems.map(({ published, ...item }) => ({ ...item, data: published?.data })),
+		await getLiveTemplates(db, [...new Set(foundItems.map(({ collection }) => collection))])
+	);
 
 	return new Map([
 		...foundPages.map(({ id, path }) => [toLink({ kind: 'page', id }), path] as const),
-		...foundItems.map(
-			({ id, slug, template }) =>
-				[toLink({ kind: 'item', id }), fillTemplatePath(template, slug)] as const
-		)
+		...foundItems.flatMap(({ id }, index) => {
+			const path = itemPaths[index];
+			return path === undefined ? [] : [[toLink({ kind: 'item', id }), path] as const];
+		})
 	]);
 }
 
@@ -81,6 +93,7 @@ export async function getLinkTargets(
 						slug: items.slug,
 						collection: items.collection,
 						draft: items.draft,
+						published: items.published,
 						template: pages.path,
 						isLive: sql<boolean>`${items.published} is not null and ${pages.published} is not null`
 					})
@@ -90,16 +103,32 @@ export async function getLinkTargets(
 			: []
 	]);
 
+	const itemPaths = await getItemPaths(
+		db,
+		config,
+		foundItems.map(({ collection, slug, draft, published }) => ({
+			collection,
+			slug,
+			data: (published ?? draft).data
+		})),
+		new Map(
+			foundItems.flatMap(({ collection, template }) =>
+				template === null ? [] : [[collection, template]]
+			)
+		)
+	);
+
 	return new Map<string, LinkTargetSummary>([
 		...foundPages.map(
 			({ id, ...page }) => [toLink({ kind: 'page', id }), page] satisfies [string, unknown]
 		),
-		...foundItems.map(({ id, slug, collection, draft, template, isLive }) => {
+		...foundItems.map(({ id, slug, collection, draft, isLive }, index) => {
 			const fields = findCollection(config, collection)?.fields ?? {};
+			const path = itemPaths[index] ?? null;
 			const summary: LinkTargetSummary = {
-				path: template === null ? null : fillTemplatePath(template, slug),
+				path,
 				title: summarize(fields, draft.data) ?? slug,
-				isLive,
+				isLive: isLive && path !== null,
 				collection
 			};
 			return [toLink({ kind: 'item', id }), summary] satisfies [string, unknown];

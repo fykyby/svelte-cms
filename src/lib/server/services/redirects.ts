@@ -1,38 +1,49 @@
-import { and, asc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, like, ne, or, sql } from 'drizzle-orm';
+import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
+import { findPathRelations } from '../../core/item-paths.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
+import { normalizePath } from '../../core/paths.js';
 import {
+	fillTarget,
+	findMissingRelations,
+	findRedirects,
 	isLoop,
 	parseTarget,
-	resolveTarget,
+	type MatchedRedirect,
+	type RedirectEnds,
 	type RedirectInput,
 	type RedirectSummary,
+	type RedirectTarget,
 	type RedirectType
 } from '../../core/redirects.js';
-import { fillTemplatePath, matchTemplatePath } from '../../core/slugs.js';
 import type { Database } from '../db/index.js';
 import { items, pages, redirects } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
-import { itemIsLiveAt } from './live-items.js';
+import { findItemPaths, getItemPaths, getLiveTemplates, matchItems } from './item-paths.js';
 
 export type RedirectService = ReturnType<typeof createRedirectService>;
 
-export function createRedirectService(db: Database) {
+export function createRedirectService(db: Database, config: CmsConfig) {
 	return {
-		/** Where a path redirects to. Look for a live page first: pages go before redirects. */
+		/**
+		 * Where a path redirects to. Look for a live page first: pages go before redirects.
+		 * An address with other relations than those that an item has now leads to the item.
+		 */
 		async resolve(path: string): Promise<{ href: string; type: RedirectType } | undefined> {
-			const template = matchTemplatePath(path)?.template;
+			// There are few for all items of a collection, and they are matched here.
 			const rows = await db
 				.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
 				.from(redirects)
-				.where(inArray(redirects.from, template ? [path, template] : [path]));
+				.where(or(eq(redirects.from, path), like(redirects.from, '%/[slug]')));
 
-			const target = resolveTarget(path, (from) => rows.find((row) => row.from === from)?.to);
-			// One for exactly this path goes first, as in `resolveTarget`.
-			const used = rows.find((row) => row.from === path) ?? rows[0];
-			return target && used && { href: target.href, type: toType(used.permanent) };
+			for (const match of findRedirects(path, rows)) {
+				const target = await findTarget(match);
+				if (target) return { href: target.href, type: toType(match.redirect.permanent) };
+			}
+			return findMovedItem(path);
 		},
 
 		/** The redirects by the path they are for. Searches both ends. */
@@ -45,7 +56,7 @@ export function createRedirectService(db: Database) {
 						from: redirects.from,
 						to: redirects.to,
 						permanent: redirects.permanent,
-						unused: sql<boolean>`${pages.id} is not null or ${itemIsLiveAt(redirects.from)}`
+						unused: sql<boolean>`${pages.id} is not null`
 					})
 					.from(redirects)
 					.leftJoin(pages, and(eq(pages.path, redirects.from), isNotNull(pages.published)))
@@ -54,9 +65,18 @@ export function createRedirectService(db: Database) {
 					.limit(limit)
 					.offset(offset)
 			);
+			const itemPaths = await findItemPaths(
+				db,
+				config,
+				list.items.map(({ from }) => from)
+			);
 			return {
 				...list,
-				items: list.items.map(({ permanent, ...row }) => ({ ...row, type: toType(permanent) }))
+				items: list.items.map(({ permanent, unused, ...row }) => ({
+					...row,
+					unused: unused || itemPaths.has(row.from),
+					type: toType(permanent)
+				}))
 			};
 		},
 
@@ -66,11 +86,18 @@ export function createRedirectService(db: Database) {
 				.select({ id: pages.id })
 				.from(pages)
 				.where(and(eq(pages.path, from), isNotNull(pages.published)));
-			const [item] = await db.select({ isLive: itemIsLiveAt(from) }).from(sql`(select 1) as one`);
-			if (page || item?.isLive) throw new PathError(`There is a live page at "${from}"`);
+			if (page || (await findItemPaths(db, config, [from])).has(from))
+				throw new PathError(`There is a live page at "${from}"`);
 
 			if (parseTarget(to)?.path === from) {
 				throw new ContentError('A redirect must lead to a different path');
+			}
+
+			const [missing] = findMissingRelations({ from, to });
+			if (missing !== undefined && !(await findCollectionAt(to))) {
+				throw new ContentError(
+					`"${from}" doesn't say what [${missing}] is, and no page for items is at "${to}"`
+				);
 			}
 
 			const others = await db
@@ -118,13 +145,29 @@ export function createRedirectService(db: Database) {
 		async followItem(itemId: string, from: string): Promise<void> {
 			await db.transaction(async (tx) => {
 				const [item] = await tx
-					.select({ slug: items.slug, path: pages.path })
+					.select({
+						collection: items.collection,
+						slug: items.slug,
+						draft: items.draft,
+						published: items.published,
+						template: pages.path
+					})
 					.from(items)
 					.innerJoin(pages, eq(pages.collection, items.collection))
 					.where(eq(items.id, itemId));
 				if (!item) throw new ContentError('This item no longer has a page');
 
-				await follow(tx, from, fillTemplatePath(item.path, item.slug));
+				const { collection, slug, draft, published, template } = item;
+				const [path] = await getItemPaths(
+					tx,
+					config,
+					[{ collection, slug, data: (published ?? draft).data }],
+					new Map([[collection, template]])
+				);
+				if (path === undefined) {
+					throw new ContentError("An item that is part of its address isn't live");
+				}
+				await follow(tx, from, path);
 			});
 		},
 
@@ -132,6 +175,68 @@ export function createRedirectService(db: Database) {
 			await db.delete(redirects).where(eq(redirects.id, id));
 		}
 	};
+
+	/** The collection whose page has a path like `/[category]/[slug]`, live or not. */
+	async function findCollectionAt(target: string): Promise<string | undefined> {
+		const [page] = await db
+			.select({ collection: pages.collection })
+			.from(pages)
+			.where(eq(pages.path, splitTarget(target).path));
+		return page?.collection ?? undefined;
+	}
+
+	/**
+	 * Where a redirect leads. If it is to the page of a collection, the item says what its relations
+	 * are: the old address may not have them, or have those from before.
+	 */
+	async function findTarget({
+		redirect,
+		values
+	}: MatchedRedirect<RedirectEnds>): Promise<RedirectTarget | undefined> {
+		const slug = values?.get('slug');
+		if (slug === undefined || !findPathRelations(redirect.to).length) {
+			return fillTarget({ redirect, values });
+		}
+
+		const { path: template, suffix } = splitTarget(redirect.to);
+		const templates = await getLiveTemplates(db);
+		const collection = [...templates].find(([, path]) => path === template)?.[0];
+		if (collection === undefined) return fillTarget({ redirect, values });
+
+		const [item] = await db
+			.select({ published: items.published })
+			.from(items)
+			.where(
+				and(eq(items.collection, collection), eq(items.slug, slug), isNotNull(items.published))
+			);
+		const [path] = item
+			? await getItemPaths(
+					db,
+					config,
+					[{ collection, slug, data: item.published?.data }],
+					templates
+				)
+			: [];
+		return path === undefined ? undefined : parseTarget(path + suffix);
+	}
+
+	/** Temporary, as an item can get the relations back that it had before. */
+	async function findMovedItem(
+		path: string
+	): Promise<{ href: string; type: RedirectType } | undefined> {
+		const matches = await matchItems(db, config, [path]);
+		// It is there, so what is missing is something else, such as a page of a list on it.
+		if (matches.some((match) => match.path === path)) return;
+		const target = matches.find((match) => match.path !== undefined)?.path;
+		return target === undefined ? undefined : { href: encodeURI(target), type: 'temporary' };
+	}
+}
+
+/** Splits `/posts/[slug]?a=1` after the path. */
+function splitTarget(target: string): { path: string; suffix: string } {
+	const end = target.search(/[?#]/);
+	const path = end < 0 ? target : target.slice(0, end);
+	return { path: normalizePath(path), suffix: target.slice(path.length) };
 }
 
 async function follow(

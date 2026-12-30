@@ -27,6 +27,24 @@ test('moves all items with their page, and redirects each of them', async ({ pag
 	expect(await open('/news/blocks')).toEqual([301, '/posts/blocks']);
 });
 
+test('redirects items to an address with their relations', async ({ page, request }) => {
+	const open = async (path: string) => {
+		const response = await request.get(path, { maxRedirects: 0 });
+		return [response.status(), response.headers().location];
+	};
+	const nested = '/lessons/[topic.section]/[topic]/[slug]';
+
+	await movePage(page, nested, '/lessons/[slug]');
+	expect(await open('/lessons/first-page')).toEqual([200, undefined]);
+	expect(await open('/lessons/basics/writing/first-page')).toEqual([301, '/lessons/first-page']);
+
+	// The old address doesn't say what the topic is.
+	await movePage(page, '/lessons/[slug]', nested);
+	expect(await open('/lessons/basics/writing/first-page')).toEqual([200, undefined]);
+	expect(await open('/lessons/first-page')).toEqual([301, '/lessons/basics/writing/first-page']);
+	expect((await open('/lessons/missing'))[0]).toBe(404);
+});
+
 test('connects the fields of a block to the item', async ({ page }) => {
 	const button = (name: string) => page.getByRole('button', { name, exact: true });
 	const article = page.getByRole('region', { name: 'Article', exact: true });

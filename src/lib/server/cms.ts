@@ -87,7 +87,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		items: createItemService(db, options.config),
 		links: createLinkService(db, options.config),
 		media,
-		redirects: createRedirectService(db),
+		redirects: createRedirectService(db, options.config),
 		sharedBlocks: createSharedBlockService(db, options.config),
 		siteSettings: createSiteSettingsService(db)
 	};

@@ -5,14 +5,15 @@
 	import {
 		createFilter,
 		findConditions,
+		findFilterField,
 		findFilterFields,
+		getFilterLabel,
 		needsValue,
 		type FilterCondition,
 		type ListFilter
 	} from '../../core/filters.js';
 	import { toLabel } from '../../core/labels.js';
 	import { isRelation, relation } from '../../core/relations.js';
-	import { getSourceLabel } from '../../core/sources.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
 	import Choice from './Choice.svelte';
 	import CollapsibleList from './CollapsibleList.svelte';
@@ -55,12 +56,14 @@
 		empty: 'Is empty'
 	});
 
+	const getField = (path: string) => findFilterField(collection, path)?.field;
+
 	/** What the items that filters compare with are called, by their id. */
 	const titles = $derived(
 		new Map(
 			await Promise.all(
 				filters.flatMap(({ field, value }) =>
-					isRelation(collection.fields[field]) && typeof value === 'string' && value
+					isRelation(getField(field)) && typeof value === 'string' && value
 						? [getItemSummary(value).then((item) => [value, item?.title] as const)]
 						: []
 				)
@@ -75,14 +78,14 @@
 	}
 
 	function describe({ field: key, is, value }: ListFilter) {
-		const words = [getSourceLabel(collection, key), LABELS[is].toLowerCase()];
-		if (needsValue(is)) words.push(describeValue(collection.fields[key], value).trim() || '…');
+		const words = [getFilterLabel(collection, key), LABELS[is].toLowerCase()];
+		if (needsValue(is)) words.push(describeValue(getField(key), value).trim() || '…');
 		return words.join(' ');
 	}
 
 	/** A new filter starts with the first condition of its field. */
 	function start(key: string | undefined): ListFilter | undefined {
-		const field = key === undefined ? undefined : collection.fields[key];
+		const field = key === undefined ? undefined : getField(key);
 		if (key === undefined || !field) return;
 		const [condition] = findConditions(collection, key, shown);
 		if (!condition) return;
@@ -126,13 +129,13 @@
 	{footer}
 >
 	{#snippet form(filter: ListFilter, index: number)}
-		{const field = $derived(collection.fields[filter.field])}
+		{const field = $derived(getField(filter.field))}
 		{#if field}
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<Choice
 					label="Field"
 					value={filter.field}
-					options={keys.map((key) => ({ value: key, label: getSourceLabel(collection, key) }))}
+					options={keys.map((key) => ({ value: key, label: getFilterLabel(collection, key) }))}
 					onchange={(key: string) => change(filter, start(key))}
 				/>
 				<Choice

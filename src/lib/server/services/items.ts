@@ -36,7 +36,7 @@ import {
 	readIds,
 	type FoundRelation
 } from '../../core/relations.js';
-import { fillTemplatePath, findSlugProblem } from '../../core/slugs.js';
+import { findSlugProblem } from '../../core/slugs.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { items, pages } from '../db/schema.js';
@@ -44,7 +44,7 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, SlugError } from './errors.js';
 import { passesFilter, pointsTo, savedText } from './item-filters.js';
-import { getLiveTemplates } from './live-items.js';
+import { getItemPaths, getLiveTemplates } from './item-paths.js';
 import { getLinkTargets } from './links.js';
 import { describeItem, findUsage } from './usage.js';
 
@@ -63,6 +63,8 @@ const columnsOf = {
 	collection: items.collection,
 	slug: items.slug,
 	draft: items.draft,
+	/** What its address comes from: the live version, if there is one. */
+	current: sql`coalesce(${items.published}, ${items.draft})`.mapWith(items.draft),
 	status
 };
 
@@ -73,6 +75,7 @@ interface Row {
 	collection: string;
 	slug: string;
 	draft: StoredItem;
+	current: StoredItem;
 	status: PageStatus;
 }
 
@@ -149,7 +152,6 @@ export function createItemService(db: Database, config: CmsConfig) {
 			const title = titleField
 				? sql`lower(coalesce(nullif(${savedText(titleField, items.draft)}, ''), ${items.slug}))`
 				: sql`${items.slug}`;
-			const template = await getTemplate(name);
 
 			return paginate(page, db.$count(items, filter), async ({ limit, offset }) => {
 				const rows = await db
@@ -173,7 +175,8 @@ export function createItemService(db: Database, config: CmsConfig) {
 				const links = collection
 					? rows.flatMap(({ draft }) => findColumnLinks(collection, columns, draft.data))
 					: [];
-				const [titles, targets, taken] = await Promise.all([
+				const [summaries, titles, targets, taken] = await Promise.all([
+					toSummaries(rows),
 					getTitles(
 						collection
 							? rows.flatMap(({ draft }) => findColumnIds(collection, columns, draft.data))
@@ -186,8 +189,8 @@ export function createItemService(db: Database, config: CmsConfig) {
 					)
 				]);
 				const paths = new Map([...targets].map(([link, { path }]) => [link, path ?? '']));
-				return rows.map((row) => ({
-					...toSummary(row, template),
+				return rows.map((row, index) => ({
+					...(summaries[index] ?? toSummary(row)),
 					values: collection ? readColumns(collection, columns, row.draft.data, titles, paths) : {},
 					takenBy: taken.get(row.id),
 					isFirst: row.isFirst
@@ -199,10 +202,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 		async getSummaries(ids: string[]): Promise<ItemSummary[]> {
 			if (!ids.length) return [];
 			const rows = await db.select(columnsOf).from(items).where(inArray(items.id, ids));
-			const templates = await getLiveTemplates(db, [
-				...new Set(rows.map(({ collection }) => collection))
-			]);
-			return rows.map((row) => toSummary(row, templates.get(row.collection)));
+			return toSummaries(rows);
 		},
 
 		/** What points to an item: other items, and pages that filter a list by it. */
@@ -211,10 +211,11 @@ export function createItemService(db: Database, config: CmsConfig) {
 		/** An item's draft, to edit it. */
 		async getDraft(id: string): Promise<ItemDraft | undefined> {
 			const [row] = await db.select(columnsOf).from(items).where(eq(items.id, id));
-			if (!row) return;
+			const [summary] = row ? await toSummaries([row]) : [];
+			if (!row || !summary) return;
 
 			const { collection, draft } = row;
-			return { ...toSummary(row, await getTemplate(collection)), collection, data: draft.data };
+			return { ...summary, collection, data: draft.data };
 		},
 
 		/** Adds a draft. */
@@ -373,7 +374,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 			.select(columnsOf)
 			.from(items)
 			.where(inArray(items.id, [...new Set(ids)]));
-		return new Map(rows.map((row) => [row.id, toSummary(row, undefined).title]));
+		return new Map(rows.map((row) => [row.id, toSummary(row).title]));
 	}
 
 	/** Which of these items another one already points to, and which one that is. */
@@ -396,7 +397,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 			);
 		return new Map(
 			rows.flatMap((row) => {
-				const { id, title } = toSummary(row, undefined);
+				const { id, title } = toSummary(row);
 				return findReferences(fields, row.draft.data)
 					.filter(({ path }) => path === found.path)
 					.map((reference) => [reference.id, { id, title }] as const);
@@ -443,22 +444,33 @@ export function createItemService(db: Database, config: CmsConfig) {
 		);
 	}
 
-	/** The path of a collection's live page, like `/posts/[slug]`. */
-	async function getTemplate(collection: string): Promise<string | undefined> {
-		return (await getLiveTemplates(db, [collection])).get(collection);
+	/** Describes items with their addresses, in the same order. */
+	async function toSummaries(rows: Row[]): Promise<ItemSummary[]> {
+		const names = [...new Set(rows.map(({ collection }) => collection))];
+		const templates = await getLiveTemplates(db, names);
+		const paths = await getItemPaths(
+			db,
+			config,
+			rows.map(({ collection, slug, current }) => ({ collection, slug, data: current.data })),
+			templates
+		);
+		return rows.map((row, index) => ({
+			...toSummary(row),
+			path: paths[index] ?? null,
+			hasPage: templates.has(row.collection)
+		}));
 	}
 
-	function toSummary(
-		{ id, collection, slug, draft, status }: Row,
-		template: string | undefined
-	): ItemSummary {
+	/** Describes an item without looking up its address. */
+	function toSummary({ id, collection, slug, draft, status }: Row): ItemSummary {
 		const fields = findCollection(config, collection)?.fields ?? {};
 		return {
 			id,
 			slug,
 			title: summarize(fields, draft.data) ?? slug,
 			status,
-			path: template === undefined ? null : fillTemplatePath(template, slug)
+			path: null,
+			hasPage: false
 		};
 	}
 

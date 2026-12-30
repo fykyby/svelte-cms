@@ -5,12 +5,15 @@ import { bool, date, image, number, richText, select, text } from './fields.js';
 import {
 	createFilter,
 	findConditions,
+	findFilterField,
 	findFilterFields,
+	getFilterLabel,
 	isIncomplete,
 	readFilters,
 	resolveFilters,
 	type ListFilter
 } from './filters.js';
+import { relation } from './relations.js';
 
 const events = defineCollection({
 	name: 'events',
@@ -109,5 +112,74 @@ describe('resolveFilters', () => {
 		expect(isIncomplete(empty)).toBe(true);
 		expect(isIncomplete({ field: 'seats', is: 'min', value: 0 })).toBe(false);
 		expect(resolve(empty)).toEqual([]);
+	});
+});
+
+describe('relations of related items', () => {
+	const ID = '0b9f6f0e-1111-4222-8333-444455556666';
+	const sections = defineCollection({
+		name: 'sections',
+		label: 'Sections',
+		fields: { name: text() }
+	});
+	const topics = defineCollection({
+		name: 'topics',
+		label: 'Topics',
+		fields: { name: text(), section: relation(sections), parent: relation('self') }
+	});
+	const lessons = defineCollection({
+		name: 'lessons',
+		label: 'Lessons',
+		fields: {
+			title: text(),
+			topics: relation(topics, { many: true, label: 'About' }),
+			next: relation('self')
+		}
+	});
+	const books = defineCollection({
+		name: 'books',
+		label: 'Books',
+		fields: { lesson: relation(lessons) }
+	});
+
+	it('are offered after the relation that leads to them', () => {
+		expect(findFilterFields(lessons)).toEqual([
+			'title',
+			'topics',
+			'topics.section',
+			'topics.parent',
+			'next'
+		]);
+		expect(findFilterFields(books)).toContain('lesson.topics.section');
+		expect(getFilterLabel(books, 'lesson.topics.section')).toBe('Lesson: About: Section');
+	});
+
+	it('can be compared with an item, but not with those of the current one', () => {
+		expect(findConditions(lessons, 'topics.section', lessons)).toEqual(['is', 'not']);
+		expect(findConditions(lessons, 'topics.section', sections)).toEqual(['current', 'is', 'not']);
+	});
+
+	it.each(['topics.name', 'topics.gone', 'next.topics', 'title.x', 'topics.toString'])(
+		'leave out "%s"',
+		(field) => {
+			expect(findFilterField(lessons, field)).toBeUndefined();
+			expect(readFilters(lessons, undefined, [{ field, is: 'is', value: ID }])).toEqual([]);
+		}
+	);
+
+	it('say which relations to follow', () => {
+		const saved: ListFilter = { field: 'lesson.topics.section', is: 'is', value: ID };
+		expect(readFilters(books, undefined, [saved])).toEqual([saved]);
+		expect(resolveFilters({}, books, [saved], undefined)).toMatchObject([
+			{ key: 'section', is: 'is', value: ID, through: [{ key: 'lesson' }, { key: 'topics' }] }
+		]);
+	});
+
+	it('can be the item that the page shows', () => {
+		const current: ListFilter = { field: 'topics.section', is: 'current' };
+		expect(resolveFilters({}, lessons, [current], { id: ID, data: {} })).toMatchObject([
+			{ is: 'is', value: ID, through: [{ key: 'topics' }] }
+		]);
+		expect(resolveFilters({}, lessons, [current], undefined)).toMatchObject([{ is: 'never' }]);
 	});
 });

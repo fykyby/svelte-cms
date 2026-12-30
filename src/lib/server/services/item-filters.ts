@@ -1,5 +1,5 @@
-import { or, sql, type SQL } from 'drizzle-orm';
-import type { ItemFilter } from '../../core/filters.js';
+import { and, eq, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import type { FilterStep, ItemFilter } from '../../core/filters.js';
 import { isRelation, toRelationPattern, type AnyRelation } from '../../core/relations.js';
 import { items, media } from '../db/schema.js';
 import { contains } from '../search.js';
@@ -34,7 +34,14 @@ export function passesFilter(
 	filter: ItemFilter,
 	content: Content = items.published
 ): SQL | undefined {
-	const { key, is, value } = filter;
+	const { key, is, value, through = [] } = filter;
+	const [step, ...rest] = through;
+	if (step && is !== 'never') {
+		// Those that lead nowhere aren't what the filter leaves out either.
+		if (is === 'not') return sql`not (${passesFilter({ ...filter, is: 'is' }, content)})`;
+		return leadsTo(step, passesFilter({ ...filter, through: rest }), content);
+	}
+
 	const json = sql`(${content} -> 'data' -> ${key}::text)`;
 	const text = savedText(key, content);
 	// Conditions can be checked in any order, so only a `case` keeps other values out of the cast.
@@ -74,6 +81,24 @@ export function passesFilter(
 			return is === 'is' ? equal : sql`not (${equal})`;
 		}
 	}
+}
+
+/** Whether a relation points to a live item that passes a condition. */
+function leadsTo({ key, field }: FilterStep, passes: SQL | undefined, content: Content): SQL {
+	// It doesn't depend on the item that is checked, so Postgres only looks for these once.
+	const found = sql`(select ${items.id}::text from ${items} where ${and(
+		eq(items.collection, field.collection.name),
+		isNotNull(items.published),
+		passes
+	)})`;
+	if (field.kind === 'relation') return sql`${savedText(key, content)} in ${found}`;
+
+	const ids = sql`(${content} -> 'data' -> ${key}::text)`;
+	return sql`exists (
+		select 1 from jsonb_array_elements_text(
+			case when jsonb_typeof(${ids}) = 'array' then ${ids} else '[]'::jsonb end
+		) as related(id) where related.id in ${found}
+	)`;
 }
 
 function isEqual({ key, field, value }: ItemFilter, text: SQL, content: Content): SQL | undefined {

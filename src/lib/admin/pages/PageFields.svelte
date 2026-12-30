@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Alert, Field, Select, Textarea } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
-	import type { CmsConfig } from '../../core/config.js';
+	import { findCollection, type CmsConfig } from '../../core/config.js';
+	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
 	import FormField from '../FormField.svelte';
@@ -22,6 +23,23 @@
 	const layouts = $derived(
 		config.layouts.map(({ definition: { name, label } }) => ({ value: name, label }))
 	);
+	const pathRelations = $derived.by(() => {
+		const definition = collection && findCollection(config, collection);
+		return definition ? getPathRelations(definition).map((name) => `[${name}]`) : [];
+	});
+	const pathHelp = $derived(
+		[
+			page && 'A new path works right away, and the old one stops working.',
+			collection && !page
+				? 'Such as /posts/[slug]. The slug or ID of each item takes the place of [slug].'
+				: undefined,
+			pathRelations.length > 0 &&
+				`Items it points to can be parts of it too: ${pathRelations.join(', ')}.`,
+			!collection && !page && 'Such as /about, or / for the home page.'
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
 	let layout = $state(untrack(() => page?.layout ?? layouts[0]?.value ?? ''));
 </script>
 
@@ -31,11 +49,7 @@
 
 <FormField
 	label="Path"
-	description={page
-		? 'A new path works right away, and the old one stops working.'
-		: collection
-			? 'Such as /posts/[slug]. The slug or ID of each item takes the place of [slug].'
-			: 'Such as /about, or / for the home page.'}
+	description={pathHelp}
 	{...fields.path.as('text', page?.path)}
 	issues={fields.path.issues()}
 />

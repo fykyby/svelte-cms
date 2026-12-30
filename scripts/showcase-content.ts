@@ -44,6 +44,16 @@ const posts = [
 	body: paragraph(excerpt)
 }));
 
+const lessons = [
+	['first-page', 'Make your first page', 'writing'],
+	['nesting', 'Nest your pages', 'structure']
+].map(([slug = '', title = '', topic = '']) => ({
+	slug,
+	title,
+	topic,
+	body: paragraph('The address of a lesson has its topic, and the section of that topic.')
+}));
+
 /** Saves and publishes the example content. Replaces these pages if they already exist. */
 export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 	const cms = createCms({ config, ...options });
@@ -257,6 +267,22 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 		});
 		await pages.publish(categoryPage);
 
+		const lessonPage = await pages.saveDraft('/lessons/[topic.section]/[topic]/[slug]', {
+			title: 'Lesson',
+			layout: 'main',
+			collection: 'lessons',
+			blocks: [
+				{
+					type: 'hero',
+					data: {},
+					settings: { spaceAbove: 'small', spaceBelow: 'small' },
+					connections: { eyebrow: 'topic.name', title: 'title' }
+				},
+				{ type: 'article', data: {}, connections: { body: 'body' } }
+			]
+		});
+		await pages.publish(lessonPage);
+
 		/** Publishes items, and returns their ids by their slug. */
 		const publishItems = async (
 			collection: string,
@@ -297,6 +323,19 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 				posts: ['blocks', 'layouts', 'drafts'].map((slug) => postIds.get(slug))
 			}
 		]);
+
+		const sectionIds = await publishItems('sections', [
+			{ slug: 'basics', name: 'Basics' },
+			{ slug: 'advanced', name: 'Advanced' }
+		]);
+		const topicIds = await publishItems('topics', [
+			{ slug: 'writing', name: 'Writing texts', section: sectionIds.get('basics') },
+			{ slug: 'structure', name: 'Structure of a site', section: sectionIds.get('advanced') }
+		]);
+		await publishItems(
+			'lessons',
+			lessons.map(({ topic, ...lesson }) => ({ ...lesson, topic: topicIds.get(topic) }))
+		);
 
 		// Never published, so visitors get a 404.
 		await pages.saveDraft('/draft', {

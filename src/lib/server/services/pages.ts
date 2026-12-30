@@ -26,6 +26,11 @@ import {
 	type Fields,
 	type FindInFields
 } from '../../core/fields.js';
+import {
+	findPathRelationProblem,
+	isTemplatePath,
+	findTemplatePathProblem
+} from '../../core/item-paths.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type {
 	ListPagesQuery,
@@ -36,7 +41,6 @@ import type {
 import type { Paginated } from '../../core/pagination.js';
 import { normalizePath } from '../../core/paths.js';
 import { findReferences } from '../../core/relations.js';
-import { findTemplatePathProblem, isTemplatePath, matchTemplatePath } from '../../core/slugs.js';
 import type { Usage } from '../../core/usage.js';
 import type { ListParams } from '../../core/visitors.js';
 import type { Database } from '../db/index.js';
@@ -44,7 +48,8 @@ import { layouts, pages, siteSettings } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isUniqueViolation, PathError } from './errors.js';
-import { findLiveItem, loadLists, loadOptions, loadRelated } from './live-items.js';
+import { matchItems } from './item-paths.js';
+import { loadLists, loadOptions, loadRelated, toLiveItem } from './live-items.js';
 import { getLinkPaths } from './links.js';
 import type { MediaService } from './media.js';
 import { getLiveShared, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
@@ -154,7 +159,7 @@ export function createPageService(
 			const draft = validatePage(config, { title, description, layout, blocks: [] });
 			const collection = name || null;
 			if (collection) requireCollection(config, collection);
-			const values = { path: checkPath(path, collection), collection, draft };
+			const values = { path: checkPath(config, path, collection), collection, draft };
 
 			try {
 				const [page] = await db
@@ -182,7 +187,7 @@ export function createPageService(
 				.from(pages)
 				.where(eq(pages.id, id));
 			if (!page) throw gone();
-			const newPath = checkPath(path, page.collection);
+			const newPath = checkPath(config, path, page.collection);
 
 			try {
 				await updatePage(id, {
@@ -216,7 +221,7 @@ export function createPageService(
 			if (collection) requireCollection(config, collection);
 			const draft = validatePage(config, input, [], collection);
 			checkItemBlocks(config, draft.blocks, collection);
-			const values = { path: checkPath(path, collection), collection, draft };
+			const values = { path: checkPath(config, path, collection), collection, draft };
 
 			try {
 				return await db.transaction(async (tx) => {
@@ -285,7 +290,7 @@ export function createPageService(
 
 		const options = await loadOptions(db, findPageOptions(config, page));
 		const queries = findPageLists(config, page, { item, params, options });
-		const lists = await loadLists(db, queries, number);
+		const lists = await loadLists(db, config, queries, number);
 		const paginated = [...lists].filter(([id]) => queries.get(id)?.paginated);
 		if (
 			number > 1 &&
@@ -303,6 +308,7 @@ export function createPageService(
 		];
 		const related = await loadRelated(
 			db,
+			config,
 			shown.flatMap(({ fields, data }) => findReferences(fields, data))
 		);
 		for (const { collection, data } of related.values()) {
@@ -317,7 +323,7 @@ export function createPageService(
 		];
 		const [files, links] = await Promise.all([
 			media.getFiles(findAll(findMediaIds)),
-			getLinkPaths(db, findAll(findTargetLinks))
+			getLinkPaths(db, config, findAll(findTargetLinks))
 		]);
 		return readPage(config, page, layout, files, {
 			lists,
@@ -331,33 +337,32 @@ export function createPageService(
 
 	/** A page of its own goes before the one for all items of a collection. */
 	async function findLivePage(path: string): Promise<FoundPage | undefined> {
+		const normalized = normalizePath(path);
 		const own = await selectLive(
-			and(eq(pages.path, normalizePath(path)), isNull(pages.collection), not(isNotFoundPage))
+			and(eq(pages.path, normalized), isNull(pages.collection), not(isNotFoundPage))
 		);
 		if (own) return own;
 
-		const match = matchTemplatePath(path);
-		const template = match && (await selectLive(eq(pages.path, match.template)));
-		const collection = template?.collection && findCollection(config, template.collection);
-		if (!template || !collection) return;
+		const match = (await matchItems(db, config, [normalized])).find(
+			(match) => match.path === normalized
+		);
+		if (!match) return;
 
-		const item = await findLiveItem(db, collection, match.slug, normalizePath(path));
-		return item && { ...template, item: { ...item, collection } };
+		const { collection, item } = match;
+		const found = await selectLive(eq(pages.collection, collection.name));
+		return found && { ...found, item: { ...toLiveItem(item, normalized), collection } };
 	}
 
 	async function selectLive(filter: SQL | undefined) {
 		const [row] = await db
 			.select({
 				page: pages.published,
-				collection: pages.collection,
 				layout: layouts.published
 			})
 			.from(pages)
 			.leftJoin(layouts, eq(layouts.name, sql`${pages.published} ->> 'layout'`))
 			.where(filter);
-		return row?.page
-			? { page: row.page, collection: row.collection, layout: row.layout ?? undefined }
-			: undefined;
+		return row?.page ? { page: row.page, layout: row.layout ?? undefined } : undefined;
 	}
 
 	async function changeDraft(
@@ -398,7 +403,7 @@ export function createPageService(
 	}
 }
 
-function checkPath(path: string, collection: string | null): string {
+function checkPath(config: CmsConfig, path: string, collection: string | null): string {
 	const problem = findTemplatePathProblem(path);
 	if (problem) throw new ContentError(`"${path}" can't be used as a path. ${problem}`);
 
@@ -411,6 +416,9 @@ function checkPath(path: string, collection: string | null): string {
 			'Only a page that shows the items of a collection can have [slug] in its path'
 		);
 	}
+	const definition = collection && findCollection(config, collection);
+	const relationProblem = definition && findPathRelationProblem(normalized, definition);
+	if (relationProblem) throw new PathError(relationProblem);
 	return normalized;
 }
 

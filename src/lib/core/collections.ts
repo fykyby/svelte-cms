@@ -21,8 +21,13 @@ export interface ItemSummary {
 	/** Its first text. An item without any goes by its slug. */
 	title: string;
 	status: PageStatus;
-	/** Where visitors find it once it is live. Null while the collection has no live page. */
+	/**
+	 * Where visitors find it once it is live. Null while the collection has no live page, or an item
+	 * that is part of the address isn't live.
+	 */
 	path: string | null;
+	/** Whether the collection has a live page. */
+	hasPage: boolean;
 }
 
 /** An item in a list, with what was asked for besides. */

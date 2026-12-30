@@ -14,7 +14,7 @@ export type LinkPaths = ReadonlyMap<string, string>;
 
 /** What the editor shows about the page or item that a link leads to. */
 export interface LinkTargetSummary {
-	/** Null for an item while its collection has no page. */
+	/** Null for an item while its collection has no page, or an item in its address isn't live. */
 	path: string | null;
 	title: string;
 	/** Whether visitors can open it. */

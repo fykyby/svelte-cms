@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { Alert, Button, Field, InputGroup } from '@fykyby/svelte-ui';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
-	import LinkIcon from '@lucide/svelte/icons/link';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
@@ -11,7 +11,7 @@
 	import { readItemListQuery } from '../../core/item-lists.js';
 	import { collectionPath } from '../../core/paths.js';
 	import { findRelationSources } from '../../core/relations.js';
-	import { getChangeSlugLabel } from '../../core/slugs.js';
+	import { getChangeSlugLabel, SLUG_LABELS } from '../../core/slugs.js';
 	import { saveItem } from '../../remote/admin-collections.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import FormPanel from '../editor/FormPanel.svelte';
@@ -84,6 +84,32 @@
 	aside={sources.length ? related : undefined}
 	empty="This collection has no fields."
 >
+	{#snippet intro()}
+		{#if item.status !== 'draft' && !item.path && item.hasPage}
+			<Alert.Root>
+				<Alert.Title>Visitors can't open this {collection.itemLabel.toLowerCase()}</Alert.Title>
+				<Alert.Description>
+					Its address has the slug of an item that it points to, which isn't live.
+				</Alert.Description>
+			</Alert.Root>
+		{/if}
+		<!-- Changed in a dialog, as a new one works right away instead of waiting in the draft. -->
+		<Field.Root>
+			<Field.Label>{SLUG_LABELS[collection.slug]}</Field.Label>
+			<InputGroup.Root>
+				<InputGroup.Input value={item.slug} readonly />
+				<Button.Root
+					variant="ghost"
+					size="sm"
+					aria-label={getChangeSlugLabel(collection)}
+					onclick={() => (dialog = 'move')}
+				>
+					Change
+				</Button.Root>
+			</InputGroup.Root>
+			{#if item.path}<Field.Description>Address: {item.path}</Field.Description>{/if}
+		</Field.Root>
+	{/snippet}
 	{#snippet identity()}
 		<input {...save.fields.id.as('hidden', item.id)} />
 	{/snippet}
@@ -91,11 +117,6 @@
 		{#if item.status !== 'draft'}
 			<ToolbarButton label="Unpublish" Icon={GlobeOffIcon} onclick={() => (dialog = 'unpublish')} />
 		{/if}
-		<ToolbarButton
-			label={getChangeSlugLabel(collection)}
-			Icon={LinkIcon}
-			onclick={() => (dialog = 'move')}
-		/>
 		{#if item.status !== 'draft' && item.path}
 			<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={item.path} target="_blank" />
 		{/if}

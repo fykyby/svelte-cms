@@ -22,6 +22,7 @@ export default defineConfig({
 				'collections.e2e.ts',
 				'pages.e2e.ts',
 				'editor.e2e.ts',
+				'item-paths.e2e.ts',
 				'links.e2e.ts',
 				'media.e2e.ts',
 				'redirects.e2e.ts',

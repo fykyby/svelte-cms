@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import type { CmsConfig } from '../../core/config.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
 import { summarize } from '../../core/fields.js';
 import {
@@ -10,12 +11,12 @@ import {
 	type RelatedItem
 } from '../../core/items.js';
 import { findReferences, type Reference } from '../../core/relations.js';
-import { fillTemplatePath } from '../../core/slugs.js';
 import type { RelatedOption } from '../../core/visitors.js';
 import type { Database } from '../db/index.js';
 import { contains } from '../search.js';
-import { items, pages } from '../db/schema.js';
+import { items } from '../db/schema.js';
 import { passesFilter, savedText } from './item-filters.js';
+import { getItemPaths, getLiveTemplates } from './item-paths.js';
 
 type Reader = Pick<Database, 'select' | '$count'>;
 
@@ -32,37 +33,6 @@ const live = {
 const isLive = (collection: string) =>
 	and(eq(items.collection, collection), isNotNull(items.published));
 
-/** Whether visitors find an item at a path. */
-export const itemIsLiveAt = (path: unknown): SQL<boolean> =>
-	sql<boolean>`exists (select 1 from ${items}
-		join ${pages} on ${pages}.collection = ${items}.collection
-		where ${pages}.published is not null and ${items}.published is not null
-			and replace(${pages}.path, '[slug]', ${items}.slug) = ${path})`;
-
-/** The live item with a slug. */
-export async function findLiveItem(
-	db: Reader,
-	{ name }: CollectionDefinition,
-	slug: string,
-	url: string
-): Promise<LiveItem | undefined> {
-	const [row] = await db
-		.select(live)
-		.from(items)
-		.where(and(isLive(name), eq(items.slug, slug)));
-	return row && toLiveItem(row, url);
-}
-
-/** The paths of the live pages for these collections, like `/posts/[slug]`. */
-export async function getLiveTemplates(db: Reader, names: string[]): Promise<Map<string, string>> {
-	if (!names.length) return new Map();
-	const rows = await db
-		.select({ collection: pages.collection, path: pages.path })
-		.from(pages)
-		.where(and(inArray(pages.collection, names), isNotNull(pages.published)));
-	return new Map(rows.flatMap(({ collection, path }) => (collection ? [[collection, path]] : [])));
-}
-
 /**
  * Loads the live items that others point to, and those that these point to themselves. Relations in
  * the same collection are only followed once, just like where they are shown, as posts can point to
@@ -70,6 +40,7 @@ export async function getLiveTemplates(db: Reader, names: string[]): Promise<Map
  */
 export async function loadRelated(
 	db: Reader,
+	config: CmsConfig,
 	references: Reference[]
 ): Promise<Map<string, RelatedItem>> {
 	const found = new Map<string, RelatedItem>();
@@ -95,9 +66,9 @@ export async function loadRelated(
 			getLiveTemplates(db, names)
 		]);
 
-		for (const row of rows) {
-			const item = toLiveItem(row, toUrl(templates.get(row.collection), row.slug));
-			found.set(row.id, { ...item, collection: row.collection });
+		const paths = await getItemPaths(db, config, rows.map(toAddressed), templates);
+		for (const [index, row] of rows.entries()) {
+			found.set(row.id, { ...toLiveItem(row, paths[index]), collection: row.collection });
 		}
 		const direct = new Set(missing.filter(({ self }) => !self).map(({ id }) => id));
 		for (const id of direct) followed.add(id);
@@ -141,6 +112,7 @@ export async function loadOptions(
 /** Loads the items for lists on a page. `page` is for those that have more pages. */
 export async function loadLists(
 	db: Reader,
+	config: CmsConfig,
 	queries: ReadonlyMap<ListId, ItemsQuery>,
 	page: number
 ): Promise<Map<ListId, ItemList<LiveItem>>> {
@@ -150,8 +122,7 @@ export async function loadLists(
 	return new Map(
 		await Promise.all(
 			[...queries].map(async ([id, query]) => {
-				const template = templates.get(query.collection.name);
-				return [id, await loadList(db, query, template, page)] as const;
+				return [id, await loadList(db, config, query, templates, page)] as const;
 			})
 		)
 	);
@@ -159,8 +130,9 @@ export async function loadLists(
 
 async function loadList(
 	db: Reader,
+	config: CmsConfig,
 	{ collection, perPage, paginated, orderBy, order, filters = [], search, exclude }: ItemsQuery,
-	template: string | undefined,
+	templates: ReadonlyMap<string, string>,
 	page: number
 ): Promise<ItemList<LiveItem>> {
 	const current = paginated ? page : 1;
@@ -187,10 +159,16 @@ async function loadList(
 			.offset((current - 1) * perPage),
 		paginated ? db.$count(items, filter) : undefined
 	]);
+	const paths = await getItemPaths(
+		db,
+		config,
+		rows.map((row) => toAddressed({ ...row, collection: collection.name })),
+		templates
+	);
 	const total = count ?? rows.length;
 
 	return {
-		items: rows.map((row) => toLiveItem(row, toUrl(template, row.slug))),
+		items: rows.map((row, index) => toLiveItem(row, paths[index])),
 		total,
 		perPage,
 		page: current,
@@ -198,10 +176,17 @@ async function loadList(
 	};
 }
 
-const toUrl = (template: string | undefined, slug: string) =>
-	template === undefined ? undefined : fillTemplatePath(template, slug);
+const toAddressed = ({
+	collection,
+	slug,
+	published
+}: Pick<typeof items.$inferSelect, 'collection' | 'slug' | 'published'>) => ({
+	collection,
+	slug,
+	data: published?.data
+});
 
-function toLiveItem(
+export function toLiveItem(
 	{
 		id,
 		slug,

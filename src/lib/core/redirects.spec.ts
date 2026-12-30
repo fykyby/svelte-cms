@@ -1,6 +1,13 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
-import { isLoop, parseTarget, resolveTarget, saveRedirectSchema } from './redirects.js';
+import {
+	fillTarget,
+	findMissingRelations,
+	findRedirects,
+	isLoop,
+	parseTarget,
+	saveRedirectSchema
+} from './redirects.js';
 
 describe('parseTarget', () => {
 	it.each([
@@ -63,25 +70,46 @@ describe('isLoop', () => {
 });
 
 describe('redirects for all items of a collection', () => {
-	const redirects: Record<string, string> = {
-		'/posts/[slug]': '/news/[slug]',
-		'/posts/special': '/about'
-	};
-	const find = (from: string) => redirects[from];
+	const redirects = [
+		{ from: '/[category]/[slug]', to: '/c/[category]/[slug]' },
+		{ from: '/posts/[slug]', to: '/news/[slug]' },
+		{ from: '/posts/special', to: '/about' }
+	];
+	const resolve = (path: string) => findRedirects(path, redirects).map(fillTarget)[0];
 
 	it('keeps the slug', () => {
-		expect(resolveTarget('/posts/hello', find)).toEqual({
+		expect(resolve('/posts/hello')).toEqual({
 			href: '/news/hello',
 			path: '/news/hello'
 		});
 	});
 
 	it('goes after a redirect for exactly that path', () => {
-		expect(resolveTarget('/posts/special', find)?.href).toBe('/about');
+		expect(resolve('/posts/special')?.href).toBe('/about');
 	});
 
-	it.each(['/posts', '/posts/a/b', '/other/hello'])('leaves "%s" alone', (path) => {
-		expect(resolveTarget(path, find)).toBeUndefined();
+	it.each(['/posts', '/posts/a/b'])('leaves "%s" alone', (path) => {
+		expect(resolve(path)).toBeUndefined();
+	});
+
+	it('keeps the relations', () => {
+		expect(resolve('/work/hello')?.href).toBe('/c/work/hello');
+	});
+
+	it('leads nowhere without a relation that its target has', () => {
+		const redirect = { from: '/posts/[slug]', to: '/[category]/[slug]' };
+		expect(findMissingRelations(redirect)).toEqual(['category']);
+		expect(findRedirects('/posts/a', [redirect]).map(fillTarget)).toEqual([undefined]);
+		expect(findMissingRelations({ from: '/x/[category]/[slug]', to: redirect.to })).toEqual([]);
+	});
+
+	it('finds loops with relations', () => {
+		const forth = { from: '/a/[category]/[slug]', to: '/b/[category]/[slug]' };
+		expect(isLoop({ from: '/b/[category]/[slug]', to: forth.from }, [forth])).toBe(true);
+		expect(isLoop({ from: '/b/[other]/[slug]', to: '/a/x/[slug]' }, [forth])).toBe(true);
+		expect(isLoop(forth, [{ from: '/b/x/one', to: '/a/x/one' }])).toBe(true);
+		expect(isLoop(forth, [{ from: '/b/x/one', to: '/a/y/one' }])).toBe(false);
+		expect(isLoop(forth, [])).toBe(false);
 	});
 
 	it('finds loops', () => {
@@ -100,6 +128,8 @@ describe('redirects for all items of a collection', () => {
 		expect(accepts('/posts/[slug]', '/news/[slug]')).toBe(true);
 		expect(accepts('/posts/[slug]', '/news')).toBe(true);
 		expect(accepts('/posts', '/news/[slug]')).toBe(false);
+		expect(accepts('/posts', '/[category]/news')).toBe(false);
+		expect(accepts('/posts', '/news?a[b]=1')).toBe(true);
 		expect(accepts('/[slug]/posts', '/news')).toBe(false);
 	});
 

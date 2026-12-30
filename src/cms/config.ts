@@ -12,9 +12,12 @@ import Hero from './blocks/Hero.svelte';
 import { readNext } from './blocks/read-next.ts';
 import ReadNext from './blocks/ReadNext.svelte';
 import { categories } from './collections/categories.ts';
+import { lessons } from './collections/lessons.ts';
 import { posts } from './collections/posts.ts';
+import { sections } from './collections/sections.ts';
 import { series } from './collections/series.ts';
 import { tags } from './collections/tags.ts';
+import { topics } from './collections/topics.ts';
 import { main } from './layouts/main.ts';
 import Main from './layouts/Main.svelte';
 
@@ -28,5 +31,5 @@ export default defineConfig({
 		block(readNext, ReadNext)
 	],
 	layouts: [layout(main, Main)],
-	collections: [posts, categories, tags, series]
+	collections: [posts, categories, tags, series, lessons, topics, sections]
 });

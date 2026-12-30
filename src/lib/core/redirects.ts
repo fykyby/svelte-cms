@@ -1,7 +1,15 @@
 import * as v from 'valibot';
+import {
+	compareTemplatePaths,
+	fillTemplatePath,
+	findPathRelations,
+	isTemplatePath,
+	matchTemplatePath,
+	type PathValues
+} from './item-paths.js';
 import { pageIdSchema, templatePathSchema } from './page-settings.js';
 import { normalizePath } from './paths.js';
-import { fillTemplatePath, isTemplatePath, matchTemplatePath, SLUG_PLACEHOLDER } from './slugs.js';
+import { SLUG_PLACEHOLDER } from './slugs.js';
 
 /** Only used to read paths as addresses. */
 const BASE = 'http://site.invalid';
@@ -32,51 +40,111 @@ export function parseTarget(target: string): RedirectTarget | undefined {
 	}
 }
 
+/** The part of a redirect that says where it leads. */
+export interface RedirectEnds {
+	from: string;
+	to: string;
+}
+
+export interface MatchedRedirect<T extends RedirectEnds> {
+	redirect: T;
+	/** What goes in its target. Missing if it is only for this path. */
+	values?: PathValues;
+}
+
 /**
- * Where a path leads. `find` gives the target of the redirect from exactly a path. One from
- * `/posts/[slug]` is for every path right below `/posts` that has none of its own.
+ * Finds the redirects for a path, the one to use first. One from exactly the path goes before one
+ * from `/posts/[slug]`, which is for every path right below `/posts`.
  */
-export function resolveTarget(
+function createFinder<T extends RedirectEnds>(
+	redirects: T[]
+): (path: string) => MatchedRedirect<T>[] {
+	const own = new Map(redirects.map((redirect) => [redirect.from, redirect]));
+	const templates = redirects
+		.filter(({ from }) => isTemplatePath(from))
+		.sort((a, b) => compareTemplatePaths(a.from, b.from));
+
+	return (path) => {
+		const redirect = own.get(path);
+		return [
+			...(redirect ? [{ redirect }] : []),
+			...templates.flatMap((redirect) => {
+				const values = matchTemplatePath(path, redirect.from);
+				return values ? [{ redirect, values }] : [];
+			})
+		];
+	};
+}
+
+export const findRedirects = <T extends RedirectEnds>(
 	path: string,
-	find: (from: string) => string | undefined
-): RedirectTarget | undefined {
-	const own = find(path);
-	if (own !== undefined) return parseTarget(own);
+	redirects: T[]
+): MatchedRedirect<T>[] => createFinder(redirects)(path);
 
-	const match = matchTemplatePath(path);
-	const target = match && find(match.template);
-	return target === undefined
-		? undefined
-		: parseTarget(fillTemplatePath(target, match?.slug ?? ''));
+/** Where a redirect leads. Undefined if its target has a placeholder that its path doesn't have. */
+export function fillTarget({
+	redirect,
+	values
+}: MatchedRedirect<RedirectEnds>): RedirectTarget | undefined {
+	const target = values ? fillTemplatePath(redirect.to, values) : redirect.to;
+	return target === undefined ? undefined : parseTarget(target);
 }
 
-/** Whether a redirect would, through the ones that exist, end up where it started. */
-export function isLoop(
-	redirect: { from: string; to: string },
-	existing: { from: string; to: string }[]
+/** The relations in a redirect's target that its own path has no value for. */
+export function findMissingRelations({ from, to }: RedirectEnds): string[] {
+	const known = findPathRelations(from);
+	return findPathRelations(to).filter((name) => !known.includes(name));
+}
+
+/** Whether a redirect would, through the ones that exist, send visitors around in a circle. */
+export function isLoop({ from, to }: RedirectEnds, existing: RedirectEnds[]): boolean {
+	const added = { from, to };
+	const all = [...existing, added];
+	const find = createFinder(all);
+	if (!isTemplatePath(from)) return isInCircle(added, from, find);
+
+	// Any address may lead back. A circle has the address of a redirect for one path, or only parts
+	// that come from the targets, so these are all that have to be followed.
+	const starts = all.flatMap(({ from, to }) => [
+		fillWithAny(from),
+		parseTarget(fillWithAny(to))?.path ?? []
+	]);
+	return [...new Set(starts.flat())].some((start) => isInCircle(added, start, find));
+}
+
+/** Makes an address of a path like `/posts/[slug]`. */
+function fillWithAny(path: string): string {
+	const names = ['slug', ...findPathRelations(path)];
+	return fillTemplatePath(path, new Map(names.map((name) => [name, 'any-other-slug']))) ?? path;
+}
+
+interface Step {
+	redirect: RedirectEnds;
+	target: RedirectTarget | undefined;
+}
+
+/** Whether a path leads to a circle that goes through a redirect. */
+function isInCircle(
+	redirect: RedirectEnds,
+	start: string,
+	find: (path: string) => MatchedRedirect<RedirectEnds>[]
 ): boolean {
-	const all = [...existing, redirect];
-	const targets = new Map(all.map(({ from, to }) => [from, to]));
-	const find = (from: string) => targets.get(from);
+	/** The redirects that were followed, by their path. */
+	const followed = new Map<string, RedirectEnds>();
+	let path: string | undefined = start;
 
-	if (!isTemplatePath(redirect.from)) return returns(redirect.from, find);
-
-	// Any slug may lead back, and those of the other redirects may do so where the rest doesn't.
-	const slugs = all.map(({ from }) => matchTemplatePath(from)?.slug ?? 'any-other-slug');
-	return slugs.some((slug) => returns(fillTemplatePath(redirect.from, slug), find));
-}
-
-function returns(start: string, find: (from: string) => string | undefined): boolean {
-	const visited = new Set<string>();
-	let path = resolveTarget(start, find)?.path;
-
-	while (path !== undefined && !visited.has(path)) {
-		if (path === start) return true;
-		visited.add(path);
-		path = resolveTarget(path, find)?.path;
+	while (path !== undefined && !followed.has(path)) {
+		const step: Step | undefined = find(path)
+			.map((match) => ({ redirect: match.redirect, target: fillTarget(match) }))
+			.find(({ target }) => target);
+		if (!step) return false;
+		followed.set(path, step.redirect);
+		path = step.target?.path;
 	}
+	if (path === undefined) return false;
 
-	return false;
+	const used = [...followed.values()];
+	return used.slice([...followed.keys()].indexOf(path)).includes(redirect);
 }
 
 /** Permanent ones make search engines replace the old address with the new one. */
@@ -110,8 +178,9 @@ export const saveRedirectSchema = v.pipe(
 	saveRedirectEntries,
 	v.forward(
 		v.check(
-			({ from, to }) => isTemplatePath(from) || !to.includes(SLUG_PLACEHOLDER),
-			'Only use [slug] here if the other path ends with it'
+			({ from, to }) =>
+				isTemplatePath(from) || !(to.includes(SLUG_PLACEHOLDER) || findPathRelations(to).length),
+			'Only use [slug] or other placeholders here if the other path ends with [slug]'
 		),
 		['to']
 	)

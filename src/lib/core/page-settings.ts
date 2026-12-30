@@ -1,7 +1,7 @@
 import * as v from 'valibot';
+import { findTemplatePathProblem } from './item-paths.js';
 import { listSchema } from './pagination.js';
 import { findPathProblem, normalizePath } from './paths.js';
-import { findTemplatePathProblem } from './slugs.js';
 
 export const listPagesSchema = v.object({
 	...listSchema.entries,
@@ -28,7 +28,7 @@ const createPathSchema = (findProblem: (path: string) => string | undefined) =>
 
 export const pathSchema = createPathSchema(findPathProblem);
 
-/** A path that can end with `/[slug]`, to stand for all items of a collection. */
+/** A path that can end with `/[slug]`, to stand for all items of a collection, with their relations before it. */
 export const templatePathSchema = createPathSchema(findTemplatePathProblem);
 
 /** What is set for a page apart from its blocks. */

@@ -29,6 +29,9 @@
 					The saved draft will take the place of what visitors see now.
 				{:else if item.path}
 					Everyone will be able to open it at {item.path}, and it shows up in lists.
+				{:else if item.hasPage}
+					It shows up in lists. Visitors can't open it yet, as its address has the slug of an item
+					that isn't live.
 				{:else}
 					It shows up in lists. Visitors can't open it yet, as there is no live page for the items
 					of this collection.
