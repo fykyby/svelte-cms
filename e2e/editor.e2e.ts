@@ -505,13 +505,14 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 
 	const left = async (name: string) =>
 		(await page.getByRole('button', { name, exact: true }).boundingBox())?.x ?? NaN;
-	expect(await left('Publish')).toBeLessThan(await left('Save'));
-	expect(await left('Save')).toBeLessThan(await left('Settings'));
+	const order = ['Save', 'Publish', 'Unpublish', 'Settings', 'Delete'];
+	const positions = await Promise.all(order.map(left));
+	expect(positions).toEqual(positions.toSorted((a, b) => a - b));
 
 	// Every button is still there on a small phone, next to each other.
 	await page.setViewportSize({ width: 360, height: 800 });
 	expect((await visit.boundingBox())?.y).toBe((await publish(page).boundingBox())?.y);
-	for (const name of ['Settings', 'Unpublish', 'Save', 'Publish']) {
+	for (const name of order) {
 		await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
 	}
 	await expect(visit).toBeInViewport({ ratio: 1 });

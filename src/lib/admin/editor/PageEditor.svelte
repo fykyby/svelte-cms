@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { Button, EmptyState, toast } from '@fykyby/svelte-ui';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
-	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
-	import GlobeIcon from '@lucide/svelte/icons/globe';
-	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import LayersIcon from '@lucide/svelte/icons/layers';
-	import SaveIcon from '@lucide/svelte/icons/save';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { untrack } from 'svelte';
@@ -34,8 +30,8 @@
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
+	import EditorActions from './EditorActions.svelte';
 	import { EditorState, type EditorBlock, type OwnBlock } from './editor-state.svelte.js';
-	import PreviewButton from '../preview/PreviewButton.svelte';
 	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
@@ -171,40 +167,24 @@
 </form>
 
 {#snippet actions()}
-	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<ToolbarButton
-		label="Publish"
-		Icon={GlobeIcon}
-		variant="default"
-		disabled={editor.unsaved || page.status === 'published'}
-		onclick={askToPublish}
-	/>
-	<ToolbarButton
-		label="Save"
-		Icon={SaveIcon}
-		type="submit"
-		form={uid}
-		loading={!!save.pending}
-		disabled={!editor.unsaved}
-	/>
-	<PreviewButton target={page.preview} unsaved={editor.unsaved} />
-	{#if page.status !== 'draft'}
-		<ToolbarButton
-			label="Unpublish"
-			Icon={GlobeOffIcon}
-			onclick={() => (dialog = { type: 'unpublish' })}
-		/>
-	{/if}
-	<ToolbarButton
-		label="Settings"
-		Icon={SettingsIcon}
-		onclick={() => (dialog = { type: 'settings' })}
-	/>
 	<!-- A page for the items of a collection has no address of its own. -->
-	{#if page.status !== 'draft' && !page.collection}
-		<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={page.path} target="_blank" />
-	{/if}
-	<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = { type: 'delete' })} />
+	<EditorActions
+		form={uid}
+		saving={!!save.pending}
+		unsaved={editor.unsaved}
+		publishable={page.status !== 'published'}
+		onpublish={askToPublish}
+		onunpublish={page.status === 'draft' ? undefined : () => (dialog = { type: 'unpublish' })}
+		preview={page.preview}
+		livePath={page.status === 'draft' || page.collection ? undefined : page.path}
+	>
+		<ToolbarButton
+			label="Settings"
+			Icon={SettingsIcon}
+			onclick={() => (dialog = { type: 'settings' })}
+		/>
+		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = { type: 'delete' })} />
+	</EditorActions>
 {/snippet}
 
 {#snippet status()}

@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { Alert, Button, Field, InputGroup } from '@fykyby/svelte-ui';
-	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
-	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
@@ -80,6 +78,8 @@
 	data={item.data}
 	status={item.status}
 	preview={item.preview}
+	onunpublish={item.status === 'draft' ? undefined : () => (dialog = 'unpublish')}
+	livePath={item.status === 'draft' ? undefined : (item.path ?? undefined)}
 	{save}
 	{deleted}
 	aside={sources.length ? related : undefined}
@@ -115,12 +115,6 @@
 		<input {...save.fields.id.as('hidden', item.id)} />
 	{/snippet}
 	{#snippet actions()}
-		{#if item.status !== 'draft'}
-			<ToolbarButton label="Unpublish" Icon={GlobeOffIcon} onclick={() => (dialog = 'unpublish')} />
-		{/if}
-		{#if item.status !== 'draft' && item.path}
-			<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={item.path} target="_blank" />
-		{/if}
 		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
 	{/snippet}
 	{#snippet publishDialog(onclose)}

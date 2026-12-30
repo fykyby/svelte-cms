@@ -1,16 +1,13 @@
 <script lang="ts">
 	import { toast } from '@fykyby/svelte-ui';
-	import GlobeIcon from '@lucide/svelte/icons/globe';
-	import SaveIcon from '@lucide/svelte/icons/save';
 	import { untrack, type Snippet } from 'svelte';
 	import { findFieldIssues, readFields, type Fields } from '../../core/fields.js';
 	import type { LayoutStatus } from '../../core/layout-draft.js';
 	import type { PreviewTarget } from '../../core/preview.js';
 	import AdminPage from '../AdminPage.svelte';
-	import PreviewButton from '../preview/PreviewButton.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import Toolbar from '../Toolbar.svelte';
-	import ToolbarButton from '../ToolbarButton.svelte';
+	import EditorActions from './EditorActions.svelte';
 	import FieldsForm from './FieldsForm.svelte';
 	import FormPanel from './FormPanel.svelte';
 	import { showMistakes, submitDraft, type DraftForm } from './submit-draft.js';
@@ -44,7 +41,11 @@
 		empty: string;
 		/** Leaving no longer asks about unsaved changes, as there is nothing left to save. */
 		deleted?: boolean;
-		/** More buttons, after Publish, Save and Preview. */
+		/** Left out if it isn't live, or can't be unpublished. */
+		onunpublish?: () => void;
+		/** Where visitors find it. Left out if it has no address. */
+		livePath?: string;
+		/** Buttons for what isn't part of the draft, such as Delete. */
 		actions?: Snippet;
 		publishDialog: Snippet<[onclose: () => void]>;
 	}
@@ -64,6 +65,8 @@
 		aside,
 		empty,
 		deleted = false,
+		onunpublish,
+		livePath,
 		actions: moreActions,
 		publishDialog
 	}: Props = $props();
@@ -106,24 +109,17 @@
 </form>
 
 {#snippet actions()}
-	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-	<ToolbarButton
-		label="Publish"
-		Icon={GlobeIcon}
-		variant="default"
-		disabled={unsaved || savedStatus === 'published' || savedStatus === 'empty'}
-		onclick={askToPublish}
-	/>
-	<ToolbarButton
-		label="Save"
-		Icon={SaveIcon}
-		type="submit"
+	<EditorActions
 		form={uid}
-		loading={!!save.pending}
-		disabled={!unsaved}
+		saving={!!save.pending}
+		{unsaved}
+		publishable={savedStatus !== 'published' && savedStatus !== 'empty'}
+		onpublish={askToPublish}
+		{onunpublish}
+		{preview}
+		{livePath}
+		children={moreActions}
 	/>
-	<PreviewButton target={preview} {unsaved} />
-	{@render moreActions?.()}
 {/snippet}
 
 {#snippet status()}

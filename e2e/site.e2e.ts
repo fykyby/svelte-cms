@@ -26,6 +26,13 @@ test('moves between pages without a reload', async ({ page }) => {
 	expect(errors).toEqual([]);
 });
 
+test('keeps the footer at the bottom of a short page', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 3000 });
+	await page.goto('/about');
+	const footer = await page.getByRole('contentinfo').boundingBox();
+	expect((footer?.y ?? 0) + (footer?.height ?? 0)).toBeCloseTo(3000, 0);
+});
+
 for (const [name, path] of [
 	['a page that does not exist', '/nope'],
 	['a draft', '/draft'],
