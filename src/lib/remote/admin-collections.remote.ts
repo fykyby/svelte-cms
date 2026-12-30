@@ -14,23 +14,23 @@ import {
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireAdmin } from '../server/guard.js';
+import { requireEditor } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 export const listCollections = query(async () => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).items.listCollections();
 });
 
 /** Items of a collection, drafts included. */
 export const listItems = query(listItemsSchema, async ({ collection, ...list }) => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).items.list(collection, list);
 });
 
 /** An item's draft, for the editor. */
 export const getItemDraft = query(v.string(), async (id) => {
-	await requireAdmin();
+	await requireEditor();
 	const { items } = await getServices();
 	const item = v.is(itemIdSchema, { id }) ? await items.getDraft(id) : undefined;
 
@@ -43,7 +43,7 @@ export const getItemDraft = query(v.string(), async (id) => {
  * that are needed at the same time are loaded together.
  */
 export const getItemSummary = query.batch(itemIdSchema.entries.id, async (ids) => {
-	await requireAdmin();
+	await requireEditor();
 	const summaries = await (await getServices()).items.getSummaries(ids);
 	const byId = new Map(summaries.map((item) => [item.id, item]));
 	return (id) => byId.get(id) ?? null;
@@ -51,7 +51,7 @@ export const getItemSummary = query.batch(itemIdSchema.entries.id, async (ids) =
 
 /** What points to these items. */
 export const getItemUsage = query(idsSchema, async (ids) => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).items.findUsage(ids);
 });
 
@@ -61,7 +61,7 @@ export const getItemUsage = query(idsSchema, async (ids) => {
  */
 
 export const createItem = form(createItemSchema, async (input, issue) => {
-	await requireAdmin();
+	await requireEditor();
 	const { items } = await getServices();
 
 	return { id: await orInvalid(items.create(input), issue.slug) };
@@ -69,7 +69,7 @@ export const createItem = form(createItemSchema, async (input, issue) => {
 
 /** Changes the slug. The item moves at once. */
 export const moveItem = form(moveItemSchema, async ({ id, slug }, issue) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).items.move(id, slug), issue.slug);
 	await refreshItem(id);
 	return { id, slug };
@@ -77,7 +77,7 @@ export const moveItem = form(moveItemSchema, async ({ id, slug }, issue) => {
 
 /** Saves the draft, mistakes included. The live site doesn't change. */
 export const saveItem = form(saveItemSchema, async ({ id, data }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).items.saveDraft(id, data));
 	await refreshItem(id);
 	return { id };
@@ -85,7 +85,7 @@ export const saveItem = form(saveItemSchema, async ({ id, data }) => {
 
 /** Puts the draft live. Refused if any of its fields are wrong. */
 export const publishItem = form(itemIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).items.publish(id));
 	await refreshItem(id);
 	return { id };
@@ -93,7 +93,7 @@ export const publishItem = form(itemIdSchema, async ({ id }) => {
 
 /** Takes the item offline. Its draft stays. */
 export const unpublishItem = form(itemIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).items.unpublish(id));
 	await refreshItem(id);
 	return { id };
@@ -101,14 +101,14 @@ export const unpublishItem = form(itemIdSchema, async ({ id }) => {
 
 /** Changes which items of a collection point to one, such as the posts of a category. */
 export const relateItems = form(relateItemsSchema, async (input) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).items.relate(input));
 	await requested(listItems, MAX_REFRESHES).refreshAll();
 	return { id: input.id };
 });
 
 export const deleteItem = form(itemIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await (await getServices()).items.delete(id);
 	await requested(listItems, MAX_REFRESHES).refreshAll();
 	return { id };
@@ -116,7 +116,7 @@ export const deleteItem = form(itemIdSchema, async ({ id }) => {
 
 /** Redirects the path an item had before to the one it has now. */
 export const redirectMovedItem = form(redirectMovedItemSchema, async ({ id, from }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).redirects.followItem(id, from));
 	return { id };
 });
@@ -128,7 +128,7 @@ export const redirectMovedItem = form(redirectMovedItemSchema, async ({ id, from
 
 /** Puts the drafts live. */
 export const publishItems = form(bulkSchema, async ({ ids }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { items } = await getServices();
 	const result = await changeEach(ids, (id) => items.publish(id));
 	await refreshItem(...result.done);
@@ -137,7 +137,7 @@ export const publishItems = form(bulkSchema, async ({ ids }) => {
 
 /** Takes items offline. Their drafts stay. */
 export const unpublishItems = form(bulkSchema, async ({ ids }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { items } = await getServices();
 	const result = await changeEach(ids, (id) => items.unpublish(id));
 	await refreshItem(...result.done);
@@ -145,7 +145,7 @@ export const unpublishItems = form(bulkSchema, async ({ ids }) => {
 });
 
 export const deleteItems = form(bulkSchema, async ({ ids }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { items } = await getServices();
 	const result = await changeEach(ids, (id) => items.delete(id));
 	await requested(listItems, MAX_REFRESHES).refreshAll();

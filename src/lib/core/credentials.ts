@@ -29,6 +29,12 @@ export const forgotPasswordSchema = v.object({ email });
 
 export const resetPasswordSchema = v.object({ _token: v.string(), _password: newPassword });
 
+export const acceptInvitationSchema = v.object({
+	_token: v.string(),
+	name,
+	_password: newPassword
+});
+
 export const changeNameSchema = v.object({ name });
 
 export const changeEmailSchema = v.object({ email });

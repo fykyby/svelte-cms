@@ -8,30 +8,30 @@ import {
 } from '../core/media.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireAdmin } from '../server/guard.js';
+import { requireEditor } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 import { getSiteIcons } from './pages.remote.js';
 
 export const listMedia = query(listMediaSchema, async (options) => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).media.list(options);
 });
 
 /** How many bytes a file can have. The app decides. */
 export const getUploadLimit = query(async () => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).media.maxUploadBytes;
 });
 
 /** A file, or null if it was deleted: blocks can still have its id. */
 export const getMedia = query(v.string(), async (id) => {
-	await requireAdmin();
+	await requireEditor();
 	const { media } = await getServices();
 	return (v.is(mediaIdSchema, { id }) ? await media.get(id) : undefined) ?? null;
 });
 
 export const getMediaUsage = query(mediaIdSchema.entries.id, async (id) => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).media.findUsage(id);
 });
 
@@ -40,7 +40,7 @@ export const getMediaUsage = query(mediaIdSchema.entries.id, async (id) => {
  */
 
 export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { media } = await getServices();
 
 	const id = await orInvalid(replaces ? media.replace(replaces, file) : media.upload(file));
@@ -54,14 +54,14 @@ export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) =>
 });
 
 export const updateMedia = form(updateMediaSchema, async ({ id, ...values }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).media.update(id, values));
 	await Promise.all([requested(listMedia, MAX_REFRESHES).refreshAll(), getMedia(id).refresh()]);
 	return { id };
 });
 
 export const deleteMedia = form(mediaIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await (await getServices()).media.delete(id);
 	await Promise.all([
 		requested(listMedia, MAX_REFRESHES).refreshAll(),

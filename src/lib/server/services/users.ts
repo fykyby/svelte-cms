@@ -1,0 +1,244 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
+import { ContentError } from '../../core/content.js';
+import type { ListQuery, Paginated } from '../../core/pagination.js';
+import { INVITATION_PATH } from '../../core/paths.js';
+import {
+	INVITATION_DAYS,
+	USER_ROLES,
+	type CmsUser,
+	type SentInvitation,
+	type UserRole,
+	type UserSummary
+} from '../../core/users.js';
+import { createAuth, type AuthOptions } from '../auth.js';
+import type { Database } from '../db/index.js';
+import { invitations, user } from '../db/schema.js';
+import { invitationEmail } from '../email/messages.js';
+import { paginate } from '../pagination.js';
+import { contains } from '../search.js';
+import { sortBy } from '../sorting.js';
+import { FieldError } from './errors.js';
+
+export type UserService = ReturnType<typeof createUserService>;
+
+/** Other users have nothing to do with the admin panel, so it doesn't show or change them. */
+const canUseAdmin = inArray(user.role, [...USER_ROLES]);
+
+/** Only call this in a transaction. */
+export async function createAccount(
+	tx: Database,
+	options: AuthOptions,
+	input: { name: string; email: string; password: string },
+	role: UserRole
+): Promise<void> {
+	const auth = createAuth(tx, options, { allowSignUp: true });
+	const created = await auth.api.signUpEmail({ body: input });
+
+	// If someone has the email, Better Auth makes up a user instead of failing.
+	const saved = await tx
+		.update(user)
+		.set({ role })
+		.where(eq(user.id, created.user.id))
+		.returning({ id: user.id });
+	if (!saved.length) throw new ContentError('There is already an account with this email');
+}
+
+export function createUserService(db: Database, options: AuthOptions) {
+	return {
+		/** The users, by name, after those who were invited. */
+		async list({ search, page, sort }: ListQuery): Promise<Paginated<UserSummary>> {
+			const people = unionAll(
+				db
+					.select({
+						id: sql<string>`${user.id}`.as('id'),
+						name: sql<string | null>`${user.name}`.as('name'),
+						email: sql<string>`${user.email}`.as('email'),
+						role: sql<UserRole>`${user.role}`.as('role'),
+						invitation: sql<UserSummary['invitation'] | null>`null::text`.as('invitation')
+					})
+					.from(user)
+					.where(and(canUseAdmin, contains(search, user.name, user.email))),
+				db
+					.select({
+						id: sql<string>`${invitations.id}::text`.as('id'),
+						name: sql<string | null>`null::text`.as('name'),
+						email: sql<string>`${invitations.email}`.as('email'),
+						role: sql<UserRole>`${invitations.role}`.as('role'),
+						invitation: sql<
+							UserSummary['invitation'] | null
+						>`case when ${invitations.expiresAt} > now() then 'pending' else 'expired' end`.as(
+							'invitation'
+						)
+					})
+					.from(invitations)
+					.where(contains(search, invitations.email))
+			).as('people');
+
+			const list = await paginate(page, db.$count(people), ({ limit, offset }) =>
+				db
+					.select()
+					.from(people)
+					.orderBy(
+						...sortBy(sort, {
+							name: sql`lower(${people.name})`,
+							email: sql`${people.email}`,
+							role: sql`${people.role}`
+						}),
+						sql`${people.name} is not null`,
+						sql`lower(${people.name})`,
+						asc(people.email)
+					)
+					.limit(limit)
+					.offset(offset)
+			);
+			return {
+				...list,
+				items: list.items.map(({ name, invitation, ...row }) => ({
+					...row,
+					...(name !== null && { name }),
+					...(invitation && { invitation })
+				}))
+			};
+		},
+
+		/** Lets someone create an account. Emails them the link, or returns it if that isn't possible. */
+		async invite({ email, role }: { email: string; role: UserRole }): Promise<SentInvitation> {
+			const [taken] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+			if (taken) throw new FieldError('There is already a user with this email');
+
+			const { token, values } = createToken();
+			const saved = await db
+				.insert(invitations)
+				.values({ email, role, ...values })
+				.onConflictDoNothing()
+				.returning({ id: invitations.id });
+			if (!saved.length) throw new FieldError('This person has already been invited');
+
+			return send(email, token);
+		},
+
+		/** Makes a new link for an invitation. The old one stops working. */
+		async renewInvitation(id: string): Promise<SentInvitation> {
+			const { token, values } = createToken();
+			const [saved] = await db
+				.update(invitations)
+				.set(values)
+				.where(eq(invitations.id, id))
+				.returning({ email: invitations.email });
+			if (!saved) throw new ContentError('This invitation was already used or canceled');
+
+			return send(saved.email, token);
+		},
+
+		async cancelInvitation(id: string): Promise<void> {
+			await db.delete(invitations).where(eq(invitations.id, id));
+		},
+
+		/** Who a link is for. Undefined if it doesn't work, or no longer. */
+		async findInvitation(token: string): Promise<{ email: string } | undefined> {
+			const [invitation] = await db
+				.select({ email: invitations.email })
+				.from(invitations)
+				.where(isOpen(token));
+			return invitation;
+		},
+
+		/** Creates the account of someone who was invited. Returns its email, if the link works. */
+		acceptInvitation({
+			token,
+			name,
+			password
+		}: {
+			token: string;
+			name: string;
+			password: string;
+		}): Promise<{ email: string } | undefined> {
+			return db.transaction(async (tx) => {
+				// Whoever uses the same link at the same moment waits here, and then finds nothing.
+				const [invitation] = await tx
+					.delete(invitations)
+					.where(isOpen(token))
+					.returning({ email: invitations.email, role: invitations.role });
+				if (!invitation) return;
+
+				const { email, role } = invitation;
+				await createAccount(tx, options, { name, email, password }, role);
+				return { email };
+			});
+		},
+
+		async changeRole(id: string, role: UserRole, by: CmsUser): Promise<void> {
+			if (id === by.id) throw new ContentError("You can't change your own role");
+
+			await db.transaction(async (tx) => {
+				await keepAnAdmin(tx, id, role);
+				const saved = await tx
+					.update(user)
+					.set({ role })
+					.where(and(eq(user.id, id), canUseAdmin))
+					.returning({ id: user.id });
+				if (!saved.length) throw new ContentError('This user no longer exists');
+			});
+		},
+
+		/** Deletes an account, which also ends its sessions. What the user wrote stays. */
+		async remove(id: string, by: CmsUser): Promise<void> {
+			if (id === by.id) throw new ContentError("You can't remove yourself");
+
+			await db.transaction(async (tx) => {
+				await keepAnAdmin(tx, id);
+				await tx.delete(user).where(and(eq(user.id, id), canUseAdmin));
+			});
+		}
+	};
+
+	async function send(email: string, token: string): Promise<SentInvitation> {
+		const url = new URL(INVITATION_PATH, options.origin);
+		url.searchParams.set('token', token);
+		const link = url.href;
+		if (!options.email) return { email, link };
+
+		try {
+			await options.email.send(invitationEmail(email, link));
+			return { email };
+		} catch (error) {
+			console.error('The CMS could not send an email:', error);
+			return { email, link };
+		}
+	}
+}
+
+/**
+ * Fails if nobody could manage the users any more. That takes two admins who remove each other at the
+ * same moment: they take turns here, as this locks the rows of all admins.
+ */
+async function keepAnAdmin(
+	tx: Pick<Database, 'select'>,
+	id: string,
+	role?: UserRole
+): Promise<void> {
+	if (role === 'admin') return;
+	const admins = await tx
+		.select({ id: user.id })
+		.from(user)
+		.where(eq(user.role, 'admin'))
+		.orderBy(user.id)
+		.for('update');
+	if (!admins.some((admin) => admin.id !== id)) {
+		throw new ContentError('There has to be at least one admin');
+	}
+}
+
+function createToken() {
+	const token = randomBytes(32).toString('base64url');
+	const expiresAt = new Date(Date.now() + INVITATION_DAYS * 24 * 60 * 60 * 1000);
+	return { token, values: { tokenHash: hash(token), expiresAt } };
+}
+
+/** Random tokens are too long to guess, so they need no slow hash like passwords do. */
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+const isOpen = (token: string) =>
+	and(eq(invitations.tokenHash, hash(token)), gt(invitations.expiresAt, new Date()));

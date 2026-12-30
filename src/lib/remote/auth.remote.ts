@@ -2,6 +2,7 @@ import { invalid, redirect } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, getRequestEvent, query } from '$app/server';
 import {
+	acceptInvitationSchema,
 	changeEmailSchema,
 	changeNameSchema,
 	changePasswordSchema,
@@ -13,20 +14,21 @@ import {
 } from '../core/credentials.js';
 import { ADMIN_PATH, LOGIN_PATH, SIGN_UP_PATH } from '../core/paths.js';
 import { getServices } from '../server/context.js';
-import { requireAdmin } from '../server/guard.js';
+import { orInvalid } from '../server/form-issues.js';
+import { requireEditor } from '../server/guard.js';
 
 const TOO_MANY_ATTEMPTS = 'Too many attempts. Wait a minute and try again.';
 
-/** The signed-in admin. Sends everyone else to log in, or to sign up if there are no users yet. */
-export const getAdmin = query(() => requireAdmin());
+/** The signed-in user. Sends everyone else to log in, or to sign up if there are no users yet. */
+export const getCurrentUser = query(() => requireEditor());
 
-/** Sends visitors of the login and sign-up pages to the one they need, or to the admin panel. */
+/** Sends visitors of the login and sign-up pages to the one they need, or to the admin panel if they can use it. */
 export const checkAuthPage = query(v.picklist(['login', 'sign-up']), async (page) => {
 	const { auth } = await getServices();
 
 	if (!(await auth.hasUsers())) {
 		if (page !== 'sign-up') redirect(303, SIGN_UP_PATH);
-	} else if (await auth.getAdmin(getRequestEvent().request.headers)) {
+	} else if ((await auth.getUser(getRequestEvent().request.headers))?.role) {
 		redirect(303, ADMIN_PATH);
 	} else if (page !== 'login') {
 		redirect(303, LOGIN_PATH);
@@ -55,6 +57,25 @@ export const signUp = form(signUpSchema, async ({ name, email, _password: passwo
 	const result = await auth.signIn(getRequestEvent(), { email, password });
 	redirect(303, result === 'ok' ? ADMIN_PATH : LOGIN_PATH);
 });
+
+/** Who an invitation is for. Undefined if its link doesn't work. Needs no login: the token is enough. */
+export const getInvitation = query(v.string(), async (token) =>
+	(await getServices()).users.findInvitation(token)
+);
+
+/** Creates the account of someone who was invited, and signs them in. */
+export const acceptInvitation = form(
+	acceptInvitationSchema,
+	async ({ _token: token, name, _password: password }) => {
+		const { auth, users } = await getServices();
+
+		const accepted = await orInvalid(users.acceptInvitation({ token, name, password }));
+		if (!accepted) invalid('This link has expired or was already used');
+
+		const result = await auth.signIn(getRequestEvent(), { email: accepted.email, password });
+		redirect(303, result === 'ok' ? ADMIN_PATH : LOGIN_PATH);
+	}
+);
 
 export const signIn = form(signInSchema, async ({ email, _password: password }) => {
 	const { auth } = await getServices();
@@ -90,19 +111,19 @@ export const resetPassword = form(
 );
 
 export const changeName = form(changeNameSchema, async ({ name }) => {
-	await requireAdmin();
+	await requireEditor();
 	await (await getServices()).auth.changeName(getRequestEvent(), name);
-	await getAdmin().refresh();
+	await getCurrentUser().refresh();
 	return { name };
 });
 
 /** Emails a link to the new address. The email only changes with `confirmEmail`. */
 export const changeEmail = form(changeEmailSchema, async ({ email }, issue) => {
-	const admin = await requireAdmin();
+	const user = await requireEditor();
 	const { auth } = await getServices();
 
 	if (!auth.canSendEmail) invalid("This site can't send emails yet");
-	if (email.toLowerCase() === admin.email) invalid(issue.email('This is already your email'));
+	if (email.toLowerCase() === user.email) invalid(issue.email('This is already your email'));
 
 	const result = await auth.requestEmailChange(getRequestEvent(), email);
 	if (result === 'taken') invalid(issue.email('Another user has this email'));
@@ -130,7 +151,7 @@ export const confirmEmail = form(
 export const changePassword = form(
 	changePasswordSchema,
 	async ({ _currentPassword: currentPassword, _newPassword: newPassword }, issue) => {
-		await requireAdmin();
+		await requireEditor();
 
 		const { auth } = await getServices();
 		const result = await auth.changePassword(getRequestEvent(), { currentPassword, newPassword });

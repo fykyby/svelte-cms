@@ -13,6 +13,7 @@ import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
 import { createSiteSettingsService, type SiteSettingsService } from './services/site-settings.js';
 import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
+import { createUserService, type UserService } from './services/users.js';
 
 export interface CmsOptions extends AuthOptions {
 	config: CmsConfig;
@@ -37,6 +38,7 @@ export interface Services {
 	redirects: RedirectService;
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
+	users: UserService;
 }
 
 type Connection = ReturnType<typeof connect>;
@@ -89,7 +91,8 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		media,
 		redirects: createRedirectService(db, options.config),
 		sharedBlocks: createSharedBlockService(db, options.config),
-		siteSettings: createSiteSettingsService(db)
+		siteSettings: createSiteSettingsService(db),
+		users: createUserService(db, options)
 	};
 }
 

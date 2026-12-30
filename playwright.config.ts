@@ -13,8 +13,10 @@ export default defineConfig({
 	projects: [
 		{ name: 'site', testMatch: 'site.e2e.ts' },
 		{ name: 'setup', testMatch: 'setup.e2e.ts' },
-		// Before the ones for logging in, which use up all login attempts.
-		{ name: 'account', testMatch: 'account.e2e.ts', dependencies: ['setup'] },
+		// One after the other, as they share the mailbox. Before the ones for logging in, which use up
+		// all login attempts.
+		{ name: 'users', testMatch: 'users.e2e.ts', dependencies: ['setup'] },
+		{ name: 'account', testMatch: 'account.e2e.ts', dependencies: ['users'] },
 		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['account'] },
 		{
 			name: 'admin',

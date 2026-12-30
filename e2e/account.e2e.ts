@@ -18,7 +18,7 @@ test.beforeAll(async () => {
 	const sql = postgres(testDatabaseUrl, { max: 1 });
 	const id = randomUUID();
 	await sql`delete from cms.user where email in (${user.email}, ${newEmail})`;
-	await sql`insert into cms.user (id, name, email) values (${id}, ${user.name}, ${user.email})`;
+	await sql`insert into cms.user (id, name, email, role) values (${id}, ${user.name}, ${user.email}, 'editor')`;
 	await sql`
 		insert into cms.account (id, account_id, provider_id, user_id, password, updated_at)
 		values (${randomUUID()}, ${id}, 'credential', ${id}, ${await hashPassword(user.password)}, now())

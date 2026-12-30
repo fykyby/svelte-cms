@@ -9,14 +9,18 @@ export const FORGOT_PASSWORD_PATH = `${ADMIN_PATH}/forgot-password`;
 /** The link in the email adds `?token=…`. */
 export const RESET_PASSWORD_PATH = `${ADMIN_PATH}/reset-password`;
 
+/** Where someone who was invited creates their account. The link adds `?token=…`. */
+export const INVITATION_PATH = `${ADMIN_PATH}/invitation`;
+
 export const SHARED_BLOCKS_PATH = `${ADMIN_PATH}/shared-blocks`;
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 /** Confirms a new email. The link in the email adds `?token=…`. */
 export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
-/** The signed-in admin's own account. */
+/** The signed-in user's own account. */
 export const ACCOUNT_PATH = `${ADMIN_PATH}/account`;
+export const USERS_PATH = `${ADMIN_PATH}/users`;
 export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/site-settings`;
 
 /** Where a shared block is edited. */

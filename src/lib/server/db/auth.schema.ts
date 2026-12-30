@@ -12,7 +12,8 @@ export const user = cmsSchema.table('user', {
 	updatedAt: timestamp('updated_at')
 		.defaultNow()
 		.$onUpdate(() => /* @__PURE__ */ new Date())
-		.notNull()
+		.notNull(),
+	role: text('role')
 });
 
 export const session = cmsSchema.table(

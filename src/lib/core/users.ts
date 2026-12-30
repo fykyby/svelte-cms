@@ -1,0 +1,57 @@
+import * as v from 'valibot';
+
+/** Admins also manage the users and the site settings. Everything else is open to both. */
+export const USER_ROLES = ['editor', 'admin'] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+/** Undefined for users without one of these roles, who have no access to the admin panel. */
+export const readRole = (role: unknown): UserRole | undefined =>
+	USER_ROLES.find((known) => known === role);
+
+/** Someone who can use the admin panel. */
+export interface CmsUser {
+	id: string;
+	name: string;
+	email: string;
+	role: UserRole;
+}
+
+/** A row in the list of users: one of them, or someone who was invited. */
+export interface UserSummary {
+	id: string;
+	/** Missing until someone who was invited creates their account. */
+	name?: string;
+	email: string;
+	role: UserRole;
+	/** Only for those who were invited. */
+	invitation?: 'pending' | 'expired';
+}
+
+/** How long the link of an invitation works. */
+export const INVITATION_DAYS = 7;
+
+/** What came of an invitation. */
+export interface SentInvitation {
+	email: string;
+	/** For the admin to pass on. Only there if it wasn't emailed. */
+	link?: string;
+}
+
+const email = v.pipe(
+	v.string('Enter an email address'),
+	v.trim(),
+	v.nonEmpty('Enter an email address'),
+	v.email('Enter a valid email address'),
+	v.toLowerCase()
+);
+
+const role = v.picklist(USER_ROLES, 'Choose a role');
+
+export const inviteUserSchema = v.object({ email, role });
+
+export const invitationIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
+
+export const userIdSchema = v.object({ id: v.string() });
+
+export const changeRoleSchema = v.object({ id: v.string(), role });

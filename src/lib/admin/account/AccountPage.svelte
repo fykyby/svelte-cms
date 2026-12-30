@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { Button, ItemList } from '@fykyby/svelte-ui';
-	import { canSendEmail, getAdmin } from '../../remote/auth.remote.js';
+	import { canSendEmail, getCurrentUser } from '../../remote/auth.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import EmailDialog from './EmailDialog.svelte';
 	import NameDialog from './NameDialog.svelte';
 	import PasswordDialog from './PasswordDialog.svelte';
 
-	const admin = $derived(await getAdmin());
+	const user = $derived(await getCurrentUser());
 	const canChangeEmail = $derived(await canSendEmail());
 
 	let dialog = $state.raw<'name' | 'email' | 'password'>();
@@ -34,10 +34,10 @@
 
 <AdminPage title="Account">
 	<ItemList.Root card>
-		{@render item('Name', admin.name, 'name')}
+		{@render item('Name', user.name, 'name')}
 		{@render item(
 			'Email',
-			canChangeEmail ? admin.email : `${admin.email} (this site can't send emails to change it)`,
+			canChangeEmail ? user.email : `${user.email} (this site can't send emails to change it)`,
 			'email',
 			!canChangeEmail
 		)}
@@ -46,7 +46,7 @@
 </AdminPage>
 
 {#if dialog === 'name'}
-	<NameDialog name={admin.name} onclose={close} />
+	<NameDialog name={user.name} onclose={close} />
 {:else if dialog === 'email'}
 	<EmailDialog onclose={close} />
 {:else if dialog === 'password'}

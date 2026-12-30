@@ -1,0 +1,82 @@
+<script lang="ts">
+	import { Button, Table } from '@fykyby/svelte-ui';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { page } from '$app/state';
+	import { readListQuery } from '../../core/pagination.js';
+	import type { UserSummary } from '../../core/users.js';
+	import { listUsers } from '../../remote/admin-users.remote.js';
+	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import AdminPage from '../AdminPage.svelte';
+	import ListPagination from '../ListPagination.svelte';
+	import ListSearch from '../ListSearch.svelte';
+	import SortHead from '../table/SortHead.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
+	import Toolbar from '../Toolbar.svelte';
+	import CancelInvitationDialog from './CancelInvitationDialog.svelte';
+	import InviteDialog from './InviteDialog.svelte';
+	import RemoveUserDialog from './RemoveUserDialog.svelte';
+	import RenewInvitationDialog from './RenewInvitationDialog.svelte';
+	import RoleDialog from './RoleDialog.svelte';
+	import UserRow from './UserRow.svelte';
+
+	const query = $derived(readListQuery(page.url));
+	const list = $derived(await listUsers(query));
+	const current = $derived(await getCurrentUser());
+
+	let dialog = $state.raw<
+		| { type: 'invite' }
+		| { type: 'role' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
+		| undefined
+	>();
+	const close = () => (dialog = undefined);
+</script>
+
+{#snippet actions()}
+	<Button.Root onclick={() => (dialog = { type: 'invite' })}>
+		<PlusIcon data-icon="inline-start" /> Invite user
+	</Button.Root>
+{/snippet}
+
+<AdminPage title="Users" fill>
+	<Toolbar {actions}><ListSearch label="Search users" /></Toolbar>
+
+	{#if list.total}
+		<TablePanel>
+			<Table.Header>
+				<Table.Row>
+					<SortHead label="Name" column="name" {query} />
+					<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
+					<SortHead label="Role" column="role" {query} class="max-sm:hidden" />
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each list.items as user (user.id)}
+					<UserRow
+						{user}
+						isSelf={user.id === current.id}
+						onchangerole={() => (dialog = { type: 'role', user })}
+						onremove={() => (dialog = { type: 'remove', user })}
+						onrenew={() => (dialog = { type: 'renew', user })}
+						oncancel={() => (dialog = { type: 'cancel', user })}
+					/>
+				{/each}
+			</Table.Body>
+		</TablePanel>
+		<ListPagination {list} {query} />
+	{:else}
+		<p class="text-center text-subhead text-muted-foreground">No users found.</p>
+	{/if}
+</AdminPage>
+
+{#if dialog?.type === 'invite'}
+	<InviteDialog onclose={close} />
+{:else if dialog?.type === 'role'}
+	<RoleDialog user={dialog.user} onclose={close} />
+{:else if dialog?.type === 'remove'}
+	<RemoveUserDialog user={dialog.user} onclose={close} />
+{:else if dialog?.type === 'renew'}
+	<RenewInvitationDialog invited={dialog.user} onclose={close} />
+{:else if dialog?.type === 'cancel'}
+	<CancelInvitationDialog invited={dialog.user} onclose={close} />
+{/if}

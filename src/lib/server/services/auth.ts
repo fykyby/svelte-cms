@@ -8,15 +8,15 @@ import {
 	type AuthOptions
 } from '../auth.js';
 import type { Database } from '../db/index.js';
+import { readRole, type CmsUser, type UserRole } from '../../core/users.js';
 import { user } from '../db/schema.js';
+import { createAccount } from './users.js';
 
 /** Any fixed number works, as long as nothing else uses it. */
 const FIRST_ADMIN_LOCK_ID = 7_283_646;
 
-export interface Admin {
-	name: string;
-	email: string;
-}
+/** Without a role, they can't use the admin panel. */
+export type SignedInUser = Omit<CmsUser, 'role'> & { role?: UserRole };
 
 export type SignInResult = 'ok' | 'wrong-credentials' | 'too-many-attempts';
 
@@ -33,9 +33,11 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		return (row?.users ?? 0) > 0;
 	}
 
-	async function getAdmin(headers: Headers): Promise<Admin | undefined> {
+	async function getUser(headers: Headers): Promise<SignedInUser | undefined> {
 		const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
-		return session ? { name: session.user.name, email: session.user.email } : undefined;
+		if (!session) return;
+		const { id, name, email, role } = session.user;
+		return { id, name, email, role: readRole(role) };
 	}
 
 	/** Better Auth only limits the number of attempts for requests to its own endpoints. */
@@ -72,7 +74,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		hasUsers: () => hasUsers(),
 
 		/** Who is signed in. Doesn't renew the session, as that sets cookies and queries can't. */
-		getAdmin,
+		getUser,
 
 		/** Extends the session of someone who is using the admin panel. */
 		async renewSession({ request, cookies }: RequestEvent): Promise<void> {
@@ -84,13 +86,13 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		},
 
 		/** Creates the first admin. Returns false if there is already a user. */
-		createFirstAdmin(input: Admin & { password: string }): Promise<boolean> {
+		createFirstAdmin(input: { name: string; email: string; password: string }): Promise<boolean> {
 			return db.transaction(async (tx) => {
 				// Two people signing up at the same moment take turns, so only one gets in.
 				await tx.execute(sql`select pg_advisory_xact_lock(${FIRST_ADMIN_LOCK_ID})`);
 				if (await hasUsers(tx)) return false;
 
-				await createAuth(tx, options, { allowSignUp: true }).api.signUpEmail({ body: input });
+				await createAccount(tx, options, input, 'admin');
 				return true;
 			});
 		},
@@ -137,7 +139,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			if (!response.ok) throw await failure('Changing the name', response);
 		},
 
-		/** Emails a link to the new address. The signed-in admin's email changes once it is used. */
+		/** Emails a link to the new address. The signed-in user's email changes once it is used. */
 		async requestEmailChange(
 			event: RequestEvent,
 			email: string
@@ -179,7 +181,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			return readConfirmedChange('Confirming the email', response);
 		},
 
-		/** Changes the password of the signed-in admin, and signs them out on other devices. */
+		/** Changes the password of the signed-in user, and signs them out on other devices. */
 		async changePassword(
 			event: RequestEvent,
 			input: { currentPassword: string; newPassword: string }

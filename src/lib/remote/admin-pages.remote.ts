@@ -12,18 +12,18 @@ import {
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireAdmin } from '../server/guard.js';
+import { requireEditor } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 /** Pages, drafts included. */
 export const listPages = query(listPagesSchema, async (options) => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).pages.list(options);
 });
 
 /** A page's draft, for the editor. */
 export const getPageDraft = query(v.string(), async (id) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 	const page = v.is(pageIdSchema, { id }) ? await pages.getDraft(id) : undefined;
 
@@ -33,7 +33,7 @@ export const getPageDraft = query(v.string(), async (id) => {
 
 /** What links to these pages. */
 export const getPageUsage = query(idsSchema, async (ids) => {
-	await requireAdmin();
+	await requireEditor();
 	return (await getServices()).pages.findUsage(ids);
 });
 
@@ -46,14 +46,14 @@ export const getPageUsage = query(idsSchema, async (ids) => {
  */
 
 export const createPage = form(createPageSchema, async (settings, issue) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 
 	return { id: await orInvalid(pages.create(settings), issue.path) };
 });
 
 export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 
 	await orInvalid(pages.updateSettings(id, settings), issue.path);
@@ -63,7 +63,7 @@ export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) 
 
 /** Saves the draft's blocks, mistakes included. The live page doesn't change. */
 export const savePage = form(savePageSchema, async ({ id, blocks }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 
 	await orInvalid(pages.saveBlocks(id, blocks));
@@ -72,7 +72,7 @@ export const savePage = form(savePageSchema, async ({ id, blocks }) => {
 });
 
 export const deletePage = form(pageIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).pages.delete(id));
 	await requested(listPages, MAX_REFRESHES).refreshAll();
 	return { id };
@@ -80,7 +80,7 @@ export const deletePage = form(pageIdSchema, async ({ id }) => {
 
 /** Puts the draft live. Refused if any of its fields are wrong. */
 export const publishPage = form(pageIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).pages.publish(id));
 	await refreshPage(id);
 	return { id };
@@ -88,7 +88,7 @@ export const publishPage = form(pageIdSchema, async ({ id }) => {
 
 /** Takes the page offline. Its draft stays. */
 export const unpublishPage = form(pageIdSchema, async ({ id }) => {
-	await requireAdmin();
+	await requireEditor();
 	await orInvalid((await getServices()).pages.unpublish(id));
 	await refreshPage(id);
 	return { id };
@@ -101,7 +101,7 @@ export const unpublishPage = form(pageIdSchema, async ({ id }) => {
 
 /** Puts the drafts live. */
 export const publishPages = form(bulkSchema, async ({ ids }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 	const result = await changeEach(ids, (id) => pages.publish(id));
 	await refreshPage(...result.done);
@@ -110,7 +110,7 @@ export const publishPages = form(bulkSchema, async ({ ids }) => {
 
 /** Takes pages offline. Their drafts stay. */
 export const unpublishPages = form(bulkSchema, async ({ ids }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 	const result = await changeEach(ids, (id) => pages.unpublish(id));
 	await refreshPage(...result.done);
@@ -118,7 +118,7 @@ export const unpublishPages = form(bulkSchema, async ({ ids }) => {
 });
 
 export const deletePages = form(bulkSchema, async ({ ids }) => {
-	await requireAdmin();
+	await requireEditor();
 	const { pages } = await getServices();
 	const result = await changeEach(ids, (id) => pages.delete(id));
 	await requested(listPages, MAX_REFRESHES).refreshAll();

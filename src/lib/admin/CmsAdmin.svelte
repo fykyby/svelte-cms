@@ -7,6 +7,7 @@
 	import { provideConfig } from './config-context.js';
 	import ConfirmEmailPage from './auth/ConfirmEmailPage.svelte';
 	import ForgotPasswordPage from './auth/ForgotPasswordPage.svelte';
+	import InvitationPage from './auth/InvitationPage.svelte';
 	import LoginPage from './auth/LoginPage.svelte';
 	import ResetPasswordPage from './auth/ResetPasswordPage.svelte';
 	import SignUpPage from './auth/SignUpPage.svelte';
@@ -22,6 +23,7 @@
 	import SharedBlockEditorPage from './shared-blocks/SharedBlockEditorPage.svelte';
 	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
 	import SiteSettingsPage from './site-settings/SiteSettingsPage.svelte';
+	import UsersPage from './users/UsersPage.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -57,6 +59,8 @@
 	<ResetPasswordPage />
 {:else if path === 'confirm-email'}
 	<ConfirmEmailPage />
+{:else if path === 'invitation'}
+	<InvitationPage />
 {:else if path === ''}
 	<AdminShell {config}><PagesPage {config} /></AdminShell>
 {:else if pageId}
@@ -84,6 +88,8 @@
 	<AdminShell {config}><MediaPage /></AdminShell>
 {:else if path === 'redirects'}
 	<AdminShell {config}><RedirectsPage /></AdminShell>
+{:else if path === 'users'}
+	<AdminShell {config}><UsersPage /></AdminShell>
 {:else if path === 'site-settings'}
 	<AdminShell {config}><SiteSettingsPage /></AdminShell>
 {:else if path === 'account'}

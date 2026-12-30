@@ -51,7 +51,10 @@
 - **Blocks save the version of their definition**, so migrations for changed blocks can be added later.
 - **A package can't add routes.** The app adds small route files that call into the package.
 - **The admin panel lives at `/_/admin`.** Paths starting with `/_` are reserved for the CMS, and pages can't use them. Put anything else the CMS needs to serve under `/_` too.
-- **The first visitor creates the admin account** when there are no users. After that, nobody can sign up.
+- **The first visitor creates the admin account** when there are no users. After that, nobody can sign up: admins invite others.
+- **There are two roles, `editor` and `admin`, set in code** (`core/users.ts`). Editors can do everything with the content, publishing and deleting included, and with redirects. Only admins manage users and the site settings. There is no table of permissions.
+- **Being logged in isn't enough for the admin panel.** A user without one of these roles gets a 403, and the list of users leaves them out: there may be other kinds of users later. So the role has no default.
+- **An invitation is a link** that works once, for 7 days, and only its hash is saved. It is emailed, or shown to the admin to pass on if the app can't send emails or that fails. A new link replaces the old one. Admins can't remove themselves or change their own role, and there is always at least one.
 
 ## Data loading
 
@@ -59,8 +62,8 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 
 - Read data with `query` and `await` it in the component. Write with `form`, or `command` when there is no form. Don't use `load` functions, form actions or `+server.ts` when a remote function can do it.
 - Show loading and errors with `<svelte:boundary>`.
-- **Every remote function is a public endpoint.** Validate its input with a schema, and check the user's session inside each admin function. Hiding a page doesn't protect its functions.
-- Start every admin query and form with `await requireAdmin()`. It sends anyone who isn't logged in to the login page. Use `form` for admin writes, not `command`, which can't redirect. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
+- **Every remote function is a public endpoint.** Validate its input with a schema, and check the user's role inside each admin function. Hiding a page doesn't protect its functions.
+- Start every admin query and form with `await requireEditor()`, which lets in editors and admins, or with `await requireAdmin()` for what only admins can do. Both send anyone who isn't logged in to the login page, and answer with a 403 if the role isn't enough. The sidebar only hides links. Use `form` for admin writes, not `command`, which can't redirect. Queries can't set cookies, so sessions are renewed in the `handle` hook instead. Better Auth's own endpoints aren't exposed.
 - To show what is wrong with a form, throw a `ContentError` in the service (a `PathError` if it belongs to the path field) and turn it into a form issue in the remote function, as `admin-pages.remote.ts` does.
 - `form.submit()` also returns true when the server redirects to the login page. Return something from every admin form, and check `result` before telling the user that it was saved.
 - Saving and publishing are separate: Publish puts the saved draft live, so it is only available when everything is saved. It asks for confirmation. Unpublishing keeps the draft.
@@ -71,9 +74,9 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - Tables go in a `TablePanel`, which does this: their rows scroll below the headings. In the media library, the files do.
 - Editors sort a table by its headings (`SortHead`): one way, the other way, then as it was. The order is in the address, like `?sort=-title`, and the database does it (`sortBy`), as a table only has one page of the list. The columns that are fields have a prefix there (`getColumnSort`). They are sorted by what they show: relations by the title of the first item, and choices in the order of the definition. Rows without a value go last. Links can't be sorted by, as they are saved as ids. Layouts and collections are always in the order of the config.
 - Layouts, shared blocks and items are edited with the same `ContentEditor`. Layouts and collections come from the config, so they can't be created, deleted or unpublished in the admin.
-- The site settings, and the account page of the signed-in admin, are lists of rows, each with a dialog to change it. Don't put their forms on the page itself.
+- The site settings, and the account page of the signed-in user, are lists of rows, each with a dialog to change it. Don't put their forms on the page itself.
 - The list of a collection's items has filters and columns, which come from its fields (`core/item-lists.ts`). Filters and the search are in the address, so that links can open the list with them, and the way back from the editor keeps them. A collection can choose its `columns`. Editors can choose others, which only their browser remembers.
-- Tables with rows that can be published or deleted have checkboxes (`admin/bulk`). While some are checked, the actions for them take the place of the other buttons in the `Toolbar`. Only rows that are in view can be selected: another search, filter or page starts again. A row that can't be changed doesn't keep the others from it (`changeEach` on the server): the dialog says what is wrong with it, and it stays selected. Layouts can't be selected, as there are few and most of these actions don't exist for them.
+- Tables with rows that can be published or deleted have checkboxes (`admin/bulk`). While some are checked, the actions for them take the place of the other buttons in the `Toolbar`. Only rows that are in view can be selected: another search, filter or page starts again. A row that can't be changed doesn't keep the others from it (`changeEach` on the server): the dialog says what is wrong with it, and it stays selected. Layouts can't be selected, as there are few and most of these actions don't exist for them. Neither can users, who are removed one by one.
 - Fields that point to something else, like an image or an item, use `PickerField`: a box like an input, with a row of buttons and what is chosen below it. If there can be several, they can be folded, and scroll in the box when there are many. The related items next to an editor have their buttons on top, too.
 - The dialogs to choose items use `ItemChooser`. It can sort them, and puts those that were already chosen in a group at the top. What is checked while it is open doesn't move. In all dialogs with a long list, only the list scrolls, in a bordered panel, so that the title and buttons stay in view.
 - Editors fill the window (`fill` on `AdminPage`): the buttons stay in view, and only the list of blocks and the form scroll, each in its own panel. Put forms in a `FormPanel`. On phones and in low windows the page scrolls instead, and the `docked` toolbar stays below the header; its `ToolbarButton`s are only icons on phones. The `cms-fill:` variant in `styles.css` says which of the two it is.
@@ -98,7 +101,7 @@ Write production-quality code that can grow: clear module boundaries, strict typ
 ```
 src/lib/
   core/      fields, block, layout and config definitions; runs anywhere
-  server/    database schema, auth and services (pages, layouts, collection items, shared blocks, redirects, site settings), image storage, email
+  server/    database schema, auth and services (pages, layouts, collection items, shared blocks, redirects, site settings, users), image storage, email
   remote/    *.remote.ts files, one per feature
   site/      components that render pages
   admin/     admin panel, one folder per feature

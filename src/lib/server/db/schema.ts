@@ -1,10 +1,22 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
+import type { UserRole } from '../../core/users.js';
 import { cmsSchema } from './cms-schema.js';
 
 export { cmsSchema };
 export * from './auth.schema.js';
+
+/** People who can create an account. They are deleted once they do. */
+export const invitations = cmsSchema.table('invitations', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	email: text('email').notNull().unique(),
+	role: text('role').$type<UserRole>().notNull(),
+	/** Not the token itself: whoever reads the database could use it to get in. */
+	tokenHash: text('token_hash').notNull().unique(),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
 
 export const pages = cmsSchema.table('pages', {
 	id: uuid('id').primaryKey().defaultRandom(),

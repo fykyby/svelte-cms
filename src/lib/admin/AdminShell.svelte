@@ -7,6 +7,7 @@
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
+	import UsersIcon from '@lucide/svelte/icons/users';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../core/config.js';
@@ -17,14 +18,15 @@
 		LAYOUTS_PATH,
 		REDIRECTS_PATH,
 		SHARED_BLOCKS_PATH,
-		SITE_SETTINGS_PATH
+		SITE_SETTINGS_PATH,
+		USERS_PATH
 	} from '../core/paths.js';
-	import { getAdmin } from '../remote/auth.remote.js';
+	import { getCurrentUser } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
 	let { config, children }: { config: CmsConfig; children: Snippet } = $props();
 
-	const admin = $derived(await getAdmin());
+	const user = $derived(await getCurrentUser());
 
 	const path = $derived(page.url.pathname);
 	const links = $derived([
@@ -67,6 +69,15 @@
 			href: REDIRECTS_PATH,
 			icon: SignpostIcon,
 			isActive: path === REDIRECTS_PATH
+		}
+	]);
+	// Only hides them: the server refuses what editors can't do.
+	const siteLinks = $derived([
+		{
+			label: 'Users',
+			href: USERS_PATH,
+			icon: UsersIcon,
+			isActive: path === USERS_PATH
 		},
 		{
 			label: 'Site settings',
@@ -77,27 +88,32 @@
 	]);
 </script>
 
+{#snippet group(label: string, items: typeof links)}
+	<Sidebar.Group>
+		<Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
+		<Sidebar.Menu>
+			{#each items as { label, href, icon: Icon, isActive } (href)}
+				<Sidebar.MenuItem>
+					<Sidebar.MenuButton {href} {isActive}>
+						<Icon />
+						<span>{label}</span>
+					</Sidebar.MenuButton>
+				</Sidebar.MenuItem>
+			{/each}
+		</Sidebar.Menu>
+	</Sidebar.Group>
+{/snippet}
+
 <!-- Always open on desktop. On small screens it slides in over the page. -->
 <Sidebar.Provider shortcut={false}>
 	<Sidebar.Root collapsible="none">
 		<Sidebar.Content>
-			<Sidebar.Group>
-				<Sidebar.GroupLabel>Content</Sidebar.GroupLabel>
-				<Sidebar.Menu>
-					{#each links as { label, href, icon: Icon, isActive } (href)}
-						<Sidebar.MenuItem>
-							<Sidebar.MenuButton {href} {isActive}>
-								<Icon />
-								<span>{label}</span>
-							</Sidebar.MenuButton>
-						</Sidebar.MenuItem>
-					{/each}
-				</Sidebar.Menu>
-			</Sidebar.Group>
+			{@render group('Content', links)}
+			{#if user.role === 'admin'}{@render group('Site', siteLinks)}{/if}
 		</Sidebar.Content>
 
 		<Sidebar.Footer>
-			<AccountMenu name={admin.name} />
+			<AccountMenu name={user.name} />
 		</Sidebar.Footer>
 	</Sidebar.Root>
 

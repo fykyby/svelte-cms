@@ -15,8 +15,9 @@ export interface AuthOptions {
 	/** The address the app is served from, such as `https://example.com`. */
 	origin: string;
 	/**
-	 * Sends the links to reset a password and to confirm a new email: `smtp(…)`, `resend(…)`, or
-	 * `logEmails()` during development. Without it, users can do neither.
+	 * Sends invitations, and the links to reset a password and to confirm a new email: `smtp(…)`,
+	 * `resend(…)`, or `logEmails()` during development. Without it, users can do neither, and admins
+	 * pass on the links of invitations themselves.
 	 */
 	email?: EmailSender;
 }
@@ -71,7 +72,7 @@ export function createAuth(
 		database: drizzleAdapter(db, { provider: 'pg', schema }),
 		emailAndPassword: {
 			enabled: true,
-			// Only on while the first admin is created. Otherwise anyone could register.
+			// Only on while the CMS creates an account. Otherwise anyone could register.
 			disableSignUp: !allowSignUp,
 			autoSignIn: false,
 			minPasswordLength: MIN_PASSWORD_LENGTH,
@@ -88,7 +89,11 @@ export function createAuth(
 				(({ user, token }) =>
 					sendLink(email, confirmEmailEmail, { to: user.email, path: CONFIRM_EMAIL_PATH, token }))
 		},
-		user: { changeEmail: { enabled: !!email } },
+		user: {
+			changeEmail: { enabled: !!email },
+			// Without a role, a user can't use the admin panel. `input: false` keeps them from choosing it.
+			additionalFields: { role: { type: 'string', input: false, required: false } }
+		},
 		hooks: { before: checkPasswordForNewEmail },
 		rateLimit: {
 			enabled: true,
