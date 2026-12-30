@@ -1,0 +1,2 @@
+# Same line endings on every system, as Prettier checks them.
+* text=auto eol=lf
