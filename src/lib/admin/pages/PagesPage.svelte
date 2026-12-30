@@ -14,6 +14,8 @@
 	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
+	import SortHead from '../table/SortHead.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import BulkPagesDialog from './BulkPagesDialog.svelte';
 	import CreatePageDialog from './CreatePageDialog.svelte';
@@ -27,7 +29,7 @@
 
 	const query = $derived(readListQuery(page.url));
 	const list = $derived(await listPages(query));
-	const opened = $derived({ search: query.search, page: list.page });
+	const opened = $derived({ ...query, page: list.page });
 
 	const selection = new Selection(
 		() => list.items,
@@ -59,40 +61,38 @@
 	{/if}
 {/snippet}
 
-<AdminPage title="Pages">
+<AdminPage title="Pages" fill>
 	<Toolbar {actions}>
 		{#if list.total || query.search}<ListSearch label="Search pages" />{/if}
 	</Toolbar>
 
 	{#if list.total}
-		<div class="overflow-hidden rounded-card glass">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<SelectAll {selection} />
-						<Table.Head>Path</Table.Head>
-						<Table.Head class="max-sm:hidden">Title</Table.Head>
-						<Table.Head class="max-sm:hidden">Status</Table.Head>
-						<Table.Head><span class="sr-only">Actions</span></Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each list.items as item (item.id)}
-						<PageRow
-							page={item}
-							list={opened}
-							selected={selection.has(item)}
-							onselect={(selected: boolean) => selection.set(item, selected)}
-							onedit={() => (dialog = { type: 'edit', page: item })}
-							onpublish={() => (dialog = { type: 'publish', page: item })}
-							onunpublish={() => (dialog = { type: 'unpublish', page: item })}
-							ondelete={() => (dialog = { type: 'delete', page: item })}
-						/>
-					{/each}
-				</Table.Body>
-			</Table.Root>
-		</div>
-		<ListPagination {list} search={query.search} />
+		<TablePanel>
+			<Table.Header>
+				<Table.Row>
+					<SelectAll {selection} />
+					<SortHead label="Path" column="path" {query} start="path" />
+					<SortHead label="Title" column="title" {query} start="path" class="max-sm:hidden" />
+					<SortHead label="Status" column="status" {query} start="path" class="max-sm:hidden" />
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each list.items as item (item.id)}
+					<PageRow
+						page={item}
+						list={opened}
+						selected={selection.has(item)}
+						onselect={(selected: boolean) => selection.set(item, selected)}
+						onedit={() => (dialog = { type: 'edit', page: item })}
+						onpublish={() => (dialog = { type: 'publish', page: item })}
+						onunpublish={() => (dialog = { type: 'unpublish', page: item })}
+						ondelete={() => (dialog = { type: 'delete', page: item })}
+					/>
+				{/each}
+			</Table.Body>
+		</TablePanel>
+		<ListPagination {list} {query} />
 	{:else if query.search}
 		<p class="text-center text-subhead text-muted-foreground">No pages found.</p>
 	{:else}

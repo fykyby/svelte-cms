@@ -17,6 +17,11 @@ describe('readListQuery', () => {
 		expect(read(search)).toEqual({ search: '', page });
 	});
 
+	it('leaves out an order that is empty or too long', () => {
+		expect(read('?sort=')).toEqual({ search: '', page: 1 });
+		expect(read(`?sort=${'a'.repeat(999)}`)).toEqual({ search: '', page: 1 });
+	});
+
 	it('trims and shortens the search', () => {
 		expect(read('?search=+about+us+').search).toBe('about us');
 		expect(read(`?search=${'a'.repeat(999)}`).search).toHaveLength(MAX_SEARCH_LENGTH);
@@ -31,7 +36,7 @@ describe('writeListQuery', () => {
 	});
 
 	it('can be read back', () => {
-		const query = { search: '100% & /über?#+', page: 4 };
+		const query = { search: '100% & /über?#+', sort: '-title', page: 4 };
 		expect(read(writeListQuery(query))).toEqual(query);
 	});
 });

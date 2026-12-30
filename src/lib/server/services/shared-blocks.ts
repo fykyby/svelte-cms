@@ -17,6 +17,7 @@ import type { Database } from '../db/index.js';
 import { pages, sharedBlocks } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
+import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, NameError } from './errors.js';
 
 export type SharedBlockService = ReturnType<typeof createSharedBlockService>;
@@ -53,16 +54,29 @@ const summary = {
 };
 
 export function createSharedBlockService(db: Database, config: CmsConfig) {
+	/** What the admin calls the block. The database only knows its name. */
+	const typeLabel = sql`lower(coalesce(${JSON.stringify(
+		Object.fromEntries(config.blocks.map(({ definition }) => [definition.name, definition.label]))
+	)}::jsonb ->> (${info.type}), ${info.type}))`;
+
 	return {
 		/** The shared blocks by their name, which is also what a search looks for. */
-		list({ search, page }: ListQuery): Promise<Paginated<SharedBlockSummary>> {
+		list({ search, page, sort }: ListQuery): Promise<Paginated<SharedBlockSummary>> {
 			const filter = contains(search, sharedBlocks.name);
 			return paginate(page, db.$count(sharedBlocks, filter), ({ limit, offset }) =>
 				db
 					.select(summary)
 					.from(sharedBlocks)
 					.where(filter)
-					.orderBy(asc(sharedBlocks.name))
+					.orderBy(
+						...sortBy(sort, {
+							name: sharedBlocks.name,
+							type: typeLabel,
+							pages: summary.pages,
+							status: statusRank(info.status)
+						}),
+						asc(sharedBlocks.name)
+					)
 					.limit(limit)
 					.offset(offset)
 			);

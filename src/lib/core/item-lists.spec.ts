@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { defineCollection } from './definitions.js';
-import { array, bool, date, number, richText, select, text } from './fields.js';
+import { array, bool, date, link, number, richText, select, text } from './fields.js';
 import {
 	describeColumn,
 	findColumnIds,
 	findColumns,
 	findListFilters,
 	getColumnLabel,
+	getColumnSort,
 	getDefaultColumns,
 	NONE,
 	readColumns,
@@ -101,6 +102,19 @@ describe('columns', () => {
 		expect(getDefaultColumns(events)).toEqual(['slug', 'category', 'tags']);
 		const own = defineCollection({ name: 'x', label: 'X', fields, columns: ['day', 'kind'] });
 		expect(getDefaultColumns(own)).toEqual(['kind', 'day']);
+	});
+
+	it('can be sorted by, apart from links', () => {
+		const own = defineCollection({
+			name: 'x',
+			label: 'X',
+			fields: { title: text(), status: select(['a', 'b']), website: link() }
+		});
+		expect(findColumns(own).map((key) => getColumnSort(own, key))).toEqual([
+			'slug',
+			'field.status',
+			undefined
+		]);
 	});
 
 	it('show values as text, and items by their title', () => {

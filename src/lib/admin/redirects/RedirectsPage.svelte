@@ -12,6 +12,8 @@
 	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
+	import SortHead from '../table/SortHead.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import BulkRedirectsDialog from './BulkRedirectsDialog.svelte';
 	import DeleteRedirectDialog from './DeleteRedirectDialog.svelte';
@@ -48,37 +50,35 @@
 	{/if}
 {/snippet}
 
-<AdminPage title="Redirects">
+<AdminPage title="Redirects" fill>
 	<Toolbar {actions}>
 		{#if list.total || query.search}<ListSearch label="Search redirects" />{/if}
 	</Toolbar>
 
 	{#if list.total}
-		<div class="overflow-hidden rounded-card glass">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<SelectAll {selection} />
-						<Table.Head>From</Table.Head>
-						<Table.Head class="max-sm:hidden">To</Table.Head>
-						<Table.Head class="max-sm:hidden">Type</Table.Head>
-						<Table.Head><span class="sr-only">Actions</span></Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each list.items as redirect (redirect.id)}
-						<RedirectRow
-							{redirect}
-							selected={selection.has(redirect)}
-							onselect={(selected: boolean) => selection.set(redirect, selected)}
-							onedit={() => (dialog = { type: 'edit', redirect })}
-							ondelete={() => (dialog = { type: 'delete', redirect })}
-						/>
-					{/each}
-				</Table.Body>
-			</Table.Root>
-		</div>
-		<ListPagination {list} search={query.search} />
+		<TablePanel>
+			<Table.Header>
+				<Table.Row>
+					<SelectAll {selection} />
+					<SortHead label="From" column="from" {query} start="from" />
+					<SortHead label="To" column="to" {query} start="from" class="max-sm:hidden" />
+					<SortHead label="Type" column="type" {query} start="from" class="max-sm:hidden" />
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each list.items as redirect (redirect.id)}
+					<RedirectRow
+						{redirect}
+						selected={selection.has(redirect)}
+						onselect={(selected: boolean) => selection.set(redirect, selected)}
+						onedit={() => (dialog = { type: 'edit', redirect })}
+						ondelete={() => (dialog = { type: 'delete', redirect })}
+					/>
+				{/each}
+			</Table.Body>
+		</TablePanel>
+		<ListPagination {list} {query} />
 	{:else if query.search}
 		<p class="text-center text-subhead text-muted-foreground">No redirects found.</p>
 	{:else}

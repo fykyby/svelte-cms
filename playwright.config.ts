@@ -29,6 +29,7 @@ export default defineConfig({
 				'redirects.e2e.ts',
 				'rich-text.e2e.ts',
 				'shared-blocks.e2e.ts',
+				'sorting.e2e.ts',
 				'styles.e2e.ts'
 			],
 			// Even those in the same file run at the same time, so each needs its own pages and files.

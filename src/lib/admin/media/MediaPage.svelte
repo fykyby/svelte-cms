@@ -45,7 +45,7 @@
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Media">
+<AdminPage title="Media" fill>
 	<!-- Its own, so that apps don't need one for the admin. -->
 	<Tooltip.Provider>
 		<MediaLibrary

@@ -19,7 +19,9 @@ import type { CollectionDefinition } from '../../core/definitions.js';
 import { summarize } from '../../core/fields.js';
 import {
 	findColumnIds,
+	findColumns,
 	findColumnLinks,
+	getColumnSort,
 	readColumns,
 	resolveListFilters,
 	type RelatedTitle
@@ -42,8 +44,9 @@ import type { Database } from '../db/index.js';
 import { items, pages } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
+import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, SlugError } from './errors.js';
-import { passesFilter, pointsTo, savedText } from './item-filters.js';
+import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getItemPaths, getLiveTemplates } from './item-paths.js';
 import { getLinkTargets } from './links.js';
 import { describeItem, findUsage } from './usage.js';
@@ -125,6 +128,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 			{
 				search,
 				page,
+				sort,
 				status: only,
 				filters,
 				columns,
@@ -153,6 +157,13 @@ export function createItemService(db: Database, config: CmsConfig) {
 				? sql`lower(coalesce(nullif(${savedText(titleField, items.draft)}, ''), ${items.slug}))`
 				: sql`${items.slug}`;
 
+			const columnKeys: Record<string, SQL> = {};
+			for (const key of collection ? findColumns(collection) : []) {
+				const field = collection?.fields[key];
+				const name = collection && getColumnSort(collection, key);
+				if (field && name) columnKeys[name] = draftSortKey(key, field);
+			}
+
 			return paginate(page, db.$count(items, filter), async ({ limit, offset }) => {
 				const rows = await db
 					.select({ ...columnsOf, isFirst: sql<boolean>`${isFirst ?? sql`false`}` })
@@ -161,6 +172,12 @@ export function createItemService(db: Database, config: CmsConfig) {
 					.orderBy(
 						// Postgres can't sort by a constant.
 						...(isFirst ? [desc(isFirst)] : []),
+						...sortBy(sort, {
+							...columnKeys,
+							title,
+							slug: items.slug,
+							status: statusRank(status)
+						}),
 						...{
 							newest: [desc(items.createdAt)],
 							oldest: [asc(items.createdAt)],

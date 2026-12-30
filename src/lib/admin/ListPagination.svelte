@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { Pagination } from '@fykyby/svelte-ui';
-	import { PER_PAGE, writeListQuery, type Paginated } from '../core/pagination.js';
+	import { PER_PAGE, writeListQuery, type ListQuery, type Paginated } from '../core/pagination.js';
 
 	interface Props {
 		list: Paginated<unknown>;
-		/** For lists whose page and search are in the address. */
-		search?: string;
+		/** For lists that keep what they show in the address. */
+		query?: ListQuery;
 		/** What goes after the path for a page. For lists that keep more than that in the address. */
 		write?: (page: number) => string;
 		/** For lists whose page isn't in the address. */
@@ -15,8 +15,8 @@
 	/** Goes through the pages of a list. Hidden if everything fits on one. */
 	let {
 		list,
-		search = '',
-		write = (page) => writeListQuery({ search, page }),
+		query = { search: '', page: 1 },
+		write = (page) => writeListQuery({ ...query, page }),
 		onchange
 	}: Props = $props();
 </script>

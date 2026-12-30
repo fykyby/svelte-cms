@@ -6,6 +6,7 @@ import { isRecord } from './guards.js';
 import type { ItemsQuery } from './items.js';
 import { toLabel } from './labels.js';
 import { MAX_SEARCH_LENGTH } from './pagination.js';
+import { parseSort } from './sorting.js';
 import { findSortFields, getOrderLabels, getSourceFields, getSourceLabel } from './sources.js';
 
 /** What visitors can do with a filled list, as an editor sets it. */
@@ -90,10 +91,6 @@ export function getSortLabel(collection: CollectionDefinition, sort: string): st
 /** `Newest first` becomes `newest first`, but `A to Z` stays. */
 const lowerFirst = (text: string) =>
 	/^\p{Lu}\p{Ll}/u.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
-
-function parseSort(sort: string): { key: string; order: 'asc' | 'desc' } {
-	return sort.startsWith('-') ? { key: sort.slice(1), order: 'desc' } : { key: sort, order: 'asc' };
-}
 
 const writeSort = ({ orderBy = 'publishedAt', order }: Pick<ItemsQuery, 'orderBy' | 'order'>) =>
 	order === 'desc' ? `-${orderBy}` : orderBy;

@@ -1,0 +1,140 @@
+import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
+import { testDatabaseUrl } from './database.js';
+
+const sql = postgres(testDatabaseUrl, { max: 1, onnotice: () => {} });
+
+test.afterAll(() => sql.end());
+
+const rows = (page: Page) => page.locator('tbody tr');
+const heading = (page: Page, name: string) => page.getByRole('columnheader', { name, exact: true });
+const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'networkidle' });
+
+async function sort(page: Page, name: string, direction: 'ascending' | 'descending' | 'none') {
+	const head = heading(page, name);
+	await head.getByRole('button').click();
+	if (direction === 'none') await expect(head).not.toHaveAttribute('aria-sort');
+	else await expect(head).toHaveAttribute('aria-sort', direction);
+}
+
+/** Sorts by a column, and checks the order of the rows in both directions. */
+async function check(page: Page, name: string, ascending: string[], descending: string[]) {
+	await sort(page, name, 'ascending');
+	await expect(rows(page)).toContainText(ascending);
+	await sort(page, name, 'descending');
+	await expect(rows(page)).toContainText(descending);
+}
+
+test('sorts pages, and keeps the order in the address', async ({ page }) => {
+	const draft = (title: string) => ({ title, description: '', layout: 'main', blocks: [] });
+	await sql`insert into cms.pages ${sql([
+		{ path: '/sorted-a', draft: draft('beta'), published: null },
+		{ path: '/sorted-b', draft: draft('Gamma'), published: draft('Old') },
+		{ path: '/sorted-c', draft: draft('Alpha'), published: draft('Alpha') }
+	])}`;
+	const [a, b, c] = ['/sorted-a', '/sorted-b', '/sorted-c'];
+	await open(page, '/_/admin?search=sorted-');
+	await expect(heading(page, 'Path')).toHaveAttribute('aria-sort', 'ascending');
+	await expect(rows(page)).toContainText([a, b, c]);
+
+	await check(page, 'Title', [c, a, b], [b, a, c]);
+	await expect(page).toHaveURL('/_/admin?search=sorted-&sort=-title');
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(rows(page)).toContainText([b, a, c]);
+
+	// Searching and the way back from the editor keep it.
+	await page.getByLabel('Search pages').fill('sorted');
+	await expect(page).toHaveURL('/_/admin?search=sorted&sort=-title');
+	await page.getByRole('link', { name: b, exact: true }).click();
+	await page.getByRole('link', { name: 'Back to pages' }).click();
+	await expect(rows(page)).toContainText([b, a, c]);
+
+	await sort(page, 'Title', 'none');
+	await expect(page).toHaveURL('/_/admin?search=sorted');
+	await expect(rows(page)).toContainText([a, b, c]);
+	await check(page, 'Status', [a, b, c], [c, b, a]);
+	await open(page, '/_/admin?search=sorted&sort=nonsense');
+	await expect(rows(page)).toContainText([a, b, c]);
+});
+
+test('sorts items by the fields in their columns', async ({ page }) => {
+	const add = async (collection: string, slug: string, data: postgres.JSONValue) => {
+		const [item] = await sql`insert into cms.items ${sql({
+			collection,
+			slug,
+			draft: { version: 1, data }
+		})} returning id`;
+		return String(item?.id);
+	};
+	const zebra = await add('categories', 'sorted-zebra', { name: 'Zebra' });
+	const apple = await add('categories', 'sorted-apple', { name: 'apple' });
+	const last = await add('tags', 'sorted-last', { name: 'Last' });
+	const early = await add('tags', 'sorted-early', { name: 'Early' });
+	const [one, two, three] = ['Sorted one', 'Sorted two', 'Sorted three'];
+	await add('posts', 'sorted-1', {
+		title: one,
+		category: zebra,
+		tags: [early, last],
+		date: '2020-05-01',
+		featured: true
+	});
+	await add('posts', 'sorted-3', { title: two, category: apple, tags: [last], date: '2021-01-01' });
+	// Without values, it is always the last one.
+	await add('posts', 'sorted-2', { title: three });
+
+	await open(page, '/_/admin/collections/posts?search=sorted-');
+	await expect(heading(page, 'Title')).not.toHaveAttribute('aria-sort');
+	await expect(rows(page)).toContainText([three, two, one]);
+	await check(page, 'Title', [one, three, two], [two, three, one]);
+	await check(page, 'Category', [two, one, three], [one, two, three]);
+	await check(page, 'Tags', [one, two, three], [two, one, three]);
+	await check(page, 'Date', [one, two, three], [two, one, three]);
+
+	await page.getByRole('button', { name: 'Columns' }).click();
+	for (const name of ['Slug', 'Featured']) {
+		await page.getByRole('menuitemcheckbox', { name }).click();
+	}
+	await page.keyboard.press('Escape');
+	await check(page, 'Slug', [one, three, two], [two, three, one]);
+	await check(page, 'Featured', [three, two, one], [one, three, two]);
+
+	// Hiding the column takes its order with it.
+	await page.getByRole('button', { name: 'Columns' }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Featured' }).click();
+	await expect(page).toHaveURL('/_/admin/collections/posts?search=sorted-');
+	await expect(rows(page)).toContainText([three, two, one]);
+});
+
+test('sorts shared blocks and redirects', async ({ page }) => {
+	const draft = (type: string) => ({ type, version: 1, data: { title: 'Sorted' } });
+	const [first] = await sql`insert into cms.shared_blocks ${sql([
+		{ name: 'Sorted a', draft: draft('hero') },
+		{ name: 'Sorted b', draft: draft('cta') }
+	])} returning id`;
+	await sql`insert into cms.pages ${sql({
+		path: '/has-shared-order',
+		draft: {
+			title: 'Order',
+			description: '',
+			layout: 'main',
+			blocks: [{ id: crypto.randomUUID(), shared: String(first?.id) }]
+		}
+	})}`;
+	await open(page, '/_/admin/shared-blocks?search=Sorted');
+	await expect(rows(page)).toContainText(['Sorted a', 'Sorted b']);
+	// By what it is called, such as "Call to action".
+	await check(page, 'Block', ['Sorted b', 'Sorted a'], ['Sorted a', 'Sorted b']);
+	await check(page, 'Pages', ['Sorted b', 'Sorted a'], ['Sorted a', 'Sorted b']);
+	await sort(page, 'Name', 'ascending');
+	await sort(page, 'Name', 'descending');
+	await expect(rows(page)).toContainText(['Sorted b', 'Sorted a']);
+
+	await sql`insert into cms.redirects ${sql([
+		{ from: '/sorted-old-a', to: '/z', permanent: false },
+		{ from: '/sorted-old-b', to: '/about', permanent: true }
+	])}`;
+	const [a, b] = ['/sorted-old-a', '/sorted-old-b'];
+	await open(page, '/_/admin/redirects?search=sorted-old');
+	await check(page, 'To', [b, a], [a, b]);
+	await check(page, 'Type', [b, a], [a, b]);
+});

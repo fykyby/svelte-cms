@@ -1,8 +1,11 @@
 import { and, eq, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import type { Field } from '../../core/fields.js';
 import type { FilterStep, ItemFilter } from '../../core/filters.js';
+import { findTitleField } from '../../core/items.js';
 import { isRelation, toRelationPattern, type AnyRelation } from '../../core/relations.js';
 import { items, media } from '../db/schema.js';
 import { contains } from '../search.js';
+import { positionIn } from '../sorting.js';
 
 /** A version of an item. */
 type Content = typeof items.published | typeof items.draft;
@@ -25,6 +28,32 @@ export const pointsTo = (
 			return sql`coalesce(${content} -> 'data' @> ${pattern}::jsonb, false)`;
 		})
 	);
+
+/** What the drafts of items are sorted by for a field, in the order of what a column shows. */
+export function draftSortKey(key: string, field: Field): SQL {
+	const json = sql`(${items.draft} -> 'data' -> ${key}::text)`;
+	const text = savedText(key, items.draft);
+
+	if (isRelation(field)) return relatedTitle(key, field);
+	if (field.kind === 'bool') return sql`${json} is not distinct from 'true'::jsonb`;
+	// In the order of the definition. Without a valid option, an item has the first one.
+	if (field.kind === 'select') return sql`coalesce(${positionIn(field.options, text)}, 1)`;
+	if (field.kind === 'text') return sql`nullif(lower(${text}), '')`;
+	// Empty fields are saved as null or an empty text.
+	return sql`nullif(nullif(${json}, 'null'), '""')`;
+}
+
+/** The title of the first item that a relation points to. */
+function relatedTitle(key: string, field: AnyRelation): SQL {
+	const titleField = findTitleField(field.collection.fields);
+	// Drizzle leaves out the table of a column, which would then be the one of the related item.
+	const ids = sql`(${items}.draft -> 'data' -> ${key}::text)`;
+	return sql`(
+		select lower(coalesce(nullif(related.draft -> 'data' ->> ${titleField ?? null}::text, ''), related.slug))
+		from ${items} as related
+		where related.id::text = case jsonb_typeof(${ids}) when 'array' then ${ids} ->> 0 else ${ids} #>> '{}' end
+	)`;
+}
 
 /**
  * Whether an item passes a filter, by default with its live version. What is saved can be older than its field, so

@@ -10,11 +10,13 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import {
 		getColumnLabel,
+		getColumnSort,
 		getDefaultColumns,
 		readItemListQuery,
 		writeItemListQuery,
 		type ItemListQuery
 	} from '../../core/item-lists.js';
+	import { parseSort } from '../../core/sorting.js';
 	import { collectionPath, COLLECTIONS_PATH } from '../../core/paths.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -24,6 +26,8 @@
 	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
+	import SortHead from '../table/SortHead.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import BulkItemsDialog from './BulkItemsDialog.svelte';
 	import ColumnsMenu from './ColumnsMenu.svelte';
@@ -64,6 +68,17 @@
 	>();
 	const close = () => (dialog = undefined);
 
+	function showColumns(next: string[]) {
+		const sorted = query.sort && parseSort(query.sort).key;
+		const hidden = columns.filter((key) => !next.includes(key));
+		ownColumns = next;
+		saveColumns(collection, next);
+		// Nothing would say what the list is sorted by, or let anyone change it.
+		if (sorted && hidden.some((key) => getColumnSort(collection, key) === sorted)) {
+			filter({ sort: undefined });
+		}
+	}
+
 	function filter(changes: Partial<ItemListQuery>) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
 		void goto(collectionPath(collection.name, { ...query, page: 1, ...changes }), { reset: false });
@@ -90,7 +105,11 @@
 	<ItemFilters {collection} {query} onchange={filter} />
 {/snippet}
 
-<AdminPage title={collection.label} back={{ href: COLLECTIONS_PATH, label: 'Back to collections' }}>
+<AdminPage
+	title={collection.label}
+	back={{ href: COLLECTIONS_PATH, label: 'Back to collections' }}
+	fill
+>
 	<Toolbar {actions}>
 		{#if list.total || isNarrowed}
 			<ListSearch
@@ -101,50 +120,55 @@
 	</Toolbar>
 	{#if list.total || isNarrowed}
 		<Toolbar actions={filters}>
-			<ColumnsMenu
-				{collection}
-				{columns}
-				onchange={(next: string[]) => {
-					ownColumns = next;
-					saveColumns(collection, next);
-				}}
-			/>
+			<ColumnsMenu {collection} {columns} onchange={showColumns} />
 		</Toolbar>
 	{/if}
 
 	{#if list.total}
-		<div class="overflow-hidden rounded-card glass">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<SelectAll {selection} />
-						<Table.Head>Title</Table.Head>
-						{#each columns as key (key)}
-							<Table.Head class="max-sm:hidden">{getColumnLabel(collection, key)}</Table.Head>
-						{/each}
-						<Table.Head class="max-sm:hidden">Status</Table.Head>
-						<Table.Head><span class="sr-only">Actions</span></Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each list.items as item (item.id)}
-						<ItemRow
-							{config}
-							{collection}
-							{item}
-							{columns}
-							list={opened}
-							selected={selection.has(item)}
-							onselect={(selected: boolean) => selection.set(item, selected)}
-							onmove={() => (dialog = { type: 'move', item })}
-							onpublish={() => (dialog = { type: 'publish', item })}
-							onunpublish={() => (dialog = { type: 'unpublish', item })}
-							ondelete={() => (dialog = { type: 'delete', item })}
-						/>
+		<TablePanel>
+			<Table.Header>
+				<Table.Row>
+					<SelectAll {selection} />
+					<SortHead label="Title" column="title" {query} write={writeItemListQuery} />
+					{#each columns as key (key)}
+						{const label = $derived(getColumnLabel(collection, key))}
+						{const sort = $derived(getColumnSort(collection, key))}
+						{#if sort}<SortHead
+								{label}
+								column={sort}
+								{query}
+								write={writeItemListQuery}
+								class="max-sm:hidden"
+							/>{:else}<Table.Head class="max-sm:hidden">{label}</Table.Head>{/if}
 					{/each}
-				</Table.Body>
-			</Table.Root>
-		</div>
+					<SortHead
+						label="Status"
+						column="status"
+						{query}
+						write={writeItemListQuery}
+						class="max-sm:hidden"
+					/>
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each list.items as item (item.id)}
+					<ItemRow
+						{config}
+						{collection}
+						{item}
+						{columns}
+						list={opened}
+						selected={selection.has(item)}
+						onselect={(selected: boolean) => selection.set(item, selected)}
+						onmove={() => (dialog = { type: 'move', item })}
+						onpublish={() => (dialog = { type: 'publish', item })}
+						onunpublish={() => (dialog = { type: 'unpublish', item })}
+						ondelete={() => (dialog = { type: 'delete', item })}
+					/>
+				{/each}
+			</Table.Body>
+		</TablePanel>
 		<ListPagination
 			{list}
 			write={(number: number) => writeItemListQuery({ ...query, page: number })}

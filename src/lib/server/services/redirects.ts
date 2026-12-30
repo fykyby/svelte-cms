@@ -21,6 +21,7 @@ import type { Database } from '../db/index.js';
 import { items, pages, redirects } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
+import { sortBy } from '../sorting.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import { findItemPaths, getItemPaths, getLiveTemplates, matchItems } from './item-paths.js';
 
@@ -46,8 +47,8 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 			return findMovedItem(path);
 		},
 
-		/** The redirects by the path they are for. Searches both ends. */
-		async list({ search, page }: ListQuery): Promise<Paginated<RedirectSummary>> {
+		/** The redirects, by the path they are for if there is no other order. Searches both ends. */
+		async list({ search, page, sort }: ListQuery): Promise<Paginated<RedirectSummary>> {
 			const filter = contains(search, redirects.from, redirects.to);
 			const list = await paginate(page, db.$count(redirects, filter), ({ limit, offset }) =>
 				db
@@ -61,7 +62,15 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 					.from(redirects)
 					.leftJoin(pages, and(eq(pages.path, redirects.from), isNotNull(pages.published)))
 					.where(filter)
-					.orderBy(asc(redirects.from))
+					.orderBy(
+						...sortBy(sort, {
+							from: redirects.from,
+							to: redirects.to,
+							// Permanent ones first, as in the alphabet.
+							type: sql`not ${redirects.permanent}`
+						}),
+						asc(redirects.from)
+					)
 					.limit(limit)
 					.offset(offset)
 			);

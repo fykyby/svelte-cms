@@ -483,7 +483,8 @@ test('chooses the posts of a category in bulk', async ({ page, request }) => {
 	await expect(rows).toHaveCount(2);
 	await expect(rows.first()).toContainText('Bulk');
 	await expect(button(page, 'Category: Bulk')).toBeVisible();
-	await button(page, 'Status').click();
+	// The heading of the column has the same name.
+	await button(page, 'Status').first().click();
 	await page.getByRole('menuitemradio', { name: 'Draft' }).click();
 	await expect(rows).toHaveCount(1);
 	const list = page.url();
@@ -564,7 +565,7 @@ test('filters posts, and remembers which columns to show', async ({ page }) => {
 	await expect(headers).toHaveText(chosen);
 
 	// There can be too many items for a menu, so they are chosen in a dialog.
-	await button(page, 'Tags').click();
+	await button(page, 'Tags').first().click();
 	await page.getByRole('menuitem', { name: 'Choose a tag…' }).click();
 	await dialog(page).getByRole('button', { name: 'Visitors' }).click();
 	await expect(page.getByText('Nothing found.')).toBeVisible();

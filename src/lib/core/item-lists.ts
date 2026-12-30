@@ -53,6 +53,16 @@ export function getDefaultColumns(collection: CollectionDefinition): string[] {
 export const getColumnLabel = (collection: CollectionDefinition, key: string): string =>
 	key === SLUG ? SLUG_LABELS[collection.slug] : getSourceLabel(collection, key);
 
+/**
+ * What an address calls a column to sort by. Fields have a prefix, as they can be named like the title
+ * or the status. Undefined for links, which are saved as an id.
+ */
+export function getColumnSort({ fields }: CollectionDefinition, key: string): string | undefined {
+	const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
+	if (!field) return key === SLUG ? SLUG : undefined;
+	return field.kind === 'link' ? undefined : `field.${key}`;
+}
+
 /** An item that another one points to, in a list. */
 export interface RelatedTitle {
 	id: string;

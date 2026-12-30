@@ -39,7 +39,7 @@ const next = (page: Page) => pagination(page).getByLabel(/next/i);
 
 /** Goes to the last page of a table. Returns what the rows on all pages say. */
 async function readAll(page: Page): Promise<string[]> {
-	const rows = page.getByRole('row').filter({ has: page.getByRole('button') });
+	const rows = page.locator('tbody tr');
 	const found: string[] = [];
 
 	for (let number = 1; ; number++) {
@@ -86,6 +86,71 @@ for (const { list, path, total } of [
 		await expect(pagination(page).locator('[aria-current="page"]')).toHaveText('1');
 	});
 }
+
+for (const { list, path, scroller, top } of [
+	{ list: 'pages', path: '/_/admin', scroller: '[data-slot=table-container]', top: 'thead' },
+	{
+		list: 'files',
+		path: '/_/admin/media',
+		scroller: 'div:has(> ul[aria-label=Library])',
+		top: 'main input[type=search]'
+	}
+]) {
+	test(`only scrolls the ${list}, unless the window is low`, async ({ page }) => {
+		const panel = page.locator(scroller);
+		const scrolled = () => panel.evaluate((element) => element.scrollTop);
+		const pageScroll = () => page.evaluate(() => scrollY);
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.goto(path, { waitUntil: 'networkidle' });
+		await expect(pagination(page)).toBeInViewport({ ratio: 1 });
+		const before = await page.locator(top).boundingBox();
+
+		await panel.hover();
+		await page.mouse.wheel(0, 5000);
+		await expect.poll(scrolled).toBeGreaterThan(100);
+		expect(await pageScroll()).toBe(0);
+		expect(await page.locator(top).boundingBox()).toEqual(before);
+		await expect(pagination(page)).toBeInViewport({ ratio: 1 });
+
+		// Another page of the list starts at the top.
+		await next(page).click();
+		await expect(pagination(page).locator('[aria-current="page"]')).toHaveText('2');
+		await expect.poll(scrolled).toBe(0);
+
+		// The pages of the list are part of what has to fit, so nothing is left to scroll to.
+		const rest = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+		expect(await rest()).toBe(0);
+
+		// There is always room for a few rows. If the rest doesn't fit then, the page scrolls to it.
+		await page.setViewportSize({ width: 1280, height: 484 });
+		const area = await panel.boundingBox();
+		expect(area?.height).toBeGreaterThan(250);
+		await pagination(page).scrollIntoViewIfNeeded();
+		await expect(pagination(page)).toBeInViewport({ ratio: 1 });
+		const [low, buttons] = [await panel.boundingBox(), await pagination(page).boundingBox()];
+		expect(buttons?.y).toBeGreaterThanOrEqual((low?.y ?? 0) + (low?.height ?? 0));
+
+		await page.setViewportSize({ width: 390, height: 780 });
+		await page.goto(path, { waitUntil: 'networkidle' });
+		await page.mouse.move(200, 500);
+		await page.mouse.wheel(0, 500);
+		await expect.poll(pageScroll).toBeGreaterThan(100);
+		expect(await scrolled()).toBe(0);
+	});
+}
+
+test('keeps the order on the next page', async ({ page }) => {
+	await page.goto('/_/admin?search=zz-list', { waitUntil: 'networkidle' });
+	const first = page.locator('tbody tr').first();
+	await page.getByRole('button', { name: 'Path', exact: true }).click();
+	await expect(first).toContainText(name(30));
+	await next(page).click();
+	await expect(page).toHaveURL('/_/admin?search=zz-list&sort=-path&page=2');
+	await expect(first).toContainText(name(30 - PER_PAGE));
+	// Another order starts with the first page.
+	await page.getByRole('button', { name: 'Path', exact: true }).click();
+	await expect(page).toHaveURL('/_/admin?search=zz-list');
+});
 
 test('the editor leads back to the page of the list it was opened from', async ({ page }) => {
 	const back = page.getByRole('link', { name: 'Back to pages' });

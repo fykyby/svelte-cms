@@ -13,6 +13,8 @@
 	import { Selection } from '../bulk/selection.svelte.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
+	import SortHead from '../table/SortHead.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import BulkSharedBlocksDialog from './BulkSharedBlocksDialog.svelte';
 	import CreateSharedBlockDialog from './CreateSharedBlockDialog.svelte';
@@ -55,39 +57,43 @@
 	{/if}
 {/snippet}
 
-<AdminPage title="Shared blocks">
+<AdminPage title="Shared blocks" fill>
 	<Toolbar {actions}>
 		{#if list.total || query.search}<ListSearch label="Search shared blocks" />{/if}
 	</Toolbar>
 
 	{#if list.total}
-		<div class="overflow-hidden rounded-card glass">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<SelectAll {selection} />
-						<Table.Head>Name</Table.Head>
-						<Table.Head class="max-sm:hidden">Block</Table.Head>
-						<Table.Head class="text-right max-sm:hidden">Pages</Table.Head>
-						<Table.Head class="max-sm:hidden">Status</Table.Head>
-						<Table.Head><span class="sr-only">Actions</span></Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each list.items as block (block.id)}
-						<SharedBlockRow
-							{block}
-							type={findBlock(config, block.type)?.definition.label ?? block.type}
-							selected={selection.has(block)}
-							onselect={(selected: boolean) => selection.set(block, selected)}
-							onrename={() => (dialog = { type: 'rename', block })}
-							ondelete={() => (dialog = { type: 'delete', block })}
-						/>
-					{/each}
-				</Table.Body>
-			</Table.Root>
-		</div>
-		<ListPagination {list} search={query.search} />
+		<TablePanel>
+			<Table.Header>
+				<Table.Row>
+					<SelectAll {selection} />
+					<SortHead label="Name" column="name" {query} start="name" />
+					<SortHead label="Block" column="type" {query} start="name" class="max-sm:hidden" />
+					<SortHead
+						label="Pages"
+						column="pages"
+						{query}
+						start="name"
+						class="text-right max-sm:hidden"
+					/>
+					<SortHead label="Status" column="status" {query} start="name" class="max-sm:hidden" />
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each list.items as block (block.id)}
+					<SharedBlockRow
+						{block}
+						type={findBlock(config, block.type)?.definition.label ?? block.type}
+						selected={selection.has(block)}
+						onselect={(selected: boolean) => selection.set(block, selected)}
+						onrename={() => (dialog = { type: 'rename', block })}
+						ondelete={() => (dialog = { type: 'delete', block })}
+					/>
+				{/each}
+			</Table.Body>
+		</TablePanel>
+		<ListPagination {list} {query} />
 	{:else if query.search}
 		<p class="text-center text-subhead text-muted-foreground">No shared blocks found.</p>
 	{:else}

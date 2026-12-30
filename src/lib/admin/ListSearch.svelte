@@ -11,7 +11,10 @@
 	}
 
 	/** Searches a list that keeps its search in the address. */
-	let { label, write = (search) => writeListQuery({ search, page: 1 }) }: Props = $props();
+	let {
+		label,
+		write = (search) => writeListQuery({ ...readListQuery(page.url), search, page: 1 })
+	}: Props = $props();
 
 	let text = $state(readListQuery(page.url).search);
 

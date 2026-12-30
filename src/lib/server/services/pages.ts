@@ -47,6 +47,7 @@ import type { Database } from '../db/index.js';
 import { layouts, pages, siteSettings } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
+import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import { matchItems } from './item-paths.js';
 import { loadLists, loadOptions, loadRelated, toLiveItem } from './live-items.js';
@@ -118,8 +119,8 @@ export function createPageService(
 			return found && load(found, 1, {});
 		},
 
-		/** The pages by their path, as their drafts describe them. Searches paths and titles. */
-		list({ search, page, singleOnly }: ListPagesQuery): Promise<Paginated<PageSummary>> {
+		/** The pages as their drafts describe them, by their path if there is no other order. Searches paths and titles. */
+		list({ search, page, sort, singleOnly }: ListPagesQuery): Promise<Paginated<PageSummary>> {
 			const filter = and(
 				contains(search, pages.path, summary.title),
 				singleOnly ? isNull(pages.collection) : undefined
@@ -129,7 +130,14 @@ export function createPageService(
 					.select(summary)
 					.from(pages)
 					.where(filter)
-					.orderBy(asc(pages.path))
+					.orderBy(
+						...sortBy(sort, {
+							path: pages.path,
+							title: sql`lower(${summary.title})`,
+							status: statusRank(pageStatus)
+						}),
+						asc(pages.path)
+					)
 					.limit(limit)
 					.offset(offset)
 			);
