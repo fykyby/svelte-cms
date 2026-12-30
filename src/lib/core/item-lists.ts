@@ -6,7 +6,7 @@ import type { ItemFilter } from './filters.js';
 import { applyFormat, getFormats } from './formats.js';
 import { findTitleField } from './items.js';
 import { toLabel } from './labels.js';
-import { readLinkTarget, type LinkPaths } from './links.js';
+import { readLinkTarget, showLink, type LinkPaths } from './links.js';
 import type { PageStatus } from './page-settings.js';
 import { listSchema, readListQuery, writeListQuery, type ListQuery } from './pagination.js';
 import {
@@ -218,7 +218,7 @@ export function readColumns(
 			if (!field) return [];
 			if (field.kind === 'link') {
 				const link = field.read(data[key]);
-				return [[key, readLinkTarget(link) ? (paths.get(link) ?? '') : link]];
+				return [[key, readLinkTarget(link) ? showLink(link, paths) : link]];
 			}
 			if (!isRelation(field)) return [[key, field.read(data[key])]];
 

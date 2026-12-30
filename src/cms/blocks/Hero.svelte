@@ -2,6 +2,7 @@
 	import { Hero } from '@fykyby/svelte-ui';
 	import type { BlockProps } from '#lib/index.ts';
 	import ActionButtons from '../components/ActionButtons.svelte';
+	import Anchor from '../components/Anchor.svelte';
 	import { sectionProps } from '../section.ts';
 	import type { hero } from './hero.ts';
 
@@ -21,6 +22,7 @@
 	<img {...image} {sizes} class="h-auto w-full rounded-card" />
 {/snippet}
 
+<Anchor name={settings.anchor} />
 <Hero.Root
 	eyebrow={eyebrow || undefined}
 	{title}

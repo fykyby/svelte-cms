@@ -33,7 +33,9 @@
 				? 'Choose a page or enter an address'
 				: isLink(next)
 					? undefined
-					: 'Start with /, #, https://, mailto: or tel:',
+					: readLinkTarget(next)
+						? 'Start the end of the address with # or ?, without spaces'
+						: 'Start with /, #, https://, mailto: or tel:',
 			text: withText && next && !shown ? 'Enter a text' : undefined
 		};
 		if (problems.link || problems.text) return;

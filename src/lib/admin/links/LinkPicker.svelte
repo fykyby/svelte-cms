@@ -38,9 +38,11 @@
 		else collection = findCollection(config, page.collection);
 	}
 
-	function choose(target: LinkTarget, title: string) {
-		const link = toLink(target);
-		if (current && link !== current) waiting = { link, title };
+	function choose(next: LinkTarget, title: string) {
+		const link = toLink(next);
+		// Keeps what comes after the path.
+		if (target?.kind === next.kind && target.id === next.id) open = false;
+		else if (current) waiting = { link, title };
 		else use(link, title);
 	}
 

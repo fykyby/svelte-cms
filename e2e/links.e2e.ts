@@ -178,3 +178,41 @@ test('links text to a page, and says so when the page is deleted', async ({ page
 	expect(await html()).not.toContain('link-text-target');
 	expect(await html()).toContain('Text target');
 });
+
+test('links to a section of a page', async ({ page }) => {
+	await createPage(page, 'Sections', '/link-anchor');
+	await addHero(page);
+	await field(page).getByRole('button', { name: 'Choose page for Link' }).click();
+	await dialog(page, 'Choose a page').getByRole('searchbox').fill('link-anchor');
+	await expect(dialog(page, 'Choose a page').getByRole('listitem')).toHaveCount(1);
+	await dialog(page, 'Choose a page').getByRole('listitem').getByRole('button').click();
+	const suffix = field(page).getByRole('textbox', { name: 'Link: end of the address' });
+	await suffix.fill('our-team');
+
+	await button(page, 'Add block').click();
+	await page.getByRole('option', { name: 'Call to action', exact: true }).click();
+	const cta = page.getByRole('region', { name: 'Call to action', exact: true });
+	await cta.getByLabel('Title').fill('The team');
+	await button(page, 'Settings of Call to action').click();
+	await dialog(page, 'Settings of').getByLabel('Anchor').fill('our team');
+	await button(page, 'Apply').click();
+	await save(page);
+
+	await button(page, 'Publish').click();
+	await expect(page.getByText('This value is not allowed')).toBeVisible();
+	await suffix.fill('#our-team');
+	await expect(field(page)).toContainText('/link-anchor');
+	await save(page);
+	await publish(page);
+
+	await page.setViewportSize({ width: 1000, height: 300 });
+	await page.goto('/link-anchor', { waitUntil: 'networkidle' });
+	const team = page.getByRole('heading', { name: 'The team' });
+	await expect(team).not.toBeInViewport();
+	await page.getByRole('link', { name: 'Follow me' }).click();
+	await expect(page).toHaveURL('/link-anchor#our-team');
+	await expect(team).toBeInViewport({ ratio: 1 });
+	const header = await page.getByRole('banner').boundingBox();
+	const top = (await page.locator('#our-team').boundingBox())?.y ?? 0;
+	expect(top).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0) - 2);
+});

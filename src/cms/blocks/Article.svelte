@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Article } from '@fykyby/svelte-ui';
 	import { RichText, type BlockProps } from '#lib/index.ts';
+	import Anchor from '../components/Anchor.svelte';
 	import { sectionProps } from '../section.ts';
 	import type { article } from './article.ts';
 
@@ -17,6 +18,7 @@
 	/>
 {/snippet}
 
+<Anchor name={settings.anchor} />
 <Article.Root
 	{...sectionProps(settings)}
 	variant={VARIANTS[settings.layout]}

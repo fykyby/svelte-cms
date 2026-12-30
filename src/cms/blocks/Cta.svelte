@@ -3,6 +3,7 @@
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import type { BlockProps } from '#lib/index.ts';
 	import ActionButtons from '../components/ActionButtons.svelte';
+	import Anchor from '../components/Anchor.svelte';
 	import { sectionProps } from '../section.ts';
 	import type { cta } from './cta.ts';
 
@@ -23,6 +24,7 @@
 	<img {...image} sizes="(min-width: 1024px) 50vw, 100vw" class="h-auto w-full rounded-card" />
 {/snippet}
 
+<Anchor name={settings.anchor} />
 <Cta.Root
 	card={settings.style === 'card'}
 	{...sectionProps(settings)}

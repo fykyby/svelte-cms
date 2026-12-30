@@ -7,7 +7,7 @@ import { defineBlock, defineCollection, defineLayout } from './definitions.js';
 import { array, findTargetLinks, link, richText, showFields, text } from './fields.js';
 import { applyFormat, defineFormat } from './formats.js';
 import { findColumnLinks, readColumns } from './item-lists.js';
-import { readLinkTarget, showLink, toLink } from './links.js';
+import { isLink, readLinkTarget, showLink, toLink } from './links.js';
 
 const ABOUT = 'page:0b9f6f0e-6a53-4b6c-9d0a-0f4b7a3e2c11';
 const POST = 'item:7c1de0b2-52a4-4f0f-8a55-3d1f6d2f9b22';
@@ -29,23 +29,18 @@ const doc = (...content: unknown[]) => ({
 
 describe('readLinkTarget', () => {
 	it('reads what toLink writes', () => {
-		for (const link of [ABOUT, POST]) {
+		for (const link of [ABOUT, POST, `${ABOUT}#team`, `${ABOUT}?a=b#c`]) {
 			const target = readLinkTarget(link);
 			expect(target && toLink(target)).toBe(link);
 		}
 	});
 
-	it.each([
-		'',
-		'/about',
-		'page:',
-		'page:1',
-		`${ABOUT}/x`,
-		ABOUT.replace('page', 'file'),
-		` ${ABOUT}`
-	])('finds none in "%s"', (link) => {
-		expect(readLinkTarget(link)).toBeUndefined();
-	});
+	it.each(['', '/about', 'page:', 'page:1', ABOUT.replace('page', 'file'), ` ${ABOUT}`])(
+		'finds none in "%s"',
+		(link) => {
+			expect(readLinkTarget(link)).toBeUndefined();
+		}
+	);
 });
 
 describe('showLink', () => {
@@ -55,6 +50,17 @@ describe('showLink', () => {
 		expect(showLink(ABOUT, undefined)).toBe('');
 		expect(showLink('https://example.com', paths)).toBe('https://example.com');
 		expect(showLink('javascript:alert(1)', paths)).toBe('');
+	});
+
+	it('keeps what comes after the path, if it is allowed', () => {
+		expect(showLink(`${ABOUT}?a=b#team`, paths)).toBe('/about?a=b#team');
+		expect(showLink(`${GONE}#team`, paths)).toBe('');
+		for (const suffix of ['team', '/team', '#our team', '.evil.example']) {
+			expect(isLink(ABOUT + suffix)).toBe(false);
+			expect(showLink(ABOUT + suffix, paths)).toBe('');
+			// It stays in the draft, to be corrected.
+			expect(readLinkTarget(ABOUT + suffix)?.suffix).toBe(suffix);
+		}
 	});
 });
 
@@ -98,6 +104,11 @@ describe('links in fields', () => {
 		expect(findColumnLinks(posts, ['source', 'body'], post)).toEqual([ABOUT]);
 		expect(readColumns(posts, ['source'], post, new Map(), paths)).toEqual({ source: '/about' });
 		const typed = { ...post, source: '/typed' };
+		const anchor = { ...post, source: `${ABOUT}#team` };
+		expect(findColumnLinks(posts, ['source'], anchor)).toEqual([`${ABOUT}#team`]);
+		expect(readColumns(posts, ['source'], anchor, new Map(), paths)).toEqual({
+			source: '/about#team'
+		});
 		expect(readColumns(posts, ['source'], typed, new Map(), paths)).toEqual({ source: '/typed' });
 	});
 });

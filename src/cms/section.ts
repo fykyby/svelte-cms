@@ -1,10 +1,11 @@
-import { select } from '#lib/index.ts';
+import { select, text } from '#lib/index.ts';
 
 /** The settings of blocks whose content always has the width of a text. */
 export const textSection = {
 	spaceAbove: select(['normal', 'small', 'none']),
 	spaceBelow: select(['normal', 'small', 'none']),
-	background: select(['normal', 'dark'])
+	background: select(['normal', 'dark']),
+	anchor: text({ label: 'Anchor, for links like #team' })
 };
 
 /** The settings that most blocks have, after those of their own. */

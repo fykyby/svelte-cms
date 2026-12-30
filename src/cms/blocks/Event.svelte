@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Timeline } from '@fykyby/svelte-ui';
 	import type { BlockProps } from '#lib/index.ts';
+	import Anchor from '../components/Anchor.svelte';
 	import { sectionProps } from '../section.ts';
 	import type { event } from './event.ts';
 
@@ -16,6 +17,7 @@
 	]);
 </script>
 
+<Anchor name={settings.anchor} />
 <Timeline.Root
 	{title}
 	{...sectionProps(settings)}

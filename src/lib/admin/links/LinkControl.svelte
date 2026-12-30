@@ -5,7 +5,7 @@
 	import ReplaceIcon from '@lucide/svelte/icons/replace';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick } from 'svelte';
-	import { readLinkTarget } from '../../core/links.js';
+	import { readLinkTarget, toLink } from '../../core/links.js';
 	import { editorPath, itemEditorPath } from '../../core/paths.js';
 	import { getLinkTarget } from '../../remote/admin-links.remote.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -28,7 +28,9 @@
 	let { label, hideLabel = false, value = $bindable(), issues, onchoose }: Props = $props();
 
 	const target = $derived(readLinkTarget(value));
-	const summary = $derived(target ? await getLinkTarget(value) : undefined);
+	/** Stays the same while someone types what comes after the path. */
+	const page = $derived(target && toLink({ kind: target.kind, id: target.id }));
+	const summary = $derived(page ? await getLinkTarget(page) : undefined);
 	const noun = $derived(target?.kind ?? 'page');
 
 	/** Keeps the input for an address while there is nothing in it. */
@@ -56,7 +58,7 @@
 	<Button.Root
 		variant="ghost"
 		size="sm"
-		aria-invalid={issues?.length && !isTyped ? 'true' : undefined}
+		aria-invalid={issues?.length && !isTyped && !target ? 'true' : undefined}
 		aria-label={target ? `Change ${label}` : `Choose page for ${label}`}
 		onclick={() => (dialog = 'pick')}
 	>
@@ -123,13 +125,25 @@
 	/>
 {/snippet}
 
+{#snippet suffix()}
+	<Input.Root
+		bind:value={
+			() => target?.suffix ?? '',
+			(suffix) => target && (value = toLink({ ...target, suffix: suffix.trim() }))
+		}
+		aria-label="{label}: end of the address"
+		aria-invalid={issues?.length ? 'true' : undefined}
+		placeholder="Optional: #team or ?category=news"
+	/>
+{/snippet}
+
 <PickerField
 	{label}
 	{hideLabel}
 	{issues}
 	{buttons}
 	value={target ? chosen : undefined}
-	below={isTyped ? address : undefined}
+	below={target ? suffix : isTyped ? address : undefined}
 />
 
 {#if dialog === 'pick'}

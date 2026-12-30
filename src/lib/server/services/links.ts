@@ -18,7 +18,7 @@ export type LinkService = ReturnType<typeof createLinkService>;
 
 export function createLinkService(db: Database, config: CmsConfig) {
 	return {
-		/** What links in a draft lead to, live or not, by the link. Those that were deleted are missing. */
+		/** What links in a draft lead to, live or not, by the link without its suffix. Those that were deleted are missing. */
 		getTargets: (links: string[]): Promise<Map<string, LinkTargetSummary>> =>
 			getLinkTargets(db, config, links)
 	};
@@ -108,8 +108,9 @@ export async function getLinkTargets(
 }
 
 function splitTargets(links: string[]): Record<LinkTarget['kind'], string[]> {
-	const targets = [...new Set(links)].flatMap((link) => readLinkTarget(link) ?? []);
-	const pick = (kind: LinkTarget['kind']) =>
-		targets.filter((target) => target.kind === kind).map(({ id }) => id);
+	const targets = links.flatMap((link) => readLinkTarget(link) ?? []);
+	const pick = (kind: LinkTarget['kind']) => [
+		...new Set(targets.filter((target) => target.kind === kind).map(({ id }) => id))
+	];
 	return { page: pick('page'), item: pick('item') };
 }
