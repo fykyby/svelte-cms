@@ -74,7 +74,7 @@ export const NONE = 'none';
 const PREFIX = 'filter.';
 const MAX_FILTERS = 20;
 
-const statusSchema = v.picklist(['draft', 'changed', 'published']);
+export const statusSchema = v.picklist(['draft', 'changed', 'published']);
 
 export const STATUS_LABELS: Record<PageStatus, string> = {
 	draft: 'Draft',

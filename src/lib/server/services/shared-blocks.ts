@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { findBlock, type CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
@@ -47,6 +47,13 @@ const reference = (id: unknown) =>
 // Drizzle leaves out the table of a column when it selects from a single one. Inside these
 // subqueries, `id` would then be the page's.
 const own = reference(sql`${sharedBlocks}.id`);
+
+/** Whether the draft of a page has a block of this type, of its own or a shared one. */
+export const hasBlock = (type: string): SQL =>
+	sql`(${pages}.draft @> ${JSON.stringify({ blocks: [{ type }] })}::jsonb or exists (
+		select 1 from ${sharedBlocks}
+		where ${sharedBlocks}.draft ->> 'type' = ${type} and ${pages}.draft @> ${own}
+	))`;
 
 const summary = {
 	...info,

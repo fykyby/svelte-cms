@@ -1,5 +1,5 @@
 import { writeItemListQuery, type ItemListQuery } from './item-lists.js';
-import { writeListQuery, type ListQuery } from './pagination.js';
+import { writePageListQuery, type PageListQuery } from './page-lists.js';
 
 /** Where the admin panel lives. The app has to add its route there. */
 export const ADMIN_PATH = '/_/admin';
@@ -48,14 +48,14 @@ export function itemEditorPath(
 	return `${collectionPath(name)}/${id}${writeItemListQuery({ search: '', page: 1, ...list })}`;
 }
 
-/** The list of pages, opened at a search and one of its own pages. */
-export function pageListPath(list: ListQuery): string {
-	return ADMIN_PATH + writeListQuery(list);
+/** The list of pages, opened at a search, filters and one of its own pages. */
+export function pageListPath(list: PageListQuery): string {
+	return ADMIN_PATH + writePageListQuery(list);
 }
 
 /** Where a page is edited. Keeps what the list showed, for the way back. */
-export function editorPath(id: string, list: ListQuery): string {
-	return `${ADMIN_PATH}/pages/${id}${writeListQuery(list)}`;
+export function editorPath(id: string, list: PageListQuery): string {
+	return `${ADMIN_PATH}/pages/${id}${writePageListQuery(list)}`;
 }
 
 /** The site as it would be with every draft published. The path of a page comes after it. */

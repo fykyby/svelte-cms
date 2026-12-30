@@ -82,7 +82,10 @@ test('changes a block on every page that has it', async ({ page, request }) => {
 	for (const path of paths) expect(await html(path)).toContain('First text');
 
 	// Publishing a page doesn't change the block on the others.
-	await page.goto('/_/admin?search=shared-one', { waitUntil: 'networkidle' });
+	// The list of pages finds blocks that are shared, too.
+	await page.goto('/_/admin?search=shared-one&block=cta', { waitUntil: 'networkidle' });
+	await expect(page.getByText('No pages found')).toBeVisible();
+	await page.goto('/_/admin?search=shared-one&block=hero', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/shared-one' }).click();
 	await button(page, 'Settings').click();
 	await page.getByRole('dialog').getByLabel('Title').fill('Renamed');

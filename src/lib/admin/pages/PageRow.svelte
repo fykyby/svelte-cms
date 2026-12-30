@@ -5,7 +5,7 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
-	import type { ListQuery } from '../../core/pagination.js';
+	import type { PageListQuery } from '../../core/page-lists.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { getPageDraft } from '../../remote/admin-pages.remote.js';
@@ -17,7 +17,7 @@
 	interface Props {
 		page: PageSummary;
 		/** What the list shows, for the way back from the editor. */
-		list: ListQuery;
+		list: PageListQuery;
 		selected: boolean;
 		onselect: (selected: boolean) => void;
 		onedit: () => void;
@@ -57,14 +57,6 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
-				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
-				<!-- Only the page of a collection has to look for something to show. -->
-				<PreviewItem
-					draft={page.collection
-						? getPageDraft(page.id)
-						: { current: { preview: { path: page.path } } }}
-				/>
-				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
 				{#if page.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}>
 						<GlobeIcon /> Publish
@@ -73,6 +65,14 @@
 				{#if page.status !== 'draft'}
 					<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
 				{/if}
+				<!-- Only the page of a collection has to look for something to show. -->
+				<PreviewItem
+					draft={page.collection
+						? getPageDraft(page.id)
+						: { current: { preview: { path: page.path } } }}
+				/>
+				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
+				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
 					<TrashIcon /> Delete

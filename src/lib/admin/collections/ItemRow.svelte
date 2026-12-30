@@ -100,18 +100,18 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
-				{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
-				<PreviewItem draft={getItemDraft(item.id)} />
-				<DropdownMenu.Item onSelect={onmove}>
-					<LinkIcon />
-					{getChangeSlugLabel(collection)}
-				</DropdownMenu.Item>
 				{#if item.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
 				{/if}
 				{#if item.status !== 'draft'}
 					<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
 				{/if}
+				<PreviewItem draft={getItemDraft(item.id)} />
+				{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
+				<DropdownMenu.Item onSelect={onmove}>
+					<LinkIcon />
+					{getChangeSlugLabel(collection)}
+				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
 					<TrashIcon /> Delete

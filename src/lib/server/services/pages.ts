@@ -1,5 +1,5 @@
 import { and, asc, eq, exists, isNull, not, sql, type SQL } from 'drizzle-orm';
-import { findCollection, type CmsConfig } from '../../core/config.js';
+import { findBlock, findCollection, findLayout, type CmsConfig } from '../../core/config.js';
 import {
 	checkItemBlocks,
 	ContentError,
@@ -32,12 +32,8 @@ import {
 	findTemplatePathProblem
 } from '../../core/item-paths.js';
 import type { PageDraft } from '../../core/page-draft.js';
-import type {
-	ListPagesQuery,
-	PageSettings,
-	PageStatus,
-	PageSummary
-} from '../../core/page-settings.js';
+import type { ListPagesQuery } from '../../core/page-lists.js';
+import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
 import type { Paginated } from '../../core/pagination.js';
 import type { PagePreview } from '../../core/preview.js';
 import { normalizePath } from '../../core/paths.js';
@@ -55,7 +51,13 @@ import { loadLists, loadOptions, loadRelated, toLiveItem } from './live-items.js
 import { getLinkPaths } from './links.js';
 import { findPagePreview } from './preview-targets.js';
 import type { MediaService } from './media.js';
-import { getSharedContents, getSharedInfo, holdShared, publishNewShared } from './shared-blocks.js';
+import {
+	getSharedContents,
+	getSharedInfo,
+	hasBlock,
+	holdShared,
+	publishNewShared
+} from './shared-blocks.js';
 import { findUsage } from './usage.js';
 import type { ContentVersion } from './version.js';
 
@@ -146,9 +148,20 @@ export function createPageService(
 		},
 
 		/** The pages as their drafts describe them, by their path if there is no other order. Searches paths and titles. */
-		list({ search, page, sort, singleOnly }: ListPagesQuery): Promise<Paginated<PageSummary>> {
+		list({
+			search,
+			page,
+			sort,
+			status,
+			layout,
+			block,
+			singleOnly
+		}: ListPagesQuery): Promise<Paginated<PageSummary>> {
 			const filter = and(
 				contains(search, pages.path, summary.title),
+				status && eq(pageStatus, status),
+				layout && findLayout(config, layout) ? eq(summary.layout, layout) : undefined,
+				block && findBlock(config, block) ? hasBlock(block) : undefined,
 				singleOnly ? isNull(pages.collection) : undefined
 			);
 			return paginate(page, db.$count(pages, filter), ({ limit, offset }) =>

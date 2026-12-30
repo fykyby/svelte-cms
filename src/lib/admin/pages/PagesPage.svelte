@@ -2,10 +2,16 @@
 	import { Button, EmptyState, Table } from '@fykyby/svelte-ui';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../../core/config.js';
-	import { readListQuery } from '../../core/pagination.js';
+	import {
+		readPageListQuery,
+		writePageListQuery,
+		type PageFilters as Filters
+	} from '../../core/page-lists.js';
 	import type { PageSummary } from '../../core/page-settings.js';
+	import { pageListPath } from '../../core/paths.js';
 	import { listPages } from '../../remote/admin-pages.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import type { BulkAction } from '../bulk/bulk-action.js';
@@ -21,16 +27,18 @@
 	import CreatePageDialog from './CreatePageDialog.svelte';
 	import DeletePageDialog from './DeletePageDialog.svelte';
 	import EditPageDialog from './EditPageDialog.svelte';
+	import PageFilters from './PageFilters.svelte';
 	import PageRow from './PageRow.svelte';
 	import PublishDialog from './PublishDialog.svelte';
 	import UnpublishDialog from './UnpublishDialog.svelte';
 
 	let { config }: { config: CmsConfig } = $props();
 
-	const query = $derived(readListQuery(page.url));
+	const query = $derived(readPageListQuery(page.url));
 	/** For links, which must not lead to the last search while the results of the next one load. */
-	const latest = $derived(readListQuery($state.eager(page.url)));
+	const latest = $derived(readPageListQuery($state.eager(page.url)));
 	const list = $derived(await listPages(query));
+	const isNarrowed = $derived(!!(query.search || query.status || query.layout || query.block));
 
 	const selection = new Selection(
 		() => list.items,
@@ -44,6 +52,11 @@
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
+
+	function filter(changes: Filters) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		void goto(pageListPath({ ...query, page: 1, ...changes }), { reset: false });
+	}
 </script>
 
 {#snippet actions()}
@@ -62,19 +75,43 @@
 	{/if}
 {/snippet}
 
+{#snippet filters()}
+	<PageFilters {config} filters={query} onchange={filter} />
+{/snippet}
+
 <AdminPage title="Pages" fill>
 	<Toolbar {actions}>
-		{#if list.total || query.search}<ListSearch label="Search pages" />{/if}
+		{#if list.total || isNarrowed}
+			<ListSearch
+				label="Search pages"
+				write={(search: string) => writePageListQuery({ ...query, search, page: 1 })}
+			/>
+		{/if}
 	</Toolbar>
+	{#if list.total || isNarrowed}<Toolbar actions={filters} />{/if}
 
 	{#if list.total}
 		<TablePanel>
 			<Table.Header>
 				<Table.Row>
 					<SelectAll {selection} />
-					<SortHead label="Path" column="path" {query} start="path" />
-					<SortHead label="Title" column="title" {query} start="path" class="max-sm:hidden" />
-					<SortHead label="Status" column="status" {query} start="path" class="max-sm:hidden" />
+					<SortHead label="Path" column="path" {query} write={writePageListQuery} start="path" />
+					<SortHead
+						label="Title"
+						column="title"
+						{query}
+						write={writePageListQuery}
+						start="path"
+						class="max-sm:hidden"
+					/>
+					<SortHead
+						label="Status"
+						column="status"
+						{query}
+						write={writePageListQuery}
+						start="path"
+						class="max-sm:hidden"
+					/>
 					<Table.Head><span class="sr-only">Actions</span></Table.Head>
 				</Table.Row>
 			</Table.Header>
@@ -93,8 +130,11 @@
 				{/each}
 			</Table.Body>
 		</TablePanel>
-		<ListPagination {list} query={latest} />
-	{:else if query.search}
+		<ListPagination
+			{list}
+			write={(number: number) => writePageListQuery({ ...latest, page: number })}
+		/>
+	{:else if isNarrowed}
 		<p class="text-center text-subhead text-muted-foreground">No pages found.</p>
 	{:else}
 		<EmptyState.Root>

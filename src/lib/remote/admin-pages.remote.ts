@@ -2,13 +2,9 @@ import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
+import { listPagesSchema } from '../core/page-lists.js';
 import { savePageSchema } from '../core/page-draft.js';
-import {
-	createPageSchema,
-	editPageSchema,
-	listPagesSchema,
-	pageIdSchema
-} from '../core/page-settings.js';
+import { createPageSchema, editPageSchema, pageIdSchema } from '../core/page-settings.js';
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';

@@ -32,6 +32,36 @@ test('lists pages with their status', async ({ page }) => {
 	await expect(row(page, '/draft')).toContainText('Draft');
 });
 
+test('filters pages, and the editor leads back to them', async ({ page }) => {
+	const filter = (name: string) =>
+		page.getByRole('main').getByRole('button', { name, exact: true }).first();
+	const pick = async (label: string, option: string) => {
+		await filter(label).click();
+		await page.getByRole('menuitemradio', { name: option, exact: true }).click();
+	};
+	await page.goto('/_/admin?search=%2Fabout', { waitUntil: 'networkidle' });
+	const about = page.getByRole('link', { name: '/about', exact: true });
+	await expect(about).toBeVisible();
+
+	await pick('Status', 'Published');
+	await expect(filter('Status: Published')).toBeVisible();
+	await pick('Block', 'Hero');
+	await expect(page).toHaveURL('/_/admin?search=%2Fabout&status=published&block=hero');
+	await about.click();
+	await page.getByRole('link', { name: 'Back to pages' }).click();
+	await expect(page).toHaveURL('/_/admin?search=%2Fabout&status=published&block=hero');
+
+	await pick('Status: Published', 'Draft');
+	await expect(page.getByText('No pages found')).toBeVisible();
+	await filter('Clear filters').click();
+	await expect(page).toHaveURL('/_/admin?search=%2Fabout');
+	await expect(about).toBeVisible();
+
+	// One that isn't in the config has no effect.
+	await page.goto('/_/admin?search=%2Fabout&block=gone', { waitUntil: 'networkidle' });
+	await expect(about).toBeVisible();
+});
+
 test('creates, publishes, changes and deletes a page', async ({ page, request }) => {
 	const status = async (path: string) => (await request.get(path)).status();
 	await openAdmin(page);

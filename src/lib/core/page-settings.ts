@@ -1,15 +1,6 @@
 import * as v from 'valibot';
 import { findTemplatePathProblem } from './item-paths.js';
-import { listSchema } from './pagination.js';
 import { findPathProblem, normalizePath } from './paths.js';
-
-export const listPagesSchema = v.object({
-	...listSchema.entries,
-	/** Leaves out the pages that show the items of a collection. */
-	singleOnly: v.optional(v.boolean(), false)
-});
-
-export type ListPagesQuery = v.InferInput<typeof listPagesSchema>;
 
 export const pageIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 

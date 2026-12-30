@@ -11,7 +11,7 @@
 	import { isShared } from '../../core/content.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
-	import { readListQuery } from '../../core/pagination.js';
+	import { readPageListQuery } from '../../core/page-lists.js';
 	import { pageListPath } from '../../core/paths.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { savePage } from '../../remote/admin-pages.remote.js';
@@ -46,7 +46,7 @@
 	const save = savePage.for(untrack(() => page.id));
 
 	const uid = $props.id();
-	const listPath = $derived(pageListPath(readListQuery(route.url)));
+	const listPath = $derived(pageListPath(readPageListQuery(route.url)));
 	const current = $derived(editor.blocks[editor.index]);
 
 	/** Shared blocks that were added since the page was last saved. */

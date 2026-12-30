@@ -2,7 +2,7 @@
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
 	import type { CmsConfig } from '../../core/config.js';
-	import type { ListQuery } from '../../core/pagination.js';
+	import type { PageListQuery } from '../../core/page-lists.js';
 	import { createPageSchema } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { createPage } from '../../remote/admin-pages.remote.js';
@@ -12,7 +12,7 @@
 	interface Props {
 		config: CmsConfig;
 		/** What the list shows, for the way back. */
-		list: ListQuery;
+		list: PageListQuery;
 		onclose: () => void;
 	}
 
