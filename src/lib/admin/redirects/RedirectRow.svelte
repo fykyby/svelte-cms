@@ -19,7 +19,10 @@
 	<Table.Cell class="w-full max-w-0 sm:w-1/2">
 		<div class="truncate font-medium">{redirect.from}</div>
 		<!-- Small screens have no room for the column. -->
-		<div class="truncate text-muted-foreground sm:hidden">to {redirect.to}</div>
+		<div class="truncate text-muted-foreground sm:hidden">
+			{redirect.type === 'temporary' ? 'temporarily to' : 'to'}
+			{redirect.to}
+		</div>
 		{#if redirect.unused}
 			<div class="text-footnote whitespace-normal text-muted-foreground">
 				Not in use: there is a live page at this path.
@@ -28,6 +31,9 @@
 	</Table.Cell>
 	<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
 		<div class="truncate">{redirect.to}</div>
+	</Table.Cell>
+	<Table.Cell class="max-sm:hidden">
+		{redirect.type === 'temporary' ? 'Temporary' : 'Permanent'}
 	</Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>

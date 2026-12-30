@@ -41,6 +41,7 @@
 					<Table.Row>
 						<Table.Head>From</Table.Head>
 						<Table.Head class="max-sm:hidden">To</Table.Head>
+						<Table.Head class="max-sm:hidden">Type</Table.Head>
 						<Table.Head><span class="sr-only">Actions</span></Table.Head>
 					</Table.Row>
 				</Table.Header>

@@ -1,6 +1,11 @@
 <script lang="ts">
-	import { Alert, Button, Dialog, toast } from '@fykyby/svelte-ui';
-	import { saveRedirectSchema, type RedirectSummary } from '../../core/redirects.js';
+	import { Alert, Button, Dialog, Field, Label, RadioGroup, toast } from '@fykyby/svelte-ui';
+	import { untrack } from 'svelte';
+	import {
+		saveRedirectSchema,
+		type RedirectSummary,
+		type RedirectType
+	} from '../../core/redirects.js';
 	import { listRedirects, saveRedirect } from '../../remote/admin-redirects.remote.js';
 	import FormField from '../FormField.svelte';
 
@@ -13,6 +18,12 @@
 	let { redirect, onclose }: Props = $props();
 
 	let open = $state(true);
+	let type = $state<RedirectType>(untrack(() => redirect?.type ?? 'permanent'));
+
+	const types: { value: RedirectType; label: string }[] = [
+		{ value: 'permanent', label: 'Permanent' },
+		{ value: 'temporary', label: 'Temporary' }
+	];
 
 	// Each time the dialog opens, it gets a form without old values or errors.
 	const uid = $props.id();
@@ -50,6 +61,23 @@
 				{...save.fields.to.as('text', redirect?.to)}
 				issues={save.fields.to.issues()}
 			/>
+			<Field.Root>
+				<Field.Label>Type</Field.Label>
+				<RadioGroup.Root name={save.fields.type.as('text').name} bind:value={type}>
+					{#each types as { value, label } (value)}
+						<div class="flex items-center gap-2">
+							<RadioGroup.Item {value} id="{uid}-{value}" />
+							<Label.Root for="{uid}-{value}">{label}</Label.Root>
+						</div>
+					{/each}
+				</RadioGroup.Root>
+				<Field.Description>
+					{type === 'permanent'
+						? 'The old path is gone for good. Search engines show the new one instead.'
+						: 'The old path will be back. Search engines keep showing it.'}
+				</Field.Description>
+				<Field.Error errors={save.fields.type.issues()?.map(({ message }) => message)} />
+			</Field.Root>
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!save.pending}>
 					{redirect ? 'Save' : 'Create redirect'}

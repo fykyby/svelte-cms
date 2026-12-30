@@ -102,4 +102,12 @@ describe('redirects for all items of a collection', () => {
 		expect(accepts('/posts', '/news/[slug]')).toBe(false);
 		expect(accepts('/[slug]/posts', '/news')).toBe(false);
 	});
+
+	it('is permanent unless another type is chosen', () => {
+		const parse = (type?: string) =>
+			v.safeParse(saveRedirectSchema, { from: '/a', to: '/b', type });
+		expect(parse().output).toMatchObject({ type: 'permanent' });
+		expect(parse('temporary').output).toMatchObject({ type: 'temporary' });
+		expect(parse('other').success).toBe(false);
+	});
 });

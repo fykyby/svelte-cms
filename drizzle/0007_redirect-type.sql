@@ -1,0 +1,1 @@
+ALTER TABLE "cms"."redirects" ADD COLUMN "permanent" boolean DEFAULT true NOT NULL;

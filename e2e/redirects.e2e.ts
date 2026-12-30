@@ -114,10 +114,65 @@ test('creates, changes and deletes a redirect', async ({ page, request }) => {
 	expect((await open('/manual-old'))[0]).toBe(404);
 	expect(await open('/manual-żółty')).toEqual([301, 'https://example.com/x']);
 
+	await expect(row(page, '/manual-żółty')).toContainText('Permanent');
+	await choose(page, '/manual-żółty', 'Edit');
+	await expect(page.getByRole('radio', { name: 'Permanent' })).toBeChecked();
+	await page.getByRole('radio', { name: 'Temporary' }).click();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(row(page, '/manual-żółty')).toContainText('Temporary');
+	expect(await open('/manual-żółty')).toEqual([302, 'https://example.com/x']);
+
+	// The dialog opens with what was saved, and keeps it.
+	await choose(page, '/manual-żółty', 'Edit');
+	await expect(page.getByRole('radio', { name: 'Temporary' })).toBeChecked();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+	expect((await open('/manual-żółty'))[0]).toBe(302);
+
 	await choose(page, '/manual-żółty', 'Delete');
 	await page.getByRole('button', { name: 'Delete redirect' }).click();
 	await expect(row(page, '/manual-żółty')).toBeHidden();
 	expect((await open('/manual-żółty'))[0]).toBe(404);
+});
+
+test('uses the type of the redirect that applies', async ({ page, request }) => {
+	const open = async (path: string) => {
+		const response = await request.get(path, { maxRedirects: 0 });
+		return [response.status(), response.headers().location];
+	};
+	const createTemporary = async (from: string, to: string) => {
+		await page.getByRole('button', { name: 'New redirect' }).click();
+		await fill(page, from, to);
+		await page.getByRole('radio', { name: 'Temporary' }).click();
+		await page.getByRole('button', { name: 'Create redirect' }).click();
+		await expect(row(page, from)).toContainText('Temporary');
+	};
+
+	await openRedirects(page);
+	await createTemporary('/typed/[slug]', '/typed-new/[slug]');
+	await createRedirect(page, '/typed/own', '/about');
+	await expect(row(page, '/typed/own')).toContainText('Permanent');
+
+	expect(await open('/typed/other')).toEqual([302, '/typed-new/other']);
+	expect(await open('/typed/own')).toEqual([301, '/about']);
+
+	// Once a page moves away from a path, its new redirect takes the place of the temporary one.
+	await createTemporary('/typed-page', '/about');
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Typed');
+	await page.getByLabel('Path').fill('/typed-page');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await expect(page.getByRole('heading', { name: '/typed-page' })).toBeVisible();
+	expect(await open('/typed-page')).toEqual([302, '/about']);
+	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+	await move(page, '/typed-moved');
+	const question = page.getByRole('alertdialog', { name: 'Redirect the old path?' });
+	await question.getByRole('button', { name: 'Create redirect' }).click();
+	await expect(question).toBeHidden();
+	expect(await open('/typed-page')).toEqual([301, '/typed-moved']);
 });
 
 test('explains what is wrong with a redirect', async ({ page }) => {

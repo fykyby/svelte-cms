@@ -79,6 +79,11 @@ function returns(start: string, find: (from: string) => string | undefined): boo
 	return false;
 }
 
+/** Permanent ones make search engines replace the old address with the new one. */
+export const REDIRECT_TYPES = ['permanent', 'temporary'] as const;
+
+export type RedirectType = (typeof REDIRECT_TYPES)[number];
+
 export const redirectIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
 const saveRedirectEntries = v.object({
@@ -97,7 +102,8 @@ const saveRedirectEntries = v.object({
 			(target) => parseTarget(target) !== undefined,
 			'Enter a path like /about, or a full address starting with https://'
 		)
-	)
+	),
+	type: v.optional(v.picklist(REDIRECT_TYPES, 'Choose a type'), 'permanent')
 });
 
 export const saveRedirectSchema = v.pipe(
@@ -124,6 +130,7 @@ export interface RedirectSummary {
 	id: string;
 	from: string;
 	to: string;
+	type: RedirectType;
 	/** A live page has the path, and pages go first. */
 	unused: boolean;
 }

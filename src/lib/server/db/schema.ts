@@ -1,4 +1,4 @@
-import { integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import { cmsSchema } from './cms-schema.js';
 
@@ -47,6 +47,8 @@ export const redirects = cmsSchema.table('redirects', {
 	from: text('from').notNull().unique(),
 	/** A path on the site, or a full web address. */
 	to: text('to').notNull(),
+	/** Whether search engines should replace the old address with the new one. */
+	permanent: boolean('permanent').notNull().default(true),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 

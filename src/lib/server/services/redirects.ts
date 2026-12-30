@@ -6,7 +6,8 @@ import {
 	parseTarget,
 	resolveTarget,
 	type RedirectInput,
-	type RedirectSummary
+	type RedirectSummary,
+	type RedirectType
 } from '../../core/redirects.js';
 import { fillTemplatePath, matchTemplatePath } from '../../core/slugs.js';
 import type { Database } from '../db/index.js';
@@ -21,25 +22,29 @@ export type RedirectService = ReturnType<typeof createRedirectService>;
 export function createRedirectService(db: Database) {
 	return {
 		/** Where a path redirects to. Look for a live page first: pages go before redirects. */
-		async resolve(path: string): Promise<string | undefined> {
+		async resolve(path: string): Promise<{ href: string; type: RedirectType } | undefined> {
 			const template = matchTemplatePath(path)?.template;
 			const rows = await db
-				.select({ from: redirects.from, to: redirects.to })
+				.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
 				.from(redirects)
 				.where(inArray(redirects.from, template ? [path, template] : [path]));
 
-			return resolveTarget(path, (from) => rows.find((row) => row.from === from)?.to)?.href;
+			const target = resolveTarget(path, (from) => rows.find((row) => row.from === from)?.to);
+			// One for exactly this path goes first, as in `resolveTarget`.
+			const used = rows.find((row) => row.from === path) ?? rows[0];
+			return target && used && { href: target.href, type: toType(used.permanent) };
 		},
 
 		/** The redirects by the path they are for. Searches both ends. */
-		list({ search, page }: ListQuery): Promise<Paginated<RedirectSummary>> {
+		async list({ search, page }: ListQuery): Promise<Paginated<RedirectSummary>> {
 			const filter = contains(search, redirects.from, redirects.to);
-			return paginate(page, db.$count(redirects, filter), ({ limit, offset }) =>
+			const list = await paginate(page, db.$count(redirects, filter), ({ limit, offset }) =>
 				db
 					.select({
 						id: redirects.id,
 						from: redirects.from,
 						to: redirects.to,
+						permanent: redirects.permanent,
 						unused: sql<boolean>`${pages.id} is not null or ${itemIsLiveAt(redirects.from)}`
 					})
 					.from(redirects)
@@ -49,10 +54,14 @@ export function createRedirectService(db: Database) {
 					.limit(limit)
 					.offset(offset)
 			);
+			return {
+				...list,
+				items: list.items.map(({ permanent, ...row }) => ({ ...row, type: toType(permanent) }))
+			};
 		},
 
 		/** Creates a redirect, or changes the one with the id. */
-		async save({ redirectId: id, from, to }: RedirectInput): Promise<string> {
+		async save({ redirectId: id, from, to, type }: RedirectInput): Promise<string> {
 			const [page] = await db
 				.select({ id: pages.id })
 				.from(pages)
@@ -72,14 +81,15 @@ export function createRedirectService(db: Database) {
 				throw new ContentError(`"${to}" leads back to "${from}", so this would never end`);
 			}
 
+			const values = { from, to, permanent: type === 'permanent' };
 			try {
 				const [saved] = id
 					? await db
 							.update(redirects)
-							.set({ from, to })
+							.set(values)
 							.where(eq(redirects.id, id))
 							.returning({ id: redirects.id })
-					: await db.insert(redirects).values({ from, to }).returning({ id: redirects.id });
+					: await db.insert(redirects).values(values).returning({ id: redirects.id });
 
 				if (!saved) throw new ContentError('This redirect no longer exists');
 				return saved.id;
@@ -138,5 +148,7 @@ async function follow(
 	await tx
 		.insert(redirects)
 		.values({ from, to })
-		.onConflictDoUpdate({ target: redirects.from, set: { to } });
+		.onConflictDoUpdate({ target: redirects.from, set: { to, permanent: true } });
 }
+
+const toType = (permanent: boolean): RedirectType => (permanent ? 'permanent' : 'temporary');

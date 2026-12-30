@@ -22,9 +22,9 @@ export const getPage = query(addressSchema, async ({ path, page: number, params 
 	if (!target) error(404, 'Page not found');
 
 	// Followed by `CmsPage`: SvelteKit would leave the old path in the browser's history.
-	if (getRequestEvent().isRemoteRequest) return { redirectTo: target };
+	if (getRequestEvent().isRemoteRequest) return { redirectTo: target.href };
 
 	markRedirected();
 	// Admins decide where redirects go, and only web addresses can be saved.
-	redirect(301, target, { external: true });
+	redirect(target.type === 'permanent' ? 301 : 302, target.href, { external: true });
 });

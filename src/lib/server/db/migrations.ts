@@ -26,6 +26,10 @@ export const migrations: { name: string; sql: string }[] = [
 	},
 	{
 		name: '0006_collections',
-		sql: 'CREATE TABLE "cms"."items" (\n\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t"collection" text NOT NULL,\n\t"slug" text NOT NULL,\n\t"draft" jsonb NOT NULL,\n\t"published" jsonb,\n\t"published_at" timestamp with time zone,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL,\n\t"updated_at" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT "items_collection_slug_unique" UNIQUE("collection","slug")\n);\n\nALTER TABLE "cms"."pages" ADD COLUMN "collection" text;\nALTER TABLE "cms"."pages" ADD CONSTRAINT "pages_collection_unique" UNIQUE("collection");'
+		sql: 'CREATE TABLE "cms"."items" (\r\n\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\r\n\t"collection" text NOT NULL,\r\n\t"slug" text NOT NULL,\r\n\t"draft" jsonb NOT NULL,\r\n\t"published" jsonb,\r\n\t"published_at" timestamp with time zone,\r\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL,\r\n\t"updated_at" timestamp with time zone DEFAULT now() NOT NULL,\r\n\tCONSTRAINT "items_collection_slug_unique" UNIQUE("collection","slug")\r\n);\r\n\r\nALTER TABLE "cms"."pages" ADD COLUMN "collection" text;\r\nALTER TABLE "cms"."pages" ADD CONSTRAINT "pages_collection_unique" UNIQUE("collection");'
+	},
+	{
+		name: '0007_redirect-type',
+		sql: 'ALTER TABLE "cms"."redirects" ADD COLUMN "permanent" boolean DEFAULT true NOT NULL;'
 	}
 ];
