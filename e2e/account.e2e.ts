@@ -42,7 +42,7 @@ test('changes the name, email and password, and resets a forgotten one', async (
 	page,
 	browser
 }) => {
-	const changed = 'a changed long password';
+	const changed = 'a changed long password, zażółć';
 	const reset = 'a password after the reset';
 
 	await page.goto('/_/admin/login', { waitUntil: 'networkidle' });
@@ -89,31 +89,35 @@ test('changes the name, email and password, and resets a forgotten one', async (
 
 	dialog = await change(page, 'email');
 	await dialog.getByLabel('New email').fill(newEmail);
-	await dialog.getByLabel('Current password').fill(user.password);
-	await dialog.getByRole('button', { name: 'Send link' }).click();
-	await expect(dialog.getByText('Wrong password')).toBeVisible();
-	expect(mailbox.emails).toHaveLength(0);
-	await dialog.getByLabel('Current password').fill(changed);
 	await dialog.getByRole('button', { name: 'Send link' }).click();
 	await expect(dialog.getByText('Check your email')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Done' }).click();
 
-	// It only changes once the link is used, on any device.
+	// It only changes once the link is used with the password, on any device.
 	await expect.poll(() => mailbox.emails.length).toBe(1);
 	expect(mailbox.emails[0]).toContain(`To: ${newEmail}`);
-	const confirm = async () => {
+	const openLink = async () => {
 		await otherPage.goto(findLink(mailbox.emails[0], 'confirm-email'), {
 			waitUntil: 'networkidle'
 		});
-		await page.reload({ waitUntil: 'networkidle' });
-		return otherPage.getByRole('button', { name: 'Confirm email' });
 	};
-	const button = await confirm();
+	const confirm = async (password: string) => {
+		await otherPage.getByLabel('Current password').fill(password);
+		await otherPage.getByRole('button', { name: 'Confirm email' }).click();
+	};
+	await openLink();
+	await confirm('');
+	await expect(otherPage.getByText('Enter your password')).toBeVisible();
+	await confirm(user.password);
+	await expect(otherPage.getByText('Wrong password')).toBeVisible();
+	await page.reload({ waitUntil: 'networkidle' });
 	await expect(item('Email')).toContainText(user.email);
-	await button.click();
+	await confirm(changed);
 	await expect(otherPage.getByText('Email changed')).toBeVisible();
-	await (await confirm()).click();
+	await openLink();
+	await confirm(changed);
 	await expect(alert(otherPage)).toHaveText('This link has expired or was already used');
+	await page.reload({ waitUntil: 'networkidle' });
 	await expect(item('Email')).toContainText(newEmail);
 
 	// The old address no longer has an account, but the page doesn't tell.

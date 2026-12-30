@@ -77,7 +77,7 @@ Use SvelteKit's remote functions and Svelte's async features. Both are experimen
 - The page editor sends its blocks as JSON in one form field, as their fields depend on the config. Pages and layouts can be saved with mistakes, but not published: the browser and the server check them with the same schemas.
 - A saved block that is no longer in the config stays in the draft unchanged. Only the user removes it.
 - Sign in through `auth.signIn`, which goes through Better Auth's request handler. Calling `auth.api` directly skips the limit on login attempts.
-- Send everything that checks a password through `post` in the auth service, for the same reason. Changing the email or password needs the current password. A new email only takes the place of the old one once the user opens the link sent to it, and presses the button there: mail scanners open links too.
+- Send everything that checks a password through `post` in the auth service, for the same reason. Changing the email or password needs the current password. For a new email, the page that its link opens asks for it, not the dialog that sends the link: with a typo in the address, a stranger gets the link, and could take over the account.
 - Asking to reset a password gives the same answer, just as fast, when nobody has that email. Don't wait for the email to be sent; a failure is only logged.
 - Start the names of secret form fields with `_`, like `_password`, so that SvelteKit doesn't send them back.
 - Lists that can grow are loaded one page at a time: `paginate` on the server, `ListPagination` in the admin. Tables keep the search and page in the address, as `?search=about&page=2`, and so does the page editor, for the way back. Never load a whole list to show it.

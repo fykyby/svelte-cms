@@ -1,7 +1,12 @@
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
 import { count, eq, sql } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
-import { CLIENT_IP_HEADER, createAuth, type AuthOptions } from '../auth.js';
+import {
+	CLIENT_IP_HEADER,
+	CONFIRM_PASSWORD_HEADER,
+	createAuth,
+	type AuthOptions
+} from '../auth.js';
 import type { Database } from '../db/index.js';
 import { user } from '../db/schema.js';
 
@@ -38,12 +43,13 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		{ request, cookies, getClientAddress }: RequestEvent,
 		method: 'GET' | 'POST',
 		path: string,
-		body?: object
+		{ body, headers }: { body?: object; headers?: Record<string, string> }
 	): Promise<Response> {
 		const response = await auth.handler(
 			new Request(new URL(`/api/auth${path}`, options.origin), {
 				method,
 				headers: {
+					...headers,
 					'content-type': 'application/json',
 					origin: new URL(options.origin).origin,
 					cookie: request.headers.get('cookie') ?? '',
@@ -59,7 +65,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	}
 
 	const post = (event: RequestEvent, path: string, body: object) =>
-		request(event, 'POST', path, body);
+		request(event, 'POST', path, { body });
 
 	return {
 		/** False until the first admin signs up. */
@@ -134,22 +140,31 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		/** Emails a link to the new address. The signed-in admin's email changes once it is used. */
 		async requestEmailChange(
 			event: RequestEvent,
-			{ email, password }: { email: string; password: string }
-		): Promise<ConfirmedChangeResult | 'taken'> {
+			email: string
+		): Promise<'ok' | 'taken' | 'too-many-attempts'> {
 			const newEmail = email.toLowerCase();
-			const response = await post(event, '/change-email', { newEmail, password });
+			const response = await post(event, '/change-email', { newEmail });
 
-			if (!response.ok) return readConfirmedChange('Changing the email', response);
+			if (response.status === 429) return 'too-many-attempts';
+			if (!response.ok) throw await failure('Changing the email', response);
 
 			// Better Auth reports success for an address of someone else, but sends nothing.
 			const [other] = await db.select({ id: user.id }).from(user).where(eq(user.email, newEmail));
 			return other ? 'taken' : 'ok';
 		},
 
-		/** Changes the email with the token from the link. Works without being signed in. */
-		async confirmEmail(event: RequestEvent, token: string): Promise<'ok' | 'invalid-token'> {
+		/**
+		 * Changes the email with the token from the link and the password of the account it is for.
+		 * Works without being signed in.
+		 */
+		async confirmEmail(
+			event: RequestEvent,
+			{ token, password }: { token: string; password: string }
+		): Promise<ConfirmedChangeResult | 'invalid-token'> {
 			const query = new URLSearchParams({ token });
-			const response = await request(event, 'GET', `/verify-email?${query}`);
+			const response = await request(event, 'GET', `/verify-email?${query}`, {
+				headers: { [CONFIRM_PASSWORD_HEADER]: encodeURIComponent(password) }
+			});
 			if (response.ok) return 'ok';
 
 			const isInvalid = await hasCode(
@@ -161,7 +176,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 				'INVALID_USER'
 			);
 			if (isInvalid) return 'invalid-token';
-			throw await failure('Confirming the email', response);
+			return readConfirmedChange('Confirming the email', response);
 		},
 
 		/** Changes the password of the signed-in admin, and signs them out on other devices. */

@@ -34,7 +34,9 @@
 		{:else}
 			<Dialog.Header>
 				<Dialog.Title>Change email</Dialog.Title>
-				<Dialog.Description>We'll send a link to the new address to confirm it.</Dialog.Description>
+				<Dialog.Description>
+					We'll send a link to the new address. Open it and enter your password to confirm.
+				</Dialog.Description>
 			</Dialog.Header>
 			<form {...form} class="grid gap-6" novalidate>
 				<FormAlerts issues={change.fields.issues()} />
@@ -43,12 +45,6 @@
 					autocomplete="email"
 					{...change.fields.email.as('email')}
 					issues={change.fields.email.issues()}
-				/>
-				<FormField
-					label="Current password"
-					autocomplete="current-password"
-					{...change.fields._password.as('password')}
-					issues={change.fields._password.issues()}
 				/>
 				<Dialog.Footer>
 					<Button.Root type="submit" loading={!!change.pending}>Send link</Button.Root>

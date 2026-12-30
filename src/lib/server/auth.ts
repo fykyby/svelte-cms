@@ -1,5 +1,6 @@
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { verifyJWT } from 'better-auth/crypto';
 import { betterAuth } from 'better-auth/minimal';
 import { MIN_PASSWORD_LENGTH } from '../core/credentials.js';
 import { CONFIRM_EMAIL_PATH, RESET_PASSWORD_PATH } from '../core/paths.js';
@@ -23,21 +24,25 @@ export interface AuthOptions {
 /** Tells Better Auth who is signing in, for its rate limit. Set by the CMS, never by the visitor. */
 export const CLIENT_IP_HEADER = 'x-cms-client-ip';
 
-/** Better Auth changes the email of anyone with a session. The CMS asks for the password too. */
+/** Carries the password to confirm a new email, URI-encoded. In the address, it could be logged. */
+export const CONFIRM_PASSWORD_HEADER = 'x-cms-confirm-password';
+
+/**
+ * For Better Auth, the link in the email is enough to change it. The CMS asks for the password too:
+ * with a typo in the address, a stranger gets the link, and could then reset the password.
+ */
 const checkPasswordForNewEmail = createAuthMiddleware(async (ctx) => {
-	if (ctx.path !== '/change-email') return;
+	if (ctx.path !== '/verify-email') return;
 
-	const session = await getSessionFromCtx(ctx);
-	if (!session) throw new APIError('UNAUTHORIZED');
+	const { internalAdapter, password, secret } = ctx.context;
+	const token = await verifyJWT<{ userId?: string }>(String(ctx.query?.token), secret);
+	const account = token?.userId && (await internalAdapter.findCredentialAccount(token.userId));
+	if (!account || !account.password) throw new APIError('UNAUTHORIZED', { code: 'INVALID_TOKEN' });
 
-	const { internalAdapter, password } = ctx.context;
-	const body = ctx.body as { password?: unknown } | undefined;
-	const account = await internalAdapter.findCredentialAccount(session.user.id);
-	const isCorrect =
-		!!account?.password &&
-		(await password.verify({ hash: account.password, password: String(body?.password) }));
-
-	if (!isCorrect) throw new APIError('BAD_REQUEST', { code: 'INVALID_PASSWORD' });
+	const given = decodeURIComponent(ctx.headers?.get(CONFIRM_PASSWORD_HEADER) ?? '');
+	if (!(await password.verify({ hash: account.password, password: given }))) {
+		throw new APIError('BAD_REQUEST', { code: 'INVALID_PASSWORD' });
+	}
 });
 
 export function createAuth(
@@ -85,7 +90,14 @@ export function createAuth(
 		},
 		user: { changeEmail: { enabled: !!email } },
 		hooks: { before: checkPasswordForNewEmail },
-		rateLimit: { enabled: true, customRules: { '/sign-in/email': { window: 60, max: 10 } } },
+		rateLimit: {
+			enabled: true,
+			// Both check a password.
+			customRules: {
+				'/sign-in/email': { window: 60, max: 10 },
+				'/verify-email': { window: 60, max: 10 }
+			}
+		},
 		advanced: { cookiePrefix: 'cms', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } }
 	});
 }

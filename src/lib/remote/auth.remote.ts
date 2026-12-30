@@ -96,32 +96,36 @@ export const changeName = form(changeNameSchema, async ({ name }) => {
 	return { name };
 });
 
-/** Emails a link to the new address. The email only changes once `confirmEmail` gets its token. */
-export const changeEmail = form(
-	changeEmailSchema,
-	async ({ email, _password: password }, issue) => {
-		const admin = await requireAdmin();
+/** Emails a link to the new address. The email only changes with `confirmEmail`. */
+export const changeEmail = form(changeEmailSchema, async ({ email }, issue) => {
+	const admin = await requireAdmin();
+	const { auth } = await getServices();
+
+	if (!auth.canSendEmail) invalid("This site can't send emails yet");
+	if (email.toLowerCase() === admin.email) invalid(issue.email('This is already your email'));
+
+	const result = await auth.requestEmailChange(getRequestEvent(), email);
+	if (result === 'taken') invalid(issue.email('Another user has this email'));
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	return { email };
+});
+
+/**
+ * Needs no login, as the link may be opened on another device. The token says whose email it is, and
+ * the password that it is them: the link may have gone to someone else.
+ */
+export const confirmEmail = form(
+	confirmEmailSchema,
+	async ({ _token: token, _password: password }, issue) => {
 		const { auth } = await getServices();
+		const result = await auth.confirmEmail(getRequestEvent(), { token, password });
 
-		if (!auth.canSendEmail) invalid("This site can't send emails yet");
-		if (email.toLowerCase() === admin.email) invalid(issue.email('This is already your email'));
-
-		const result = await auth.requestEmailChange(getRequestEvent(), { email, password });
+		if (result === 'invalid-token') invalid('This link has expired or was already used');
 		if (result === 'wrong-password') invalid(issue._password('Wrong password'));
-		if (result === 'taken') invalid(issue.email('Another user has this email'));
 		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
-		return { email };
+		return { confirmed: true };
 	}
 );
-
-/** Needs no login, as the link may be opened on another device. The token says whose email it is. */
-export const confirmEmail = form(confirmEmailSchema, async ({ _token: token }) => {
-	const { auth } = await getServices();
-	const result = await auth.confirmEmail(getRequestEvent(), token);
-
-	if (result === 'invalid-token') invalid('This link has expired or was already used');
-	return { confirmed: true };
-});
 
 export const changePassword = form(
 	changePasswordSchema,

@@ -31,9 +31,9 @@ export const resetPasswordSchema = v.object({ _token: v.string(), _password: new
 
 export const changeNameSchema = v.object({ name });
 
-export const changeEmailSchema = v.object({ email, _password: password });
+export const changeEmailSchema = v.object({ email });
 
-export const confirmEmailSchema = v.object({ _token: v.string() });
+export const confirmEmailSchema = v.object({ _token: v.string(), _password: password });
 
 export const changePasswordSchema = v.object({
 	_currentPassword: password,
