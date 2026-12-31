@@ -41,6 +41,8 @@ export interface CmsFile {
 /** A file in the media library. */
 export interface MediaItem extends CmsFile {
 	id: string;
+	/** Only for images: whether it says nothing that needs an alt text. */
+	decorative: boolean;
 }
 
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
@@ -88,8 +90,8 @@ export const MEDIA_EXTENSIONS: Record<Exclude<MediaType, 'other'>, string[]> = {
 
 export const MEDIA_USAGES = { used: 'Used', unused: 'Not used' };
 
-/** Only images have an alt text. */
-export const MEDIA_ALTS = { empty: 'Empty', filled: 'Filled in' };
+/** Only images have an alt text. Those that are only decoration don't need one. */
+export const MEDIA_ALTS = { empty: 'Missing', filled: 'Filled in', decorative: 'Not needed' };
 
 const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
 
@@ -130,7 +132,9 @@ export const updateMediaSchema = v.object({
 		v.maxLength(200, 'Use a shorter name')
 	),
 	/** Only images have it. */
-	alt: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')), '')
+	alt: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')), ''),
+	/** Missing in a form while its switch is off. */
+	decorative: v.optional(v.boolean(), false)
 });
 
 export function describeUploadLimit(bytes: number): string {

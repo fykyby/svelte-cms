@@ -49,6 +49,7 @@ import { layouts, pages, siteSettings } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
+import { findBreadcrumbs } from './breadcrumbs.js';
 import { isUniqueViolation, PathError } from './errors.js';
 import { matchItems } from './item-paths.js';
 import { loadLists, loadOptions, loadRelated, toLiveItem } from './live-items.js';
@@ -138,7 +139,7 @@ export function createPageService(
 			params: ListParams = {}
 		): Promise<PublishedPage | undefined> {
 			const found = await findPage(path, 'published');
-			const loaded = found && (await load(found, number, params, 'published'));
+			const loaded = found && (await load(found, number, params, 'published', path));
 			if (!loaded) return;
 
 			const { content, item, isPaginated } = loaded;
@@ -161,7 +162,7 @@ export function createPageService(
 			params: ListParams = {}
 		): Promise<PagePreview | undefined> {
 			const found = await findPage(path, 'draft');
-			const loaded = found && (await load(found, number, params, 'draft'));
+			const loaded = found && (await load(found, number, params, 'draft', path));
 			if (!loaded) return;
 
 			const { id: page, item } = found;
@@ -170,6 +171,17 @@ export function createPageService(
 				page,
 				...(item ? { item: { id: item.id, collection: item.collection.name } } : {})
 			};
+		},
+
+		/** Whether visitors find a page of its own at a path, not an item. */
+		async isLive(path: string): Promise<boolean> {
+			const [page] = await db
+				.select({ id: pages.id })
+				.from(pages)
+				.where(
+					and(eq(pages.path, normalizePath(path)), isNotNull(pages.published), not(isNotFoundPage))
+				);
+			return !!page;
 		},
 
 		/** The live page for addresses that lead nowhere, if there is one. */
@@ -431,12 +443,13 @@ export function createPageService(
 		return page?.path;
 	}
 
-	/** Adds everything that a page shows, in the same version. */
+	/** Adds everything that a page shows, in the same version. `path` is the one it was opened at. */
 	async function load(
 		found: FoundPage,
 		number: number,
 		params: ListParams,
-		version: ContentVersion
+		version: ContentVersion,
+		path?: string
 	): Promise<
 		{ content: PageContent; item: PublishedPage['item']; isPaginated: boolean } | undefined
 	> {
@@ -490,8 +503,17 @@ export function createPageService(
 			params,
 			options
 		});
+		const breadcrumbs =
+			path === undefined
+				? []
+				: await findBreadcrumbs(
+						db,
+						config,
+						{ path: normalizePath(path), title: content.title },
+						version
+					);
 		return {
-			content,
+			content: { ...content, breadcrumbs },
 			item: item && {
 				collection: item.collection,
 				shown: showItem(item.collection.fields, item, files, { related, links })

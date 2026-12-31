@@ -133,6 +133,25 @@ describe('redirects for all items of a collection', () => {
 		expect(accepts('/[slug]/posts', '/news')).toBe(false);
 	});
 
+	it('needs a target, unless the path is gone', () => {
+		const findIssues = (input: object) =>
+			v.safeParse(saveRedirectSchema, input).issues?.map(({ message }) => message) ?? [];
+		expect(findIssues({ from: '/a', to: '' })).toEqual(['Enter where it goes']);
+		expect(findIssues({ from: '/a', to: 'about' })).toEqual([
+			'Enter a path like /about, or a full address starting with https://'
+		]);
+		expect(findIssues({ from: '/a', type: 'gone' })).toEqual([]);
+		// Both are shown at once.
+		expect(findIssues({ from: '', to: '' })).toContain('Enter where it goes');
+	});
+
+	it('ends at a path that is gone', () => {
+		const gone = { from: '/b', to: null };
+		const others = [gone, { from: '/[slug]', to: '/a' }];
+		expect(isLoop({ from: '/a', to: '/b' }, others)).toBe(false);
+		expect(isLoop({ from: '/a', to: '/c' }, others)).toBe(true);
+	});
+
 	it('is permanent unless another type is chosen', () => {
 		const parse = (type?: string) =>
 			v.safeParse(saveRedirectSchema, { from: '/a', to: '/b', type });

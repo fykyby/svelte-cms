@@ -8,6 +8,7 @@
 	import MediaControl from '../editor/MediaControl.svelte';
 	import FormField from '../FormField.svelte';
 	import SearchPreview from '../seo/SearchPreview.svelte';
+	import SharePreview from '../seo/SharePreview.svelte';
 
 	interface Props {
 		fields: Pick<
@@ -118,6 +119,13 @@
 			: 'Optional. Shown when someone shares the page. Without it, that is the image of the site.'}
 	</p>
 </div>
+{#if !collection}
+	<SharePreview
+		title={fields.title.value() ?? page?.title ?? ''}
+		description={fields.description.value() ?? page?.description ?? ''}
+		{image}
+	/>
+{/if}
 <Field.Root>
 	<div class="flex items-center gap-3">
 		<Switch.Root name={fields.index.as('checkbox').name} bind:checked={index} />

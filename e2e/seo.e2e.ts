@@ -40,6 +40,27 @@ test('shows how a page looks in search results', async ({ page }) => {
 	await expect(preview).toBeHidden();
 });
 
+test('shows how a shared link looks', async ({ page }) => {
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await button(page, 'New page').click();
+	const preview = page.getByRole('region', { name: 'Shared link preview' });
+	await expect(preview).toContainText('No title yet');
+	await page.getByLabel('Title').fill('To share');
+	await page.getByLabel('Description').fill('Worth a look.');
+	await expect(preview).toContainText('To share');
+	await expect(preview).toContainText('Worth a look.');
+});
+
+test('has a checklist for the launch', async ({ page }) => {
+	await page.goto('/_/admin/seo', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: /^Launch checklist \(\d+ to do\)$/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Launch checklist' });
+	await expect(dialog).toContainText('http://localhost:4173, which only works on a computer');
+	await expect(dialog).toContainText('It is live');
+	await dialog.getByRole('link', { name: 'Open settings' }).click();
+	await expect(page).toHaveURL('/_/admin/settings');
+});
+
 test('lists what could be better, with links to the editors', async ({ page }) => {
 	await createPage(page, 'Unfinished', '/0-seo-check');
 	const row = page.getByRole('row').filter({ hasText: '/0-seo-check' });
@@ -154,6 +175,31 @@ test('offers a redirect when a live page goes away', async ({ page, request }) =
 	await expect(page).toHaveURL('/_/admin');
 	await expect(offer(page)).toBeHidden();
 	expect(await open('/seo-leaving')).toEqual([302, '/about']);
+
+	await createPage(page, 'Gone', '/seo-gone');
+	await publish(page);
+	await button(page, 'Delete').click();
+	await button(page, 'Delete page').click();
+	await offer(page).getByRole('button', { name: 'Mark as gone' }).click();
+	await expect(page).toHaveURL('/_/admin');
+	expect(await open('/seo-gone')).toEqual([410, undefined]);
+
+	// It can lead somewhere after all.
+	await page.goto('/_/admin/redirects?search=/seo-gone', { waitUntil: 'networkidle' });
+	const row = page.getByRole('row').filter({ hasText: '/seo-gone' });
+	await expect(row).toContainText('Gone');
+	await button(page, 'Actions for /seo-gone').click();
+	await page.getByRole('menuitem', { name: 'Edit' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('radio', { name: 'Gone' })).toBeChecked();
+	await expect(dialog.getByLabel('To', { exact: true })).toBeHidden();
+	await dialog.getByRole('radio', { name: 'Permanent' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toContainText('Enter where it goes');
+	await dialog.getByLabel('To', { exact: true }).fill('/about');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	expect(await open('/seo-gone')).toEqual([301, '/about']);
 
 	await createPage(page, 'Leaving too', '/seo-leaving-too');
 	await publish(page);

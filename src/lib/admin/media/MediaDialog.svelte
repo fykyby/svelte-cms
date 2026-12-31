@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Alert, Button, Dialog, Field, Textarea, toast } from '@fykyby/svelte-ui';
+	import { Alert, Button, Dialog, Field, Switch, Textarea, toast } from '@fykyby/svelte-ui';
+	import { untrack } from 'svelte';
 	import { updateMediaSchema, type MediaItem } from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
 	import FormField from '../FormField.svelte';
@@ -18,6 +19,7 @@
 	let open = $state(true);
 	let deleting = false;
 	let previewing = $state(false);
+	let decorative = $state(untrack(() => item.decorative));
 
 	function askToDelete() {
 		deleting = true;
@@ -81,11 +83,24 @@
 			/>
 			{#if item.image}
 				<Field.Root>
+					<div class="flex items-center gap-3">
+						<Switch.Root
+							name={update.fields.decorative.as('checkbox').name}
+							bind:checked={decorative}
+						/>
+						<Field.Label>Only decoration</Field.Label>
+					</div>
+					<Field.Description>
+						For images that say nothing, such as a pattern. Screen readers skip them.
+					</Field.Description>
+				</Field.Root>
+			{/if}
+			{#if item.image && !decorative}
+				<Field.Root>
 					<Field.Label>Alt text</Field.Label>
 					<Textarea.Root {...update.fields.alt.as('text', item.image.alt)} />
 					<Field.Description>
-						Describes the image to people who can't see it, and to search engines. Leave it empty if
-						the image is only decoration.
+						Describes the image to people who can't see it, and to search engines.
 					</Field.Description>
 					<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
 				</Field.Root>

@@ -20,10 +20,11 @@
 		type SeoProblemKind,
 		type SeoResult
 	} from '../../core/seo.js';
-	import { checkSeo } from '../../remote/admin-seo.remote.js';
+	import { checkSeo, getLaunchChecks } from '../../remote/admin-seo.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FilterMenu from '../FilterMenu.svelte';
 	import ListPagination from '../ListPagination.svelte';
+	import LaunchDialog from './LaunchDialog.svelte';
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 
@@ -31,6 +32,9 @@
 	/** For links, which must not lead to the last filter while the results of the next one load. */
 	const latest = $derived(readSeoQuery($state.eager(page.url)));
 	const report = $derived(await checkSeo(query));
+	const checks = $derived(await getLaunchChecks());
+	const todo = $derived(checks.filter(({ done }) => !done).length);
+	let showsChecks = $state(false);
 	const isOpeningPages = $derived(latest.problem === 'headings' && query.problem !== 'headings');
 	const options = $derived(
 		(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]).map((value) => ({
@@ -72,7 +76,11 @@
 		site's code aren't checked. Headings are only checked when you choose them as the problem, as
 		every page has to be opened for that.
 	</p>
-	<Toolbar actions={filters} />
+	<Toolbar actions={filters}>
+		<Button.Root variant="outline" size="sm" onclick={() => (showsChecks = true)}>
+			Launch checklist{todo ? ` (${todo} to do)` : ''}
+		</Button.Root>
+	</Toolbar>
 	{#if report.unopened}
 		<p class="text-subhead text-warning-text">
 			The headings of {report.unopened}
@@ -141,3 +149,5 @@
 		</EmptyState.Root>
 	{/if}
 </AdminPage>
+
+{#if showsChecks}<LaunchDialog {checks} onclose={() => (showsChecks = false)} />{/if}

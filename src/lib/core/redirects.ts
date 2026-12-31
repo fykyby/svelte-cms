@@ -43,7 +43,8 @@ export function parseTarget(target: string): RedirectTarget | undefined {
 /** The part of a redirect that says where it leads. */
 export interface RedirectEnds {
 	from: string;
-	to: string;
+	/** Null for what is gone for good, and leads nowhere. */
+	to: string | null;
 }
 
 export interface MatchedRedirect<T extends RedirectEnds> {
@@ -86,6 +87,7 @@ export function fillTarget({
 	redirect,
 	values
 }: MatchedRedirect<RedirectEnds>): RedirectTarget | undefined {
+	if (redirect.to === null) return;
 	const target = values ? fillTemplatePath(redirect.to, values) : redirect.to;
 	return target === undefined ? undefined : parseTarget(target);
 }
@@ -93,7 +95,7 @@ export function fillTarget({
 /** The relations in a redirect's target that its own path has no value for. */
 export function findMissingRelations({ from, to }: RedirectEnds): string[] {
 	const known = findPathRelations(from);
-	return findPathRelations(to).filter((name) => !known.includes(name));
+	return findPathRelations(to ?? '').filter((name) => !known.includes(name));
 }
 
 /** Whether a redirect would, through the ones that exist, send visitors around in a circle. */
@@ -107,7 +109,7 @@ export function isLoop({ from, to }: RedirectEnds, existing: RedirectEnds[]): bo
 	// that come from the targets, so these are all that have to be followed.
 	const starts = all.flatMap(({ from, to }) => [
 		fillWithAny(from),
-		parseTarget(fillWithAny(to))?.path ?? []
+		(to !== null && parseTarget(fillWithAny(to))?.path) || []
 	]);
 	return [...new Set(starts.flat())].some((start) => isInCircle(added, start, find));
 }
@@ -136,10 +138,10 @@ function isInCircle(
 	while (path !== undefined && !followed.has(path)) {
 		const step: Step | undefined = find(path)
 			.map((match) => ({ redirect: match.redirect, target: fillTarget(match) }))
-			.find(({ target }) => target);
-		if (!step) return false;
+			.find(({ redirect, target }) => target || redirect.to === null);
+		if (!step?.target) return false;
 		followed.set(path, step.redirect);
-		path = step.target?.path;
+		path = step.target.path;
 	}
 	if (path === undefined) return false;
 
@@ -147,10 +149,23 @@ function isInCircle(
 	return used.slice([...followed.keys()].indexOf(path)).includes(redirect);
 }
 
-/** Permanent ones make search engines replace the old address with the new one. */
-export const REDIRECT_TYPES = ['permanent', 'temporary'] as const;
+/**
+ * Permanent ones make search engines replace the old address with the new one. With `gone`, there is
+ * no new one: they are told to forget the old address.
+ */
+export const REDIRECT_TYPES = ['permanent', 'temporary', 'gone'] as const;
 
 export type RedirectType = (typeof REDIRECT_TYPES)[number];
+
+export const REDIRECT_LABELS: Record<RedirectType, string> = {
+	permanent: 'Permanent',
+	temporary: 'Temporary',
+	gone: 'Gone'
+};
+
+/** What a path without a live page leads to. */
+export type ResolvedRedirect =
+	{ type: Exclude<RedirectType, 'gone'>; href: string } | { type: 'gone' };
 
 export const redirectIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
@@ -161,25 +176,36 @@ const saveRedirectEntries = v.object({
 	 */
 	redirectId: v.optional(redirectIdSchema.entries.id),
 	from: templatePathSchema,
-	to: v.pipe(
-		v.string('Enter where it goes'),
-		v.trim(),
-		v.nonEmpty('Enter where it goes'),
-		v.maxLength(2048, 'Use a shorter address'),
-		v.check(
-			(target) => parseTarget(target) !== undefined,
-			'Enter a path like /about, or a full address starting with https://'
-		)
-	),
+	/** Missing or not used for what is gone. */
+	to: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2048, 'Use a shorter address')), ''),
 	type: v.optional(v.picklist(REDIRECT_TYPES, 'Choose a type'), 'permanent')
 });
 
 export const saveRedirectSchema = v.pipe(
 	saveRedirectEntries,
+	// These also run while the other path is wrong, to show everything at once.
+	v.forward(
+		v.partialCheck(
+			[['to'], ['type']],
+			({ to, type }) => type === 'gone' || to !== '',
+			'Enter where it goes'
+		),
+		['to']
+	),
+	v.forward(
+		v.partialCheck(
+			[['to'], ['type']],
+			({ to, type }) => type === 'gone' || to === '' || parseTarget(to) !== undefined,
+			'Enter a path like /about, or a full address starting with https://'
+		),
+		['to']
+	),
 	v.forward(
 		v.check(
-			({ from, to }) =>
-				isTemplatePath(from) || !(to.includes(SLUG_PLACEHOLDER) || findPathRelations(to).length),
+			({ from, to, type }) =>
+				type === 'gone' ||
+				isTemplatePath(from) ||
+				!(to.includes(SLUG_PLACEHOLDER) || findPathRelations(to).length),
 			'Only use [slug] or other placeholders here if the other path ends with [slug]'
 		),
 		['to']
@@ -198,7 +224,8 @@ export type RedirectInput = v.InferOutput<typeof saveRedirectSchema>;
 export interface RedirectSummary {
 	id: string;
 	from: string;
-	to: string;
+	/** Null if its type is `gone`. */
+	to: string | null;
 	type: RedirectType;
 	/** A live page has the path, and pages go first. */
 	unused: boolean;

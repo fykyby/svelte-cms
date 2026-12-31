@@ -15,7 +15,8 @@ import {
 	type RedirectInput,
 	type RedirectSummary,
 	type RedirectTarget,
-	type RedirectType
+	type RedirectType,
+	type ResolvedRedirect
 } from '../../core/redirects.js';
 import type { Database } from '../db/index.js';
 import { items, pages, redirects } from '../db/schema.js';
@@ -59,8 +60,8 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 						...sortBy(sort, {
 							from: redirects.from,
 							to: redirects.to,
-							// Permanent ones first, as in the alphabet.
-							type: sql`not ${redirects.permanent}`
+							// As in the alphabet.
+							type: sql`case when ${redirects.to} is null then 0 when ${redirects.permanent} then 1 else 2 end`
 						}),
 						asc(redirects.from)
 					)
@@ -74,24 +75,25 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 			);
 			return {
 				...list,
-				items: list.items.map(({ permanent, unused, ...row }) => ({
+				items: list.items.map(({ unused, permanent, ...row }) => ({
 					...row,
 					unused: unused || itemPaths.has(row.from),
-					type: toType(permanent)
+					type: toType({ to: row.to, permanent })
 				}))
 			};
 		},
 
 		/** Creates a redirect, or changes the one with the id. */
-		async save({ redirectId: id, from, to, type }: RedirectInput): Promise<string> {
+		async save({ redirectId: id, from, type, ...input }: RedirectInput): Promise<string> {
+			const to = type === 'gone' ? null : input.to;
 			if (await isTaken(from)) throw new PathError(`There is a live page at "${from}"`);
 
-			if (parseTarget(to)?.path === from) {
+			if (to !== null && parseTarget(to)?.path === from) {
 				throw new ContentError('A redirect must lead to a different path');
 			}
 
 			const [missing] = findMissingRelations({ from, to });
-			if (missing !== undefined && !(await findCollectionAt(to))) {
+			if (to !== null && missing !== undefined && !(await findCollectionAt(to))) {
 				throw new ContentError(
 					`"${from}" doesn't say what [${missing}] is, and no page for items is at "${to}"`
 				);
@@ -105,7 +107,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 				throw new ContentError(`"${to}" leads back to "${from}", so this would never end`);
 			}
 
-			const values = { from, to, permanent: type === 'permanent' };
+			const values = { from, to, permanent: type !== 'temporary' };
 			try {
 				const [saved] = id
 					? await db
@@ -177,7 +179,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 	 * Where a path redirects to. Look for a live page first: pages go before redirects.
 	 * An address with other relations than those that an item has now leads to the item.
 	 */
-	async function resolve(path: string): Promise<{ href: string; type: RedirectType } | undefined> {
+	async function resolve(path: string): Promise<ResolvedRedirect | undefined> {
 		// There are few for all items of a collection, and they are matched here.
 		const rows = await db
 			.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
@@ -185,8 +187,10 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 			.where(or(eq(redirects.from, path), like(redirects.from, '%/[slug]')));
 
 		for (const match of findRedirects(path, rows)) {
+			if (match.redirect.to === null) return { type: 'gone' };
 			const target = await findTarget(match);
-			if (target) return { href: target.href, type: toType(match.redirect.permanent) };
+			const type = match.redirect.permanent ? 'permanent' : 'temporary';
+			if (target) return { href: target.href, type };
 		}
 		return findMovedItem(path);
 	}
@@ -218,7 +222,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 		values
 	}: MatchedRedirect<RedirectEnds>): Promise<RedirectTarget | undefined> {
 		const slug = values?.get('slug');
-		if (slug === undefined || !findPathRelations(redirect.to).length) {
+		if (slug === undefined || redirect.to === null || !findPathRelations(redirect.to).length) {
 			return fillTarget({ redirect, values });
 		}
 
@@ -245,9 +249,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 	}
 
 	/** Temporary, as an item can get the relations back that it had before. */
-	async function findMovedItem(
-		path: string
-	): Promise<{ href: string; type: RedirectType } | undefined> {
+	async function findMovedItem(path: string): Promise<ResolvedRedirect | undefined> {
 		const matches = await matchItems(db, config, [path]);
 		// It is there, so what is missing is something else, such as a page of a list on it.
 		if (matches.some((match) => match.path === path)) return;
@@ -280,4 +282,7 @@ async function follow(
 		.onConflictDoUpdate({ target: redirects.from, set: { to, permanent: true } });
 }
 
-const toType = (permanent: boolean): RedirectType => (permanent ? 'permanent' : 'temporary');
+const toType = ({ to, permanent }: { to: string | null; permanent: boolean }): RedirectType => {
+	if (to === null) return 'gone';
+	return permanent ? 'permanent' : 'temporary';
+};

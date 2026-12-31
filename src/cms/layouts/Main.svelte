@@ -1,10 +1,17 @@
 <script lang="ts">
-	import { Footer, Header, ThemeToggle } from '@fykyby/svelte-ui';
+	import { Breadcrumb, Footer, Header, ThemeToggle } from '@fykyby/svelte-ui';
 	import type { LayoutProps } from '#lib/index.ts';
 	import { page } from '$app/state';
 	import type { main } from './main.ts';
 
-	let { siteName, menu, footerColumns, copyright, children }: LayoutProps<typeof main> = $props();
+	let {
+		siteName,
+		menu,
+		footerColumns,
+		copyright,
+		breadcrumbs,
+		children
+	}: LayoutProps<typeof main> = $props();
 
 	/** Links to pages that aren't live have no `href`. */
 	const findWorking = <Link extends { href: string }>(links: Link[]) =>
@@ -30,6 +37,24 @@
 	</Header.Root>
 
 	<main class="flex-1">
+		{#if breadcrumbs.length}
+			<div class="page-container pt-6">
+				<Breadcrumb.Root>
+					<Breadcrumb.List>
+						{#each breadcrumbs as { title, href }, index (href)}
+							{#if index}<Breadcrumb.Separator />{/if}
+							<Breadcrumb.Item>
+								{#if index === breadcrumbs.length - 1}
+									<Breadcrumb.Page>{title}</Breadcrumb.Page>
+								{:else}
+									<Breadcrumb.Link {href}>{title}</Breadcrumb.Link>
+								{/if}
+							</Breadcrumb.Item>
+						{/each}
+					</Breadcrumb.List>
+				</Breadcrumb.Root>
+			</div>
+		{/if}
 		{@render children()}
 	</main>
 

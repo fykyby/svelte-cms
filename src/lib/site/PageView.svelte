@@ -50,14 +50,14 @@
 
 {#if Layout && broken}
 	<svelte:boundary>
-		<Layout {...layoutData} children={content} />
+		<Layout {...layoutData} breadcrumbs={page.breadcrumbs} children={content} />
 		{#snippet failed()}
 			{@render broken(layout?.definition.label ?? page.layout.name)}
 			{@render content()}
 		{/snippet}
 	</svelte:boundary>
 {:else if Layout}
-	<Layout {...layoutData} children={content} />
+	<Layout {...layoutData} breadcrumbs={page.breadcrumbs} children={content} />
 {:else}
 	{@render content()}
 {/if}

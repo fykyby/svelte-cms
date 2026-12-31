@@ -25,6 +25,7 @@ const page = {
 	title: 'Page',
 	description: '',
 	index: true,
+	breadcrumbs: [],
 	layout: { name: 'main', data: {} },
 	blocks: [
 		{ id: '1', type: 'bad', data: {} },

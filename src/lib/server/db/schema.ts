@@ -64,6 +64,8 @@ export const siteSettings = cmsSchema.table(
 		logo: uuid('logo').references(() => media.id, { onDelete: 'set null' }),
 		/** What shared links show for pages without an image of their own. */
 		shareImage: uuid('share_image').references(() => media.id, { onDelete: 'set null' }),
+		/** What breadcrumbs call the home page. Null until one is saved. */
+		homeLabel: text('home_label'),
 		/** The codes that show search engines whose site it is. */
 		googleVerification: text('google_verification'),
 		bingVerification: text('bing_verification')
@@ -78,6 +80,8 @@ export const media = cmsSchema.table('media', {
 	folder: uuid('folder').notNull(),
 	name: text('name').notNull(),
 	alt: text('alt').notNull().default(''),
+	/** Only for images: whether it says nothing that needs an alt text. */
+	decorative: boolean('decorative').notNull().default(false),
 	type: text('type').notNull().default('image/webp'),
 	/** Only for images: the largest size, and the widths there is a file for. */
 	width: integer('width'),
@@ -95,8 +99,8 @@ export const media = cmsSchema.table('media', {
 export const redirects = cmsSchema.table('redirects', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	from: text('from').notNull().unique(),
-	/** A path on the site, or a full web address. */
-	to: text('to').notNull(),
+	/** A path on the site, or a full web address. Null for what is gone for good, and leads nowhere. */
+	to: text('to'),
 	/** Whether search engines should replace the old address with the new one. */
 	permanent: boolean('permanent').notNull().default(true),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()

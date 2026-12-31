@@ -1,0 +1,1 @@
+ALTER TABLE "cms"."site_settings" ADD COLUMN "home_label" text;

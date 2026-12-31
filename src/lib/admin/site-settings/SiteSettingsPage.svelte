@@ -5,6 +5,7 @@
 	import AdminPage from '../AdminPage.svelte';
 	import AiTrainingDialog from './AiTrainingDialog.svelte';
 	import FaviconDialog from './FaviconDialog.svelte';
+	import HomeLabelDialog from './HomeLabelDialog.svelte';
 	import IdentityDialog from './IdentityDialog.svelte';
 	import MaintenanceDialog from './MaintenanceDialog.svelte';
 	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
@@ -15,7 +16,8 @@
 	const { notFoundPage, favicon, maintenance, indexed, ...settings } = $derived(
 		await getSiteSettings()
 	);
-	const { identity, logo, shareImage, verification, blockAiTraining } = $derived(settings);
+	const { identity, logo, shareImage, verification, blockAiTraining, homeLabel } =
+		$derived(settings);
 	const icon = $derived(favicon && (await getMedia(favicon)));
 	const sharing = $derived(shareImage && (await getMedia(shareImage)));
 	const verified = $derived(
@@ -27,6 +29,7 @@
 		| 'favicon'
 		| 'share-image'
 		| 'not-found'
+		| 'breadcrumbs'
 		| 'search-engines'
 		| 'verification'
 		| 'ai-training'
@@ -113,6 +116,23 @@
 		</ItemList.Item>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Breadcrumbs</ItemList.Title>
+				<ItemList.Description class="truncate">
+					They start with “{homeLabel}”
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change breadcrumbs"
+					onclick={() => (dialog = 'breadcrumbs')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
 				<ItemList.Title>Search engines</ItemList.Title>
 				<ItemList.Description>
 					{indexed
@@ -192,6 +212,8 @@
 	<IdentityDialog {identity} {logo} onclose={close} />
 {:else if dialog === 'share-image'}
 	<ShareImageDialog current={shareImage} onclose={close} />
+{:else if dialog === 'breadcrumbs'}
+	<HomeLabelDialog current={homeLabel} onclose={close} />
 {:else if dialog === 'verification'}
 	<VerificationDialog current={verification} onclose={close} />
 {:else if dialog === 'ai-training'}

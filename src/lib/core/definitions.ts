@@ -1,4 +1,5 @@
 import type { Snippet } from 'svelte';
+import type { Breadcrumb } from './breadcrumbs.js';
 import type { Fields, FieldValues } from './fields.js';
 import { assertItemFields, type ItemValues } from './items.js';
 import { connectSelf } from './relations.js';
@@ -153,6 +154,11 @@ export function defineCollection<F extends Fields>(
 
 /** Describes what surrounds a page's blocks. Pair it with a component using `layout`. */
 export function defineLayout<F extends Fields>(options: LayoutOptions<F>): LayoutDefinition<F> {
+	for (const name of ['children', 'breadcrumbs']) {
+		if (Object.hasOwn(options.fields, name)) {
+			throw new Error(`Layout "${options.name}": the CMS uses the name "${name}", so no field can`);
+		}
+	}
 	return { version: 1, ...options, type: 'layout' };
 }
 
@@ -174,4 +180,9 @@ export type CollectionItem<D extends CollectionDefinition> = ItemValues<D['field
 /** Props of a layout's component. `children` is the page's blocks. */
 export type LayoutProps<D extends LayoutDefinition> = FieldValues<D['fields']> & {
 	children: Snippet;
+	/**
+	 * The way from the home page to this one, which is the last. Empty on the home page. The CMS tells
+	 * search engines the same.
+	 */
+	breadcrumbs: Breadcrumb[];
 };

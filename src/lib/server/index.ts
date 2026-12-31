@@ -4,7 +4,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH, readPreviewPath } from '../core/paths.js';
 import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
-import { isMaintenance, isNotFound, isRedirected, provideServices } from './context.js';
+import { getNotFoundStatus, isMaintenance, isRedirected, provideServices } from './context.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
@@ -97,7 +97,8 @@ export function createCms(options: CmsOptions): Cms {
 				if (isMaintenance(event.locals)) {
 					return withStatus(response, 503, MAINTENANCE_HEADERS);
 				}
-				if (isNotFound(event.locals)) return withStatus(response, 404);
+				const notFound = getNotFoundStatus(event.locals);
+				if (notFound) return withStatus(response, notFound);
 			}
 
 			return response;

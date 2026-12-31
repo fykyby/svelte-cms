@@ -96,7 +96,7 @@ const isSearched = (source: Source): source is Searched =>
 export function createSeoService(
 	db: Database,
 	config: CmsConfig,
-	media: Pick<MediaService, 'getFiles'>,
+	media: Pick<MediaService, 'getFiles' | 'findWithoutAlt'>,
 	redirects: Pick<RedirectService, 'resolve'>,
 	origin: string
 ) {
@@ -299,12 +299,11 @@ export function createSeoService(
 	}
 
 	async function checkImages(sources: Source[]): Promise<(source: Source) => SeoProblem[]> {
-		const files = await media.getFiles([...new Set(sources.flatMap(({ images }) => images))]);
+		const lacking = await media.findWithoutAlt([
+			...new Set(sources.flatMap(({ images }) => images))
+		]);
 		return ({ images }) => {
-			const names = [...new Set(images)].flatMap((id) => {
-				const file = files.get(id);
-				return file?.image && !file.image.alt.trim() ? [file.name] : [];
-			});
+			const names = [...new Set(images)].flatMap((id) => lacking.get(id) ?? []);
 			return names.length
 				? [{ kind: 'alt', text: `Images without alt text: ${nameSome(names)}` }]
 				: [];
@@ -322,7 +321,7 @@ export function createSeoService(
 				if (known.has(path)) return { path, types };
 				if (await isAppPath(path)) return { types };
 				const redirect = await redirects.resolve(path);
-				if (!redirect) break;
+				if (!redirect || redirect.type === 'gone') break;
 				types.push(redirect.type);
 				const next = toOwnPath(redirect.href);
 				if (next === undefined) return { types };
@@ -360,13 +359,14 @@ export function createSeoService(
 			if (isFound) return { types: [] };
 			const next = rows.find(({ from }) => from === path);
 			// It is checked as well, so there is no need to follow it to the end.
-			return next
+			return next && next.to !== null
 				? { types: [next.permanent ? 'permanent' : 'temporary'] }
 				: { lost: path, types: [] };
 		};
 
-		const findProblem = async (to: string): Promise<string | undefined> => {
-			const path = toOwnPath(to);
+		const findProblem = async (to: string | null): Promise<string | undefined> => {
+			// What is gone leads nowhere on purpose.
+			const path = to === null ? undefined : toOwnPath(to);
 			if (path === undefined) return;
 			const {
 				path: end,
@@ -387,7 +387,7 @@ export function createSeoService(
 					type: 'redirect',
 					id,
 					label: from,
-					title: `Redirect to ${to}`,
+					title: to === null ? 'Gone for good' : `Redirect to ${to}`,
 					problems: text ? [{ kind: 'redirects', text }] : []
 				};
 			})

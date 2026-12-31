@@ -19,7 +19,20 @@ export interface SiteSettings {
 	/** The id of the image that shared links show for pages without one of their own. */
 	shareImage: string | null;
 	verification: SiteVerification;
+	/** What breadcrumbs call the home page. */
+	homeLabel: string;
 }
+
+/** Until an admin saves another one. The title of the home page is often a whole sentence. */
+export const DEFAULT_HOME_LABEL = 'Home';
+
+export const saveHomeLabelSchema = v.object({
+	/** Empty for the default. */
+	label: v.optional(
+		v.pipe(v.string(), v.trim(), v.maxLength(100, 'Use at most 100 characters')),
+		''
+	)
+});
 
 /** The codes that show search engines whose site it is. Empty if there is none. */
 export interface SiteVerification {

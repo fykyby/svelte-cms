@@ -29,15 +29,16 @@ export const getPage = query(
 		const page = await pages.getPublished(path, number, params);
 		if (page) {
 			const metadata = await searchEngines.describePage(page);
-			const { title, description, index, layout, blocks } = page;
-			return { title, description, index, layout, blocks, metadata };
+			const { title, description, index, breadcrumbs, layout, blocks } = page;
+			return { title, description, index, breadcrumbs, layout, blocks, metadata };
 		}
 
 		const target = await redirects.resolve(normalizePath(path));
-		if (!target) {
+		if (!target || target.type === 'gone') {
+			const status = target ? 410 : 404;
 			const notFound = await pages.getNotFound();
-			if (!notFound) error(404, 'Page not found');
-			if (!getRequestEvent().isRemoteRequest) markNotFound();
+			if (!notFound) error(status, target ? 'This page is gone' : 'Page not found');
+			if (!getRequestEvent().isRemoteRequest) markNotFound(status);
 			return notFound;
 		}
 

@@ -3,7 +3,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
-	import type { RedirectSummary } from '../../core/redirects.js';
+	import { REDIRECT_LABELS, type RedirectSummary } from '../../core/redirects.js';
 	import SelectRow from '../bulk/SelectRow.svelte';
 
 	interface Props {
@@ -24,8 +24,12 @@
 		<div class="truncate font-medium">{redirect.from}</div>
 		<!-- Small screens have no room for the column. -->
 		<div class="truncate text-muted-foreground sm:hidden">
-			{redirect.type === 'temporary' ? 'temporarily to' : 'to'}
-			{redirect.to}
+			{#if redirect.to === null}
+				gone for good
+			{:else}
+				{redirect.type === 'temporary' ? 'temporarily to' : 'to'}
+				{redirect.to}
+			{/if}
 		</div>
 		{#if redirect.unused}
 			<div class="text-footnote whitespace-normal text-muted-foreground">
@@ -34,10 +38,10 @@
 		{/if}
 	</Table.Cell>
 	<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
-		<div class="truncate">{redirect.to}</div>
+		<div class="truncate">{redirect.to ?? '–'}</div>
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden">
-		{redirect.type === 'temporary' ? 'Temporary' : 'Permanent'}
+		{REDIRECT_LABELS[redirect.type]}
 	</Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>

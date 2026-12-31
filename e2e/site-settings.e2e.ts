@@ -174,3 +174,17 @@ test('makes the icons of the site from an image', async ({ page, request }) => {
 	await openSettings(page);
 	await expect(setting).toContainText('None');
 });
+
+test('changes what breadcrumbs call the home page', async ({ page }) => {
+	const setting = page.getByRole('listitem').filter({ has: button(page, 'Change breadcrumbs') });
+	await openSettings(page);
+	await expect(setting).toContainText('“Home”');
+	await button(page, 'Change breadcrumbs').click();
+	await dialog(page).getByLabel('Name of the home page').fill('Start');
+	await button(page, 'Save').click();
+	await expect(setting).toContainText('“Start”');
+
+	await page.goto('/about');
+	const trail = page.getByRole('navigation', { name: /breadcrumb/i });
+	await expect(trail.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/');
+});

@@ -284,14 +284,38 @@ describe('describePage', () => {
 
 		expect(await names('/')).toBeUndefined();
 		expect(await names('/über-uns')).toEqual([
-			['/', 'https://site.test/'],
+			['Home', 'https://site.test/'],
 			['/über-uns', 'https://site.test/%C3%BCber-uns']
 		]);
 		// There is no page at `/secret`.
 		expect(await names('/secret/classified')).toEqual([
-			['/', 'https://site.test/'],
+			['Home', 'https://site.test/'],
 			['Classified', 'https://site.test/secret/classified']
 		]);
+
+		// Layouts get the same, with links. Drafts are only in previews.
+		const draft = await services.pages.saveDraft('/secret', {
+			title: 'Soon',
+			layout: 'main',
+			blocks: []
+		});
+		const links = [
+			{ title: 'Home', href: '/' },
+			{ title: 'Classified', href: '/secret/classified' }
+		];
+		expect((await services.pages.getPublished('/secret/classified'))?.breadcrumbs).toEqual(links);
+		expect((await services.pages.getPreview('/secret/classified'))?.content.breadcrumbs).toEqual([
+			links[0],
+			{ title: 'Soon', href: '/secret' },
+			links[1]
+		]);
+		expect((await services.pages.getPublished('/'))?.breadcrumbs).toEqual([]);
+		await services.pages.delete(draft);
+
+		await services.settings.setHomeLabel('Start');
+		expect((await names('/secret/classified'))?.[0]).toEqual(['Start', 'https://site.test/']);
+		await services.settings.setHomeLabel('');
+		expect((await names('/secret/classified'))?.[0]).toEqual(['Home', 'https://site.test/']);
 
 		// An item can be above another one.
 		const id = await publishPage('/[slug]', { collection: 'categories' });

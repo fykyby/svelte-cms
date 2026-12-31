@@ -22,7 +22,11 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete this redirect?</AlertDialog.Title>
 			<AlertDialog.Description>
-				{redirect.from} will no longer lead to {redirect.to}.
+				{#if redirect.to === null}
+					Search engines will no longer be told that {redirect.from} is gone for good.
+				{:else}
+					{redirect.from} will no longer lead to {redirect.to}.
+				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>

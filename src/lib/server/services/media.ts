@@ -36,7 +36,7 @@ type Upload = Pick<File, 'name' | 'type' | 'size' | 'arrayBuffer'>;
 interface Prepared {
 	files: { key: string; file: Uint8Array<ArrayBuffer> }[];
 	headers: FileHeaders;
-	values: Omit<MediaRow, 'id' | 'alt' | 'createdAt'>;
+	values: Omit<MediaRow, 'id' | 'alt' | 'decorative' | 'createdAt'>;
 }
 
 /** A file to send to the browser. */
@@ -78,7 +78,8 @@ function matchFilters({ type, usage, alt }: Omit<MediaView, 'order'>): (SQL | un
 		type && isOfType(type),
 		usage && (usage === 'used' ? isUsed : sql`not ${isUsed}`),
 		alt && isNotNull(media.widths),
-		alt && (alt === 'empty' ? sql`${media.alt} = ''` : sql`${media.alt} <> ''`)
+		alt && (alt === 'filled' ? sql`${media.alt} <> ''` : sql`${media.alt} = ''`),
+		alt && alt !== 'filled' ? eq(media.decorative, alt === 'decorative') : undefined
 	];
 }
 
@@ -182,10 +183,24 @@ export function createMediaService(
 			return new Map(rows.map((row) => [row.id, toFile(row)]));
 		},
 
-		async update(id: string, { name, alt }: { name: string; alt: string }): Promise<void> {
+		/** The names of those images that need an alt text, by their id. */
+		async findWithoutAlt(ids: string[]): Promise<Map<string, string>> {
+			if (!ids.length) return new Map();
+			const rows = await db
+				.select({ id: media.id, name: media.name })
+				.from(media)
+				.where(and(inArray(media.id, ids), ...matchFilters({ alt: 'empty' })));
+			return new Map(rows.map(({ id, name }) => [id, name]));
+		},
+
+		/** An image that is only decoration has no alt text, so that screen readers skip it. */
+		async update(
+			id: string,
+			{ name, alt, decorative = false }: { name: string; alt: string; decorative?: boolean }
+		): Promise<void> {
 			const updated = await db
 				.update(media)
-				.set({ name, alt })
+				.set({ name, alt: decorative ? '' : alt, decorative })
 				.where(eq(media.id, id))
 				.returning({ id: media.id });
 			if (!updated.length) throw new ContentError('This file no longer exists');
@@ -348,7 +363,7 @@ export function createMediaService(
 	}
 
 	function toItem(row: MediaRow): MediaItem {
-		return { id: row.id, ...toFile(row) };
+		return { id: row.id, decorative: row.decorative, ...toFile(row) };
 	}
 }
 

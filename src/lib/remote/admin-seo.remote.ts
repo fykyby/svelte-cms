@@ -1,5 +1,6 @@
 import { match } from '$app/paths';
 import { getRequestEvent, query } from '$app/server';
+import { checkLaunch } from '../core/launch.js';
 import { listSeoSchema } from '../core/seo.js';
 import { getServices } from '../server/context.js';
 import { requireEditor } from '../server/guard.js';
@@ -13,6 +14,14 @@ export const checkSeo = query(listSeoSchema, async (options) => {
 		isAppPath: (path) => isAppUrl(new URL(searchEngines.toUrl(path))),
 		open: openPage
 	});
+});
+
+/** What to look at before the site goes live. */
+export const getLaunchChecks = query(async () => {
+	await requireEditor();
+	const { pages, searchEngines, siteSettings } = await getServices();
+	const [settings, hasHomePage] = await Promise.all([siteSettings.get(), pages.isLive('/')]);
+	return checkLaunch({ origin: new URL(searchEngines.toUrl('/')).origin, settings, hasHomePage });
 });
 
 /** Opens a page of the site without the editor's session. This doesn't leave the server. */

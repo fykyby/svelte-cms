@@ -1,6 +1,7 @@
 import { form, query } from '$app/server';
 import {
 	saveSiteImageSchema,
+	saveHomeLabelSchema,
 	saveIndexedSchema,
 	saveMaintenanceSchema,
 	saveNotFoundPageSchema,
@@ -24,6 +25,15 @@ export const getSiteStatus = query(async (): Promise<SiteStatus> => {
 	await requireEditor();
 	const { maintenance, indexed } = await (await getServices()).siteSettings.get();
 	return { maintenance: maintenance.enabled, indexed };
+});
+
+/** What shared links show for every page. For editors too, to see how theirs look. */
+export const getSharing = query(async () => {
+	await requireEditor();
+	const { media, siteSettings } = await getServices();
+	const { identity, shareImage } = await siteSettings.get();
+	const file = shareImage ? await media.get(shareImage) : undefined;
+	return { siteName: identity.name, image: file?.image };
 });
 
 /** Changes the maintenance message, and turns it on or off. Works at once. */
@@ -54,7 +64,7 @@ export const saveFavicon = form(saveSiteImageSchema, async ({ image }) => {
 export const saveShareImage = form(saveSiteImageSchema, async ({ image }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).siteSettings.setShareImage(image || null));
-	await getSiteSettings().refresh();
+	await Promise.all([getSiteSettings().refresh(), getSharing().refresh()]);
 	return { image };
 });
 
@@ -65,8 +75,16 @@ export const saveIdentity = form(saveIdentitySchema, async ({ logo, profiles, ..
 	await orInvalid(
 		siteSettings.setIdentity({ ...identity, profiles: readProfiles(profiles) }, logo || null)
 	);
-	await getSiteSettings().refresh();
+	await Promise.all([getSiteSettings().refresh(), getSharing().refresh()]);
 	return { name: identity.name };
+});
+
+/** Changes what breadcrumbs call the home page. */
+export const saveHomeLabel = form(saveHomeLabelSchema, async ({ label }) => {
+	await requireAdmin();
+	await (await getServices()).siteSettings.setHomeLabel(label);
+	await getSiteSettings().refresh();
+	return { label };
 });
 
 /** Saves the codes that show search engines whose site it is. */

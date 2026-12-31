@@ -21,6 +21,7 @@ export {
 	textarea,
 	time
 } from './core/fields.js';
+export type { Breadcrumb } from './core/breadcrumbs.js';
 export { defineFormat, type Format } from './core/formats.js';
 export { items, type ItemList } from './core/items.js';
 export { relation } from './core/relations.js';

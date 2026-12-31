@@ -52,6 +52,8 @@ const config = defineConfig({
 const NO_ALT = '11111111-1111-4111-8111-111111111111';
 const WITH_ALT = '22222222-2222-4222-8222-222222222222';
 const media = {
+	findWithoutAlt: (ids: string[]) =>
+		Promise.resolve(new Map(ids.filter((id) => id !== WITH_ALT).map((id) => [id, 'cat-']))),
 	getFiles: (ids: string[]) =>
 		Promise.resolve(
 			new Map(
@@ -221,11 +223,23 @@ describe('check', () => {
 		await save('/r/all/[slug]', '/news/[slug]');
 		await save('/r/older/[slug]', '/r/all/[slug]');
 		await save('/r/oldest/[slug]', '/r/gone/[slug]');
+		await services.redirects.save({ from: '/r/removed', to: '', type: 'gone' });
+		await save('/r/to-removed', '/r/removed');
 
-		for (const path of ['good', 'away', 'app', 'file', 'paused', 'to-paused', 'all/[slug]']) {
+		for (const path of [
+			'good',
+			'away',
+			'app',
+			'file',
+			'paused',
+			'to-paused',
+			'all/[slug]',
+			'removed'
+		]) {
 			expect(await find(`/r/${path}`)).toEqual([]);
 		}
 		expect(await find('/r/first')).toEqual(['Leads to another redirect. Send it straight to /end']);
+		expect(await find('/r/to-removed')).toEqual(['Leads nowhere: /r/removed']);
 		expect(await find('/r/lost')).toEqual(['Leads nowhere: /r/nowhere']);
 		expect(await find('/r/lost-later')).toEqual(['Leads nowhere: /r/nowhere']);
 		expect(await find('/r/older/[slug]')).toEqual(['Leads to another redirect']);

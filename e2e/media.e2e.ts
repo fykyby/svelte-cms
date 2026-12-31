@@ -83,6 +83,19 @@ test('names, finds and deletes an image', async ({ page, request }) => {
 	await expect(page.getByText('No files found.')).toBeVisible();
 	await search.fill('');
 
+	// Decoration has no alt text.
+	await thumbnail(page, 'Harbour 100%').click();
+	await dialog.getByRole('switch', { name: 'Only decoration' }).click();
+	await expect(dialog.getByLabel('Alt text')).toBeHidden();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await thumbnail(page, 'Harbour 100%').click();
+	await expect(dialog.getByRole('switch', { name: 'Only decoration' })).toBeChecked();
+	await dialog.getByRole('switch', { name: 'Only decoration' }).click();
+	await expect(dialog.getByLabel('Alt text')).toHaveValue('');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+
 	const src = (await thumbnail(page, 'Harbour 100%').locator('img').getAttribute('src')) ?? '';
 	expect((await request.get(src)).status()).toBe(200);
 	await thumbnail(page, 'Harbour 100%').click();

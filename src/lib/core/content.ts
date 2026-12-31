@@ -36,6 +36,7 @@ import {
 } from './items.js';
 import type { CmsImage } from './media.js';
 import { readSettings } from './settings.js';
+import type { Breadcrumb } from './breadcrumbs.js';
 import type { ListParams, RelatedOptions } from './visitors.js';
 
 /** A block as it is saved. `version` is the definition's version at that time. */
@@ -137,6 +138,8 @@ export interface PageContent {
 	index: boolean;
 	/** For shared links: the item's, or the one of the page. */
 	image?: CmsImage;
+	/** From the home page to this one. Empty if no page is above it. */
+	breadcrumbs: Breadcrumb[];
 	layout: { name: string; data: Record<string, unknown> };
 	blocks: { id: string; type: string; data: Record<string, unknown> }[];
 }
@@ -477,7 +480,7 @@ export function readPage(
 	layout: StoredLayout | undefined,
 	files: MediaFiles = new Map(),
 	{ item, params, options, ...loaded }: PageItems = {}
-): PageContent {
+): Omit<PageContent, 'breadcrumbs'> {
 	const layoutFields = findLayout(config, page.layout)?.definition.fields ?? {};
 	const shownItem = item && showItem(item.collection.fields, item, files, loaded);
 

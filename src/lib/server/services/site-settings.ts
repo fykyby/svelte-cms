@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { ContentError } from '../../core/content.js';
 import {
+	DEFAULT_HOME_LABEL,
 	DEFAULT_MAINTENANCE_MESSAGE,
 	type MaintenanceMessage,
 	type MaintenanceSettings,
@@ -44,7 +45,8 @@ export function createSiteSettingsService(db: Database) {
 					logo: siteSettings.logo,
 					shareImage: siteSettings.shareImage,
 					google: siteSettings.googleVerification,
-					bing: siteSettings.bingVerification
+					bing: siteSettings.bingVerification,
+					homeLabel: siteSettings.homeLabel
 				})
 				.from(siteSettings)
 				.leftJoin(pages, eq(pages.id, siteSettings.notFoundPage));
@@ -57,7 +59,8 @@ export function createSiteSettingsService(db: Database) {
 				identity: { ...DEFAULT_IDENTITY, ...row?.identity },
 				logo: row?.logo ?? null,
 				shareImage: row?.shareImage ?? null,
-				verification: { google: row?.google ?? '', bing: row?.bing ?? '' }
+				verification: { google: row?.google ?? '', bing: row?.bing ?? '' },
+				homeLabel: row?.homeLabel ?? DEFAULT_HOME_LABEL
 			};
 		},
 
@@ -88,6 +91,11 @@ export function createSiteSettingsService(db: Database) {
 		/** Whether crawlers that collect texts to train AI models are asked to stay away. */
 		async setAiTrainingBlocked(blocked: boolean): Promise<void> {
 			await save(db, { blockAiTraining: blocked });
+		},
+
+		/** What breadcrumbs call the home page. Empty for the default. */
+		async setHomeLabel(label: string): Promise<void> {
+			await save(db, { homeLabel: label || null });
 		},
 
 		async setVerification({ google, bing }: SiteVerification): Promise<void> {

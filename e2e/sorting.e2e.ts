@@ -262,7 +262,7 @@ test('sorts and filters the media library', async ({ page }) => {
 	await expectFiles('f', 'b');
 	await choose(/^Usage/, 'Not used');
 	await expectFiles('e', 'c', 'A', 'd');
-	await choose(/^Alt text/, 'Empty');
+	await choose(/^Alt text/, 'Missing');
 	await expectFiles('A');
 	await choose(/^Usage/, 'Any');
 	await choose(/^Alt text/, 'Filled in');

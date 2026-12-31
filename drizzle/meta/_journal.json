@@ -113,6 +113,20 @@
       "when": 1798720322727,
       "tag": "0015_site-identity",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798724348317,
+      "tag": "0016_gone-and-decorative",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798725214302,
+      "tag": "0017_home-label",
+      "breakpoints": true
     }
   ]
 }

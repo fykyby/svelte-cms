@@ -26,6 +26,15 @@ test('moves between pages without a reload', async ({ page }) => {
 	expect(errors).toEqual([]);
 });
 
+test('shows the way to a page', async ({ page }) => {
+	await page.goto('/about');
+	const trail = page.getByRole('navigation', { name: /breadcrumb/i });
+	await expect(trail.getByRole('listitem').filter({ hasText: /./ })).toHaveText(['Home', 'About']);
+	await trail.getByRole('link').click();
+	await expect(page).toHaveURL('/');
+	await expect(trail).toBeHidden();
+});
+
 test('keeps the footer at the bottom of a short page', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 3000 });
 	await page.goto('/about');
