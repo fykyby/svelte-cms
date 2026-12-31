@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { updateMediaSchema, type MediaItem } from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import FormField from '../FormField.svelte';
 	import MediaDetails from './MediaDetails.svelte';
 	import MediaPreview from './MediaPreview.svelte';
@@ -42,69 +43,71 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>{item.image ? 'Image' : 'File'}</Dialog.Title>
 			<Dialog.Description>
 				<MediaDetails {item} explain />
 			</Dialog.Description>
 		</Dialog.Header>
-		{#if item.image}
-			<button
-				type="button"
-				class="rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
-				title="Preview"
-				aria-label="Preview {item.name}"
-				onclick={() => (previewing = true)}
-			>
-				<img
-					src={item.image.src}
-					srcset={item.image.srcset}
-					sizes="(min-width: 640px) 400px, 100vw"
-					alt=""
-					class="max-h-64 w-full rounded-card bg-fill object-contain"
-				/>
-			</button>
-		{/if}
-		<form {...form} class="grid gap-6" novalidate>
+		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
 			{#each update.fields.issues() ?? [] as { message } (message)}
 				<Alert.Root variant="destructive" role="alert">
 					<Alert.Title>{message}</Alert.Title>
 				</Alert.Root>
 			{/each}
 			<input {...update.fields.id.as('hidden', item.id)} />
-			<FormField
-				label="Name"
-				description={item.image
-					? 'Only shown here, to find the image.'
-					: 'Can be shown on the site, next to the link.'}
-				{...update.fields.name.as('text', item.name)}
-				issues={update.fields.name.issues()}
-			/>
-			{#if item.image}
-				<Field.Root>
-					<div class="flex items-center gap-3">
-						<Switch.Root
-							name={update.fields.decorative.as('checkbox').name}
-							bind:checked={decorative}
+			<DialogScroll>
+				{#if item.image}
+					<button
+						type="button"
+						class="rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
+						title="Preview"
+						aria-label="Preview {item.name}"
+						onclick={() => (previewing = true)}
+					>
+						<img
+							src={item.image.src}
+							srcset={item.image.srcset}
+							sizes="(min-width: 640px) 400px, 100vw"
+							alt=""
+							class="max-h-64 w-full rounded-card bg-fill object-contain"
 						/>
-						<Field.Label>Only decoration</Field.Label>
-					</div>
-					<Field.Description>
-						For images that say nothing, such as a pattern. Screen readers skip them.
-					</Field.Description>
-				</Field.Root>
-			{/if}
-			{#if item.image && !decorative}
-				<Field.Root>
-					<Field.Label>Alt text</Field.Label>
-					<Textarea.Root {...update.fields.alt.as('text', item.image.alt)} />
-					<Field.Description>
-						Describes the image to people who can't see it, and to search engines.
-					</Field.Description>
-					<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
-				</Field.Root>
-			{/if}
+					</button>
+				{/if}
+				<FormField
+					label="Name"
+					description={item.image
+						? 'Only shown here, to find the image.'
+						: 'Can be shown on the site, next to the link.'}
+					{...update.fields.name.as('text', item.name)}
+					issues={update.fields.name.issues()}
+				/>
+				{#if item.image}
+					<Field.Root>
+						<div class="flex items-center gap-3">
+							<Switch.Root
+								name={update.fields.decorative.as('checkbox').name}
+								bind:checked={decorative}
+							/>
+							<Field.Label>Only decoration</Field.Label>
+						</div>
+						<Field.Description>
+							For images that say nothing, such as a pattern. Screen readers skip them.
+						</Field.Description>
+					</Field.Root>
+				{/if}
+				{#if item.image && !decorative}
+					<Field.Root>
+						<Field.Label>Alt text</Field.Label>
+						<Textarea.Root {...update.fields.alt.as('text', item.image.alt)} />
+						<Field.Description>
+							Describes the image to people who can't see it, and to search engines.
+						</Field.Description>
+						<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
+					</Field.Root>
+				{/if}
+			</DialogScroll>
 			<Dialog.Footer>
 				<Button.Root variant="outline" onclick={askToDelete}>Delete</Button.Root>
 				<Button.Root type="submit" loading={!!update.pending}>Save</Button.Root>

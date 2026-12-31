@@ -8,7 +8,9 @@ import type {
 	SearchRow,
 	SitemapStatus
 } from '../../core/search-performance.js';
-import { SearchConsoleError, type AnalyticsRow, type SearchConsole } from '../search-console.js';
+import type { AnalyticsRow } from '../google/api.js';
+import { SearchConsoleError } from '../google/send.js';
+import type { OpenConnection, SearchConnectionService } from './search-connection.js';
 
 export type SearchPerformanceService = ReturnType<typeof createSearchPerformanceService>;
 
@@ -23,7 +25,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const NOTHING: SearchNumbers = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
 
 /** Shows what Google Search Console knows. Saves nothing. */
-export function createSearchPerformanceService(google: SearchConsole | undefined, origin: string) {
+export function createSearchPerformanceService(
+	connection: Pick<SearchConnectionService, 'open'>,
+	origin: string
+) {
 	/** The address of the home page, which is what Search Console calls the site. */
 	const site = new URL('/', origin).href;
 	const kept = new Map<string, { value: Promise<unknown>; until: number }>();
@@ -44,10 +49,19 @@ export function createSearchPerformanceService(google: SearchConsole | undefined
 		return value;
 	}
 
-	async function ask<T>(load: (google: SearchConsole) => Promise<T>): Promise<FromGoogle<T>> {
-		if (!google) return { problem: 'Search Console is not set up.' };
+	/** `key` says what is asked for, to remember the answer. Left out if it has to be new. */
+	async function ask<T>(
+		key: string | undefined,
+		load: (open: OpenConnection) => Promise<T>
+	): Promise<FromGoogle<T>> {
 		try {
-			return { data: await load(google) };
+			const open = await connection.open();
+			if (!open) return { problem: 'Search Console is not connected.' };
+			const { account, property } = open;
+			const data = key
+				? keep(JSON.stringify([account, property, key]), () => load(open))
+				: load(open);
+			return { data: await data };
 		} catch (error) {
 			if (!(error instanceof SearchConsoleError)) throw error;
 			return { problem: error.message };
@@ -65,8 +79,10 @@ export function createSearchPerformanceService(google: SearchConsole | undefined
 	}
 
 	return {
-		/** Whether the app has a key for Search Console. */
-		isSet: !!google,
+		/** Whether there is a Google account to ask with. */
+		async isConnected(): Promise<boolean> {
+			return !!(await connection.open());
+		},
 
 		/** How often the site, or one page of it, was found in the last days with final numbers. */
 		getPerformance({
@@ -80,59 +96,55 @@ export function createSearchPerformanceService(google: SearchConsole | undefined
 			const before = { startDate: addDays(from, -days), endDate: addDays(from, -1) };
 			const page = path === undefined ? undefined : toUrl(path);
 
-			return ask((google) =>
-				keep(`performance ${from} ${to} ${page}`, async () => {
-					const [total, previous, byDay, phrases, pages] = await Promise.all([
-						google.query(site, { ...range, page }),
-						google.query(site, { ...before, page }),
-						google.query(site, { ...range, page, dimensions: ['date'], limit: days }),
-						google.query(site, { ...range, page, dimensions: ['query'], limit: MAX_ROWS }),
-						page ? [] : google.query(site, { ...range, dimensions: ['page'], limit: MAX_ROWS })
-					]);
-					const found = new Map(byDay.map((row) => [row.keys[0], row]));
-					return {
-						from,
-						to,
-						total: toNumbers(total[0]),
-						previous: toNumbers(previous[0]),
-						// Google leaves out days without any.
-						days: Array.from({ length: days }, (_, index) => {
-							const date = addDays(from, index);
-							const { clicks, impressions } = toNumbers(found.get(date));
-							return { date, clicks, impressions };
-						}),
-						phrases: phrases.map((row) => ({ ...toNumbers(row), label: row.keys[0] ?? '' })),
-						pages: pages.map(toPageRow)
-					};
-				})
-			);
+			return ask(`performance ${from} ${to} ${page}`, async ({ api, property }) => {
+				const [total, previous, byDay, phrases, pages] = await Promise.all([
+					api.query(property, { ...range, page }),
+					api.query(property, { ...before, page }),
+					api.query(property, { ...range, page, dimensions: ['date'], limit: days }),
+					api.query(property, { ...range, page, dimensions: ['query'], limit: MAX_ROWS }),
+					page ? [] : api.query(property, { ...range, dimensions: ['page'], limit: MAX_ROWS })
+				]);
+				const found = new Map(byDay.map((row) => [row.keys[0], row]));
+				return {
+					from,
+					to,
+					total: toNumbers(total[0]),
+					previous: toNumbers(previous[0]),
+					// Google leaves out days without any.
+					days: Array.from({ length: days }, (_, index) => {
+						const date = addDays(from, index);
+						const { clicks, impressions } = toNumbers(found.get(date));
+						return { date, clicks, impressions };
+					}),
+					phrases: phrases.map((row) => ({ ...toNumbers(row), label: row.keys[0] ?? '' })),
+					pages: pages.map(toPageRow)
+				};
+			});
 		},
 
 		/** Whether Google shows a page in its results. */
 		inspect(path: string): Promise<FromGoogle<IndexStatus>> {
 			const url = toUrl(path);
-			return ask((google) =>
-				keep(`inspection ${url}`, async () => {
-					const { indexStatusResult: status, inspectionResultLink: link } = await google.inspect(
-						site,
-						url
-					);
-					const { googleCanonical } = status;
-					return {
-						isIndexed: status.verdict === 'PASS',
-						text: status.coverageState ?? 'Google says nothing about it',
-						crawledAt: toDate(status.lastCrawlTime),
-						canonical: googleCanonical && googleCanonical !== url ? googleCanonical : undefined,
-						link: link?.startsWith('https://') ? link : undefined
-					};
-				})
-			);
+			return ask(`inspection ${url}`, async ({ api, property }) => {
+				const { indexStatusResult: status, inspectionResultLink: link } = await api.inspect(
+					property,
+					url
+				);
+				const { googleCanonical } = status;
+				return {
+					isIndexed: status.verdict === 'PASS',
+					text: status.coverageState ?? 'Google says nothing about it',
+					crawledAt: toDate(status.lastCrawlTime),
+					canonical: googleCanonical && googleCanonical !== url ? googleCanonical : undefined,
+					link: link?.startsWith('https://') ? link : undefined
+				};
+			});
 		},
 
 		/** Null if it was never submitted. */
 		getSitemap(): Promise<FromGoogle<SitemapStatus | null>> {
-			return ask(async (google) => {
-				const sitemap = await google.getSitemap(site, toUrl(SITEMAP_PATH));
+			return ask(undefined, async ({ api, property }) => {
+				const sitemap = await api.getSitemap(property, toUrl(SITEMAP_PATH));
 				if (!sitemap) return null;
 				const { lastSubmitted, lastDownloaded, errors, warnings } = sitemap;
 				return {
@@ -145,8 +157,8 @@ export function createSearchPerformanceService(google: SearchConsole | undefined
 		},
 
 		submitSitemap(): Promise<FromGoogle<boolean>> {
-			return ask(async (google) => {
-				await google.submitSitemap(site, toUrl(SITEMAP_PATH));
+			return ask(undefined, async ({ api, property }) => {
+				await api.submitSitemap(property, toUrl(SITEMAP_PATH));
 				return true;
 			});
 		}

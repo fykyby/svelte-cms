@@ -4,6 +4,7 @@
 	import { findFieldIssues, readFields } from '../../core/fields.js';
 	import { LOCATIONS_FIELDS, type StoredLocation } from '../../core/locations.js';
 	import { saveLocations } from '../../remote/admin-site-settings.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import FieldsForm from '../editor/FieldsForm.svelte';
 	import { showMistakes, submitDraft } from '../editor/submit-draft.js';
 
@@ -31,7 +32,7 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-2xl">
+	<Dialog.Content class="flex flex-col sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>Locations</Dialog.Title>
 			<Dialog.Description>
@@ -39,9 +40,11 @@
 				see them is up to the site's code.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} bind:this={element} class="grid grid-cols-1 gap-6" novalidate>
+		<form {...form} bind:this={element} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
 			<input {...save.fields.locations.as('hidden', JSON.stringify(values.locations))} />
-			<FieldsForm fields={LOCATIONS_FIELDS} bind:values issues={tried ? issues : {}} />
+			<DialogScroll>
+				<FieldsForm fields={LOCATIONS_FIELDS} bind:values issues={tried ? issues : {}} />
+			</DialogScroll>
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
 			</Dialog.Footer>

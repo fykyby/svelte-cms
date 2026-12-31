@@ -9,6 +9,13 @@
  */
 @source './';
 
+/* Where a dialog is high enough for a part of it to scroll. In lower windows, all of it scrolls. */
+@custom-variant cms-tall {
+	@media (height >= 36rem) {
+		@slot;
+	}
+}
+
 /* Where an editor fills the window and its panels scroll. The page scrolls in smaller windows, as a
    panel would be too small to work in. */
 @custom-variant cms-fill {

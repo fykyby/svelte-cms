@@ -76,6 +76,21 @@ export const siteSettings = cmsSchema.table(
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
 );
 
+/** The Google account whose numbers of Search Console the admin panel shows. */
+export const googleConnection = cmsSchema.table(
+	'google_connection',
+	{
+		id: integer('id').primaryKey().default(1),
+		/** Its email. */
+		account: text('account').notNull(),
+		/** The login that lasts, encrypted. Never send it to a browser. */
+		token: text('token').notNull(),
+		/** What Search Console calls the site. Null until one is chosen. */
+		property: text('property')
+	},
+	(table) => [check('google_connection_single_row', sql`${table.id} = 1`)]
+);
+
 /** The media library. The files themselves are in the storage. */
 export const media = cmsSchema.table('media', {
 	id: uuid('id').primaryKey().defaultRandom(),

@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 import { testDatabaseUrl } from './e2e/database.js';
-import { createGoogleKey, googleEndpoint } from './e2e/google.js';
+import { googleEndpoint } from './e2e/google.js';
 import { adminSession } from './e2e/login.js';
 import { SMTP_PORT } from './e2e/mailbox.js';
 
@@ -93,8 +93,8 @@ export default defineConfig({
 			SMTP_HOST: '127.0.0.1',
 			SMTP_PORT: String(SMTP_PORT),
 			SMTP_USER: '',
-			GOOGLE_SERVICE_ACCOUNT: createGoogleKey(),
-			SEARCH_CONSOLE_PROPERTY: '',
+			GOOGLE_CLIENT_ID: 'client',
+			GOOGLE_CLIENT_SECRET: 'client-secret',
 			SEARCH_CONSOLE_ENDPOINT: googleEndpoint,
 			EMAIL_FROM: 'CMS <cms@example.test>',
 			BODY_SIZE_LIMIT: '8M',

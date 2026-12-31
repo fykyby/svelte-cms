@@ -53,7 +53,7 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>{collection ? `Choose a ${noun}` : 'Choose a page'}</Dialog.Title>
 			<Dialog.Description>

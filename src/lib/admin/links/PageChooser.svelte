@@ -34,7 +34,8 @@
 	}
 </script>
 
-<div class="grid grid-cols-1 gap-4">
+<!-- In low windows, the list gets shorter than usual. -->
+<div class="flex flex-col gap-4 cms-tall:min-h-0">
 	<SearchInput
 		label="Search pages"
 		class="max-w-none min-w-0"
@@ -45,8 +46,8 @@
 		}}
 	/>
 	{#if list.items.length}
-		<div class="overflow-hidden rounded-panel border">
-			<div bind:this={rows} class="max-h-80 overflow-y-auto p-2">
+		<div class="flex flex-col overflow-hidden rounded-panel border cms-tall:min-h-0">
+			<div bind:this={rows} class="max-h-80 min-h-16 overflow-y-auto p-2">
 				<ul aria-label="Pages">
 					{#each list.items as item (item.id)}
 						{const collection = $derived(

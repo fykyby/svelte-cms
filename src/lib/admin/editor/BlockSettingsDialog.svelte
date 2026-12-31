@@ -4,6 +4,7 @@
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import { findFieldIssues, readFields } from '../../core/fields.js';
 	import { readSettings } from '../../core/settings.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import FieldsForm from './FieldsForm.svelte';
 
 	interface Props {
@@ -39,15 +40,17 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>Settings of {label}</Dialog.Title>
 			<Dialog.Description>
 				They are only for this place on this page, and go live when you publish it.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form id={uid} onsubmit={apply} novalidate>
-			<FieldsForm {fields} bind:values issues={tried ? issues : {}} pairs />
+		<form id={uid} onsubmit={apply} class="flex flex-col cms-tall:min-h-0" novalidate>
+			<DialogScroll>
+				<FieldsForm {fields} bind:values issues={tried ? issues : {}} pairs />
+			</DialogScroll>
 		</form>
 		<Dialog.Footer>
 			{#if changed}

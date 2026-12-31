@@ -66,7 +66,7 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>Choose {multiple ? collection.label.toLowerCase() : `a ${noun}`}</Dialog.Title>
 			<Dialog.Description>

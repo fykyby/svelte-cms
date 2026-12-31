@@ -25,6 +25,8 @@ export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
 export const ACCOUNT_PATH = `${ADMIN_PATH}/account`;
 export const USERS_PATH = `${ADMIN_PATH}/users`;
 export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/settings`;
+/** Where Google sends an admin back to, after they logged in there. */
+export const GOOGLE_CALLBACK_PATH = '/_/google/callback';
 
 /** Where a shared block is edited. */
 export function sharedBlockPath(id: string): string {

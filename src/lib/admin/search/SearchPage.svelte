@@ -12,14 +12,18 @@
 		type SearchRow
 	} from '../../core/search-performance.js';
 	import { getSearchPerformance } from '../../remote/admin-search.remote.js';
+	import { getCurrentUser } from '../../remote/auth.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import { formatDay } from './format-numbers.js';
 	import IndexStatus from './IndexStatus.svelte';
 	import SearchNumbers from './SearchNumbers.svelte';
+	import SearchConnectionDialog from './SearchConnectionDialog.svelte';
 	import SearchTable from './SearchTable.svelte';
 	import SitemapStatus from './SitemapStatus.svelte';
 
+	let showsConnection = $state(false);
+	const user = $derived(await getCurrentUser());
 	const query = $derived(readSearchQuery(page.url));
 	const result = $derived(await getSearchPerformance(query));
 	const report = $derived(result.data);
@@ -48,6 +52,12 @@
 		const changed = { ...query, period: period as SearchPeriod };
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
 		void goto(SEARCH_PATH + writeSearchQuery(changed), { reset: false });
+	}
+
+	function closeConnection() {
+		showsConnection = false;
+		// Another account or site may be connected now.
+		void getSearchPerformance(query).refresh();
 	}
 
 	const toPage = ({ path }: SearchRow) =>
@@ -123,5 +133,14 @@
 			<Alert.Title>Google sent no numbers</Alert.Title>
 			<Alert.Description>{result.problem}</Alert.Description>
 		</Alert.Root>
+		{#if user.role === 'admin'}
+			<div>
+				<Button.Root variant="outline" onclick={() => (showsConnection = true)}>
+					Check the connection
+				</Button.Root>
+			</div>
+		{/if}
 	{/if}
 </AdminPage>
+
+{#if showsConnection}<SearchConnectionDialog onclose={closeConnection} />{/if}

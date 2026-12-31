@@ -32,7 +32,7 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>Someone else changed this too</Dialog.Title>
 			<Dialog.Description>
@@ -44,7 +44,7 @@
 		<form
 			id={uid}
 			onsubmit={resolve}
-			class="relative max-h-80 divide-y overflow-y-auto rounded-panel border"
+			class="relative max-h-80 min-h-16 divide-y overflow-y-auto rounded-panel border"
 		>
 			{#each conflicts as conflict, index (conflict.key)}
 				<Field.Root class="p-(--panel-padding)">

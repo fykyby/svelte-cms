@@ -6,6 +6,8 @@
 	import { duplicatePageSchema, type PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { duplicatePage } from '../../remote/admin-pages.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
+	import FormAlerts from '../FormAlerts.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -41,22 +43,25 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
 			<Dialog.Title>Duplicate {page.path}</Dialog.Title>
 			<Dialog.Description>
 				The new page gets a copy of the saved draft. Visitors can't see it until you publish it.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="grid gap-6" novalidate>
+		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
 			<input {...duplicate.fields.id.as('hidden', page.id)} />
-			<PageFields
-				collection={null}
-				fields={duplicate.fields}
-				{config}
-				page={{ ...page, path: page.path === '/' ? '/home-copy' : `${page.path}-copy` }}
-				isNew
-			/>
+			<FormAlerts issues={duplicate.fields.issues()} />
+			<DialogScroll>
+				<PageFields
+					collection={null}
+					fields={duplicate.fields}
+					{config}
+					page={{ ...page, path: page.path === '/' ? '/home-copy' : `${page.path}-copy` }}
+					isNew
+				/>
+			</DialogScroll>
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!duplicate.pending}>Duplicate page</Button.Root>
 			</Dialog.Footer>

@@ -1,7 +1,9 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupDays } from '../../core/search-performance.js';
-import { searchConsole } from '../search-console.js';
+import type { Database } from '../db/index.js';
+import { searchConsole } from '../google/search-console.js';
+import { createSearchConnectionService } from './search-connection.js';
 import { createSearchPerformanceService } from './search-performance.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
@@ -53,8 +55,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+const options = { origin: 'https://site.test', secret: 'secret' };
+/** A key needs no database. */
+const connect = (google?: ReturnType<typeof searchConsole>) =>
+	createSearchConnectionService({} as Database, google, options);
 const create = (property?: string) =>
-	createSearchPerformanceService(searchConsole({ key, property }), 'https://site.test');
+	createSearchPerformanceService(connect(searchConsole({ key, property })), options.origin);
 
 describe('getPerformance', () => {
 	beforeEach(() => {
@@ -145,8 +151,8 @@ describe('getPerformance', () => {
 	});
 
 	it('does nothing without a key', async () => {
-		const service = createSearchPerformanceService(undefined, 'https://site.test');
-		expect(service.isSet).toBe(false);
+		const service = createSearchPerformanceService(connect(), options.origin);
+		expect(await service.isConnected()).toBe(false);
 		expect((await service.getPerformance({ period: '7' })).problem).toBeDefined();
 		expect(sent).toEqual([]);
 	});

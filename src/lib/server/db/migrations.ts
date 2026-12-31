@@ -75,5 +75,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0018_locations',
 		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "locations" jsonb;'
+	},
+	{
+		name: '0019_google-connection',
+		sql: 'CREATE TABLE "cms"."google_connection" (\n\t"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,\n\t"account" text NOT NULL,\n\t"token" text NOT NULL,\n\t"property" text,\n\tCONSTRAINT "google_connection_single_row" CHECK ("cms"."google_connection"."id" = 1)\n);\n'
 	}
 ];

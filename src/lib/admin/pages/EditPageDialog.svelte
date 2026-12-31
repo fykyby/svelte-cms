@@ -5,7 +5,9 @@
 	import { editPageSchema, type PageSummary } from '../../core/page-settings.js';
 	import { editPage, listPages } from '../../remote/admin-pages.remote.js';
 	import { redirectMovedPage } from '../../remote/admin-redirects.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import RedirectOffer from '../redirects/RedirectOffer.svelte';
+	import FormAlerts from '../FormAlerts.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -49,16 +51,19 @@
 	<RedirectOffer {redirect} id={page.id} {...moved} {onclose} />
 {:else}
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
-		<Dialog.Content class="sm:max-w-md">
+		<Dialog.Content class="flex flex-col sm:max-w-3xl">
 			<Dialog.Header>
 				<Dialog.Title>Page settings</Dialog.Title>
 				<Dialog.Description>
 					Apart from the path, changes go live when you publish the page.
 				</Dialog.Description>
 			</Dialog.Header>
-			<form {...form} class="grid gap-6" novalidate>
+			<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
 				<input {...edit.fields.id.as('hidden', page.id)} />
-				<PageFields collection={page.collection} fields={edit.fields} {config} {page} />
+				<FormAlerts issues={edit.fields.issues()} />
+				<DialogScroll>
+					<PageFields collection={page.collection} fields={edit.fields} {config} {page} />
+				</DialogScroll>
 				<Dialog.Footer>
 					<Button.Root type="submit" loading={!!edit.pending}>Save</Button.Root>
 				</Dialog.Footer>

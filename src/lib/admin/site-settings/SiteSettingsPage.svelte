@@ -1,8 +1,15 @@
 <script lang="ts">
 	import { Button, ItemList } from '@fykyby/svelte-ui';
+	import { untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { SITE_SETTINGS_PATH } from '../../core/paths.js';
+	import { GOOGLE_LOGIN_RESULTS } from '../../core/search-performance.js';
 	import { getSiteSettings } from '../../remote/admin-site-settings.remote.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
+	import { getSearchConnection } from '../../remote/admin-search.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import SearchConnectionDialog from '../search/SearchConnectionDialog.svelte';
 	import AiTrainingDialog from './AiTrainingDialog.svelte';
 	import FaviconDialog from './FaviconDialog.svelte';
 	import HomeLabelDialog from './HomeLabelDialog.svelte';
@@ -19,10 +26,25 @@
 	);
 	const { identity, logo, shareImage, verification, blockAiTraining, homeLabel, locations } =
 		$derived(settings);
+	const connection = $derived(await getSearchConnection());
+	const searchAction = $derived(
+		connection.kind === undefined ? 'Set up' : connection.account ? 'Change' : 'Connect'
+	);
+	const searchText = $derived.by(() => {
+		const { account, property } = connection;
+		if (!account)
+			return 'Not connected: the admin panel can show how people find the site in Google';
+		return property ? `${property}, with ${account}` : `Choose a site of ${account}`;
+	});
 	const icon = $derived(favicon && (await getMedia(favicon)));
 	const sharing = $derived(shareImage && (await getMedia(shareImage)));
 	const verified = $derived(
 		[verification.google && 'Google', verification.bing && 'Bing'].filter(Boolean).join(' and ')
+	);
+
+	/** Set when Google sends an admin back. */
+	const loginResult = $derived(
+		GOOGLE_LOGIN_RESULTS.find((result) => result === page.url.searchParams.get('google'))
 	);
 
 	let dialog = $state.raw<
@@ -34,10 +56,19 @@
 		| 'breadcrumbs'
 		| 'search-engines'
 		| 'verification'
+		| 'search-console'
 		| 'ai-training'
 		| 'maintenance'
-	>();
+		| undefined
+	>(untrack(() => (loginResult ? 'search-console' : undefined)));
 	const close = () => (dialog = undefined);
+
+	function closeConnection() {
+		close();
+		// Loading the page again would otherwise open it again.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		if (loginResult) void goto(SITE_SETTINGS_PATH, { replaceState: true });
+	}
 </script>
 
 <AdminPage title="Settings">
@@ -189,6 +220,23 @@
 		</ItemList.Item>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Google Search Console</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{searchText}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="{searchAction} Google Search Console"
+					onclick={() => (dialog = 'search-console')}
+				>
+					{searchAction}
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
 				<ItemList.Title>AI training</ItemList.Title>
 				<ItemList.Description class="truncate">
 					{blockAiTraining
@@ -238,6 +286,8 @@
 	<HomeLabelDialog current={homeLabel} onclose={close} />
 {:else if dialog === 'verification'}
 	<VerificationDialog current={verification} onclose={close} />
+{:else if dialog === 'search-console'}
+	<SearchConnectionDialog result={loginResult} onclose={closeConnection} />
 {:else if dialog === 'ai-training'}
 	<AiTrainingDialog current={blockAiTraining} onclose={close} />
 {:else if dialog === 'favicon'}

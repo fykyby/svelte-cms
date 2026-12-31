@@ -99,7 +99,8 @@
 	{#if item.status === 'draft'}<StatusBadge status={item.status} />{/if}
 {/snippet}
 
-<div class="grid grid-cols-1 gap-4">
+<!-- In low windows, the list gets shorter than usual. -->
+<div class="flex flex-col gap-4 cms-tall:min-h-0">
 	<div class="flex items-center gap-2">
 		<SearchInput
 			label="Search {collection.label}"
@@ -127,7 +128,7 @@
 		</SortMenu>
 	</div>
 	{#if list.items.length}
-		<div class="overflow-hidden rounded-panel border">
+		<div class="flex flex-col overflow-hidden rounded-panel border cms-tall:min-h-0">
 			{#if multiple && selectAll}
 				<label class="flex items-center gap-3 border-b px-5 py-3 text-subhead">
 					<Checkbox.Root
@@ -142,7 +143,7 @@
 				</label>
 			{/if}
 			<!-- The buttons of the dialog stay in view. -->
-			<div bind:this={rows} class="max-h-80 divide-y overflow-y-auto">
+			<div bind:this={rows} class="max-h-80 min-h-16 divide-y overflow-y-auto">
 				{#each groups as { label, items } (label)}
 					<div class="p-2">
 						{#if isGrouped}

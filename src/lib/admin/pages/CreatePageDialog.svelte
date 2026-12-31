@@ -6,7 +6,9 @@
 	import { createPageSchema } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { createPage } from '../../remote/admin-pages.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import CollectionField from './CollectionField.svelte';
+	import FormAlerts from '../FormAlerts.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -42,16 +44,19 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
 			<Dialog.Title>New page</Dialog.Title>
 			<Dialog.Description>Visitors can't see it until you publish it.</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="grid gap-6" novalidate>
-			{#if config.collections?.length}
-				<CollectionField field={create.fields.collection} {config} bind:collection />
-			{/if}
-			<PageFields {collection} fields={create.fields} {config} />
+		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+			<FormAlerts issues={create.fields.issues()} />
+			<DialogScroll>
+				{#if config.collections?.length}
+					<CollectionField field={create.fields.collection} {config} bind:collection />
+				{/if}
+				<PageFields {collection} fields={create.fields} {config} />
+			</DialogScroll>
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!create.pending}>Create page</Button.Root>
 			</Dialog.Footer>

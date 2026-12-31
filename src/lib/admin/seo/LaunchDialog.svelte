@@ -5,6 +5,7 @@
 	import type { LaunchCheck } from '../../core/launch.js';
 	import { SITE_SETTINGS_PATH } from '../../core/paths.js';
 	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 
 	let { checks, onclose }: { checks: LaunchCheck[]; onclose: () => void } = $props();
 
@@ -13,7 +14,7 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
-	<Dialog.Content class="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg">
+	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>Launch checklist</Dialog.Title>
 			<Dialog.Description>
@@ -22,7 +23,7 @@
 					: 'Admins can change most of it in the site settings.'}
 			</Dialog.Description>
 		</Dialog.Header>
-		<div class="min-h-0 overflow-y-auto rounded-panel border px-4 py-1">
+		<DialogScroll>
 			<ItemList.Root>
 				{#each checks as { label, text, done } (label)}
 					<ItemList.Item>
@@ -40,7 +41,7 @@
 					</ItemList.Item>
 				{/each}
 			</ItemList.Root>
-		</div>
+		</DialogScroll>
 		{#if isAdmin}
 			<Dialog.Footer>
 				<Button.Root variant="outline" href={SITE_SETTINGS_PATH}>Open settings</Button.Root>

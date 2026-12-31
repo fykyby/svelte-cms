@@ -12,6 +12,7 @@ import {
 	markGone,
 	provideServices
 } from './context.js';
+import { isGoogleCallback, serveGoogleCallback } from './google/callback.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
@@ -22,7 +23,11 @@ export { smtp, type SmtpOptions } from './email/smtp.js';
 export { localFiles } from './media/local-files.js';
 export { s3, type S3Options } from './media/s3.js';
 export type { MediaStorage } from './media/storage.js';
-export { searchConsole, type SearchConsole, type SearchConsoleOptions } from './search-console.js';
+export {
+	searchConsole,
+	type SearchConsole,
+	type SearchConsoleOptions
+} from './google/search-console.js';
 export type { CmsOptions, Services };
 
 const MAINTENANCE_HEADERS = {
@@ -84,6 +89,8 @@ export function createCms(options: CmsOptions): Cms {
 			}
 
 			if (isLeaveRequest(event.url)) return serveLeave(event.request, await services());
+
+			if (isGoogleCallback(event.url)) return serveGoogleCallback(event, await services());
 
 			if (isCrawlerFileRequest(event)) {
 				return serveCrawlerFile(event.url, await services(), MAINTENANCE_HEADERS);
