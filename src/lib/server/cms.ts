@@ -5,6 +5,7 @@ import { createAuthService, type AuthService } from './services/auth.js';
 import { localFiles } from './media/local-files.js';
 import type { MediaStorage } from './media/storage.js';
 import { readUploadLimit } from './media/upload-limit.js';
+import { createActivityService, type ActivityService } from './services/activity.js';
 import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createLinkService, type LinkService } from './services/links.js';
@@ -29,6 +30,7 @@ export interface CmsOptions extends AuthOptions {
 }
 
 export interface Services {
+	activity: ActivityService;
 	auth: AuthService;
 	pages: PageService;
 	layouts: LayoutService;
@@ -83,6 +85,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	);
 
 	return {
+		activity: createActivityService(db),
 		auth: createAuthService(db, options),
 		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),

@@ -9,7 +9,10 @@ import {
 import { isShared, type PageBlock, type SharedReference } from '../../core/content.js';
 import type { BlockDefinition, CollectionDefinition } from '../../core/definitions.js';
 import { findFieldIssues, readFields } from '../../core/fields.js';
+import { isSame, mergeOrder, mergeRecords, type Choices, type Conflict } from '../../core/merge.js';
+import type { NewerDraft } from '../../core/revisions.js';
 import { readSettings } from '../../core/settings.js';
+import { createId } from '../create-id.js';
 
 /** A block with its own content, which is edited here. */
 export interface OwnBlock {
@@ -24,6 +27,21 @@ export interface OwnBlock {
 
 export type EditorBlock = OwnBlock | Required<SharedReference>;
 
+/** A block as it is sent to the server. Its connections and settings are left out if there are none. */
+export type StoredEditorBlock =
+	| (Omit<OwnBlock, 'connections' | 'settings'> &
+			Partial<Pick<OwnBlock, 'connections' | 'settings'>>)
+	| SharedReference;
+
+/** The key of the choice between two orders of the blocks. Never the id of a block. */
+export const ORDER = ':order';
+
+/** What two editors changed differently. */
+export interface BlockConflicts {
+	blocks: Conflict<StoredEditorBlock>[];
+	order: boolean;
+}
+
 /** Messages by the path of their field. */
 export type FieldIssues = Record<string, string[]>;
 
@@ -34,22 +52,12 @@ export class EditorState {
 	#config: CmsConfig;
 	#collection: CollectionDefinition | undefined;
 	#saved = $state('');
+	/** The one that the saved blocks have. Not that of the page, which may be loaded again on its own. */
+	#revision = $state(0);
+	#merges = $state(0);
 
 	/** The blocks as they are sent to the server. */
-	content = $derived(
-		JSON.stringify(
-			this.blocks.map((block) =>
-				isShared(block)
-					? { id: block.id, shared: block.shared, ...pickFilled({ settings: block.settings }) }
-					: {
-							id: block.id,
-							type: block.type,
-							data: omitConnected(block.data, block.connections),
-							...pickFilled({ connections: block.connections, settings: block.settings })
-						}
-			)
-		)
-	);
+	content = $derived(serialize(this.blocks));
 	unsaved = $derived(this.content !== this.#saved);
 
 	/** Which block's form is open. The first one, until another is selected. */
@@ -84,10 +92,21 @@ export class EditorState {
 	});
 
 	/** `collection` is the one whose items the page shows. */
-	constructor(config: CmsConfig, blocks: PageBlock[], collection?: CollectionDefinition) {
+	constructor(
+		config: CmsConfig,
+		blocks: PageBlock[],
+		collection?: CollectionDefinition,
+		revision = 1
+	) {
 		this.#config = config;
 		this.#collection = collection;
-		this.blocks = blocks.map((block): EditorBlock => {
+		this.blocks = this.#load(blocks);
+		this.#saved = this.content;
+		this.#revision = revision;
+	}
+
+	#load(blocks: PageBlock[]): EditorBlock[] {
+		return blocks.map((block): EditorBlock => {
 			const { settings = {} } = block;
 			if (isShared(block)) return { ...block, settings };
 			const { id, type, data, connections } = block;
@@ -98,12 +117,54 @@ export class EditorState {
 				type,
 				data: definition ? readFields(definition.fields, data) : data,
 				connections: definition
-					? readConnections(config, definition.fields, collection, connections)
+					? readConnections(this.#config, definition.fields, this.#collection, connections)
 					: {},
 				settings: definition ? readSettings(definition.settings, settings) : settings
 			};
 		});
-		this.#saved = this.content;
+	}
+
+	/** What the blocks are based on. The server refuses to save them if there is a newer one. */
+	get revision(): number {
+		return this.#revision;
+	}
+
+	/** Goes up when blocks were replaced by a merge, as their forms have to start again then. */
+	get merges(): number {
+		return this.#merges;
+	}
+
+	/**
+	 * Combines the blocks with those that someone else saved since. If both changed the same one, and
+	 * `choices` doesn't say which to keep, it changes nothing and returns these conflicts.
+	 */
+	merge({ revision, content }: NewerDraft<PageBlock[]>, choices: Choices = {}): BlockConflicts {
+		const loaded = this.#load(content);
+		const saved = serialize(loaded);
+		const [base, mine, theirs] = [this.#saved, this.content, saved].map(
+			(blocks) => JSON.parse(blocks) as StoredEditorBlock[]
+		) as [StoredEditorBlock[], StoredEditorBlock[], StoredEditorBlock[]];
+
+		const { values, conflicts } = mergeRecords(
+			{ base: byId(base), mine: byId(mine), theirs: byId(theirs) },
+			choices
+		);
+		const { order, conflict } = mergeOrder(
+			{ base: getIds(base), mine: getIds(mine), theirs: getIds(theirs) },
+			Object.keys(values),
+			choices[ORDER]
+		);
+		if (conflicts.length || conflict) return { blocks: conflicts, order: conflict };
+
+		const [myBlocks, theirBlocks] = [byId(this.blocks), byId(loaded)];
+		const theirValues = byId(theirs);
+		this.blocks = order.flatMap((id) => {
+			const block = isSame(values[id], theirValues[id]) ? theirBlocks[id] : myBlocks[id];
+			return block ? [block] : [];
+		});
+		this.markSaved(saved, revision);
+		this.#merges += 1;
+		return { blocks: [], order: false };
 	}
 
 	/** Undefined if the block was removed from the config. */
@@ -194,18 +255,31 @@ export class EditorState {
 	}
 
 	/** Call it with the `content` that was sent, as more may have changed since. */
-	markSaved(content: string): void {
+	markSaved(content: string, revision: number): void {
 		this.#saved = content;
+		this.#revision = revision;
 	}
 }
+
+const serialize = (blocks: EditorBlock[]) =>
+	JSON.stringify(
+		blocks.map((block): StoredEditorBlock =>
+			isShared(block)
+				? { id: block.id, shared: block.shared, ...pickFilled({ settings: block.settings }) }
+				: {
+						id: block.id,
+						type: block.type,
+						data: omitConnected(block.data, block.connections),
+						...pickFilled({ connections: block.connections, settings: block.settings })
+					}
+		)
+	);
+
+const getIds = (blocks: { id: string }[]) => blocks.map(({ id }) => id);
+
+const byId = <T extends { id: string }>(blocks: T[]): Record<string, T> =>
+	Object.fromEntries(blocks.map((block) => [block.id, block]));
 
 /** Leaves out the empty ones. */
 const pickFilled = (values: Record<string, Record<string, unknown>>) =>
 	Object.fromEntries(Object.entries(values).filter(([, value]) => Object.keys(value).length));
-
-/** `crypto.randomUUID` is missing on sites opened without HTTPS, such as over a local network. */
-function createId(): string {
-	return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-		byte.toString(16).padStart(2, '0')
-	).join('');
-}

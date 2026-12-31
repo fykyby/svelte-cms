@@ -6,6 +6,7 @@ import { listSchema } from '../core/pagination.js';
 import {
 	createSharedBlockSchema,
 	duplicateSharedBlockSchema,
+	publishSharedBlockSchema,
 	renameSharedBlockSchema,
 	saveSharedBlockSchema,
 	sharedBlockIdSchema
@@ -73,20 +74,25 @@ export const renameSharedBlock = form(renameSharedBlockSchema, async ({ id, name
 	return { id };
 });
 
-/** Saves the draft, mistakes included. The live site doesn't change. */
-export const saveSharedBlock = form(saveSharedBlockSchema, async ({ id, data }) => {
-	await requireEditor();
-	await orInvalid((await getServices()).sharedBlocks.saveDraft(id, data));
+/**
+ * Saves the draft, mistakes included. The live site doesn't change. If someone else saved another one
+ * in the meantime, nothing is saved, and it returns the `newer` one.
+ */
+export const saveSharedBlock = form(saveSharedBlockSchema, async ({ id, data, revision }) => {
+	const user = await requireEditor();
+	const result = await orInvalid(
+		(await getServices()).sharedBlocks.saveDraft(id, data, revision, user.id)
+	);
 	await refreshSharedBlock(id);
-	return { id };
+	return result;
 });
 
 /** Puts the draft live on every page that has the block. Refused if any of its fields are wrong. */
-export const publishSharedBlock = form(sharedBlockIdSchema, async ({ id }) => {
+export const publishSharedBlock = form(publishSharedBlockSchema, async ({ id, revision }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).sharedBlocks.publish(id));
+	const result = await orInvalid((await getServices()).sharedBlocks.publish(id, revision));
 	await refreshSharedBlock(id);
-	return { id };
+	return result;
 });
 
 /** Refused while a page still has the block. */

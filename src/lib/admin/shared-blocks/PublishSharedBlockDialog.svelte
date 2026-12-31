@@ -1,9 +1,19 @@
 <script lang="ts">
 	import { Alert, AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
+	import type { NewerDraft } from '../../core/revisions.js';
 	import { publishSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
 
-	let { block, onclose }: { block: SharedBlockSummary; onclose: () => void } = $props();
+	interface Props {
+		block: SharedBlockSummary;
+		/** The one that an editor shows. Lists publish whatever is saved. */
+		revision?: number;
+		/** Called instead of publishing if someone else saved something newer than the `revision`. */
+		onnewer?: (newer: NewerDraft<Record<string, unknown>>) => void;
+		onclose: () => void;
+	}
+
+	let { block, revision, onnewer, onclose }: Props = $props();
 
 	let open = $state(true);
 
@@ -12,8 +22,10 @@
 
 	const form = publish.enhance(async (form) => {
 		if (!(await form.submit()) || !publish.result) return;
-		toast.success(`${block.name} is live`);
 		open = false;
+		const { newer } = publish.result;
+		if (newer) return onnewer?.(newer);
+		toast.success(`${block.name} is live`);
 	});
 </script>
 
@@ -39,6 +51,9 @@
 		{/each}
 		<form {...form}>
 			<input {...publish.fields.id.as('hidden', block.id)} />
+			{#if revision !== undefined}
+				<input {...publish.fields.revision.as('hidden', revision)} />
+			{/if}
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel disabled={!!publish.pending}>Cancel</AlertDialog.Cancel>
 				<Button.Root type="submit" loading={!!publish.pending}>Publish block</Button.Root>

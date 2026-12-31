@@ -1,13 +1,24 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import { findLayout, type CmsConfig } from '../../core/config.js';
-import { ContentError, readDraftLayout, validateLayout } from '../../core/content.js';
+import {
+	ContentError,
+	readDraftLayout,
+	validateLayout,
+	type StoredLayout
+} from '../../core/content.js';
 import type { LayoutDraft, LayoutSummary } from '../../core/layout-draft.js';
 import type { PageStatus } from '../../core/page-settings.js';
+import type { DraftResult } from '../../core/revisions.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
 import { findPreviewWith } from './preview-targets.js';
 
 export type LayoutService = ReturnType<typeof createLayoutService>;
+
+type LayoutResult = DraftResult<Record<string, unknown>>;
+type LayoutChanges = Omit<Partial<typeof layouts.$inferInsert>, 'revision'> & { revision?: SQL };
+
+const noContent = (name: string) => new ContentError(`The layout "${name}" has no saved content`);
 
 const status = sql<PageStatus>`case
 	when ${layouts.published} is null then 'draft'
@@ -35,7 +46,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 			if (!definition) return;
 
 			const [row] = await db
-				.select({ status, draft: layouts.draft })
+				.select({ status, draft: layouts.draft, revision: layouts.revision })
 				.from(layouts)
 				.where(eq(layouts.name, name));
 
@@ -44,6 +55,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 				label: definition.label,
 				status: row?.status ?? 'empty',
 				data: row?.draft.data ?? {},
+				revision: row?.revision ?? 0,
 				preview: await findPreviewWith(
 					db,
 					config,
@@ -53,32 +65,68 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 			};
 		},
 
-		/** Replaces the draft of a layout's content, mistakes included. The live site doesn't change. */
-		async saveDraft(name: string, data: Record<string, unknown>): Promise<void> {
+		/**
+		 * Replaces the draft of a layout's content, mistakes included. The live site doesn't change.
+		 * With a `revision`, only if no other was saved since.
+		 */
+		async saveDraft(
+			name: string,
+			data: Record<string, unknown>,
+			revision?: number,
+			by?: string
+		): Promise<LayoutResult> {
 			const draft = readDraftLayout(config, name, data);
-
-			await db
+			const [created] = await db
 				.insert(layouts)
-				.values({ name, draft })
-				.onConflictDoUpdate({ target: layouts.name, set: { draft, updatedAt: new Date() } });
+				.values({ name, draft, revisedBy: by })
+				.onConflictDoNothing({ target: layouts.name })
+				.returning({ revision: layouts.revision });
+
+			return (
+				created ??
+				change(name, revision, () => ({
+					draft,
+					revision: sql`${layouts.revision} + 1`,
+					revisedBy: by ?? null
+				}))
+			);
 		},
 
-		/** Makes the draft live on every page that uses the layout, if nothing in it is wrong. */
-		async publish(name: string): Promise<void> {
-			await db.transaction(async (tx) => {
-				const [layout] = await tx
-					.select({ draft: layouts.draft })
-					.from(layouts)
-					.where(eq(layouts.name, name))
-					.for('update');
-				if (!layout) throw new ContentError(`The layout "${name}" has no saved content`);
-
-				const draft = validateLayout(config, name, layout.draft);
-				await tx
-					.update(layouts)
-					.set({ draft, published: draft, publishedAt: new Date() })
-					.where(eq(layouts.name, name));
+		/**
+		 * Makes the draft live on every page that uses the layout, if nothing in it is wrong. With a
+		 * `revision`, only if no other was saved since.
+		 */
+		async publish(name: string, revision?: number): Promise<LayoutResult> {
+			return change(name, revision, (saved) => {
+				const draft = validateLayout(config, name, saved);
+				return { draft, published: draft, publishedAt: new Date() };
 			});
 		}
 	};
+
+	async function change(
+		name: string,
+		revision: number | undefined,
+		update: (draft: StoredLayout) => LayoutChanges
+	): Promise<LayoutResult> {
+		return db.transaction(async (tx) => {
+			const [layout] = await tx
+				.select({ draft: layouts.draft, revision: layouts.revision })
+				.from(layouts)
+				.where(eq(layouts.name, name))
+				.for('update');
+			if (!layout) throw noContent(name);
+			if (revision !== undefined && revision !== layout.revision) {
+				return { newer: { revision: layout.revision, content: layout.draft.data } };
+			}
+
+			const [changed] = await tx
+				.update(layouts)
+				.set(update(layout.draft))
+				.where(eq(layouts.name, name))
+				.returning({ revision: layouts.revision });
+			if (!changed) throw noContent(name);
+			return changed;
+		});
+	}
 }

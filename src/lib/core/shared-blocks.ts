@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import type { PageStatus } from './page-settings.js';
 import type { PreviewTarget } from './preview.js';
+import { publishEntries, revisionSchema } from './revisions.js';
 
 /** What the page editor shows for a shared block. */
 export interface SharedBlockInfo {
@@ -21,6 +22,8 @@ export interface SharedBlockSummary extends SharedBlockInfo {
 /** A shared block as the editor loads it. Its data is as saved, so it may be older than the config. */
 export interface SharedBlockDraft extends SharedBlockSummary {
 	data: Record<string, unknown>;
+	/** Of the content above. */
+	revision: number;
 	/** On one of the pages that have it. */
 	preview: PreviewTarget;
 }
@@ -50,4 +53,14 @@ export const renameSharedBlockSchema = v.object({ ...sharedBlockIdSchema.entries
 export const duplicateSharedBlockSchema = renameSharedBlockSchema;
 
 /** What the editor sends. The data can have mistakes until the block is published. */
-export const saveSharedBlockSchema = v.object({ ...sharedBlockIdSchema.entries, data });
+export const saveSharedBlockSchema = v.object({
+	...sharedBlockIdSchema.entries,
+	/** The one that the data is based on. */
+	revision: revisionSchema,
+	data
+});
+
+export const publishSharedBlockSchema = v.object({
+	...sharedBlockIdSchema.entries,
+	...publishEntries
+});

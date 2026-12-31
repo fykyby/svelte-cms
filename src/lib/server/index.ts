@@ -4,6 +4,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH, readPreviewPath } from '../core/paths.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import { isMaintenance, isNotFound, isRedirected, provideServices } from './context.js';
+import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
 export { logEmails } from './email/log-emails.js';
@@ -45,6 +46,8 @@ export function createCms(options: CmsOptions): Cms {
 				const { media } = await services();
 				return serveMedia({ method: event.request.method, url: event.url }, media);
 			}
+
+			if (isLeaveRequest(event.url)) return serveLeave(event.request, await services());
 
 			provideServices(event.locals, services);
 

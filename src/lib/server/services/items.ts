@@ -39,6 +39,7 @@ import {
 	readIds,
 	type FoundRelation
 } from '../../core/relations.js';
+import type { DraftResult } from '../../core/revisions.js';
 import { findSlugProblem } from '../../core/slugs.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
@@ -73,7 +74,10 @@ const columnsOf = {
 	status
 };
 
-type ItemChanges = Partial<typeof items.$inferInsert>;
+type ItemChanges = Omit<Partial<typeof items.$inferInsert>, 'revision'> & { revision?: SQL };
+
+/** For everything that changes the content of a draft. `by` is the id of the user. */
+const revise = (by?: string) => ({ revision: sql`${items.revision} + 1`, revisedBy: by ?? null });
 
 interface Row {
 	id: string;
@@ -229,14 +233,17 @@ export function createItemService(db: Database, config: CmsConfig) {
 
 		/** An item's draft, to edit it. */
 		async getDraft(id: string): Promise<ItemDraft | undefined> {
-			const [row] = await db.select(columnsOf).from(items).where(eq(items.id, id));
+			const [row] = await db
+				.select({ ...columnsOf, revision: items.revision })
+				.from(items)
+				.where(eq(items.id, id));
 			const [summary] = row ? await toSummaries([row]) : [];
 			if (!row || !summary) return;
 
-			const { collection, slug, draft } = row;
+			const { collection, slug, draft, revision } = row;
 			const { data } = draft;
 			const preview = await findItemPreview(db, config, { collection, slug, data });
-			return { ...summary, collection, data, preview };
+			return { ...summary, collection, data, revision, preview };
 		},
 
 		/** Adds a draft. */
@@ -313,7 +320,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 				.values({ collection, slug: checkSlug(slug), draft })
 				.onConflictDoUpdate({
 					target: [items.collection, items.slug],
-					set: { draft, updatedAt: new Date() }
+					set: { draft, ...revise(), updatedAt: new Date() }
 				})
 				.returning({ id: items.id });
 
@@ -331,14 +338,28 @@ export function createItemService(db: Database, config: CmsConfig) {
 			}
 		},
 
-		/** Replaces the draft, mistakes included. The live site doesn't change. */
-		async saveDraft(id: string, data: Record<string, unknown>): Promise<void> {
-			await change(id, ({ collection }) => ({ draft: readDraftItem(config, collection, data) }));
+		/**
+		 * Replaces the draft, mistakes included. The live site doesn't change. With a `revision`, only
+		 * if it wasn't changed since.
+		 */
+		async saveDraft(
+			id: string,
+			data: Record<string, unknown>,
+			revision?: number,
+			by?: string
+		): Promise<DraftResult<Record<string, unknown>>> {
+			return change(id, revision, ({ collection }) => ({
+				draft: readDraftItem(config, collection, data),
+				...revise(by)
+			}));
 		},
 
-		/** Makes the draft live, if nothing in it is wrong. */
-		async publish(id: string): Promise<void> {
-			await change(id, async ({ collection, draft: saved, publishedAt }, tx) => {
+		/**
+		 * Makes the draft live, if nothing in it is wrong. With a `revision`, only if it wasn't changed
+		 * since.
+		 */
+		async publish(id: string, revision?: number): Promise<DraftResult<Record<string, unknown>>> {
+			return change(id, revision, async ({ collection, draft: saved, publishedAt }, tx) => {
 				const draft = validateItem(config, collection, saved);
 				const { fields } = requireCollection(config, collection);
 				const references = findReferences(fields, draft.data);
@@ -358,7 +379,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 		 * Changes which items of a collection point to one, such as the posts of a category. That only
 		 * changes the relation in their drafts, and with `live` also in what visitors see.
 		 */
-		async relate({ id, collection, path, changes }: RelateItemsInput): Promise<void> {
+		async relate({ id, collection, path, changes }: RelateItemsInput, by?: string): Promise<void> {
 			const { fields, itemLabel, label } = requireCollection(config, collection);
 			const field = Object.hasOwn(fields, path) ? fields[path] : undefined;
 			if (!isRelation(field)) throw new ContentError(`${label} have no relation "${path}"`);
@@ -408,6 +429,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 						.update(items)
 						.set({
 							draft: relateContent(draft, chosen),
+							...revise(by),
 							...(live && published ? { published: relateContent(published, chosen) } : {})
 						})
 						.where(eq(items.id, id));
@@ -535,27 +557,35 @@ export function createItemService(db: Database, config: CmsConfig) {
 
 	async function change(
 		id: string,
+		revision: number | undefined,
 		update: (
 			item: Pick<typeof items.$inferSelect, 'collection' | 'draft' | 'publishedAt'>,
 			tx: Reader
 		) => ItemChanges | Promise<ItemChanges>
-	): Promise<void> {
-		await db.transaction(async (tx) => {
+	): Promise<DraftResult<Record<string, unknown>>> {
+		return db.transaction(async (tx) => {
 			const [item] = await tx
 				.select({
 					collection: items.collection,
 					draft: items.draft,
+					revision: items.revision,
 					publishedAt: items.publishedAt
 				})
 				.from(items)
 				.where(eq(items.id, id))
 				.for('update');
 			if (!item) throw gone();
+			if (revision !== undefined && revision !== item.revision) {
+				return { newer: { revision: item.revision, content: item.draft.data } };
+			}
 
-			await tx
+			const [changed] = await tx
 				.update(items)
 				.set(await update(item, tx))
-				.where(eq(items.id, id));
+				.where(eq(items.id, id))
+				.returning({ revision: items.revision });
+			if (!changed) throw gone();
+			return changed;
 		});
 	}
 

@@ -3,6 +3,7 @@ import type { PageStatus } from './page-settings.js';
 import { itemListSchema, ITEM_ORDERS, type ItemOrder, type RelatedTitle } from './item-lists.js';
 import { pathSchema } from './page-settings.js';
 import type { PreviewTarget } from './preview.js';
+import { publishEntries, revisionSchema } from './revisions.js';
 import { findSlugProblem } from './slugs.js';
 
 /** A row in the admin panel's list of collections. */
@@ -45,6 +46,8 @@ export interface ItemRow extends ItemSummary {
 export interface ItemDraft extends ItemSummary {
 	collection: string;
 	data: Record<string, unknown>;
+	/** Of the content above. */
+	revision: number;
 	preview: PreviewTarget;
 }
 
@@ -125,9 +128,13 @@ export const moveItemSchema = v.object({ ...itemIdSchema.entries, slug });
 /** What the editor sends. The data can have mistakes until the item is published. */
 export const saveItemSchema = v.object({
 	...itemIdSchema.entries,
+	/** The one that the data is based on. */
+	revision: revisionSchema,
 	/** As JSON: the fields depend on the config, so they can't be form fields. */
 	data: v.pipe(v.string(), v.parseJson(), v.record(v.string(), v.unknown()))
 });
+
+export const publishItemSchema = v.object({ ...itemIdSchema.entries, ...publishEntries });
 
 /** `from` is the path the item had before its slug changed. */
 export const redirectMovedItemSchema = v.object({ ...itemIdSchema.entries, from: pathSchema });

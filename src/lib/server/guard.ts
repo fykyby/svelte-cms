@@ -18,6 +18,13 @@ export async function requireEditor(): Promise<CmsUser> {
 	return { ...user, role };
 }
 
+/** For what the browser does by itself in the background: anyone else gets an error, not another page. */
+export async function findEditor(): Promise<CmsUser> {
+	const user = await (await getServices()).auth.getUser(getRequestEvent().request.headers);
+	if (!user?.role) error(401, 'Log in first');
+	return { ...user, role: user.role };
+}
+
 /** For what editors can't do: managing the users and the site settings. */
 export async function requireAdmin(): Promise<CmsUser> {
 	const user = await requireEditor();

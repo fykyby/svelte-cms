@@ -1,10 +1,21 @@
 <script lang="ts">
 	import { Alert, AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import type { PageBlock } from '../../core/content.js';
 	import type { PageSummary } from '../../core/page-settings.js';
+	import type { NewerDraft } from '../../core/revisions.js';
 	import { listPages, publishPage } from '../../remote/admin-pages.remote.js';
 
-	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
+	interface Props {
+		page: PageSummary;
+		/** The one that an editor shows. Lists publish whatever is saved. */
+		revision?: number;
+		/** Called instead of publishing if someone else saved something newer than the `revision`. */
+		onnewer?: (newer: NewerDraft<PageBlock[]>) => void;
+		onclose: () => void;
+	}
+
+	let { page, revision, onnewer, onclose }: Props = $props();
 
 	let open = $state(true);
 
@@ -15,8 +26,10 @@
 
 	const form = publish.enhance(async (form) => {
 		if (!(await form.submit().updates(listPages)) || !publish.result) return;
-		toast.success(`${page.path} is live`);
 		open = false;
+		const { newer } = publish.result;
+		if (newer) return onnewer?.(newer);
+		toast.success(`${page.path} is live`);
 	});
 </script>
 
@@ -42,6 +55,9 @@
 		{/each}
 		<form {...form}>
 			<input {...publish.fields.id.as('hidden', page.id)} />
+			{#if revision !== undefined}
+				<input {...publish.fields.revision.as('hidden', revision)} />
+			{/if}
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel disabled={!!publish.pending}>Cancel</AlertDialog.Cancel>
 				<Button.Root type="submit" loading={!!publish.pending}>Publish page</Button.Root>

@@ -14,6 +14,7 @@ import {
 	validateDraft,
 	validatePage,
 	validatePageSettings,
+	type PageBlock,
 	type PageContent,
 	type PageInput,
 	type PageItem,
@@ -38,6 +39,7 @@ import type { Paginated } from '../../core/pagination.js';
 import type { PagePreview } from '../../core/preview.js';
 import { normalizePath } from '../../core/paths.js';
 import { findReferences } from '../../core/relations.js';
+import type { DraftResult } from '../../core/revisions.js';
 import type { Usage } from '../../core/usage.js';
 import type { ListParams } from '../../core/visitors.js';
 import type { Database } from '../db/index.js';
@@ -82,6 +84,11 @@ const summary = {
 	layout: sql<string>`${pages.draft} ->> 'layout'`,
 	status: pageStatus
 };
+
+type PageChanges = Omit<Partial<typeof pages.$inferInsert>, 'revision'> & { revision?: SQL };
+
+/** For everything that changes the blocks of a draft. `by` is the id of the user. */
+const revise = (by?: string) => ({ revision: sql`${pages.revision} + 1`, revisedBy: by ?? null });
 
 interface FoundPage {
 	id: string;
@@ -185,7 +192,7 @@ export function createPageService(
 		/** A page's draft, to edit it. */
 		async getDraft(id: string): Promise<PageDraft | undefined> {
 			const [row] = await db
-				.select({ ...summary, draft: pages.draft })
+				.select({ ...summary, draft: pages.draft, revision: pages.revision })
 				.from(pages)
 				.where(eq(pages.id, id));
 			if (!row) return;
@@ -286,13 +293,22 @@ export function createPageService(
 			}
 		},
 
-		/** Replaces the blocks of the draft, mistakes included. The live page doesn't change. */
-		async saveBlocks(id: string, blocks: PageInput['blocks']): Promise<void> {
-			await changeDraft(id, async (draft, tx, collection) => {
+		/**
+		 * Replaces the blocks of the draft, mistakes included. The live page doesn't change. With a
+		 * `revision`, only if no others were saved since.
+		 */
+		async saveBlocks(
+			id: string,
+			blocks: PageInput['blocks'],
+			revision?: number,
+			by?: string
+		): Promise<DraftResult<PageBlock[]>> {
+			return changeDraft(id, revision, async (draft, tx, collection) => {
 				checkItemBlocks(config, blocks, collection);
 				await holdShared(tx, findSharedIds(blocks));
 				return {
-					draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks, collection) }
+					draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks, collection) },
+					...revise(by)
 				};
 			});
 		},
@@ -317,7 +333,7 @@ export function createPageService(
 						.values(values)
 						.onConflictDoUpdate({
 							target: pages.path,
-							set: { collection, draft, updatedAt: new Date() }
+							set: { collection, draft, ...revise(), updatedAt: new Date() }
 						})
 						.returning({ id: pages.id });
 
@@ -330,9 +346,12 @@ export function createPageService(
 			}
 		},
 
-		/** Makes the draft live, if nothing in it is wrong, along with its shared blocks that never were. */
-		async publish(id: string): Promise<void> {
-			await changeDraft(id, async (saved, tx, collection) => {
+		/**
+		 * Makes the draft live, if nothing in it is wrong, along with its shared blocks that never were.
+		 * With a `revision`, only if no other blocks were saved since.
+		 */
+		async publish(id: string, revision?: number): Promise<DraftResult<PageBlock[]>> {
+			return changeDraft(id, revision, async (saved, tx, collection) => {
 				const draft = validateDraft(config, saved, collection);
 				checkItemBlocks(config, draft.blocks, collection);
 				await publishNewShared(tx, config, findSharedIds(draft.blocks));
@@ -460,25 +479,32 @@ export function createPageService(
 
 	async function changeDraft(
 		id: string,
+		revision: number | undefined,
 		change: (
 			draft: StoredPage,
 			tx: Pick<Database, 'select' | 'update'>,
 			collection: string | null
-		) => Promise<Partial<typeof pages.$inferInsert>>
-	): Promise<void> {
-		await db.transaction(async (tx) => {
+		) => Promise<PageChanges>
+	): Promise<DraftResult<PageBlock[]>> {
+		return db.transaction(async (tx) => {
 			// Locked, so that settings saved at the same time aren't overwritten.
 			const [page] = await tx
-				.select({ draft: pages.draft, collection: pages.collection })
+				.select({ draft: pages.draft, collection: pages.collection, revision: pages.revision })
 				.from(pages)
 				.where(eq(pages.id, id))
 				.for('update');
 			if (!page) throw gone();
+			if (revision !== undefined && revision !== page.revision) {
+				return { newer: { revision: page.revision, content: page.draft.blocks } };
+			}
 
-			await tx
+			const [changed] = await tx
 				.update(pages)
 				.set(await change(page.draft, tx, page.collection))
-				.where(eq(pages.id, id));
+				.where(eq(pages.id, id))
+				.returning({ revision: pages.revision });
+			if (!changed) throw gone();
+			return changed;
 		});
 	}
 

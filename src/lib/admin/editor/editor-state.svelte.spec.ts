@@ -55,7 +55,7 @@ describe('EditorState', () => {
 
 		const sent = editor.content;
 		first.data.title = 'Changed while saving';
-		editor.markSaved(sent);
+		editor.markSaved(sent, 2);
 		expect(editor.unsaved).toBe(true);
 
 		first.data.title = 'Changed';
@@ -213,5 +213,49 @@ describe('connections', () => {
 		const editor = new EditorState(config, []);
 		editor.add(hero);
 		expect(own(editor, 0).connections).toEqual({});
+	});
+
+	it('combines blocks that someone else saved with those that changed here', () => {
+		const editor = new EditorState(config, [saved('a'), saved('b')]);
+		own(editor, 0).data.title = 'Mine';
+		editor.add(hero);
+
+		const conflicts = editor.merge({
+			revision: 5,
+			content: [saved('a'), saved('b', { title: 'Theirs' }), saved('c')]
+		});
+		expect(conflicts).toEqual({ blocks: [], order: false });
+		expect(editor.revision).toBe(5);
+		expect(editor.unsaved).toBe(true);
+		expect(editor.blocks.map((block) => !isShared(block) && block.data.title)).toEqual([
+			'Mine',
+			'Theirs',
+			'',
+			'c'
+		]);
+	});
+
+	it('changes nothing until it is clear which version of a block to keep', () => {
+		const editor = new EditorState(config, [saved('a'), saved('b')]);
+		own(editor, 0).data.title = 'Mine';
+		const before = editor.content;
+		const newer = { revision: 5, content: [saved('a', { title: 'Theirs' }), saved('b')] };
+
+		expect(editor.merge(newer).blocks.map(({ key }) => key)).toEqual(['a']);
+		expect(editor.content).toBe(before);
+		expect(editor.revision).toBe(1);
+
+		editor.merge(newer, { a: 'theirs' });
+		expect(own(editor, 0).data.title).toBe('Theirs');
+		expect(editor.unsaved).toBe(false);
+	});
+
+	it('has nothing left to save if the same was saved already', () => {
+		const editor = new EditorState(config, [saved('a')]);
+		own(editor, 0).data = { title: 'Same', note: 'N', buttons: [] };
+
+		// The database doesn't keep the order of the keys.
+		editor.merge({ revision: 2, content: [saved('a', { note: 'N', title: 'Same' })] });
+		expect(editor.unsaved).toBe(false);
 	});
 });

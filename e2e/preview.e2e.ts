@@ -305,3 +305,17 @@ test('stays in the preview when a link is followed before a search is done', asy
 	await expect(page).toHaveURL('/_/preview/about');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('About the showcase');
 });
+
+test('shows what is saved without loading the page again', async ({ page }) => {
+	await createPage(page, 'Followed', '/preview-followed');
+	await addHero(page, 'Before');
+	await save(page);
+	const tab = await preview(page);
+	await expect(tab.getByRole('heading', { name: 'Before' })).toBeVisible();
+	await tab.evaluate(() => document.body.setAttribute('data-kept', ''));
+
+	await form(page, 'Hero').getByLabel('Title').fill('After');
+	await save(page);
+	await expect(tab.getByRole('heading', { name: 'After' })).toBeVisible({ timeout: 10_000 });
+	await expect(tab.locator('body[data-kept]')).toBeAttached();
+});

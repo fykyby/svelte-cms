@@ -8,15 +8,20 @@
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
-	import { isShared } from '../../core/content.js';
+	import { isShared, type PageBlock } from '../../core/content.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
 	import { readPageListQuery } from '../../core/page-lists.js';
 	import { pageListPath } from '../../core/paths.js';
+	import type { Choices } from '../../core/merge.js';
+	import type { NewerDraft } from '../../core/revisions.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
-	import { savePage } from '../../remote/admin-pages.remote.js';
+	import { getPageDraft, savePage } from '../../remote/admin-pages.remote.js';
 	import { getSharedContent } from '../../remote/admin-shared-blocks.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import { announceMerge } from '../conflicts/announce-merge.js';
+	import ConflictDialog from '../conflicts/ConflictDialog.svelte';
+	import { describeBlockChanges, type DescribedConflict } from '../conflicts/describe-changes.js';
 	import DeletePageDialog from '../pages/DeletePageDialog.svelte';
 	import DuplicatePageDialog from '../pages/DuplicatePageDialog.svelte';
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
@@ -30,9 +35,18 @@
 	import BlockSettingsDialog from './BlockSettingsDialog.svelte';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import { DraftWatch } from '../presence/draft-watch.svelte.js';
+	import NewerAlert from '../presence/NewerAlert.svelte';
+	import PresenceBadge from '../presence/PresenceBadge.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import EditorActions from './EditorActions.svelte';
-	import { EditorState, type EditorBlock, type OwnBlock } from './editor-state.svelte.js';
+	import {
+		EditorState,
+		ORDER,
+		type BlockConflicts,
+		type EditorBlock,
+		type OwnBlock
+	} from './editor-state.svelte.js';
 	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
@@ -43,8 +57,9 @@
 	const collection = $derived(
 		page.collection === null ? undefined : findCollection(config, page.collection)
 	);
-	const editor = untrack(() => new EditorState(config, page.blocks, collection));
+	const editor = untrack(() => new EditorState(config, page.blocks, collection, page.revision));
 	const save = savePage.for(untrack(() => page.id));
+	const watch = untrack(() => new DraftWatch({ kind: 'page', id: page.id }));
 
 	const uid = $props.id();
 	const listPath = $derived(pageListPath(readPageListQuery(route.url)));
@@ -64,6 +79,7 @@
 		| { type: 'block-settings'; block: EditorBlock; definition: BlockDefinition; label: string }
 		| { type: 'share'; block: OwnBlock }
 		| { type: 'remove'; index: number; label: string }
+		| { type: 'conflicts'; newer: NewerDraft<PageBlock[]>; conflicts: DescribedConflict[] }
 	>();
 	const close = () => (dialog = undefined);
 
@@ -77,9 +93,48 @@
 		const { content } = editor;
 		if (!(await submitDraft(form)) || !save.result) return;
 
-		editor.markSaved(content);
+		const { newer } = save.result;
+		if (newer) return merge(newer);
+		editor.markSaved(content, save.result.revision);
 		toast.success('Draft saved');
 	});
+
+	async function loadNewer() {
+		await getPageDraft(page.id).refresh();
+		const { revision, blocks } = await getPageDraft(page.id);
+		merge({ revision, content: blocks });
+	}
+
+	/** Combines the page with what someone else saved, and asks about what both changed. */
+	function merge(newer: NewerDraft<PageBlock[]>, choices?: Choices) {
+		const conflicts = describeConflicts(editor.merge(newer, choices));
+		if (conflicts.length) dialog = { type: 'conflicts', newer, conflicts };
+		else announceMerge(editor.unsaved);
+	}
+
+	function describeConflicts({ blocks, order }: BlockConflicts): DescribedConflict[] {
+		const described = blocks.map(({ key, base, mine, theirs }) => {
+			const block = mine ?? theirs ?? base;
+			const info = block && isShared(block) ? shared.get(block.shared) : undefined;
+			const definition = block && !isShared(block) ? editor.definition(block.type) : undefined;
+			const describe = (side: typeof base) =>
+				describeBlockChanges(
+					config,
+					side && !isShared(side) ? editor.definition(side.type) : undefined,
+					base,
+					side
+				);
+			return {
+				key,
+				label: definition?.label ?? info?.name ?? 'Block',
+				mine: describe(mine),
+				theirs: describe(theirs)
+			};
+		});
+		return order
+			? [...described, { key: ORDER, label: 'Order of the blocks', mine: [], theirs: [] }]
+			: described;
+	}
 
 	async function askToPublish() {
 		showIssues = editor.revealIssues();
@@ -170,6 +225,7 @@
 <!-- Sent with the Save button in the toolbar. -->
 <form {...form} id={uid} hidden>
 	<input {...save.fields.id.as('hidden', page.id)} />
+	<input {...save.fields.revision.as('hidden', editor.revision)} />
 	<input {...save.fields.blocks.as('hidden', editor.content)} />
 </form>
 
@@ -196,6 +252,7 @@
 {/snippet}
 
 {#snippet status()}
+	<PresenceBadge others={watch.activity?.others ?? []} />
 	<span role="status"><StatusBadge status={editor.unsaved ? 'unsaved' : page.status} /></span>
 {/snippet}
 
@@ -216,6 +273,13 @@
 	fill
 >
 	<Toolbar {actions} docked />
+	<NewerAlert
+		activity={watch.activity}
+		revision={editor.revision}
+		saving={!!save.pending}
+		unsaved={editor.unsaved}
+		onload={loadNewer}
+	/>
 
 	{#if current}
 		<div
@@ -250,7 +314,7 @@
 				>
 					<ArrowLeftIcon data-icon="inline-start" /> All blocks
 				</Button.Root>
-				{#key current.id}
+				{#key `${current.id} ${editor.merges}`}
 					{#if isShared(current)}
 						<SharedBlockPanel
 							shared={currentShared}
@@ -293,7 +357,7 @@
 {#if dialog?.type === 'settings'}
 	<EditPageDialog {config} {page} onclose={close} />
 {:else if dialog?.type === 'publish'}
-	<PublishDialog {page} onclose={close} />
+	<PublishDialog {page} revision={editor.revision} onnewer={merge} onclose={close} />
 {:else if dialog?.type === 'unpublish'}
 	<UnpublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'duplicate'}
@@ -311,6 +375,13 @@
 	/>
 {:else if dialog?.type === 'share'}
 	<ShareBlockDialog block={dialog.block} onshare={useShared} onclose={close} />
+{:else if dialog?.type === 'conflicts'}
+	{const { newer, conflicts } = $derived(dialog)}
+	<ConflictDialog
+		{conflicts}
+		onresolve={(choices: Choices) => merge(newer, choices)}
+		onclose={close}
+	/>
 {:else if dialog?.type === 'remove'}
 	<ConfirmDialog
 		title="Remove “{dialog.label}”?"

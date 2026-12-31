@@ -5,7 +5,7 @@
 	import { findBlock, type CmsConfig } from '../../core/config.js';
 	import { SHARED_BLOCKS_PATH } from '../../core/paths.js';
 	import type { SharedBlockDraft } from '../../core/shared-blocks.js';
-	import { saveSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
+	import { getSharedBlockDraft, saveSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteSharedBlockDialog from './DeleteSharedBlockDialog.svelte';
@@ -14,6 +14,11 @@
 	import RenameSharedBlockDialog from './RenameSharedBlockDialog.svelte';
 
 	let { config, block }: { config: CmsConfig; block: SharedBlockDraft } = $props();
+
+	async function reload() {
+		await getSharedBlockDraft(block.id).refresh();
+		return getSharedBlockDraft(block.id);
+	}
 
 	const uid = $props.id();
 	const save = saveSharedBlock.for(uid);
@@ -34,11 +39,15 @@
 </script>
 
 <ContentEditor
+	{config}
+	target={{ kind: 'sharedBlock', id: block.id }}
+	{reload}
 	title="Shared block: {block.name}"
 	back={{ href: SHARED_BLOCKS_PATH, label: 'Back to shared blocks' }}
 	label={block.name}
 	fields={definition?.fields ?? {}}
 	data={block.data}
+	revision={block.revision}
 	status={block.status}
 	preview={block.preview}
 	onduplicate={() => (dialog = 'duplicate')}
@@ -55,8 +64,8 @@
 		<ToolbarButton label="Rename" Icon={PencilIcon} onclick={() => (dialog = 'rename')} />
 		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
 	{/snippet}
-	{#snippet publishDialog(onclose)}
-		<PublishSharedBlockDialog {block} {onclose} />
+	{#snippet publishDialog(options)}
+		<PublishSharedBlockDialog {block} {...options} />
 	{/snippet}
 </ContentEditor>
 

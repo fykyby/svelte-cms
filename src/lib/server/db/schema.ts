@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
+import type { DraftTarget } from '../../core/presence.js';
 import type { UserRole } from '../../core/users.js';
+import { user } from './auth.schema.js';
 import { cmsSchema } from './cms-schema.js';
 
 export { cmsSchema };
@@ -24,6 +26,10 @@ export const pages = cmsSchema.table('pages', {
 	/** The collection whose items it shows, at a path like `/posts/[slug]`. Each has one such page. */
 	collection: text('collection').unique(),
 	draft: jsonb('draft').$type<StoredPage>().notNull(),
+	/** Goes up whenever the content of the draft changes. See `core/revisions.ts`. */
+	revision: integer('revision').notNull().default(1),
+	/** Who saved that one. Null if a script did, or the user was removed. */
+	revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 	/** What visitors see. Empty until the page is published. */
 	published: jsonb('published').$type<StoredPage>(),
 	publishedAt: timestamp('published_at', { withTimezone: true }),
@@ -88,6 +94,10 @@ export const sharedBlocks = cmsSchema.table('shared_blocks', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	name: text('name').notNull().unique(),
 	draft: jsonb('draft').$type<SharedContent>().notNull(),
+	/** Goes up whenever the content of the draft changes. See `core/revisions.ts`. */
+	revision: integer('revision').notNull().default(1),
+	/** Who saved that one. Null if a script did, or the user was removed. */
+	revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 	published: jsonb('published').$type<SharedContent>(),
 	publishedAt: timestamp('published_at', { withTimezone: true }),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -107,6 +117,10 @@ export const items = cmsSchema.table(
 		/** Takes the place of `[slug]` in the path of the collection's page. */
 		slug: text('slug').notNull(),
 		draft: jsonb('draft').$type<StoredItem>().notNull(),
+		/** Goes up whenever the content of the draft changes. See `core/revisions.ts`. */
+		revision: integer('revision').notNull().default(1),
+		/** Who saved that one. Null if a script did, or the user was removed. */
+		revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 		published: jsonb('published').$type<StoredItem>(),
 		/** When it first went live. Publishing it again doesn't change it. */
 		publishedAt: timestamp('published_at', { withTimezone: true }),
@@ -123,10 +137,27 @@ export const items = cmsSchema.table(
 export const layouts = cmsSchema.table('layouts', {
 	name: text('name').primaryKey(),
 	draft: jsonb('draft').$type<StoredLayout>().notNull(),
+	/** Goes up whenever the content of the draft changes. See `core/revisions.ts`. */
+	revision: integer('revision').notNull().default(1),
+	/** Who saved that one. Null if a script did, or the user was removed. */
+	revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 	published: jsonb('published').$type<StoredLayout>(),
 	publishedAt: timestamp('published_at', { withTimezone: true }),
 	updatedAt: timestamp('updated_at', { withTimezone: true })
 		.defaultNow()
 		.$onUpdate(() => new Date())
 		.notNull()
+});
+
+/** The tabs that have an editor open, for a few seconds after they last said so. */
+export const draftTabs = cmsSchema.table('draft_tabs', {
+	/** Made up by the tab. */
+	tab: text('tab').primaryKey(),
+	kind: text('kind').$type<DraftTarget['kind']>().notNull(),
+	/** The name of a layout, or the id of anything else. */
+	draft: text('draft').notNull(),
+	userId: text('user_id')
+		.notNull()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	seenAt: timestamp('seen_at', { withTimezone: true }).defaultNow().notNull()
 });

@@ -2,9 +2,19 @@
 	import { toast } from '@fykyby/svelte-ui';
 	import { untrack, type Snippet } from 'svelte';
 	import { findFieldIssues, readFields, type Fields } from '../../core/fields.js';
+	import type { CmsConfig } from '../../core/config.js';
 	import type { LayoutStatus } from '../../core/layout-draft.js';
+	import { mergeRecords, type Choices } from '../../core/merge.js';
 	import type { PreviewTarget } from '../../core/preview.js';
+	import type { DraftResult, NewerDraft } from '../../core/revisions.js';
+	import type { DraftTarget } from '../../core/presence.js';
 	import AdminPage from '../AdminPage.svelte';
+	import { announceMerge } from '../conflicts/announce-merge.js';
+	import ConflictDialog from '../conflicts/ConflictDialog.svelte';
+	import { describeFieldConflicts, type DescribedConflict } from '../conflicts/describe-changes.js';
+	import { DraftWatch } from '../presence/draft-watch.svelte.js';
+	import NewerAlert from '../presence/NewerAlert.svelte';
+	import PresenceBadge from '../presence/PresenceBadge.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import EditorActions from './EditorActions.svelte';
@@ -13,21 +23,39 @@
 	import { showMistakes, submitDraft, type DraftForm } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
 
+	type Values = Record<string, unknown>;
+
+	/** What the dialog to publish needs, besides what it publishes. */
+	interface PublishOptions {
+		revision: number;
+		onnewer: (newer: NewerDraft<Values>) => void;
+		onclose: () => void;
+	}
+
 	interface SaveForm {
 		enhance: (callback: (form: DraftForm) => Promise<void>) => object;
-		fields: { data: { as: (type: 'hidden', value: string) => object } };
-		readonly result?: unknown;
+		fields: {
+			data: { as: (type: 'hidden', value: string) => object };
+			revision: { as: (type: 'hidden', value: number) => object };
+		};
+		readonly result?: DraftResult<Values>;
 		readonly pending: number;
 	}
 
 	interface Props {
+		config: CmsConfig;
+		target: DraftTarget;
+		/** Loads the draft again, to get what someone else saved. */
+		reload: () => Promise<{ revision: number; data: Values }>;
 		title: string;
 		back: { href: string; label: string };
 		/** Names the form. */
 		label: string;
 		fields: Fields;
 		/** As saved, so it may be older than the fields. */
-		data: Record<string, unknown>;
+		data: Values;
+		/** Of the data. */
+		revision: number;
 		status: LayoutStatus;
 		preview: PreviewTarget;
 		save: SaveForm;
@@ -49,16 +77,20 @@
 		onduplicate?: () => void;
 		/** Buttons for what isn't part of the draft, such as Delete. */
 		actions?: Snippet;
-		publishDialog: Snippet<[onclose: () => void]>;
+		publishDialog: Snippet<[options: PublishOptions]>;
 	}
 
 	/** Edits the fields of something with a draft: a layout, a shared block or an item. */
 	let {
+		config,
+		target,
+		reload,
 		title,
 		back,
 		label,
 		fields,
 		data: savedData,
+		revision: savedRevision,
 		status: savedStatus,
 		preview,
 		save,
@@ -75,12 +107,18 @@
 	}: Props = $props();
 
 	const uid = $props.id();
+	const watch = untrack(() => new DraftWatch(target));
 
 	// The content is loaded again after each save. What is being edited must survive that.
-	let data = $state<Record<string, unknown>>(untrack(() => readFields(fields, savedData)));
+	let data = $state<Values>(untrack(() => readFields(fields, savedData)));
 	const content = $derived(JSON.stringify(data));
 	let saved = $state(untrack(() => content));
 	const unsaved = $derived(content !== saved);
+	/** What the content is based on. The server refuses to save it if there is a newer one. */
+	let revision = $state(untrack(() => savedRevision));
+	/** Goes up when values were replaced by a merge, as their inputs have to start again then. */
+	let merges = $state(0);
+	let conflict = $state.raw<{ newer: NewerDraft<Values>; conflicts: DescribedConflict[] }>();
 
 	const issues = $derived(findFieldIssues(fields, data));
 	/** Mistakes show after the first try to publish, not while someone is still typing. */
@@ -92,9 +130,38 @@
 		const sent = content;
 		if (!(await submitDraft(form)) || !save.result) return;
 
+		const { newer } = save.result;
+		if (newer) return merge(newer);
 		saved = sent;
+		revision = save.result.revision;
 		toast.success('Draft saved');
 	});
+
+	async function loadNewer() {
+		const { revision, data } = await reload();
+		merge({ revision, content: data });
+	}
+
+	const parse = (values: string) => JSON.parse(values) as Values;
+
+	/** Combines the content with what someone else saved, and asks about what both changed. */
+	function merge(newer: NewerDraft<Values>, choices?: Choices) {
+		const theirs = JSON.stringify(readFields(fields, newer.content));
+		const { values, conflicts } = mergeRecords<unknown>(
+			{ base: parse(saved), mine: parse(content), theirs: parse(theirs) },
+			choices
+		);
+		if (conflicts.length) {
+			conflict = { newer, conflicts: describeFieldConflicts(config, fields, conflicts) };
+			return;
+		}
+
+		data = values;
+		saved = theirs;
+		revision = newer.revision;
+		merges += 1;
+		announceMerge(unsaved);
+	}
 
 	async function askToPublish() {
 		showIssues = Object.keys(issues).length > 0;
@@ -108,6 +175,7 @@
 <!-- Sent with the Save button in the toolbar. -->
 <form {...saveForm} id={uid} hidden>
 	{@render identity()}
+	<input {...save.fields.revision.as('hidden', revision)} />
 	<input {...save.fields.data.as('hidden', content)} />
 </form>
 
@@ -127,11 +195,19 @@
 {/snippet}
 
 {#snippet status()}
+	<PresenceBadge others={watch.activity?.others ?? []} />
 	<span role="status"><StatusBadge status={unsaved ? 'unsaved' : savedStatus} /></span>
 {/snippet}
 
 <AdminPage {title} {back} {status} fill>
 	<Toolbar {actions} docked />
+	<NewerAlert
+		activity={watch.activity}
+		{revision}
+		saving={!!save.pending}
+		{unsaved}
+		onload={loadNewer}
+	/>
 
 	<div
 		class={[
@@ -144,7 +220,9 @@
 			<FormPanel {label}>
 				{#if intro}<div class="mb-6 grid grid-cols-1 gap-6">{@render intro()}</div>{/if}
 				{#if Object.keys(fields).length}
-					<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
+					{#key merges}
+						<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
+					{/key}
 				{:else}
 					<p class="text-muted-foreground">{empty}</p>
 				{/if}
@@ -157,5 +235,14 @@
 </AdminPage>
 
 {#if publishing}
-	{@render publishDialog(() => (publishing = false))}
+	{@render publishDialog({ revision, onnewer: merge, onclose: () => (publishing = false) })}
+{/if}
+
+{#if conflict}
+	{const { newer, conflicts } = $derived(conflict)}
+	<ConflictDialog
+		{conflicts}
+		onresolve={(choices: Choices) => merge(newer, choices)}
+		onclose={() => (conflict = undefined)}
+	/>
 {/if}

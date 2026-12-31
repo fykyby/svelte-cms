@@ -10,7 +10,7 @@
 	import { collectionPath } from '../../core/paths.js';
 	import { findRelationSources } from '../../core/relations.js';
 	import { getChangeSlugLabel, SLUG_LABELS } from '../../core/slugs.js';
-	import { saveItem } from '../../remote/admin-collections.remote.js';
+	import { getItemDraft, saveItem } from '../../remote/admin-collections.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import FormPanel from '../editor/FormPanel.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
@@ -42,6 +42,11 @@
 		}
 	});
 
+	async function reload() {
+		await getItemDraft(item.id).refresh();
+		return getItemDraft(item.id);
+	}
+
 	const uid = $props.id();
 	const save = saveItem.for(uid);
 
@@ -72,11 +77,15 @@
 {/snippet}
 
 <ContentEditor
+	{config}
+	target={{ kind: 'item', id: item.id }}
+	{reload}
 	title="{collection.itemLabel}: {item.title}"
 	back={{ href: listPath, label: `Back to ${collection.label}` }}
 	label={collection.itemLabel}
 	fields={collection.fields}
 	data={item.data}
+	revision={item.revision}
 	status={item.status}
 	preview={item.preview}
 	onunpublish={item.status === 'draft' ? undefined : () => (dialog = 'unpublish')}
@@ -119,8 +128,8 @@
 	{#snippet actions()}
 		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
 	{/snippet}
-	{#snippet publishDialog(onclose)}
-		<PublishItemDialog {item} {onclose} />
+	{#snippet publishDialog(options)}
+		<PublishItemDialog {item} {...options} />
 	{/snippet}
 </ContentEditor>
 

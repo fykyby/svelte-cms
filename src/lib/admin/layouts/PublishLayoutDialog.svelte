@@ -1,9 +1,19 @@
 <script lang="ts">
 	import { Alert, AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import type { LayoutSummary } from '../../core/layout-draft.js';
+	import type { NewerDraft } from '../../core/revisions.js';
 	import { publishLayout } from '../../remote/admin-layouts.remote.js';
 
-	let { layout, onclose }: { layout: LayoutSummary; onclose: () => void } = $props();
+	interface Props {
+		layout: LayoutSummary;
+		/** The one that an editor shows. Lists publish whatever is saved. */
+		revision?: number;
+		/** Called instead of publishing if someone else saved something newer than the `revision`. */
+		onnewer?: (newer: NewerDraft<Record<string, unknown>>) => void;
+		onclose: () => void;
+	}
+
+	let { layout, revision, onnewer, onclose }: Props = $props();
 
 	let open = $state(true);
 
@@ -12,8 +22,10 @@
 
 	const form = publish.enhance(async (form) => {
 		if (!(await form.submit()) || !publish.result) return;
-		toast.success(`${layout.label} is live`);
 		open = false;
+		const { newer } = publish.result;
+		if (newer) return onnewer?.(newer);
+		toast.success(`${layout.label} is live`);
 	});
 </script>
 
@@ -33,6 +45,9 @@
 		{/each}
 		<form {...form}>
 			<input {...publish.fields.name.as('hidden', layout.name)} />
+			{#if revision !== undefined}
+				<input {...publish.fields.revision.as('hidden', revision)} />
+			{/if}
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel disabled={!!publish.pending}>Cancel</AlertDialog.Cancel>
 				<Button.Root type="submit" loading={!!publish.pending}>Publish layout</Button.Root>

@@ -7,7 +7,7 @@ import { ContentError } from '../core/content.js';
  */
 export async function changeEach(
 	ids: string[],
-	change: (id: string) => Promise<void>
+	change: (id: string) => Promise<unknown>
 ): Promise<BulkResult> {
 	const done: string[] = [];
 	let left = [...new Set(ids)];

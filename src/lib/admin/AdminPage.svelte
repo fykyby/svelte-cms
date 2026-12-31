@@ -56,7 +56,7 @@
 				<span class="max-sm:sr-only">Maintenance mode</span>
 			</Badge.Root>
 		{/if}
-		{#if status}<div class="flex shrink-0">{@render status()}</div>{/if}
+		{#if status}<div class="flex shrink-0 gap-2">{@render status()}</div>{/if}
 	</header>
 
 	<!-- `grid-cols-1` keeps long text from making the page wider than a small screen. -->

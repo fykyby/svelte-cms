@@ -8,6 +8,7 @@ import {
 } from '../../core/content.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
+import type { DraftResult } from '../../core/revisions.js';
 import type {
 	SharedBlockDraft,
 	SharedBlockInfo,
@@ -25,6 +26,10 @@ import type { ContentVersion } from './version.js';
 export type SharedBlockService = ReturnType<typeof createSharedBlockService>;
 
 type Reader = Pick<Database, 'select'>;
+
+type SharedChanges = Omit<Partial<typeof sharedBlocks.$inferInsert>, 'revision'> & {
+	revision?: SQL;
+};
 
 /** How many pages an error names. */
 const MAX_NAMED_PAGES = 5;
@@ -94,7 +99,7 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 		/** A shared block's draft, to edit it. */
 		async getDraft(id: string): Promise<SharedBlockDraft | undefined> {
 			const [row] = await db
-				.select({ ...summary, draft: sharedBlocks.draft })
+				.select({ ...summary, draft: sharedBlocks.draft, revision: sharedBlocks.revision })
 				.from(sharedBlocks)
 				.where(eq(sharedBlocks.id, id));
 			if (!row) return;
@@ -167,14 +172,29 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 			}
 		},
 
-		/** Replaces the draft, mistakes included. The live site doesn't change. */
-		async saveDraft(id: string, data: Record<string, unknown>): Promise<void> {
-			await change(id, ({ draft }) => ({ draft: readDraftShared(config, draft.type, data) }));
+		/**
+		 * Replaces the draft, mistakes included. The live site doesn't change. With a `revision`, only
+		 * if no other was saved since.
+		 */
+		async saveDraft(
+			id: string,
+			data: Record<string, unknown>,
+			revision?: number,
+			by?: string
+		): Promise<DraftResult<Record<string, unknown>>> {
+			return change(id, revision, ({ draft }) => ({
+				draft: readDraftShared(config, draft.type, data),
+				revision: sql`${sharedBlocks.revision} + 1`,
+				revisedBy: by ?? null
+			}));
 		},
 
-		/** Makes the draft live on every page that has the block, if nothing in it is wrong. */
-		async publish(id: string): Promise<void> {
-			await change(id, ({ name, draft: saved }) => {
+		/**
+		 * Makes the draft live on every page that has the block, if nothing in it is wrong. With a
+		 * `revision`, only if no other was saved since.
+		 */
+		async publish(id: string, revision?: number): Promise<DraftResult<Record<string, unknown>>> {
+			return change(id, revision, ({ name, draft: saved }) => {
 				const draft = validateShared(config, name, saved);
 				return { draft, published: draft, publishedAt: new Date() };
 			});
@@ -204,19 +224,31 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 
 	async function change(
 		id: string,
-		update: (
-			block: Pick<typeof sharedBlocks.$inferSelect, 'name' | 'draft'>
-		) => Partial<typeof sharedBlocks.$inferInsert>
-	): Promise<void> {
-		await db.transaction(async (tx) => {
+		revision: number | undefined,
+		update: (block: Pick<typeof sharedBlocks.$inferSelect, 'name' | 'draft'>) => SharedChanges
+	): Promise<DraftResult<Record<string, unknown>>> {
+		return db.transaction(async (tx) => {
 			const [block] = await tx
-				.select({ name: sharedBlocks.name, draft: sharedBlocks.draft })
+				.select({
+					name: sharedBlocks.name,
+					draft: sharedBlocks.draft,
+					revision: sharedBlocks.revision
+				})
 				.from(sharedBlocks)
 				.where(eq(sharedBlocks.id, id))
 				.for('update');
 			if (!block) throw gone();
+			if (revision !== undefined && revision !== block.revision) {
+				return { newer: { revision: block.revision, content: block.draft.data } };
+			}
 
-			await tx.update(sharedBlocks).set(update(block)).where(eq(sharedBlocks.id, id));
+			const [changed] = await tx
+				.update(sharedBlocks)
+				.set(update(block))
+				.where(eq(sharedBlocks.id, id))
+				.returning({ revision: sharedBlocks.revision });
+			if (!changed) throw gone();
+			return changed;
 		});
 	}
 }

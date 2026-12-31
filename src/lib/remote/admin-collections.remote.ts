@@ -8,6 +8,7 @@ import {
 	itemIdSchema,
 	listItemsSchema,
 	moveItemSchema,
+	publishItemSchema,
 	redirectMovedItemSchema,
 	relateItemsSchema,
 	saveItemSchema
@@ -84,20 +85,25 @@ export const moveItem = form(moveItemSchema, async ({ id, slug }, issue) => {
 	return { id, slug };
 });
 
-/** Saves the draft, mistakes included. The live site doesn't change. */
-export const saveItem = form(saveItemSchema, async ({ id, data }) => {
-	await requireEditor();
-	await orInvalid((await getServices()).items.saveDraft(id, data));
+/**
+ * Saves the draft, mistakes included. The live site doesn't change. If someone else saved another one
+ * in the meantime, nothing is saved, and it returns the `newer` one.
+ */
+export const saveItem = form(saveItemSchema, async ({ id, data, revision }) => {
+	const user = await requireEditor();
+	const result = await orInvalid(
+		(await getServices()).items.saveDraft(id, data, revision, user.id)
+	);
 	await refreshItem(id);
-	return { id };
+	return result;
 });
 
 /** Puts the draft live. Refused if any of its fields are wrong. */
-export const publishItem = form(itemIdSchema, async ({ id }) => {
+export const publishItem = form(publishItemSchema, async ({ id, revision }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).items.publish(id));
+	const result = await orInvalid((await getServices()).items.publish(id, revision));
 	await refreshItem(id);
-	return { id };
+	return result;
 });
 
 /** Takes the item offline. Its draft stays. */
@@ -110,8 +116,8 @@ export const unpublishItem = form(itemIdSchema, async ({ id }) => {
 
 /** Changes which items of a collection point to one, such as the posts of a category. */
 export const relateItems = form(relateItemsSchema, async (input) => {
-	await requireEditor();
-	await orInvalid((await getServices()).items.relate(input));
+	const user = await requireEditor();
+	await orInvalid((await getServices()).items.relate(input, user.id));
 	await requested(listItems, MAX_REFRESHES).refreshAll();
 	return { id: input.id };
 });

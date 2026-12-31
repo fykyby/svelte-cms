@@ -2,9 +2,19 @@
 	import { Alert, AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import type { ItemSummary } from '../../core/collections.js';
+	import type { NewerDraft } from '../../core/revisions.js';
 	import { listItems, publishItem } from '../../remote/admin-collections.remote.js';
 
-	let { item, onclose }: { item: ItemSummary; onclose: () => void } = $props();
+	interface Props {
+		item: ItemSummary;
+		/** The one that an editor shows. Lists publish whatever is saved. */
+		revision?: number;
+		/** Called instead of publishing if someone else saved something newer than the `revision`. */
+		onnewer?: (newer: NewerDraft<Record<string, unknown>>) => void;
+		onclose: () => void;
+	}
+
+	let { item, revision, onnewer, onclose }: Props = $props();
 
 	let open = $state(true);
 
@@ -15,8 +25,10 @@
 
 	const form = publish.enhance(async (form) => {
 		if (!(await form.submit().updates(listItems)) || !publish.result) return;
-		toast.success(`${item.title} is live`);
 		open = false;
+		const { newer } = publish.result;
+		if (newer) return onnewer?.(newer);
+		toast.success(`${item.title} is live`);
 	});
 </script>
 
@@ -46,6 +58,9 @@
 		{/each}
 		<form {...form}>
 			<input {...publish.fields.id.as('hidden', item.id)} />
+			{#if revision !== undefined}
+				<input {...publish.fields.revision.as('hidden', revision)} />
+			{/if}
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel disabled={!!publish.pending}>Cancel</AlertDialog.Cancel>
 				<Button.Root type="submit" loading={!!publish.pending}>Publish item</Button.Root>

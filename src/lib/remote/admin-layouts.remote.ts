@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query } from '$app/server';
-import { layoutNameSchema, saveLayoutSchema } from '../core/layout-draft.js';
+import { publishLayoutSchema, saveLayoutSchema } from '../core/layout-draft.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
@@ -21,20 +21,25 @@ export const getLayoutDraft = query(v.string(), async (name) => {
 	return layout;
 });
 
-/** Saves the draft, mistakes included. The live site doesn't change. */
-export const saveLayout = form(saveLayoutSchema, async ({ name, data }) => {
-	await requireEditor();
-	await orInvalid((await getServices()).layouts.saveDraft(name, data));
+/**
+ * Saves the draft, mistakes included. The live site doesn't change. If someone else saved another one
+ * in the meantime, nothing is saved, and it returns the `newer` one.
+ */
+export const saveLayout = form(saveLayoutSchema, async ({ name, data, revision }) => {
+	const user = await requireEditor();
+	const result = await orInvalid(
+		(await getServices()).layouts.saveDraft(name, data, revision, user.id)
+	);
 	await refreshLayout(name);
-	return { name };
+	return result;
 });
 
 /** Puts the draft live on every page that uses the layout. Refused if any of its fields are wrong. */
-export const publishLayout = form(layoutNameSchema, async ({ name }) => {
+export const publishLayout = form(publishLayoutSchema, async ({ name, revision }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).layouts.publish(name));
+	const result = await orInvalid((await getServices()).layouts.publish(name, revision));
 	await refreshLayout(name);
-	return { name };
+	return result;
 });
 
 async function refreshLayout(name: string): Promise<void> {

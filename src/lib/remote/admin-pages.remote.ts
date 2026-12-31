@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import { listPagesSchema } from '../core/page-lists.js';
-import { savePageSchema } from '../core/page-draft.js';
+import { publishPageSchema, savePageSchema } from '../core/page-draft.js';
 import {
 	createPageSchema,
 	duplicatePageSchema,
@@ -39,7 +39,7 @@ export const getPageUsage = query(idsSchema, async (ids) => {
 });
 
 /*
- * Every form returns the page's id. `submit()` also counts a redirect to the login page as a success,
+ * Every form returns something, like the page's id. `submit()` also counts a redirect to the login page as a success,
  * so the admin panel must check that there is a `result` before it says that something was saved.
  *
  * Send those that can be used next to the list with `.updates(listPages)`. Only the browser knows
@@ -70,14 +70,17 @@ export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) 
 	return { id, path: settings.path };
 });
 
-/** Saves the draft's blocks, mistakes included. The live page doesn't change. */
-export const savePage = form(savePageSchema, async ({ id, blocks }) => {
-	await requireEditor();
+/**
+ * Saves the draft's blocks, mistakes included. The live page doesn't change. If someone else saved
+ * some in the meantime, nothing is saved, and it returns the `newer` ones.
+ */
+export const savePage = form(savePageSchema, async ({ id, blocks, revision }) => {
+	const user = await requireEditor();
 	const { pages } = await getServices();
 
-	await orInvalid(pages.saveBlocks(id, blocks));
+	const result = await orInvalid(pages.saveBlocks(id, blocks, revision, user.id));
 	await refreshPage(id);
-	return { id };
+	return result;
 });
 
 export const deletePage = form(pageIdSchema, async ({ id }) => {
@@ -87,12 +90,12 @@ export const deletePage = form(pageIdSchema, async ({ id }) => {
 	return { id };
 });
 
-/** Puts the draft live. Refused if any of its fields are wrong. */
-export const publishPage = form(pageIdSchema, async ({ id }) => {
+/** Puts the draft live. Refused if any of its fields are wrong. Returns `newer` ones, like `savePage`. */
+export const publishPage = form(publishPageSchema, async ({ id, revision }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).pages.publish(id));
+	const result = await orInvalid((await getServices()).pages.publish(id, revision));
 	await refreshPage(id);
-	return { id };
+	return result;
 });
 
 /** Takes the page offline. Its draft stays. */

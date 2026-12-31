@@ -484,7 +484,7 @@ test('saves mistakes, but only publishes once they are fixed', async ({ page, re
 
 	// The server refuses it, too: the list doesn't know about the mistakes.
 	const editor = page.url();
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin?search=editor-wrong', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Actions for /editor-wrong' }).click();
 	await page.getByRole('menuitem', { name: 'Publish' }).click();
 	await page.getByRole('button', { name: 'Publish page' }).click();
@@ -541,11 +541,14 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	);
 	await expect(live.getByRole('heading', { name: 'Unsaved' })).toBeVisible();
 
-	const left = async (name: string) =>
-		(await page.getByRole('button', { name, exact: true }).boundingBox())?.x ?? NaN;
+	const locate = async (name: string) => {
+		const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+		return { x: box?.x ?? NaN, y: box?.y ?? NaN };
+	};
 	const order = ['Save', 'Publish', 'Unpublish', 'Settings', 'Delete'];
-	const positions = await Promise.all(order.toSpliced(3, 0, 'Duplicate').map(left));
-	expect(positions).toEqual(positions.toSorted((a, b) => a - b));
+	// Those that don't fit go to the next row.
+	const positions = await Promise.all(order.toSpliced(3, 0, 'Duplicate').map(locate));
+	expect(positions).toEqual(positions.toSorted((a, b) => a.y - b.y || a.x - b.x));
 
 	// Every button is still there on a small phone, next to each other.
 	await page.setViewportSize({ width: 360, height: 800 });
