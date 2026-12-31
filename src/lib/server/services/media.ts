@@ -6,6 +6,7 @@ import {
 	IMAGE_TYPES,
 	MEDIA_EXTENSIONS,
 	MEDIA_FILES_PATH,
+	SHARE_IMAGE,
 	type CmsFile,
 	type CmsImage,
 	type ListMediaQuery,
@@ -18,7 +19,7 @@ import { SITE_ICONS, type SiteIcon } from '../../core/site-icons.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { media, siteSettings } from '../db/schema.js';
-import { convertIcon, convertImage } from '../media/convert.js';
+import { convertIcon, convertImage, convertShareImage } from '../media/convert.js';
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
@@ -48,8 +49,11 @@ export interface ServedFile extends FileHeaders {
 
 const WEBP = 'image/webp';
 const PNG = 'image/png';
+const JPEG = 'image/jpeg';
 const IMAGE_KEY = /\/\d+\.webp$/;
 const ICON_KEY = /^([^/]+)\/icon-(\d+)\.png$/;
+
+const SHARE_SUFFIX = `/${SHARE_IMAGE.name}`;
 
 /** Browsers without `srcset` get the largest size up to this width. */
 const FALLBACK_WIDTH = 1280;
@@ -125,7 +129,7 @@ export function createMediaService(
 					throw new ContentError('Someone else just changed this file. Try again');
 				}
 			});
-			await deleteFiles([...listKeys(old), ...listIconKeys(old)]);
+			await deleteFiles([...listKeys(old), ...listDerivedKeys(old)]);
 			return id;
 		},
 
@@ -193,7 +197,7 @@ export function createMediaService(
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {
 			const [row] = await db.delete(media).where(eq(media.id, id)).returning();
-			if (row) await deleteFiles([...listKeys(row), ...listIconKeys(row)]);
+			if (row) await deleteFiles([...listKeys(row), ...listDerivedKeys(row)]);
 		},
 
 		/** The icons made from the favicon. Empty if none is chosen. */
@@ -211,7 +215,7 @@ export function createMediaService(
 			}));
 		},
 
-		/** What the CMS serves at a path: a size of an image, an icon, or the download of a file. */
+		/** What the CMS serves at a path: a size of an image, one made from it, or the download of a file. */
 		async read(path: string): Promise<ServedFile | { redirect: string } | undefined> {
 			// The path says enough about images, which pages can have many of.
 			if (IMAGE_KEY.test(path)) {
@@ -223,6 +227,12 @@ export function createMediaService(
 			if (folder && size) {
 				const body = (await storage.get(path)) ?? (await makeIcon(folder, Number(size)));
 				return body && { body, contentType: PNG, immutable: true };
+			}
+
+			if (path.endsWith(SHARE_SUFFIX)) {
+				const folder = path.slice(0, -SHARE_SUFFIX.length);
+				const body = (await storage.get(path)) ?? (await makeShareImage(folder));
+				return body && { body, contentType: JPEG, immutable: true };
 			}
 
 			// The name is only there to be read, so that links also work once the file is replaced.
@@ -259,14 +269,35 @@ export function createMediaService(
 			.from(siteSettings)
 			.innerJoin(media, eq(media.id, siteSettings.favicon))
 			.where(eq(media.folder, folder));
-		const image = row && (await storage.get(largestKey(row.image)));
-		if (!image) return;
+		const source = row && (await readLargest(row.image));
+		if (!source) return;
 
-		const source = new Uint8Array(await new Response(image).arrayBuffer());
 		// iOS shows transparent parts in black.
 		const icon = await convertIcon(source, { size, opaque: kind.rel === 'apple-touch-icon' });
 		await storage.put(iconKey(folder, size), icon, { contentType: PNG });
 		return new Blob([icon]).stream();
+	}
+
+	/**
+	 * Makes the image for shared links the first time it is asked for, and keeps it next to the image.
+	 * Anyone can ask, but each image only has one.
+	 */
+	async function makeShareImage(folder: string): Promise<ReadableStream | undefined> {
+		const [row] = await db
+			.select()
+			.from(media)
+			.where(and(eq(media.folder, folder), isNotNull(media.widths)));
+		const source = row && (await readLargest(row));
+		if (!source) return;
+
+		const image = await convertShareImage(source);
+		await storage.put(shareKey(folder), image, { contentType: JPEG });
+		return new Blob([image]).stream();
+	}
+
+	async function readLargest(row: MediaRow): Promise<Uint8Array | undefined> {
+		const file = await storage.get(largestKey(row));
+		return file && new Uint8Array(await new Response(file).arrayBuffer());
 	}
 
 	/** Saves the files, then the row that leads to them. */
@@ -388,9 +419,11 @@ function iconKey(folder: string, size: number): string {
 	return `${folder}/icon-${size}.png`;
 }
 
-/** The icons that an image can have, if it is or was the favicon. */
-function listIconKeys({ folder, widths }: MediaRow): string[] {
-	return widths ? SITE_ICONS.map(({ size }) => iconKey(folder, size)) : [];
+const shareKey = (folder: string) => folder + SHARE_SUFFIX;
+
+/** What may have been made from an image: the icons if it is or was the favicon, and the one for shared links. */
+function listDerivedKeys({ folder, widths }: MediaRow): string[] {
+	return widths ? [...SITE_ICONS.map(({ size }) => iconKey(folder, size)), shareKey(folder)] : [];
 }
 
 /** The keys of a file, or of all sizes of an image from small to large. */

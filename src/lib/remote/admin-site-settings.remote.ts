@@ -1,11 +1,14 @@
 import { form, query } from '$app/server';
 import {
-	saveFaviconSchema,
+	saveSiteImageSchema,
 	saveIndexedSchema,
 	saveMaintenanceSchema,
 	saveNotFoundPageSchema,
+	saveAiTrainingSchema,
+	saveVerificationSchema,
 	type SiteStatus
 } from '../core/site-settings.js';
+import { readProfiles, saveIdentitySchema } from '../core/site-identity.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin, requireEditor } from '../server/guard.js';
@@ -40,11 +43,46 @@ export const saveIndexed = form(saveIndexedSchema, async ({ indexed }) => {
 });
 
 /** Chooses the image that the icons of the site are made from. */
-export const saveFavicon = form(saveFaviconSchema, async ({ image }) => {
+export const saveFavicon = form(saveSiteImageSchema, async ({ image }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).siteSettings.setFavicon(image || null));
 	await Promise.all([getSiteSettings().refresh(), getSiteIcons().refresh()]);
 	return { image };
+});
+
+/** Chooses what shared links show for pages without an image of their own. */
+export const saveShareImage = form(saveSiteImageSchema, async ({ image }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).siteSettings.setShareImage(image || null));
+	await getSiteSettings().refresh();
+	return { image };
+});
+
+/** Says who runs the site. */
+export const saveIdentity = form(saveIdentitySchema, async ({ logo, profiles, ...identity }) => {
+	await requireAdmin();
+	const { siteSettings } = await getServices();
+	await orInvalid(
+		siteSettings.setIdentity({ ...identity, profiles: readProfiles(profiles) }, logo || null)
+	);
+	await getSiteSettings().refresh();
+	return { name: identity.name };
+});
+
+/** Saves the codes that show search engines whose site it is. */
+export const saveVerification = form(saveVerificationSchema, async (codes) => {
+	await requireAdmin();
+	await (await getServices()).siteSettings.setVerification(codes);
+	await getSiteSettings().refresh();
+	return codes;
+});
+
+/** Asks crawlers that collect texts to train AI models to stay away, or lets them in. */
+export const saveAiTraining = form(saveAiTrainingSchema, async ({ blocked }) => {
+	await requireAdmin();
+	await (await getServices()).siteSettings.setAiTrainingBlocked(blocked);
+	await getSiteSettings().refresh();
+	return { blocked };
 });
 
 /** Chooses the page for addresses that lead nowhere. Works at once. */

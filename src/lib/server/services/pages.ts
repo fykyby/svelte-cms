@@ -32,6 +32,8 @@ import {
 	isTemplatePath,
 	findTemplatePathProblem
 } from '../../core/item-paths.js';
+import type { CollectionDefinition } from '../../core/definitions.js';
+import { showItem } from '../../core/items.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { ListPagesQuery } from '../../core/page-lists.js';
 import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
@@ -67,7 +69,7 @@ export type PageService = ReturnType<typeof createPageService>;
 
 /** Pages saved before they had these must not count as changed once they are saved with the defaults. */
 const comparable = (content: typeof pages.draft | typeof pages.published) =>
-	sql`'{"description": "", "index": true}'::jsonb || ${content}`;
+	sql`'{"description": "", "index": true, "image": ""}'::jsonb || ${content}`;
 
 export const pageStatus = sql<PageStatus>`case
 	when ${pages.published} is null then 'draft'
@@ -83,6 +85,7 @@ const summary = {
 	description: sql<string>`coalesce(${pages.draft} ->> 'description', '')`,
 	layout: sql<string>`${pages.draft} ->> 'layout'`,
 	index: sql<boolean>`coalesce((${pages.draft} ->> 'index')::boolean, true)`,
+	image: sql<string>`coalesce(${pages.draft} ->> 'image', '')`,
 	status: pageStatus
 };
 
@@ -104,6 +107,8 @@ export const selectsNotFoundPage = (db: Database): SQL =>
 export interface PublishedPage extends PageContent {
 	/** The path, with the page of its lists if it isn't the first, but not how they are filtered. */
 	address: string;
+	/** The item that it shows, as components get it. Not for visitors, as it has all of its fields. */
+	item?: { collection: CollectionDefinition; shown: Record<string, unknown> };
 }
 
 interface FoundPage {
@@ -136,9 +141,13 @@ export function createPageService(
 			const loaded = found && (await load(found, number, params, 'published'));
 			if (!loaded) return;
 
-			const { content, isPaginated } = loaded;
+			const { content, item, isPaginated } = loaded;
 			const isFirst = !isPaginated || number === 1 || Object.keys(params).length > 0;
-			return { ...content, address: normalizePath(path) + (isFirst ? '' : `?page=${number}`) };
+			return {
+				...content,
+				address: normalizePath(path) + (isFirst ? '' : `?page=${number}`),
+				item
+			};
 		},
 
 		/**
@@ -228,10 +237,11 @@ export function createPageService(
 			title,
 			description,
 			index,
+			image,
 			layout,
 			collection: name
 		}: PageSettings & { collection?: string }): Promise<string> {
-			const draft = validatePage(config, { title, description, index, layout, blocks: [] });
+			const draft = validatePage(config, { title, description, index, image, layout, blocks: [] });
 			const collection = name || null;
 			if (collection) requireCollection(config, collection);
 			const values = { path: checkPath(config, path, collection), collection, draft };
@@ -257,7 +267,7 @@ export function createPageService(
 		 */
 		async duplicate(
 			id: string,
-			{ path, title, description, index, layout }: PageSettings
+			{ path, title, description, index, image, layout }: PageSettings
 		): Promise<string> {
 			validatePageSettings(config, { title, layout });
 
@@ -273,7 +283,7 @@ export function createPageService(
 				await holdShared(tx, findSharedIds(blocks));
 				const values = {
 					path: checkPath(config, path, null),
-					draft: { title, description, index, layout, blocks }
+					draft: { title, description, index, image, layout, blocks }
 				};
 				const [page] = await tx
 					.insert(pages)
@@ -289,7 +299,7 @@ export function createPageService(
 		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
 		async updateSettings(
 			id: string,
-			{ path, title, description, index, layout }: PageSettings
+			{ path, title, description, index, image, layout }: PageSettings
 		): Promise<void> {
 			validatePageSettings(config, { title, layout });
 			const [page] = await db
@@ -303,7 +313,7 @@ export function createPageService(
 				await updatePage(id, {
 					path: newPath,
 					// Leaves the blocks alone, in case someone is editing them.
-					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, index, layout })}::jsonb`
+					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, index, image, layout })}::jsonb`
 				});
 			} catch (error) {
 				if (isUniqueViolation(error)) throw pathTaken(newPath);
@@ -411,7 +421,9 @@ export function createPageService(
 		number: number,
 		params: ListParams,
 		version: ContentVersion
-	): Promise<{ content: PageContent; isPaginated: boolean } | undefined> {
+	): Promise<
+		{ content: PageContent; item: PublishedPage['item']; isPaginated: boolean } | undefined
+	> {
 		const { layout, item } = found;
 		const shared = await getSharedContents(db, findSharedIds(found.page.blocks), version);
 		const page = insertShared(found.page, shared);
@@ -451,7 +463,7 @@ export function createPageService(
 			])
 		];
 		const [files, links] = await Promise.all([
-			media.getFiles(findAll(findMediaIds)),
+			media.getFiles([...findAll(findMediaIds), ...(page.image ? [page.image] : [])]),
 			getLinkPaths(db, config, findAll(findTargetLinks), version)
 		]);
 		const content = readPage(config, page, layout, files, {
@@ -462,7 +474,14 @@ export function createPageService(
 			params,
 			options
 		});
-		return { content, isPaginated: paginated.length > 0 };
+		return {
+			content,
+			item: item && {
+				collection: item.collection,
+				shown: showItem(item.collection.fields, item, files, { related, links })
+			},
+			isPaginated: paginated.length > 0
+		};
 	}
 
 	/** A page of its own goes before the one for all items of a collection. */

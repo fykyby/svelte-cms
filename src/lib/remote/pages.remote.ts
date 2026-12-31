@@ -3,12 +3,13 @@ import { getRequestEvent, query } from '$app/server';
 import type { PageContent } from '../core/content.js';
 import { addressSchema } from '../core/pagination.js';
 import { normalizePath } from '../core/paths.js';
+import type { PageMetadata } from '../core/page-metadata.js';
 import type { MaintenanceMessage } from '../core/site-settings.js';
 import { getServices, markMaintenance, markNotFound, markRedirected } from '../server/context.js';
 
-/** `canonical` is the full address that search engines should list. Missing on the page for addresses that lead nowhere. */
+/** The page for addresses that lead nowhere has no `metadata`. */
 type PageResult =
-	| (PageContent & { canonical?: string })
+	| (PageContent & { metadata?: PageMetadata })
 	| { redirectTo: string }
 	| { maintenance: MaintenanceMessage };
 
@@ -27,8 +28,9 @@ export const getPage = query(
 
 		const page = await pages.getPublished(path, number, params);
 		if (page) {
-			const { address, ...content } = page;
-			return { ...content, canonical: searchEngines.toUrl(address) };
+			const metadata = await searchEngines.describePage(page);
+			const { title, description, index, layout, blocks } = page;
+			return { title, description, index, layout, blocks, metadata };
 		}
 
 		const target = await redirects.resolve(normalizePath(path));

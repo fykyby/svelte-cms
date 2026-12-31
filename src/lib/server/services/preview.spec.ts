@@ -164,7 +164,8 @@ beforeAll(async () => {
 		title: 'Draft about',
 		description: '',
 		layout: 'main',
-		index: true
+		index: true,
+		image: ''
 	});
 	await pages.saveBlocks(ids.about, [
 		{ shared: ids.shared },

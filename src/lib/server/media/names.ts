@@ -1,5 +1,5 @@
-/** What the keys of images end in: their width, or the size of an icon. Other files can't have these. */
-const IMAGE_NAME = /^(?:\d{1,5}\.webp|icon-\d+\.png)$/;
+/** What the keys of images end in: their width, the size of an icon, or what is made for shared links. Other files can't have these. */
+const IMAGE_NAME = /^(?:\d{1,5}\.webp|icon-\d+\.png|share\.jpg)$/;
 
 /** A file's name, made safe for addresses and every storage. Keeps the extension. */
 export function toKeyName(fileName: string): string {

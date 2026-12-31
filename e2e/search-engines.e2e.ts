@@ -1,8 +1,16 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dialog = (page: Page) => page.getByRole('dialog');
 const question = (page: Page) => page.getByRole('alertdialog');
+
+/** A row of the site settings, by the end of its button's name. */
+const settingRow = (page: Page, name: string) =>
+	page
+		.getByRole('main')
+		.getByRole('listitem')
+		.filter({ has: button(page, `Change ${name}`) });
 
 const NOINDEX = '<meta name="robots" content="noindex"';
 
@@ -61,10 +69,7 @@ test('hides a page from search engines once it is published', async ({ page, req
 });
 
 test('hides the whole site from search engines', async ({ page, request }) => {
-	const setting = page
-		.getByRole('main')
-		.getByRole('listitem')
-		.filter({ hasText: 'Search engines' });
+	const setting = settingRow(page, 'search engines');
 	const badge = page.locator('header').getByText('Hidden from search');
 	const toggle = dialog(page).getByRole('switch', { name: 'Show the site in search engines' });
 
@@ -103,4 +108,92 @@ test('hides the whole site from search engines', async ({ page, request }) => {
 	expect(sitemap.headers['content-type']).toContain('xml');
 	expect(sitemap.text).toContain('<loc>http://localhost:4173/</loc>');
 	expect(sitemap.text).not.toContain('localhost:4173/404<');
+});
+
+test('describes the site for shared links and search engines', async ({ page, request }) => {
+	const setting = (name: string) => settingRow(page, name);
+	const readData = (html: string) =>
+		JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)?.[1] ?? '{}') as {
+			'@graph'?: { '@type': string }[];
+		};
+
+	// The code of the showcase describes its posts, and there is a page above them.
+	const post = (await open(request, '/posts')).text.match(/href="(\/posts\/[^"?]+)"/)?.[1] ?? '';
+	const types = readData((await open(request, post)).text)['@graph']?.map((part) => part['@type']);
+	expect(types).toEqual(['BreadcrumbList', 'BlogPosting']);
+
+	await page.goto('/_/admin/settings', { waitUntil: 'networkidle' });
+	await button(page, 'Change identity').click();
+	await dialog(page).getByLabel('Name').fill('Showcase </script><b>');
+	await dialog(page).getByLabel('Profiles').fill('not an address');
+	await button(page, 'Save').click();
+	await expect(dialog(page).getByText('Enter full addresses')).toBeVisible();
+	await dialog(page).getByLabel('Profiles').fill('https://social.test/showcase');
+	await button(page, 'Save').click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(setting('identity')).toContainText('Showcase');
+
+	await button(page, 'Change verification codes').click();
+	await dialog(page)
+		.getByLabel('Google Search Console')
+		.fill('<meta name="google-site-verification" content="code123" />');
+	await button(page, 'Save').click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(setting('verification codes')).toContainText('For Google');
+
+	await button(page, 'Change AI training').click();
+	await dialog(page).getByRole('switch', { name: 'Block AI training' }).click();
+	await button(page, 'Save').click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(setting('AI training')).toContainText('Blocked');
+	expect((await open(request, '/robots.txt')).text).toMatch(
+		/User-agent: GPTBot\n[^*]*Disallow: \//
+	);
+
+	await button(page, 'Change sharing image').click();
+	await button(page, 'Choose image').click();
+	const picker = page.getByRole('dialog', { name: 'Choose an image' });
+	const file = await sharp({ create: { width: 800, height: 800, channels: 3, background: 'red' } })
+		.png()
+		.toBuffer();
+	await picker
+		.getByLabel(/Drop images here/)
+		.setInputFiles({ name: 'to-share.png', mimeType: 'image/png', buffer: file });
+	await picker.getByRole('button', { name: 'to-share', exact: true }).click();
+	await expect(picker).toBeHidden();
+	await button(page, 'Save').click();
+	await expect(setting('sharing image')).toContainText('to-share');
+
+	const home = (await open(request, '/')).text;
+	expect(home).toContain('<meta name="google-site-verification" content="code123"');
+	expect(home).toContain('<meta property="og:title" content="Svelte CMS"');
+	expect(home).toContain('<meta name="twitter:card" content="summary_large_image"');
+	expect(readData(home)['@graph']).toEqual([
+		expect.objectContaining({
+			'@type': 'Organization',
+			name: 'Showcase </script><b>',
+			sameAs: ['https://social.test/showcase']
+		}),
+		expect.objectContaining({ '@type': 'WebSite' })
+	]);
+	expect((await open(request, '/about')).text).not.toContain('google-site-verification');
+	expect((await open(request, '/nope')).text).not.toContain('og:title');
+
+	const address = /<meta property="og:image" content="([^"]+)"/.exec(home)?.[1] ?? '';
+	expect(address).toMatch(/^http:\/\/localhost:4173\/_\/media\/[\da-f-]+\/share\.jpg$/);
+	// The second time, it is only read from the storage.
+	for (let time = 0; time < 2; time++) {
+		const image = await request.get(address);
+		expect(image.headers()['content-type']).toBe('image/jpeg');
+		expect(await sharp(await image.body()).metadata()).toMatchObject({ width: 1200, height: 630 });
+	}
+	const missing = address.replace(/[\da-f]{12}\/share/, '000000000000/share');
+	expect((await request.get(missing)).status()).toBe(404);
+
+	// Moving to another page in the browser leaves only the tags of that page.
+	await page.goto('/', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: 'About this page' }).click();
+	await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'About');
+	await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+	await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1);
 });

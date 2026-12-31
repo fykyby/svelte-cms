@@ -6,7 +6,7 @@ export interface Usage {
 	sharedBlocks: string[];
 	/** Items of collections, such as `Post “Hello”`. */
 	items: string[];
-	/** Whether it is the favicon. */
+	/** Whether it is an image of the whole site, such as the favicon. */
 	siteSettings: boolean;
 }
 

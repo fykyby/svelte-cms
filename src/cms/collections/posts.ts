@@ -28,5 +28,20 @@ export const posts = defineCollection({
 		hidden: bool({ label: 'Hide from search engines' })
 	},
 	columns: ['category', 'tags', 'date'],
-	page: ({ title, excerpt, hidden }) => ({ title, description: excerpt, index: !hidden })
+	page: ({ title, excerpt, hidden, cover }) => ({
+		title,
+		description: excerpt,
+		index: !hidden,
+		image: cover
+	}),
+	structuredData: ({ title, excerpt, cover, date }, { url, toUrl, owner }) => ({
+		'@type': 'BlogPosting',
+		headline: title,
+		description: excerpt || undefined,
+		image: cover && toUrl(cover.src),
+		datePublished: date,
+		mainEntityOfPage: url,
+		author: owner,
+		publisher: owner
+	})
 });

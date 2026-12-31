@@ -92,7 +92,11 @@ describe('readPage', () => {
 	});
 
 	it('uses what the page says if the item says nothing', () => {
-		const empty = { ...item, data: {}, collection: { ...posts, page: undefined } };
+		const empty = {
+			...item,
+			data: {},
+			collection: { ...posts, page: undefined, structuredData: undefined }
+		};
 		expect(readPage(config, page('post'), undefined, undefined, { item: empty })).toMatchObject({
 			title: 'Template',
 			description: 'Fallback'

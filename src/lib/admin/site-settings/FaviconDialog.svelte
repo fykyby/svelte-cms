@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
-	import { saveFaviconSchema } from '../../core/site-settings.js';
+	import { saveSiteImageSchema } from '../../core/site-settings.js';
 	import { saveFavicon } from '../../remote/admin-site-settings.remote.js';
 	import MediaControl from '../editor/MediaControl.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -20,7 +20,7 @@
 	const uid = $props.id();
 	const save = saveFavicon.for(uid);
 
-	const form = save.preflight(saveFaviconSchema).enhance(async (form) => {
+	const form = save.preflight(saveSiteImageSchema).enhance(async (form) => {
 		if (!(await form.submit()) || !save.result) return;
 		toast.success('Favicon changed');
 		open = false;

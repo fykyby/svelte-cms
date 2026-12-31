@@ -32,7 +32,9 @@ export const pageSettingsSchema = v.object({
 	),
 	layout: v.pipe(v.string('Choose a layout'), v.nonEmpty('Choose a layout')),
 	/** Whether search engines can list it. Missing in a form while its switch is off. */
-	index: v.optional(v.boolean(), false)
+	index: v.optional(v.boolean(), false),
+	/** The id of the image that shared links show. Empty for the one of the site. */
+	image: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid())]), '')
 });
 
 export const createPageSchema = v.object({

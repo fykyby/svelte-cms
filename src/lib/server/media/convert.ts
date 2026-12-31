@@ -1,4 +1,5 @@
 import { ContentError } from '../../core/content.js';
+import { SHARE_IMAGE } from '../../core/media.js';
 
 const WIDTHS = [320, 640, 960, 1280, 1920, 2560];
 /** WebP can't be higher than 16383 pixels. This also keeps very long screenshots small. */
@@ -80,4 +81,16 @@ export async function convertIcon(
 	});
 	if (opaque) icon.flatten({ background: '#ffffff' });
 	return new Uint8Array(await icon.png().toBuffer());
+}
+
+/** Makes the image for shared links. What doesn't fit is cut off, and transparent parts are white. */
+export async function convertShareImage(image: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+	const { default: sharp } = await import('sharp');
+	const { width, height } = SHARE_IMAGE;
+	const file = await sharp(image)
+		.resize(width, height, { fit: 'cover' })
+		.flatten({ background: '#ffffff' })
+		.jpeg({ quality: QUALITY })
+		.toBuffer();
+	return new Uint8Array(file);
 }

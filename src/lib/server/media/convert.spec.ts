@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ContentError } from '../../core/content.js';
-import { convertIcon, convertImage, pickWidths } from './convert.js';
+import { convertIcon, convertImage, convertShareImage, pickWidths } from './convert.js';
 
 const picture = (width: number, height: number) =>
 	sharp({ create: { width, height, channels: 3, background: '#3366cc' } });
@@ -104,5 +104,19 @@ describe('convertIcon', () => {
 
 	it('can fill the empty parts', async () => {
 		expect((await readIcon(true)).corner).toEqual([255, 255, 255, 255]);
+	});
+});
+
+describe('convertShareImage', () => {
+	it('makes a JPEG of the right size, with white for transparent parts', async () => {
+		const image = await sharp({
+			create: { width: 100, height: 300, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+		})
+			.webp()
+			.toBuffer();
+		const share = sharp(await convertShareImage(image));
+
+		expect(await share.metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 630 });
+		expect([...(await share.raw().toBuffer()).subarray(0, 3)]).toEqual([255, 255, 255]);
 	});
 });

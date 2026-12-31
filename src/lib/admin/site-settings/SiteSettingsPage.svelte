@@ -3,20 +3,57 @@
 	import { getSiteSettings } from '../../remote/admin-site-settings.remote.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import AiTrainingDialog from './AiTrainingDialog.svelte';
 	import FaviconDialog from './FaviconDialog.svelte';
+	import IdentityDialog from './IdentityDialog.svelte';
 	import MaintenanceDialog from './MaintenanceDialog.svelte';
 	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
 	import SearchEnginesDialog from './SearchEnginesDialog.svelte';
+	import ShareImageDialog from './ShareImageDialog.svelte';
+	import VerificationDialog from './VerificationDialog.svelte';
 
-	const { notFoundPage, favicon, maintenance, indexed } = $derived(await getSiteSettings());
+	const { notFoundPage, favicon, maintenance, indexed, ...settings } = $derived(
+		await getSiteSettings()
+	);
+	const { identity, logo, shareImage, verification, blockAiTraining } = $derived(settings);
 	const icon = $derived(favicon && (await getMedia(favicon)));
+	const sharing = $derived(shareImage && (await getMedia(shareImage)));
+	const verified = $derived(
+		[verification.google && 'Google', verification.bing && 'Bing'].filter(Boolean).join(' and ')
+	);
 
-	let dialog = $state.raw<'favicon' | 'not-found' | 'search-engines' | 'maintenance'>();
+	let dialog = $state.raw<
+		| 'identity'
+		| 'favicon'
+		| 'share-image'
+		| 'not-found'
+		| 'search-engines'
+		| 'verification'
+		| 'ai-training'
+		| 'maintenance'
+	>();
 	const close = () => (dialog = undefined);
 </script>
 
 <AdminPage title="Settings">
 	<ItemList.Root card>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Identity</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{identity.name || 'None: search engines and shared links have no name for the site'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change identity"
+					onclick={() => (dialog = 'identity')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">
 				<ItemList.Title>Favicon</ItemList.Title>
@@ -29,6 +66,23 @@
 					variant="outline"
 					aria-label="Change favicon"
 					onclick={() => (dialog = 'favicon')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Sharing image</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{sharing ? sharing.name : 'None: links to pages without an image are shown without one'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change sharing image"
+					onclick={() => (dialog = 'share-image')}
 				>
 					Change
 				</Button.Root>
@@ -78,6 +132,42 @@
 		</ItemList.Item>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Verification codes</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{verified ? `For ${verified}` : 'None: only needed for tools like Google Search Console'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change verification codes"
+					onclick={() => (dialog = 'verification')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
+				<ItemList.Title>AI training</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{blockAiTraining
+						? 'Blocked: crawlers are asked not to collect texts to train AI models'
+						: 'Allowed: crawlers can collect texts to train AI models'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change AI training"
+					onclick={() => (dialog = 'ai-training')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
 				<ItemList.Title>Maintenance mode</ItemList.Title>
 				<ItemList.Description>
 					{maintenance.enabled
@@ -98,7 +188,15 @@
 	</ItemList.Root>
 </AdminPage>
 
-{#if dialog === 'favicon'}
+{#if dialog === 'identity'}
+	<IdentityDialog {identity} {logo} onclose={close} />
+{:else if dialog === 'share-image'}
+	<ShareImageDialog current={shareImage} onclose={close} />
+{:else if dialog === 'verification'}
+	<VerificationDialog current={verification} onclose={close} />
+{:else if dialog === 'ai-training'}
+	<AiTrainingDialog current={blockAiTraining} onclose={close} />
+{:else if dialog === 'favicon'}
 	<FaviconDialog current={favicon} onclose={close} />
 {:else if dialog === 'not-found'}
 	<NotFoundPageDialog current={notFoundPage?.id} onclose={close} />

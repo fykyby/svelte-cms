@@ -2,8 +2,10 @@ import type { Snippet } from 'svelte';
 import type { Fields, FieldValues } from './fields.js';
 import { assertItemFields, type ItemValues } from './items.js';
 import { connectSelf } from './relations.js';
+import type { CmsImage } from './media.js';
 import { assertSettings } from './settings.js';
 import type { SlugSource } from './slugs.js';
+import type { StructuredData, StructuredDataContext } from './structured-data.js';
 
 interface DefinitionOptions<F extends Fields> {
 	/** Saved with the content, so changing it disconnects content that already exists. */
@@ -24,6 +26,8 @@ export interface ItemPage {
 	 * from them.
 	 */
 	index?: boolean;
+	/** What shared links show, from an `image()` field. Without it, that is the image of the page. */
+	image?: CmsImage;
 }
 
 interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
@@ -39,6 +43,11 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	 * first text.
 	 */
 	page?(item: ItemValues<F>): ItemPage;
+	/**
+	 * What search engines get to understand an item on its own page, such as an `Article` with its
+	 * author. The page only has it, visitors don't see it.
+	 */
+	structuredData?(item: ItemValues<F>, context: StructuredDataContext): StructuredData | undefined;
 }
 
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
@@ -78,6 +87,14 @@ interface BlockOptions<
 	 * `settings`.
 	 */
 	settings?: S;
+	/**
+	 * What search engines get to understand the block, such as an `FAQPage` with its questions. It
+	 * should only say what visitors can see too.
+	 */
+	structuredData?(
+		content: FieldValues<F>,
+		context: StructuredDataContext
+	): StructuredData | undefined;
 }
 
 export interface BlockDefinition<
@@ -139,11 +156,16 @@ export function defineLayout<F extends Fields>(options: LayoutOptions<F>): Layou
 	return { version: 1, ...options, type: 'layout' };
 }
 
+/** In a tuple, as a block without a collection has `never` here. */
+type ItemProp<C> = [C] extends [never]
+	? unknown
+	: C extends CollectionDefinition<infer F>
+		? { item: ItemValues<F> }
+		: unknown;
+
 /** Props of a block's component: `BlockProps<typeof hero>`. */
 export type BlockProps<D extends BlockDefinition> = FieldValues<D['fields']> &
-	(D extends BlockDefinition<Fields, CollectionDefinition<infer F>>
-		? { item: ItemValues<F> }
-		: unknown) &
+	ItemProp<NonNullable<D['item']>> &
 	([keyof D['settings']] extends [never] ? unknown : { settings: FieldValues<D['settings']> });
 
 /** An item of a collection, as components get it: `CollectionItem<typeof posts>`. */

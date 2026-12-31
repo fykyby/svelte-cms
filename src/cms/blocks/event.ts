@@ -14,5 +14,12 @@ export const event = defineBlock({
 			{ min: 1, max: 3 }
 		)
 	},
-	settings: textSection
+	settings: textSection,
+	structuredData: ({ title, date, online, price }, { url }) => ({
+		'@type': 'Event',
+		name: title,
+		startDate: date,
+		eventAttendanceMode: `https://schema.org/${online ? 'Online' : 'Offline'}EventAttendanceMode`,
+		offers: price === undefined ? undefined : { '@type': 'Offer', price, priceCurrency: 'EUR', url }
+	})
 });

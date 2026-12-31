@@ -4,8 +4,10 @@ import {
 	DEFAULT_MAINTENANCE_MESSAGE,
 	type MaintenanceMessage,
 	type MaintenanceSettings,
-	type SiteSettings
+	type SiteSettings,
+	type SiteVerification
 } from '../../core/site-settings.js';
+import { DEFAULT_IDENTITY, type SiteIdentity } from '../../core/site-identity.js';
 import type { Database } from '../db/index.js';
 import { media, pages, siteSettings } from '../db/schema.js';
 import { pageStatus } from './pages.js';
@@ -36,7 +38,13 @@ export function createSiteSettingsService(db: Database) {
 					favicon: siteSettings.favicon,
 					notFoundPage: { id: pages.id, path: pages.path, status: pageStatus },
 					maintenance: maintenanceColumns,
-					indexed: siteSettings.indexed
+					indexed: siteSettings.indexed,
+					blockAiTraining: siteSettings.blockAiTraining,
+					identity: siteSettings.identity,
+					logo: siteSettings.logo,
+					shareImage: siteSettings.shareImage,
+					google: siteSettings.googleVerification,
+					bing: siteSettings.bingVerification
 				})
 				.from(siteSettings)
 				.leftJoin(pages, eq(pages.id, siteSettings.notFoundPage));
@@ -44,7 +52,12 @@ export function createSiteSettingsService(db: Database) {
 				favicon: row?.favicon ?? null,
 				notFoundPage: row?.notFoundPage ?? null,
 				maintenance: readMaintenance(row?.maintenance),
-				indexed: row?.indexed ?? true
+				indexed: row?.indexed ?? true,
+				blockAiTraining: row?.blockAiTraining ?? false,
+				identity: { ...DEFAULT_IDENTITY, ...row?.identity },
+				logo: row?.logo ?? null,
+				shareImage: row?.shareImage ?? null,
+				verification: { google: row?.google ?? '', bing: row?.bing ?? '' }
 			};
 		},
 
@@ -58,10 +71,7 @@ export function createSiteSettingsService(db: Database) {
 		/** Works at once, for every page of the site. */
 		async setMaintenance({ enabled, title, text }: MaintenanceSettings): Promise<void> {
 			const values = { maintenance: enabled, maintenanceTitle: title, maintenanceText: text };
-			await db
-				.insert(siteSettings)
-				.values(values)
-				.onConflictDoUpdate({ target: siteSettings.id, set: values });
+			await save(db, values);
 		},
 
 		/** Whether search engines can list the site. */
@@ -72,28 +82,39 @@ export function createSiteSettingsService(db: Database) {
 
 		/** Works at once, for every page of the site, whatever is set for the page itself. */
 		async setIndexed(indexed: boolean): Promise<void> {
-			await db
-				.insert(siteSettings)
-				.values({ indexed })
-				.onConflictDoUpdate({ target: siteSettings.id, set: { indexed } });
+			await save(db, { indexed });
+		},
+
+		/** Whether crawlers that collect texts to train AI models are asked to stay away. */
+		async setAiTrainingBlocked(blocked: boolean): Promise<void> {
+			await save(db, { blockAiTraining: blocked });
+		},
+
+		async setVerification({ google, bing }: SiteVerification): Promise<void> {
+			await save(db, { googleVerification: google || null, bingVerification: bing || null });
+		},
+
+		/** Says who runs the site. `logo` is the id of an image, or null for none. */
+		async setIdentity(identity: SiteIdentity, logo: string | null): Promise<void> {
+			await db.transaction(async (tx) => {
+				if (logo) await holdImage(tx, logo);
+				await save(tx, { identity, logo });
+			});
 		},
 
 		/** Chooses the image that the icons of the site are made from, or none. */
 		async setFavicon(id: string | null): Promise<void> {
 			await db.transaction(async (tx) => {
-				if (id) {
-					// Locked, so that it isn't deleted at the same time.
-					const [image] = await tx
-						.select({ id: media.id })
-						.from(media)
-						.where(and(eq(media.id, id), isNotNull(media.widths)))
-						.for('share');
-					if (!image) throw new ContentError('This image no longer exists');
-				}
-				await tx
-					.insert(siteSettings)
-					.values({ favicon: id })
-					.onConflictDoUpdate({ target: siteSettings.id, set: { favicon: id } });
+				if (id) await holdImage(tx, id);
+				await save(tx, { favicon: id });
+			});
+		},
+
+		/** Chooses what shared links show for pages without an image of their own, or nothing. */
+		async setShareImage(id: string | null): Promise<void> {
+			await db.transaction(async (tx) => {
+				if (id) await holdImage(tx, id);
+				await save(tx, { shareImage: id });
 			});
 		},
 
@@ -112,11 +133,29 @@ export function createSiteSettingsService(db: Database) {
 						.for('share');
 					if (!page) throw new ContentError('This page no longer exists');
 				}
-				await tx
-					.insert(siteSettings)
-					.values({ notFoundPage: id })
-					.onConflictDoUpdate({ target: siteSettings.id, set: { notFoundPage: id } });
+				await save(tx, { notFoundPage: id });
 			});
 		}
 	};
+}
+
+/** Changes some of the settings, which are all in one row. */
+async function save(
+	db: Pick<Database, 'insert'>,
+	values: Partial<typeof siteSettings.$inferInsert>
+): Promise<void> {
+	await db
+		.insert(siteSettings)
+		.values(values)
+		.onConflictDoUpdate({ target: siteSettings.id, set: values });
+}
+
+/** Locks an image, so that it isn't deleted at the same time. */
+async function holdImage(db: Pick<Database, 'select'>, id: string): Promise<void> {
+	const [image] = await db
+		.select({ id: media.id })
+		.from(media)
+		.where(and(eq(media.id, id), isNotNull(media.widths)))
+		.for('share');
+	if (!image) throw new ContentError('This image no longer exists');
 }

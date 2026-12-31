@@ -147,6 +147,18 @@ export function getLargestUrl({ src, srcset }: Pick<CmsImage, 'src' | 'srcset'>)
 	return srcset.split(', ').at(-1)?.split(' ')[0] || src;
 }
 
+/** The image of a shared link. Larger ones aren't shown any larger, and other shapes are cut off. */
+export const SHARE_IMAGE = { width: 1200, height: 630, name: 'share.jpg' } as const;
+
+/**
+ * The image to show for a shared link: a JPEG, as not every app can show WebP. It is made when it is
+ * first asked for. An image from elsewhere stays as it is.
+ */
+export function getShareUrl({ src }: Pick<CmsImage, 'src'>): string {
+	const folder = /\/([\da-f-]{36})\/\d+\.webp$/.exec(src)?.[1];
+	return folder ? `${MEDIA_FILES_PATH}/${folder}/${SHARE_IMAGE.name}` : src;
+}
+
 /** Such as `pdf`. Empty if the file has none. */
 export function getExtension({ url }: Pick<CmsFile, 'url'>): string {
 	return /\.([^./]+)$/.exec(url)?.[1] ?? '';

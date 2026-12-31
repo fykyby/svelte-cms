@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm';
 import type { Component } from 'svelte';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import { block, defineConfig, layout } from '../../core/config.js';
 import { defineBlock, defineCollection, defineLayout } from '../../core/definitions.js';
-import { array, bool, text } from '../../core/fields.js';
+import { array, bool, image, text } from '../../core/fields.js';
 import { relation } from '../../core/relations.js';
 import type { Database } from '../db/index.js';
-import { items as itemsTable } from '../db/schema.js';
+import { items as itemsTable, media as mediaTable } from '../db/schema.js';
 import { createItemService } from './items.js';
 import { createPageService } from './pages.js';
 import { createSearchEngineService } from './search-engines.js';
@@ -21,16 +21,36 @@ const categories = defineCollection({
 const posts = defineCollection({
 	name: 'posts',
 	label: 'Posts',
-	fields: { title: text({ required: true }), category: relation(categories, { required: true }) },
-	page: ({ title, category }) => {
+	fields: {
+		title: text({ required: true }),
+		category: relation(categories, { required: true }),
+		cover: image()
+	},
+	structuredData: ({ title, cover }, { url, toUrl, owner }) => ({
+		'@type': 'Article',
+		headline: title,
+		image: cover && toUrl(cover.src),
+		url,
+		publisher: owner
+	}),
+	page: ({ title, category, cover }) => {
 		if (title === 'Broken') throw new Error('Broken');
-		return { title, index: !category?.secret };
+		return { title, index: !category?.secret, image: cover };
 	}
 });
 const jobs = defineCollection({
 	name: 'jobs',
 	label: 'Jobs',
 	fields: { title: text({ required: true }) }
+});
+const faq = defineBlock({
+	name: 'faq',
+	label: 'FAQ',
+	fields: { question: text() },
+	structuredData: ({ question }) => {
+		if (question === 'Broken') throw new Error('Broken');
+		return { '@type': 'FAQPage', name: question };
+	}
 });
 const cards = defineBlock({
 	name: 'cards',
@@ -41,24 +61,56 @@ const cards = defineBlock({
 /** Nothing is rendered here. */
 const component = (() => ({})) as unknown as Component<Record<string, unknown>>;
 const config = defineConfig({
-	blocks: [block(cards, component)],
+	blocks: [block(cards, component), block(faq, component)],
 	layouts: [layout(defineLayout({ name: 'main', label: 'Main', fields: {} }), component)],
 	collections: [categories, posts, jobs]
 });
 
-const media = { getFiles: () => Promise.resolve(new Map()) };
+/** Every id is one of an image. */
+const media = {
+	getFiles: (ids: string[]) =>
+		Promise.resolve(
+			new Map(
+				ids.map((id) => [
+					id,
+					{
+						url: '',
+						name: id,
+						type: 'image/webp',
+						size: 1,
+						image: {
+							src: `/_/media/${id}/1280.webp`,
+							srcset: `/_/media/${id}/1280.webp 1280w, /_/media/${id}/2560.webp 2560w`,
+							width: 2560,
+							height: 1440,
+							alt: `Alt ${id.slice(0, 1)}`
+						}
+					}
+				])
+			)
+		)
+};
 const createServices = (db: Database) => ({
 	pages: createPageService(db, config, media),
 	items: createItemService(db, config),
 	settings: createSiteSettingsService(db),
-	searchEngines: createSearchEngineService(db, config, media, 'https://site.test')
+	searchEngines: createSearchEngineService(
+		db,
+		config,
+		media,
+		createSiteSettingsService(db),
+		'https://site.test'
+	)
 });
 
 let db: Database;
 let close: () => Promise<void>;
 let services: ReturnType<typeof createServices>;
 
-const publishPage = async (path: string, input: { index?: boolean; collection?: string } = {}) => {
+const publishPage = async (
+	path: string,
+	input: { index?: boolean; image?: string; collection?: string } = {}
+) => {
 	const { pages } = services;
 	const id = await pages.saveDraft(path, { title: path, layout: 'main', blocks: [], ...input });
 	await pages.publish(id);
@@ -191,5 +243,144 @@ describe('the setting for the whole site', () => {
 		expect(await settings.isIndexed()).toBe(false);
 		expect((await settings.get()).indexed).toBe(false);
 		await settings.setIndexed(true);
+	});
+});
+
+describe('describePage', () => {
+	const describePage = async (path: string) => {
+		const page = await services.pages.getPublished(path);
+		if (!page) throw new Error(`There is no page at ${path}`);
+		const metadata = await services.searchEngines.describePage(page);
+		const { '@graph': graph } = JSON.parse(metadata.structuredData ?? '{"@graph":[]}') as {
+			'@graph': Record<string, unknown>[];
+		};
+		return { ...metadata, find: (type: string) => graph.find((part) => part['@type'] === type) };
+	};
+	const addImage = async () => {
+		const id = crypto.randomUUID();
+		await db
+			.insert(mediaTable)
+			.values({ id, folder: id, name: 'Image', widths: [1280, 2560], size: 1 });
+		return id;
+	};
+
+	it('says nothing about the site until it has a name', async () => {
+		const { siteName, find, verification, image } = await describePage('/');
+		expect({ siteName, verification, image }).toEqual({
+			siteName: '',
+			verification: [],
+			image: undefined
+		});
+		expect(find('WebSite')).toBeUndefined();
+	});
+
+	it('leads from the home page to an item, past what has no page', async () => {
+		const names = async (path: string) => {
+			const trail = (await describePage(path)).find('BreadcrumbList');
+			return (trail?.itemListElement as { name: string; item: string }[] | undefined)?.map(
+				({ name, item }) => [name, item]
+			);
+		};
+
+		expect(await names('/')).toBeUndefined();
+		expect(await names('/über-uns')).toEqual([
+			['/', 'https://site.test/'],
+			['/über-uns', 'https://site.test/%C3%BCber-uns']
+		]);
+		// There is no page at `/secret`.
+		expect(await names('/secret/classified')).toEqual([
+			['/', 'https://site.test/'],
+			['Classified', 'https://site.test/secret/classified']
+		]);
+
+		// An item can be above another one.
+		const id = await publishPage('/[slug]', { collection: 'categories' });
+		expect((await names('/secret/classified'))?.[1]).toEqual([
+			'Secret',
+			'https://site.test/secret'
+		]);
+		await services.pages.delete(id);
+	});
+
+	it('describes the site, its owner and the item', async () => {
+		const [logo, cover] = [await addImage(), await addImage()];
+		await services.settings.setIdentity(
+			{
+				name: 'Site </script>',
+				kind: 'Organization',
+				email: 'hi@site.test',
+				phone: '',
+				profiles: ['https://social.test/site']
+			},
+			logo
+		);
+		await publishItem('posts', 'covered', {
+			title: 'Covered',
+			category: (await db.select().from(itemsTable).where(eq(itemsTable.slug, 'news')))[0]?.id,
+			cover
+		});
+		const page = await describePage('/news/covered');
+
+		expect(page.structuredData).not.toContain('<');
+		expect(page.find('Organization')).toEqual({
+			'@type': 'Organization',
+			'@id': 'https://site.test/#owner',
+			name: 'Site </script>',
+			url: 'https://site.test/',
+			logo: `https://site.test/_/media/${logo}/2560.webp`,
+			email: 'hi@site.test',
+			sameAs: ['https://social.test/site']
+		});
+		expect(page.find('WebSite')).toMatchObject({ inLanguage: 'en' });
+		expect(page.find('Article')).toEqual({
+			'@type': 'Article',
+			headline: 'Covered',
+			image: `https://site.test/_/media/${cover}/1280.webp`,
+			url: 'https://site.test/news/covered',
+			publisher: { '@id': 'https://site.test/#owner' }
+		});
+		expect(page.image?.url).toBe(`https://site.test/_/media/${cover}/share.jpg`);
+	});
+
+	it('takes the image of the page before that of the site', async () => {
+		const [own, site] = [await addImage(), await addImage()];
+		await services.settings.setShareImage(site);
+		const id = await publishPage('/with-image', { image: own });
+
+		expect((await describePage('/with-image')).image).toEqual({
+			url: `https://site.test/_/media/${own}/share.jpg`,
+			alt: `Alt ${own.slice(0, 1)}`,
+			size: { width: 1200, height: 630 }
+		});
+		expect((await describePage('/')).image?.url).toContain(site);
+		await services.pages.delete(id);
+	});
+
+	it('describes blocks, and leaves out those whose code fails', async () => {
+		const { pages } = services;
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await pages.publish(
+			await pages.saveDraft('/faq', {
+				title: 'FAQ',
+				layout: 'main',
+				blocks: [
+					{ type: 'faq', data: { question: 'Broken' } },
+					{ type: 'faq', data: { question: 'Why?' } }
+				]
+			})
+		);
+
+		expect((await describePage('/faq')).find('FAQPage')?.name).toBe('Why?');
+		expect(errors).toHaveBeenCalledOnce();
+		errors.mockRestore();
+	});
+
+	it('has the verification codes only on the home page', async () => {
+		await services.settings.setVerification({ google: 'abc', bing: '' });
+
+		expect((await describePage('/')).verification).toEqual([
+			{ name: 'google-site-verification', content: 'abc' }
+		]);
+		expect((await describePage('/über-uns')).verification).toEqual([]);
 	});
 });

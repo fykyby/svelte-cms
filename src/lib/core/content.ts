@@ -34,6 +34,7 @@ import {
 	type LiveItem,
 	type LoadedItems
 } from './items.js';
+import type { CmsImage } from './media.js';
 import { readSettings } from './settings.js';
 import type { ListParams, RelatedOptions } from './visitors.js';
 
@@ -70,6 +71,8 @@ export interface StoredPage {
 	description?: string;
 	/** Whether search engines can list it. Pages saved before it was added don't have it, and can be. */
 	index?: boolean;
+	/** The id of the image for shared links. Empty or missing if it has none. */
+	image?: string;
 	layout: string;
 	blocks: PageBlock[];
 }
@@ -96,6 +99,8 @@ export interface PageInput {
 	description?: string;
 	/** Whether search engines can list it. Defaults to true. */
 	index?: boolean;
+	/** The id of the image for shared links. */
+	image?: string;
 	layout: string;
 	blocks: BlockInput[];
 }
@@ -130,6 +135,8 @@ export interface PageContent {
 	description: string;
 	/** Whether search engines can list it, as far as the page and its item say. */
 	index: boolean;
+	/** For shared links: the item's, or the one of the page. */
+	image?: CmsImage;
 	layout: { name: string; data: Record<string, unknown> };
 	blocks: { id: string; type: string; data: Record<string, unknown> }[];
 }
@@ -200,7 +207,7 @@ export function validatePage(
 ): StoredPage {
 	validatePageSettings(config, input);
 
-	const { title, description = '', index = true, layout } = input;
+	const { title, description = '', index = true, image = '', layout } = input;
 	const blocks = storeBlocks(
 		config,
 		input.blocks,
@@ -232,7 +239,7 @@ export function validatePage(
 		const { settings: fields, label } = definition;
 		validateFields(fields, readFields(fields, block.settings), `Block ${index + 1} (${label})`);
 	}
-	return { title, description, index, layout, blocks };
+	return { title, description, index, image, layout, blocks };
 }
 
 /**
@@ -475,7 +482,7 @@ export function readPage(
 	const shownItem = item && showItem(item.collection.fields, item, files, loaded);
 
 	return {
-		...readHead(page, item, shownItem),
+		...readHead(page, item, shownItem, files),
 		layout: { name: page.layout, data: showFields(layoutFields, layout?.data, files, loaded) },
 		blocks: page.blocks.flatMap(({ id, type, data, connections, settings }) => {
 			const definition = findBlock(config, type)?.definition;
@@ -512,18 +519,21 @@ export function describeItemPage(
 
 /** What is for browsers and search engines: the item's, if the page shows one. */
 function readHead(
-	{ title, description = '', index = true }: StoredPage,
+	{ title, description = '', index = true, image: imageId }: StoredPage,
 	item: PageItem | undefined,
-	shown: Record<string, unknown> | undefined
-): Pick<PageContent, 'title' | 'description' | 'index'> {
-	if (!item || !shown) return { title, description, index };
+	shown: Record<string, unknown> | undefined,
+	files: MediaFiles
+): Pick<PageContent, 'title' | 'description' | 'index' | 'image'> {
+	const image = imageId ? files.get(imageId)?.image : undefined;
+	if (!item || !shown) return { title, description, index, image };
 
 	const { collection, data } = item;
 	const head = describeItemPage(collection, shown);
 	return {
 		title: head?.title || summarize(collection.fields, data) || title,
 		description: head?.description || description,
-		index: index && head?.index !== false
+		index: index && head?.index !== false,
+		image: head?.image ?? image
 	};
 }
 

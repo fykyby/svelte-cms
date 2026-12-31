@@ -45,7 +45,7 @@ beforeAll(async () => {
 
 afterAll(() => close?.());
 
-const settings = { title: 'Page', description: '', layout: 'main', index: true };
+const settings = { title: 'Page', description: '', layout: 'main', index: true, image: '' };
 const blocks = (title: string) => [{ id: 'a', type: 'cta', data: { title } }];
 
 it('neither saves nor publishes a page over blocks that are newer', async () => {

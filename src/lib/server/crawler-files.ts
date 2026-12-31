@@ -22,14 +22,17 @@ export async function serveCrawlerFile(
 	{ searchEngines, siteSettings }: Pick<Services, 'searchEngines' | 'siteSettings'>,
 	maintenance: Record<string, string>
 ): Promise<Response> {
-	const indexed = await siteSettings.isIndexed();
+	const { indexed, blockAiTraining, maintenance: message } = await siteSettings.get();
 	if (pathname === ROBOTS_PATH) {
 		// Also during maintenance: without it, search engines would think that nothing is allowed.
-		const text = writeRobots(indexed ? searchEngines.toUrl(SITEMAP_PATH) : undefined);
+		const text = writeRobots({
+			sitemap: indexed ? searchEngines.toUrl(SITEMAP_PATH) : undefined,
+			blockAiTraining
+		});
 		return new Response(text, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 	}
 
-	if (await siteSettings.getMaintenanceMessage()) {
+	if (message.enabled) {
 		return new Response('Down for maintenance', { status: 503, headers: maintenance });
 	}
 	if (!indexed) return new Response('Not found', { status: 404 });
@@ -39,13 +42,36 @@ export async function serveCrawlerFile(
 }
 
 /**
- * Nothing is blocked, not even on a site that is hidden or in the admin panel: search engines have to
- * open a page to see that they must not list it.
+ * What crawlers call themselves that collect texts to train AI models. Those that find pages for the
+ * searches and answers of the same companies have other names, such as `OAI-SearchBot`.
  */
-export function writeRobots(sitemap: string | undefined): string {
-	return ['User-agent: *', 'Disallow:', ...(sitemap ? ['', `Sitemap: ${sitemap}`] : []), ''].join(
-		'\n'
-	);
+const AI_TRAINING_CRAWLERS = [
+	'GPTBot',
+	'ClaudeBot',
+	'Google-Extended',
+	'Applebot-Extended',
+	'meta-externalagent',
+	'Amazonbot',
+	'CCBot'
+];
+
+/**
+ * Search engines aren't kept from anything, not even from a site that is hidden or the admin panel:
+ * they have to open a page to see that they must not list it.
+ */
+export function writeRobots({
+	sitemap,
+	blockAiTraining
+}: {
+	sitemap?: string;
+	blockAiTraining: boolean;
+}): string {
+	const blocked = AI_TRAINING_CRAWLERS.map((name) => `User-agent: ${name}\n`).join('');
+	return [
+		'User-agent: *\nDisallow:\n',
+		...(blockAiTraining ? [`${blocked}Disallow: /\n`] : []),
+		...(sitemap ? [`Sitemap: ${sitemap}\n`] : [])
+	].join('\n');
 }
 
 export function writeSitemap(entries: SitemapEntry[]): string {

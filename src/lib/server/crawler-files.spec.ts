@@ -27,16 +27,22 @@ describe('isCrawlerFileRequest', () => {
 	});
 });
 
-const serve = async (path: string, { indexed = true, maintenance = false } = {}) => {
+const serve = async (
+	path: string,
+	{ indexed = true, maintenance = false, blockAiTraining = false } = {}
+) => {
 	const services = {
 		searchEngines: {
 			toUrl: (path: string) => `https://site.test${path}`,
 			getSitemap: () => Promise.resolve([{ url: 'https://site.test/about', changedAt: null }])
 		},
 		siteSettings: {
-			isIndexed: () => Promise.resolve(indexed),
-			getMaintenanceMessage: () =>
-				Promise.resolve(maintenance ? { title: 'Later', text: '' } : undefined)
+			get: () =>
+				Promise.resolve({
+					indexed,
+					blockAiTraining,
+					maintenance: { enabled: maintenance, title: 'Later', text: '' }
+				})
 		}
 	} as unknown as Parameters<typeof serveCrawlerFile>[1];
 	const response = await serveCrawlerFile(new URL(path, 'https://site.test'), services, {
@@ -58,6 +64,17 @@ describe('serveCrawlerFile', () => {
 			'User-agent: *\nDisallow:\n'
 		);
 		expect((await serve('/sitemap.xml', { indexed: false })).response.status).toBe(404);
+	});
+
+	it('blocks AI training, but not the search of the same companies', async () => {
+		const { text } = await serve('/robots.txt', { blockAiTraining: true });
+		const [everyone, training, sitemap] = text.split('\n\n');
+
+		expect(everyone).toBe('User-agent: *\nDisallow:');
+		expect(training).toMatch(/^(User-agent: [\w-]+\n)+Disallow: \/$/);
+		expect(training).toContain('User-agent: GPTBot\n');
+		expect(text).not.toContain('SearchBot');
+		expect(sitemap).toContain('Sitemap: ');
 	});
 
 	it('keeps robots.txt during maintenance, but not the sitemap', async () => {

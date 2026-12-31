@@ -6,6 +6,9 @@ import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { items, layouts, pages, sharedBlocks, siteSettings } from '../db/schema.js';
 
+/** The files that are chosen in the site settings. */
+const SITE_IMAGES = [siteSettings.favicon, siteSettings.logo, siteSettings.shareImage];
+
 /**
  * Where files, items or pages are used, apart from links between them. Their ids are unique, so they
  * can be searched for as text.
@@ -36,7 +39,7 @@ export async function findUsage(db: Database, config: CmsConfig, ids: string[]):
 			.from(items)
 			.where(and(uses(items), notInArray(items.id, ids)))
 			.orderBy(items.collection, items.slug),
-		db.$count(siteSettings, inArray(siteSettings.favicon, ids))
+		db.$count(siteSettings, or(...SITE_IMAGES.map((image) => inArray(image, ids))))
 	]);
 	const names = new Set(usedLayouts.map(({ name }) => name));
 
@@ -64,8 +67,10 @@ export function isMentioned(id: Column): SQL {
 		(table) =>
 			sql`select (regexp_matches(concat_ws(' ', ${table.draft}::text, ${table.published}::text), ${UUID}::text, 'g'))[1] from ${table}`
 	);
-	const favicon = sql`select ${siteSettings.favicon}::text from ${siteSettings} where ${siteSettings.favicon} is not null`;
-	return sql`(${id}::text in (${sql.join([...mentions, favicon], sql` union all `)}))`;
+	const siteImages = SITE_IMAGES.map(
+		(image) => sql`select ${image}::text from ${siteSettings} where ${image} is not null`
+	);
+	return sql`(${id}::text in (${sql.join([...mentions, ...siteImages], sql` union all `)}))`;
 }
 
 /** Names items in messages, such as `Post “Hello”`. */

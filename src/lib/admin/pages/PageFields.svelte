@@ -5,12 +5,13 @@
 	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
+	import MediaControl from '../editor/MediaControl.svelte';
 	import FormField from '../FormField.svelte';
 
 	interface Props {
 		fields: Pick<
 			(typeof createPage)['fields'],
-			'path' | 'title' | 'description' | 'layout' | 'index' | 'issues'
+			'path' | 'title' | 'description' | 'layout' | 'index' | 'image' | 'issues'
 		>;
 		config: CmsConfig;
 		/** The collection whose items the page shows. */
@@ -45,6 +46,7 @@
 	);
 	let layout = $state(untrack(() => page?.layout ?? layouts[0]?.value ?? ''));
 	let index = $state(untrack(() => page?.index ?? true));
+	let image = $state(untrack(() => page?.image ?? ''));
 </script>
 
 {#each fields.issues() ?? [] as { message } (message)}
@@ -91,6 +93,20 @@
 	</Select.Root>
 	<Field.Error errors={fields.layout.issues()?.map(({ message }) => message)} />
 </Field.Root>
+<div class="grid gap-2">
+	<input type="hidden" name={fields.image.as('text').name} value={image} />
+	<MediaControl
+		kind="image"
+		label="Image for shared links"
+		bind:value={image}
+		issues={fields.image.issues()?.map(({ message }) => message)}
+	/>
+	<p class="text-footnote text-muted-foreground">
+		{collection
+			? 'Optional. Only for items without an image of their own.'
+			: 'Optional. Shown when someone shares the page. Without it, that is the image of the site.'}
+	</p>
+</div>
 <Field.Root>
 	<div class="flex items-center gap-3">
 		<Switch.Root name={fields.index.as('checkbox').name} bind:checked={index} />

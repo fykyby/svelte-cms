@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { SiteIdentity } from '../../core/site-identity.js';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import type { DraftTarget } from '../../core/presence.js';
 import type { UserRole } from '../../core/users.js';
@@ -55,7 +56,17 @@ export const siteSettings = cmsSchema.table(
 		maintenanceTitle: text('maintenance_title'),
 		maintenanceText: text('maintenance_text'),
 		/** Whether search engines can list the site. While it is off, no page can turn it on for itself. */
-		indexed: boolean('indexed').notNull().default(true)
+		indexed: boolean('indexed').notNull().default(true),
+		/** Whether `robots.txt` asks crawlers that collect texts to train AI models to stay away. */
+		blockAiTraining: boolean('block_ai_training').notNull().default(false),
+		/** Who runs the site. Null until it is saved. */
+		identity: jsonb('identity').$type<SiteIdentity>(),
+		logo: uuid('logo').references(() => media.id, { onDelete: 'set null' }),
+		/** What shared links show for pages without an image of their own. */
+		shareImage: uuid('share_image').references(() => media.id, { onDelete: 'set null' }),
+		/** The codes that show search engines whose site it is. */
+		googleVerification: text('google_verification'),
+		bingVerification: text('bing_verification')
 	},
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
 );

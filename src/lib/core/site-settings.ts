@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { PageStatus } from './page-settings.js';
+import type { SiteIdentity } from './site-identity.js';
 
 /** What is set once for the whole site, as the admin panel shows it. */
 export interface SiteSettings {
@@ -10,6 +11,20 @@ export interface SiteSettings {
 	maintenance: MaintenanceSettings;
 	/** Whether search engines can list the site. */
 	indexed: boolean;
+	/** Whether crawlers that collect texts to train AI models are asked to stay away. */
+	blockAiTraining: boolean;
+	identity: SiteIdentity;
+	/** The id of an image. */
+	logo: string | null;
+	/** The id of the image that shared links show for pages without one of their own. */
+	shareImage: string | null;
+	verification: SiteVerification;
+}
+
+/** The codes that show search engines whose site it is. Empty if there is none. */
+export interface SiteVerification {
+	google: string;
+	bing: string;
 }
 
 /** What the admin panel shows on every page. */
@@ -52,7 +67,27 @@ export const saveMaintenanceSchema = v.object({
 
 export const saveIndexedSchema = v.object({ indexed: v.optional(v.boolean(), false) });
 
-export const saveFaviconSchema = v.object({
+export const saveAiTrainingSchema = v.object({ blocked: v.optional(v.boolean(), false) });
+
+/** Accepts the whole tag too, as that is what search engines offer to copy. */
+const verificationCode = v.optional(
+	v.pipe(
+		v.string(),
+		v.trim(),
+		v.transform((text) => /\bcontent=["']([^"']*)["']/i.exec(text)?.[1]?.trim() ?? text),
+		v.regex(/^[\w=.-]*$/, 'Paste only the code, or the whole <meta> tag'),
+		v.maxLength(200, 'This code is too long')
+	),
+	''
+);
+
+export const saveVerificationSchema = v.object({
+	google: verificationCode,
+	bing: verificationCode
+});
+
+/** For the favicon and the image of shared links. */
+export const saveSiteImageSchema = v.object({
 	/** The id of an image. Empty for none. */
 	image: v.union([v.literal(''), v.pipe(v.string(), v.uuid())])
 });

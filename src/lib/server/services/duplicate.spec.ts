@@ -58,7 +58,13 @@ beforeAll(async () => {
 afterAll(() => close?.());
 
 describe('duplicating a page', () => {
-	const settings = { title: 'Copy', description: 'About it', layout: 'main', index: false };
+	const settings = {
+		title: 'Copy',
+		description: 'About it',
+		layout: 'main',
+		index: false,
+		image: ''
+	};
 
 	it('copies the draft, and leaves the live page alone', async () => {
 		const { pages, shared } = services;

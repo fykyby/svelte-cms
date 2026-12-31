@@ -6,6 +6,7 @@
 	import { getPage } from '../remote/pages.remote.js';
 	import FollowRedirect from './FollowRedirect.svelte';
 	import MaintenancePage from './MaintenancePage.svelte';
+	import PageMetadata from './PageMetadata.svelte';
 	import PageView from './PageView.svelte';
 
 	/** What visitors get at a path. */
@@ -16,10 +17,6 @@
 </script>
 
 <svelte:head>
-	{#if 'canonical' in result && result.canonical}
-		<!-- Search engines would otherwise list every way to filter and sort as a page of its own. -->
-		<link rel="canonical" href={result.canonical} />
-	{/if}
 	{#if 'index' in result && !result.index}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
@@ -28,5 +25,6 @@
 {:else if 'redirectTo' in result}
 	<FollowRedirect to={result.redirectTo} />
 {:else}
+	{#if result.metadata}<PageMetadata page={result} metadata={result.metadata} />{/if}
 	<PageView {config} page={result} />
 {/if}

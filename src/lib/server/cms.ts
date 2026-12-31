@@ -86,6 +86,8 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		maxUploadBytes
 	);
 
+	const siteSettings = createSiteSettingsService(db);
+
 	return {
 		activity: createActivityService(db),
 		auth: createAuthService(db, options),
@@ -95,9 +97,15 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		links: createLinkService(db, options.config),
 		media,
 		redirects: createRedirectService(db, options.config),
-		searchEngines: createSearchEngineService(db, options.config, media, options.origin),
+		searchEngines: createSearchEngineService(
+			db,
+			options.config,
+			media,
+			siteSettings,
+			options.origin
+		),
 		sharedBlocks: createSharedBlockService(db, options.config),
-		siteSettings: createSiteSettingsService(db),
+		siteSettings,
 		users: createUserService(db, options)
 	};
 }
