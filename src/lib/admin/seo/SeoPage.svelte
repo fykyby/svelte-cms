@@ -1,16 +1,19 @@
 <script lang="ts">
-	import { Button, EmptyState, Link, Table } from '@fykyby/svelte-ui';
+	import { Button, EmptyState, Link, Spinner, Table } from '@fykyby/svelte-ui';
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { writeListQuery } from '../../core/pagination.js';
 	import {
 		editorPath,
 		itemEditorPath,
 		layoutEditorPath,
+		REDIRECTS_PATH,
 		SEO_PATH,
 		sharedBlockPath
 	} from '../../core/paths.js';
 	import {
+		MAX_OPENED_PAGES,
 		readSeoQuery,
 		SEO_PROBLEMS,
 		writeSeoQuery,
@@ -28,10 +31,14 @@
 	/** For links, which must not lead to the last filter while the results of the next one load. */
 	const latest = $derived(readSeoQuery($state.eager(page.url)));
 	const report = $derived(await checkSeo(query));
+	const isOpeningPages = $derived(latest.problem === 'headings' && query.problem !== 'headings');
 	const options = $derived(
 		(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]).map((value) => ({
 			value,
-			label: `${SEO_PROBLEMS[value]} (${report.counts[value]})`
+			label:
+				report.counts[value] === undefined
+					? SEO_PROBLEMS[value]
+					: `${SEO_PROBLEMS[value]} (${report.counts[value]})`
 		}))
 	);
 
@@ -40,7 +47,8 @@
 		void goto(SEO_PATH + writeSeoQuery({ page: 1, problem }), { reset: false });
 	}
 
-	function getEditor({ type, id, collection = '' }: SeoResult): string {
+	function getEditor({ type, id, label, collection = '' }: SeoResult): string {
+		if (type === 'redirect') return REDIRECTS_PATH + writeListQuery({ search: label, page: 1 });
 		if (type === 'layout') return layoutEditorPath(id);
 		if (type === 'shared-block') return sharedBlockPath(id);
 		if (type === 'item') return itemEditorPath(collection, id);
@@ -53,14 +61,25 @@
 	{#if query.problem}
 		<Button.Root variant="ghost" size="sm" onclick={() => filter()}>Clear filters</Button.Root>
 	{/if}
+	<span role="status" class="flex items-center gap-2 text-subhead text-muted-foreground">
+		{#if isOpeningPages}<Spinner.Root label="" /> Opening every page…{/if}
+	</span>
 {/snippet}
 
 <AdminPage title="SEO check" fill>
 	<p class="max-w-prose text-subhead text-muted-foreground">
 		What could be better for search engines, in everything that is live. Drafts and links in the
-		site's code aren't checked.
+		site's code aren't checked. Headings are only checked when you choose them as the problem, as
+		every page has to be opened for that.
 	</p>
-	{#if report.total || query.problem}<Toolbar actions={filters} />{/if}
+	<Toolbar actions={filters} />
+	{#if report.unopened}
+		<p class="text-subhead text-warning-text">
+			The headings of {report.unopened}
+			{report.unopened === 1 ? 'page' : 'pages'} weren't checked. At most {MAX_OPENED_PAGES} pages are
+			opened, and none during maintenance.
+		</p>
+	{/if}
 
 	{#if report.total}
 		<TablePanel>

@@ -1,16 +1,17 @@
 import type { Component } from 'svelte';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import { block, defineConfig, layout } from '../../core/config.js';
 import { defineBlock, defineCollection, defineLayout } from '../../core/definitions.js';
 import { array, bool, image, link, text } from '../../core/fields.js';
+import { PER_PAGE } from '../../core/pagination.js';
 import type { SeoProblemKind } from '../../core/seo.js';
 import type { Database } from '../db/index.js';
 import { createItemService } from './items.js';
 import { createLayoutService } from './layouts.js';
 import { createPageService } from './pages.js';
 import { createRedirectService } from './redirects.js';
-import { createSeoService } from './seo.js';
+import { createSeoService, type SeoSite } from './seo.js';
 import { createSharedBlockService } from './shared-blocks.js';
 
 const posts = defineCollection({
@@ -111,12 +112,24 @@ const publishItem = async (collection: string, slug: string, data: Record<string
 };
 const toHero = (href: string, picture = '') => ({ type: 'hero', data: { href, picture } });
 
+/** What pages answer, by their path. Others have good headings. */
+const opened = new Map<string, { status: number; html: string }>();
+const open = vi.fn((path: string) =>
+	Promise.resolve(opened.get(path) ?? { status: 200, html: '<h1>Title</h1>' })
+);
+const site: SeoSite = {
+	isAppPath: (path) => Promise.resolve(path === '/app-route'),
+	open
+};
+
 /** The problems of what has a label. */
 const find = async (label: string, problem?: SeoProblemKind) => {
-	const { items } = await services.seo.check({ page: 1, problem }, (path) =>
-		Promise.resolve(path === '/app-route')
-	);
-	return items.find((result) => result.label === label)?.problems.map(({ text }) => text) ?? [];
+	for (let page = 1; ; page++) {
+		const report = await services.seo.check({ page, problem }, site);
+		const result = report.items.find((result) => result.label === label);
+		if (result) return result.problems.map(({ text }) => text);
+		if (page * PER_PAGE >= report.total) return [];
+	}
 };
 
 beforeAll(async () => {
@@ -185,7 +198,68 @@ describe('check', () => {
 		);
 		for (const path of ['/target', '/moved-to', '/typed']) expect(await find(path)).toEqual([]);
 		// Its own link doesn't count.
-		expect(await find('/links')).toEqual(['Nothing on the site links to it']);
+		expect(await find('/links')).toEqual([
+			'Links to addresses that moved: /old (now /moved-to)',
+			'Nothing on the site links to it'
+		]);
+	});
+
+	it('checks where redirects lead', async () => {
+		await publishPage('/end');
+		await publishPage('/news/[slug]', { collection: 'jobs' });
+		const save = (from: string, to: string, type: 'permanent' | 'temporary' = 'permanent') =>
+			services.redirects.save({ from, to, type });
+		await save('/r/good', '/end?a=1#b');
+		await save('/r/away', 'https://else.test/');
+		await save('/r/app', '/app-route');
+		await save('/r/file', '/files/menu.pdf');
+		await save('/r/first', '/r/good');
+		await save('/r/lost', '/r/nowhere');
+		await save('/r/lost-later', '/r/lost');
+		await save('/r/paused', '/end', 'temporary');
+		await save('/r/to-paused', '/r/paused');
+		await save('/r/all/[slug]', '/news/[slug]');
+		await save('/r/older/[slug]', '/r/all/[slug]');
+		await save('/r/oldest/[slug]', '/r/gone/[slug]');
+
+		for (const path of ['good', 'away', 'app', 'file', 'paused', 'to-paused', 'all/[slug]']) {
+			expect(await find(`/r/${path}`)).toEqual([]);
+		}
+		expect(await find('/r/first')).toEqual(['Leads to another redirect. Send it straight to /end']);
+		expect(await find('/r/lost')).toEqual(['Leads nowhere: /r/nowhere']);
+		expect(await find('/r/lost-later')).toEqual(['Leads nowhere: /r/nowhere']);
+		expect(await find('/r/older/[slug]')).toEqual(['Leads to another redirect']);
+		expect(await find('/r/oldest/[slug]')).toEqual(['Leads nowhere: /r/gone/[slug]']);
+
+		await publishPage('/through', { blocks: ['/r/lost', '/r/paused'].map((href) => toHero(href)) });
+		expect(await find('/through')).toEqual([
+			'Links that lead nowhere: /r/lost',
+			'Nothing on the site links to it'
+		]);
+		await services.pages.delete(await publishPage('/news/[slug]', { collection: 'jobs' }));
+	});
+
+	it('opens pages to check their headings, but only if they are asked for', async () => {
+		await publishPage('/headings/none');
+		await publishPage('/headings/fails');
+		await publishPage('/headings/closed');
+		await publishPage('/headings/hidden', { index: false });
+		for (const path of ['none', 'hidden']) {
+			opened.set(`/headings/${path}`, { status: 200, html: '<h2>Title</h2>' });
+		}
+		opened.set('/headings/fails', { status: 500, html: '' });
+		opened.set('/headings/closed', { status: 503, html: '<h1>Maintenance</h1>' });
+
+		open.mockClear();
+		expect((await services.seo.check({ page: 1 }, site)).counts.headings).toBeUndefined();
+		expect(open).not.toHaveBeenCalled();
+
+		const report = await services.seo.check({ page: 1, problem: 'headings' }, site);
+		expect(report.counts.headings).toBe(2);
+		expect(report.unopened).toBe(1);
+		expect(await find('/headings/none', 'headings')).toContain('No main heading (H1)');
+		expect(await find('/headings/fails', 'headings')).toContain("The page doesn't open: error 500");
+		expect(open).not.toHaveBeenCalledWith('/headings/hidden');
 	});
 
 	it('checks layouts and shared blocks once, for themselves', async () => {
@@ -243,12 +317,11 @@ describe('check', () => {
 	});
 
 	it('counts each problem, whichever is asked for', async () => {
-		const report = await services.seo.check({ page: 1, problem: 'hidden' }, () =>
-			Promise.resolve(false)
-		);
+		const report = await services.seo.check({ page: 1, problem: 'hidden' }, site);
 
 		expect(report.total).toBe(report.counts.hidden);
 		expect(report.items.map(({ label }) => label)).toEqual([
+			'/headings/hidden',
 			'/hidden',
 			'/jobs/[slug]',
 			'/posts/secret'

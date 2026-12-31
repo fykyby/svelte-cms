@@ -12,12 +12,17 @@ export const SEO_PROBLEMS = {
 	title: 'Titles',
 	description: 'Descriptions',
 	links: 'Broken links',
+	redirects: 'Redirects',
+	headings: 'Headings',
 	alt: 'Missing alt texts',
 	unlinked: 'Not linked',
 	hidden: 'Hidden from search'
 };
 
 export type SeoProblemKind = keyof typeof SEO_PROBLEMS;
+
+/** How many pages are opened to check their headings, as that takes much longer than the rest. */
+export const MAX_OPENED_PAGES = 500;
 
 export interface SeoProblem {
 	kind: SeoProblemKind;
@@ -26,7 +31,7 @@ export interface SeoProblem {
 
 /** Something live with problems. */
 export interface SeoResult {
-	type: 'page' | 'item' | 'layout' | 'shared-block';
+	type: 'page' | 'item' | 'layout' | 'shared-block' | 'redirect';
 	/** For a layout, its name. */
 	id: string;
 	/** Only for items. */
@@ -39,8 +44,13 @@ export interface SeoResult {
 }
 
 export interface SeoReport extends Paginated<SeoResult> {
-	/** How many have each kind of problem, whichever one is asked for. */
-	counts: Record<SeoProblemKind, number>;
+	/**
+	 * How many have each kind of problem, whichever one is asked for. That of `headings` is missing
+	 * unless they are asked for, as only then the pages are opened.
+	 */
+	counts: Record<Exclude<SeoProblemKind, 'headings'>, number> & { headings?: number };
+	/** How many pages weren't opened to check their headings, though they should have been. */
+	unopened: number;
 }
 
 export const listSeoSchema = v.object({

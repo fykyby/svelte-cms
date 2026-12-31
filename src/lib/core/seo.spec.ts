@@ -25,7 +25,13 @@ describe('readSeoQuery', () => {
 	const read = (query: string) => readSeoQuery(new URL(`http://localhost/${query}`));
 
 	it('reads what writeSeoQuery writes', () => {
-		for (const query of ['', '?problem=links', '?problem=alt&page=3', '?page=2']) {
+		for (const query of [
+			'',
+			'?problem=links',
+			'?problem=headings',
+			'?problem=alt&page=3',
+			'?page=2'
+		]) {
 			expect(writeSeoQuery(read(query))).toBe(query);
 		}
 	});

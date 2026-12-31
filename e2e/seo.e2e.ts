@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { typeLink } from './link.js';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const offer = (page: Page) => page.getByRole('dialog', { name: 'Redirect the old path?' });
@@ -70,6 +71,58 @@ test('lists what could be better, with links to the editors', async ({ page }) =
 	await publish(page);
 	await openCheck();
 	await expect(problems).not.toContainText('No description');
+});
+
+test('opens the pages to check their headings', async ({ page }) => {
+	// Without a block, it only has the header and footer of the layout.
+	await createPage(page, 'No headings', '/0-seo-headings');
+	await publish(page);
+	await page.goto('/_/admin/seo', { waitUntil: 'networkidle' });
+	await button(page, 'Problem').click();
+	await page.getByRole('menuitemradio', { name: 'Headings', exact: true }).click();
+	await expect(page).toHaveURL('/_/admin/seo?problem=headings');
+
+	const row = page.getByRole('row').filter({ hasText: '/0-seo-headings' });
+	await expect(row).toContainText('No main heading (H1)');
+	await expect(page.getByText("doesn't open")).toHaveCount(0);
+	await expect(page.getByText("weren't checked. At most")).toBeHidden();
+	// The home page has a hero with an H1.
+	await expect(page.getByRole('link', { name: '/', exact: true })).toBeHidden();
+});
+
+test('lists redirects that lead nowhere, with a link to them', async ({ page }) => {
+	await page.goto('/_/admin/redirects', { waitUntil: 'networkidle' });
+	await button(page, 'New redirect').click();
+	await page.getByLabel('From').fill('/0-seo-old');
+	await page.getByLabel('To', { exact: true }).fill('/0-seo-nowhere');
+	await page.getByRole('dialog').getByRole('button', { name: 'Create redirect' }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+
+	await page.goto('/_/admin/seo?problem=redirects', { waitUntil: 'networkidle' });
+	const row = page.getByRole('row').filter({ hasText: '/0-seo-old' });
+	await expect(row).toContainText('Leads nowhere: /0-seo-nowhere');
+	await expect(row).toContainText('Redirect to /0-seo-nowhere');
+	await row.getByRole('link').click();
+	await expect(page).toHaveURL('/_/admin/redirects?search=%2F0-seo-old');
+	await expect(page.getByRole('row').filter({ hasText: '/0-seo-old' })).toBeVisible();
+});
+
+test('finds typed links that lead nowhere', async ({ page }) => {
+	await createPage(page, 'Broken link', '/0-seo-broken');
+	await button(page, 'Add block').click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	const hero = page.getByRole('region', { name: 'Hero', exact: true });
+	await hero.getByLabel('Title').fill('With a link');
+	await hero.getByRole('button', { name: 'Add to Buttons' }).click();
+	await hero.getByLabel('Label').fill('Follow me');
+	await typeLink(hero, '/0-seo-not-there');
+	await button(page, 'Save').click();
+	await expect(button(page, 'Save')).toBeDisabled();
+	await publish(page);
+
+	await page.goto('/_/admin/seo?problem=links', { waitUntil: 'networkidle' });
+	const row = page.getByRole('row').filter({ hasText: '/0-seo-broken' });
+	await expect(row).toContainText('Links that lead nowhere: /0-seo-not-there');
 });
 
 test('offers a redirect when a live page goes away', async ({ page, request }) => {

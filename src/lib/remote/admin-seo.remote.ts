@@ -1,17 +1,36 @@
 import { match } from '$app/paths';
-import { query } from '$app/server';
+import { getRequestEvent, query } from '$app/server';
 import { listSeoSchema } from '../core/seo.js';
 import { getServices } from '../server/context.js';
 import { requireEditor } from '../server/guard.js';
+import type { OpenedPage } from '../server/services/seo.js';
 
 /** What could be better for search engines, in everything that is live. */
 export const checkSeo = query(listSeoSchema, async (options) => {
 	await requireEditor();
-	return (await getServices()).seo.check(options, isAppPath);
+	const { seo, searchEngines } = await getServices();
+	return seo.check(options, {
+		isAppPath: (path) => isAppUrl(new URL(searchEngines.toUrl(path))),
+		open: openPage
+	});
 });
 
-/** Whether the app has a route for a path, apart from the one that shows the CMS's pages. */
-async function isAppPath(path: string): Promise<boolean> {
-	const id: string | undefined = (await match(path))?.id;
+/** Opens a page of the site without the editor's session. This doesn't leave the server. */
+async function openPage(path: string): Promise<OpenedPage> {
+	const response = await getRequestEvent().fetch(encodeURI(path), {
+		credentials: 'omit',
+		headers: { accept: 'text/html' },
+		redirect: 'manual'
+	});
+	const isPage = !!response.headers.get('content-type')?.startsWith('text/html');
+	return { status: response.status, html: isPage ? await response.text() : '' };
+}
+
+/**
+ * Whether the app has a route for an address, apart from the one that shows the CMS's pages. With only
+ * a path, `match` would read the address of the request, which a query can't.
+ */
+async function isAppUrl(url: URL): Promise<boolean> {
+	const id: string | undefined = (await match(url))?.id;
 	return id !== undefined && !id.includes('[...');
 }

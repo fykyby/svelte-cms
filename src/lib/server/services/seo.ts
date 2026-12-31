@@ -9,11 +9,14 @@ import {
 	type FindInFields
 } from '../../core/fields.js';
 import { readLinkTarget, toLink } from '../../core/links.js';
+import { findHeadingProblems } from '../../core/headings.js';
+import { isTemplatePath, matchTemplatePath } from '../../core/item-paths.js';
 import { isReservedPath } from '../../core/paths.js';
-import { parseTarget } from '../../core/redirects.js';
+import { parseTarget, type RedirectType } from '../../core/redirects.js';
 import { findReferences } from '../../core/relations.js';
 import {
 	DESCRIPTION_LENGTH,
+	MAX_OPENED_PAGES,
 	nameSome,
 	SEO_PROBLEMS,
 	TITLE_LENGTH,
@@ -24,7 +27,7 @@ import {
 	type SeoResult
 } from '../../core/seo.js';
 import type { Database } from '../db/index.js';
-import { layouts, pages, sharedBlocks } from '../db/schema.js';
+import { layouts, pages, redirects as redirectsTable, sharedBlocks } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { findItemPages } from './item-pages.js';
 import { getTemplates } from './item-paths.js';
@@ -34,6 +37,36 @@ import { selectsNotFoundPage } from './pages.js';
 import type { RedirectService } from './redirects.js';
 
 export type SeoService = ReturnType<typeof createSeoService>;
+
+/** What only the running app knows. */
+export interface SeoSite {
+	/** Whether the app has a route of its own at a path, which the CMS doesn't know. */
+	isAppPath: (path: string) => Promise<boolean>;
+	/** Opens a page like a visitor. */
+	open: (path: string) => Promise<OpenedPage>;
+}
+
+export interface OpenedPage {
+	status: number;
+	/** Empty if it isn't a page. */
+	html: string;
+}
+
+/** How many pages are opened at the same time. */
+const OPENED_AT_ONCE = 4;
+
+/** More redirects than this, one after the other, never lead anywhere: browsers give up as well. */
+const MAX_REDIRECTS = 20;
+
+/** Where visitors of a path end up. */
+interface Destination {
+	/** The page or item there. Undefined for what isn't checked, like a route of the app. */
+	path?: string;
+	/** The path that nothing answers, if it leads nowhere. */
+	lost?: string;
+	/** Of the redirects on the way. */
+	types: RedirectType[];
+}
 
 /** Something live that is checked. */
 interface Source {
@@ -68,43 +101,46 @@ export function createSeoService(
 	origin: string
 ) {
 	return {
-		/**
-		 * Looks for problems in everything that is live. `isAppPath` says if the app has a route of its
-		 * own at a path, which the CMS doesn't know.
-		 */
-		async check(
-			{ page, problem }: SeoQuery,
-			isAppPath: (path: string) => Promise<boolean>
-		): Promise<SeoReport> {
-			const results = await findProblems(isAppPath);
+		/** Looks for problems in everything that is live. Headings are only checked if they are asked for. */
+		async check({ page, problem }: SeoQuery, site: SeoSite): Promise<SeoReport> {
+			const withHeadings = problem === 'headings';
+			const { results, unopened } = await findProblems(site, withHeadings);
 			const has = ({ problems }: SeoResult, kind: SeoProblemKind) =>
 				problems.some((problem) => problem.kind === kind);
 			const counts = Object.fromEntries(
-				Object.keys(SEO_PROBLEMS).map((kind) => [
-					kind,
-					results.filter((result) => has(result, kind as SeoProblemKind)).length
-				])
+				Object.keys(SEO_PROBLEMS)
+					.filter((kind) => kind !== 'headings' || withHeadings)
+					.map((kind) => [
+						kind,
+						results.filter((result) => has(result, kind as SeoProblemKind)).length
+					])
 			) as SeoReport['counts'];
 
 			const found = problem ? results.filter((result) => has(result, problem)) : results;
 			const list = await paginate(page, Promise.resolve(found.length), ({ limit, offset }) =>
 				Promise.resolve(found.slice(offset, offset + limit))
 			);
-			return { ...list, counts };
+			return { ...list, counts, unopened };
 		}
 	};
 
-	async function findProblems(isAppPath: (path: string) => Promise<boolean>): Promise<SeoResult[]> {
+	async function findProblems(
+		site: SeoSite,
+		withHeadings: boolean
+	): Promise<{ results: SeoResult[]; unopened: number }> {
 		const sources = await findSources();
-		const [findAltProblem, links] = await Promise.all([
+		const follow = createFollower(sources, site);
+		const [findAltProblem, links, redirectResults, headings] = await Promise.all([
 			checkImages(sources),
-			checkLinks(sources, isAppPath)
+			checkLinks(sources, follow),
+			checkRedirects(sources, follow, site),
+			checkHeadings(withHeadings ? sources : [], site)
 		]);
 		const searched = sources.filter(isSearched);
 		const byTitle = groupPaths(searched, ({ head }) => head.title);
 		const byDescription = groupPaths(searched, ({ head }) => head.description);
 
-		return sources
+		const results = sources
 			.map((source): SeoResult => {
 				const { result, hidden } = source;
 				// Nobody finds what is hidden in search results, and often it isn't linked on purpose.
@@ -112,7 +148,8 @@ export function createSeoService(
 					...result,
 					problems: [
 						...(isSearched(source) ? checkHead(source, byTitle, byDescription) : []),
-						...links.findProblem(source),
+						...links.findProblems(source),
+						...headings.findProblems(source),
 						...findAltProblem(source),
 						...(isSearched(source) &&
 						source.path !== '/' &&
@@ -124,10 +161,12 @@ export function createSeoService(
 					]
 				};
 			})
+			.concat(redirectResults)
 			.filter(({ problems }) => problems.length)
 			.sort(
 				(a, b) => Number(isOnlyHidden(a)) - Number(isOnlyHidden(b)) || compare(a.label, b.label)
 			);
+		return { results, unopened: headings.unopened };
 	}
 
 	/** Everything that is live, and what is in it. */
@@ -272,8 +311,117 @@ export function createSeoService(
 		};
 	}
 
+	/** Finds out where paths lead, through redirects. */
+	function createFollower(sources: Source[], { isAppPath }: SeoSite) {
+		const known = new Set(sources.flatMap(({ path }) => path ?? []));
+
+		return async (start: string): Promise<Destination> => {
+			const types: RedirectType[] = [];
+			let path = start;
+			while (types.length <= MAX_REDIRECTS) {
+				if (known.has(path)) return { path, types };
+				if (await isAppPath(path)) return { types };
+				const redirect = await redirects.resolve(path);
+				if (!redirect) break;
+				types.push(redirect.type);
+				const next = toOwnPath(redirect.href);
+				if (next === undefined) return { types };
+				path = next;
+			}
+			return { lost: path, types };
+		};
+	}
+
+	/** Looks for redirects that lead nowhere, or to another one. */
+	async function checkRedirects(
+		sources: Source[],
+		follow: (path: string) => Promise<Destination>,
+		{ isAppPath }: SeoSite
+	): Promise<SeoResult[]> {
+		const [rows, templates] = await Promise.all([
+			db
+				.select({
+					id: redirectsTable.id,
+					from: redirectsTable.from,
+					to: redirectsTable.to,
+					permanent: redirectsTable.permanent
+				})
+				.from(redirectsTable),
+			getTemplates(db)
+		]);
+		const paths = sources.flatMap(({ path }) => path ?? []);
+
+		/** Like `follow`, for a target like `/news/[slug]`, which stands for many paths. */
+		const followTemplate = async (path: string): Promise<Destination> => {
+			const isFound =
+				[...templates.values()].includes(path) ||
+				paths.some((other) => matchTemplatePath(other, path)) ||
+				(await isAppPath(path));
+			if (isFound) return { types: [] };
+			const next = rows.find(({ from }) => from === path);
+			// It is checked as well, so there is no need to follow it to the end.
+			return next
+				? { types: [next.permanent ? 'permanent' : 'temporary'] }
+				: { lost: path, types: [] };
+		};
+
+		const findProblem = async (to: string): Promise<string | undefined> => {
+			const path = toOwnPath(to);
+			if (path === undefined) return;
+			const {
+				path: end,
+				lost,
+				types
+			} = await (isTemplatePath(path) ? followTemplate : follow)(path);
+			if (lost !== undefined) return `Leads nowhere: ${lost}`;
+			// One that is temporary may end, so it is right to go through it.
+			if (types[0] === 'permanent') {
+				return `Leads to another redirect${end === undefined ? '' : `. Send it straight to ${end}`}`;
+			}
+		};
+
+		return Promise.all(
+			rows.map(async ({ id, from, to }): Promise<SeoResult> => {
+				const text = await findProblem(to);
+				return {
+					type: 'redirect',
+					id,
+					label: from,
+					title: `Redirect to ${to}`,
+					problems: text ? [{ kind: 'redirects', text }] : []
+				};
+			})
+		);
+	}
+
+	/** Opens the pages that search engines can list, as their headings come from the app's components. */
+	async function checkHeadings(sources: Source[], { open }: SeoSite) {
+		// Those that fail are reported anyway.
+		const wanted = sources.filter(isSearched).filter(({ failed }) => !failed);
+		const queue = wanted.slice(0, MAX_OPENED_PAGES);
+		const problems = new Map<Source, string[]>();
+		let unopened = wanted.length - queue.length;
+
+		const work = async () => {
+			for (let source = queue.shift(); source; source = queue.shift()) {
+				const { status, html } = await open(source.path);
+				// During maintenance, every page only has a message.
+				if (status === 503) unopened++;
+				else if (status >= 400) problems.set(source, [`The page doesn't open: error ${status}`]);
+				else if (html) problems.set(source, findHeadingProblems(html));
+			}
+		};
+		await Promise.all(Array.from({ length: OPENED_AT_ONCE }, work));
+
+		return {
+			unopened,
+			findProblems: (source: Source): SeoProblem[] =>
+				(problems.get(source) ?? []).map((text) => ({ kind: 'headings', text }))
+		};
+	}
+
 	/** Follows every link on the site. Those to other sites aren't checked. */
-	async function checkLinks(sources: Source[], isAppPath: (path: string) => Promise<boolean>) {
+	async function checkLinks(sources: Source[], followPath: (path: string) => Promise<Destination>) {
 		const all = [...new Set(sources.flatMap(({ links }) => links))];
 		const chosen = [...new Set(all.flatMap((link) => toChosen(link) ?? []))];
 		const livePaths = await getLinkPaths(db, config, chosen, 'published');
@@ -282,10 +430,15 @@ export function createSeoService(
 			config,
 			chosen.filter((link) => !livePaths.has(link))
 		);
-		const known = new Set(sources.flatMap(({ path }) => path ?? []));
 
-		/** Where a link leads on this site, and what to call it if that is nowhere. */
-		const followed = new Map<string, { path?: string; broken?: string }>();
+		/** Where a link leads on this site, and what to call it if that isn't right. */
+		interface Followed {
+			path?: string;
+			broken?: string;
+			/** Only if the redirect is permanent. With a temporary one, the old address stays right. */
+			redirected?: string;
+		}
+		const followed = new Map<string, Followed>();
 		for (const link of all) followed.set(link, await follow(link));
 
 		/** The paths that something else links to. */
@@ -300,15 +453,29 @@ export function createSeoService(
 
 		return {
 			isLinked: (path: string) => linked.has(path),
-			findProblem({ links }: Source): SeoProblem[] {
-				const broken = [...new Set(links.flatMap((link) => followed.get(link)?.broken ?? []))];
-				return broken.length
-					? [{ kind: 'links', text: `Links that lead nowhere: ${nameSome(broken)}` }]
-					: [];
+			findProblems({ links }: Source): SeoProblem[] {
+				const name = (key: 'broken' | 'redirected') => [
+					...new Set(links.flatMap((link) => followed.get(link)?.[key] ?? []))
+				];
+				const broken = name('broken');
+				const redirected = name('redirected');
+				return [
+					...(broken.length
+						? [{ kind: 'links' as const, text: `Links that lead nowhere: ${nameSome(broken)}` }]
+						: []),
+					...(redirected.length
+						? [
+								{
+									kind: 'redirects' as const,
+									text: `Links to addresses that moved: ${nameSome(redirected)}`
+								}
+							]
+						: [])
+				];
 			}
 		};
 
-		async function follow(link: string): Promise<{ path?: string; broken?: string }> {
+		async function follow(link: string): Promise<Followed> {
 			const target = toChosen(link);
 			if (target) {
 				const path = livePaths.get(target);
@@ -319,10 +486,12 @@ export function createSeoService(
 
 			const path = toOwnPath(link);
 			if (path === undefined) return {};
-			if (known.has(path)) return { path };
-			const redirect = await redirects.resolve(path);
-			if (redirect) return { path: toOwnPath(redirect.href) };
-			return (await isAppPath(path)) ? {} : { broken: path };
+			const { path: end, lost, types } = await followPath(path);
+			if (lost !== undefined) return { broken: path };
+			return {
+				path: end,
+				redirected: types[0] === 'permanent' ? `${path}${end ? ` (now ${end})` : ''}` : undefined
+			};
 		}
 	}
 
