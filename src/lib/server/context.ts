@@ -8,7 +8,14 @@ const REDIRECTED = Symbol.for('@fykyby/svelte-cms/redirected');
 
 const NOT_FOUND = Symbol.for('@fykyby/svelte-cms/not-found');
 
-type Locals = { [KEY]?: () => Promise<Services>; [REDIRECTED]?: boolean; [NOT_FOUND]?: boolean };
+const MAINTENANCE = Symbol.for('@fykyby/svelte-cms/maintenance');
+
+type Locals = {
+	[KEY]?: () => Promise<Services>;
+	[REDIRECTED]?: boolean;
+	[NOT_FOUND]?: boolean;
+	[MAINTENANCE]?: boolean;
+};
 
 export function provideServices(locals: object, open: () => Promise<Services>): void {
 	(locals as Locals)[KEY] = open;
@@ -41,4 +48,13 @@ export function markNotFound(): void {
 
 export function isNotFound(locals: object): boolean {
 	return !!(locals as Locals)[NOT_FOUND];
+}
+
+/** Notes that this request gets the maintenance message instead of a page, for the `handle` hook. */
+export function markMaintenance(): void {
+	(getRequestEvent().locals as Locals)[MAINTENANCE] = true;
+}
+
+export function isMaintenance(locals: object): boolean {
+	return !!(locals as Locals)[MAINTENANCE];
 }

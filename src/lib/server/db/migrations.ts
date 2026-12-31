@@ -43,5 +43,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0010_user-roles',
 		sql: 'CREATE TABLE "cms"."invitations" (\n\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t"email" text NOT NULL,\n\t"role" text NOT NULL,\n\t"token_hash" text NOT NULL,\n\t"expires_at" timestamp with time zone NOT NULL,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT "invitations_email_unique" UNIQUE("email"),\n\tCONSTRAINT "invitations_token_hash_unique" UNIQUE("token_hash")\n);\n\nALTER TABLE "cms"."user" ADD COLUMN "role" text;\n-- Until now, there was only the account of the first visitor.\nUPDATE "cms"."user" SET "role" = \'admin\';\n'
+	},
+	{
+		name: '0011_maintenance',
+		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "maintenance" boolean DEFAULT false NOT NULL;\nALTER TABLE "cms"."site_settings" ADD COLUMN "maintenance_title" text;\nALTER TABLE "cms"."site_settings" ADD COLUMN "maintenance_text" text;'
 	}
 ];

@@ -5,6 +5,7 @@
 	import { readListParams } from '../core/visitors.js';
 	import { getPage } from '../remote/pages.remote.js';
 	import FollowRedirect from './FollowRedirect.svelte';
+	import MaintenancePage from './MaintenancePage.svelte';
 	import PageView from './PageView.svelte';
 
 	/** What visitors get at a path. */
@@ -21,7 +22,9 @@
 	{/if}
 </svelte:head>
 
-{#if 'redirectTo' in result}
+{#if 'maintenance' in result}
+	<MaintenancePage message={result.maintenance} />
+{:else if 'redirectTo' in result}
 	<FollowRedirect to={result.redirectTo} />
 {:else}
 	<PageView {config} page={result} />

@@ -60,6 +60,13 @@ export default defineConfig({
 			testMatch: 'collection-page.e2e.ts',
 			dependencies: ['last'],
 			use: { storageState: adminSession }
+		},
+		{
+			// It takes the whole site away from visitors, so nothing else can run at the same time.
+			name: 'maintenance',
+			testMatch: 'maintenance.e2e.ts',
+			dependencies: ['site settings', 'collection page'],
+			use: { storageState: adminSession }
 		}
 	],
 	// Clicks wait until a button stops moving, so animated dialogs would take most of the time.

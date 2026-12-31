@@ -7,7 +7,39 @@ export interface SiteSettings {
 	notFoundPage: { id: string; path: string; status: PageStatus } | null;
 	/** The id of an image. Null for the icon of the app. */
 	favicon: string | null;
+	maintenance: MaintenanceSettings;
 }
+
+/** What visitors get instead of the site while it is in maintenance. */
+export interface MaintenanceMessage {
+	title: string;
+	/** Can be empty. */
+	text: string;
+}
+
+export interface MaintenanceSettings extends MaintenanceMessage {
+	enabled: boolean;
+}
+
+/** Until an admin saves another one. */
+export const DEFAULT_MAINTENANCE_MESSAGE: MaintenanceMessage = {
+	title: "We'll be back soon",
+	text: "We're updating the site. Please check back later."
+};
+
+export const saveMaintenanceSchema = v.object({
+	enabled: v.optional(v.boolean(), false),
+	title: v.pipe(
+		v.string('Enter a title'),
+		v.trim(),
+		v.nonEmpty('Enter a title'),
+		v.maxLength(200, 'Use at most 200 characters')
+	),
+	text: v.optional(
+		v.pipe(v.string(), v.trim(), v.maxLength(1000, 'Use at most 1000 characters')),
+		''
+	)
+});
 
 export const saveFaviconSchema = v.object({
 	/** The id of an image. Empty for none. */

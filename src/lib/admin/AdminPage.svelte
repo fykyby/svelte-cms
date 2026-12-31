@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { Button, Heading, Sidebar } from '@fykyby/svelte-ui';
+	import { Badge, Button, Heading, Sidebar } from '@fykyby/svelte-ui';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import ConstructionIcon from '@lucide/svelte/icons/construction';
 	import type { Snippet } from 'svelte';
+	import { isInMaintenance } from '../remote/admin-site-settings.remote.js';
 
 	interface Props {
 		title: string;
@@ -47,6 +49,13 @@
 		<Heading.Root level={1} class="min-w-0 flex-1 truncate text-title-3" {title}>
 			{title}
 		</Heading.Root>
+		{#if await isInMaintenance()}
+			<!-- Only the icon on phones, to leave room for the title. -->
+			<Badge.Root variant="warning" class="shrink-0">
+				<ConstructionIcon />
+				<span class="max-sm:sr-only">Maintenance mode</span>
+			</Badge.Root>
+		{/if}
 		{#if status}<div class="flex shrink-0">{@render status()}</div>{/if}
 	</header>
 

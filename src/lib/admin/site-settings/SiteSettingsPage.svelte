@@ -4,12 +4,13 @@
 	import { getMedia } from '../../remote/admin-media.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FaviconDialog from './FaviconDialog.svelte';
+	import MaintenanceDialog from './MaintenanceDialog.svelte';
 	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
 
-	const { notFoundPage, favicon } = $derived(await getSiteSettings());
+	const { notFoundPage, favicon, maintenance } = $derived(await getSiteSettings());
 	const icon = $derived(favicon && (await getMedia(favicon)));
 
-	let dialog = $state.raw<'favicon' | 'not-found'>();
+	let dialog = $state.raw<'favicon' | 'not-found' | 'maintenance'>();
 	const close = () => (dialog = undefined);
 </script>
 
@@ -55,6 +56,25 @@
 				</Button.Root>
 			</ItemList.Actions>
 		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Maintenance mode</ItemList.Title>
+				<ItemList.Description>
+					{maintenance.enabled
+						? `On: visitors get “${maintenance.title}” instead of the site`
+						: 'Off: visitors see the site'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change maintenance mode"
+					onclick={() => (dialog = 'maintenance')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
 	</ItemList.Root>
 </AdminPage>
 
@@ -62,4 +82,6 @@
 	<FaviconDialog current={favicon} onclose={close} />
 {:else if dialog === 'not-found'}
 	<NotFoundPageDialog current={notFoundPage?.id} onclose={close} />
+{:else if dialog === 'maintenance'}
+	<MaintenanceDialog current={maintenance} onclose={close} />
 {/if}

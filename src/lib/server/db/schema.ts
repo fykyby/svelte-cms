@@ -42,7 +42,12 @@ export const siteSettings = cmsSchema.table(
 		/** What visitors get for addresses that lead nowhere. It can't be deleted while it is chosen. */
 		notFoundPage: uuid('not_found_page').references(() => pages.id, { onDelete: 'restrict' }),
 		/** The image that the icons of the site are made from. */
-		favicon: uuid('favicon').references(() => media.id, { onDelete: 'set null' })
+		favicon: uuid('favicon').references(() => media.id, { onDelete: 'set null' }),
+		/** While it is on, visitors get a message instead of the site. */
+		maintenance: boolean('maintenance').notNull().default(false),
+		/** The message. Null until one is saved. */
+		maintenanceTitle: text('maintenance_title'),
+		maintenanceText: text('maintenance_text')
 	},
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
 );

@@ -3,7 +3,7 @@ import '$app/server';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH, readPreviewPath } from '../core/paths.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
-import { isNotFound, isRedirected, provideServices } from './context.js';
+import { isMaintenance, isNotFound, isRedirected, provideServices } from './context.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
 export { logEmails } from './email/log-emails.js';
@@ -14,6 +14,9 @@ export { localFiles } from './media/local-files.js';
 export { s3, type S3Options } from './media/s3.js';
 export type { MediaStorage } from './media/storage.js';
 export type { CmsOptions, Services };
+
+/** How long search engines wait before they come back during maintenance, in seconds. */
+const MAINTENANCE_RETRY_AFTER = 60 * 60;
 
 export interface Cms {
 	/** Goes in `src/hooks.server.ts`. The CMS's remote functions need it. */
@@ -65,11 +68,15 @@ export function createCms(options: CmsOptions): Cms {
 			}
 
 			// A remote function can't set the status of the page that calls it.
-			if (response.status === 200 && isNotFound(event.locals)) {
-				const headers = new Headers(response.headers);
-				// Asking again with it would be answered as if there were a page.
-				headers.delete('etag');
-				return new Response(response.body, { status: 404, headers });
+			if (response.status === 200) {
+				if (isMaintenance(event.locals)) {
+					return withStatus(response, 503, {
+						'retry-after': String(MAINTENANCE_RETRY_AFTER),
+						// It would otherwise still show after the maintenance.
+						'cache-control': 'no-store'
+					});
+				}
+				if (isNotFound(event.locals)) return withStatus(response, 404);
 			}
 
 			return response;
@@ -80,4 +87,16 @@ export function createCms(options: CmsOptions): Cms {
 			await closeConnection(options.databaseUrl);
 		}
 	};
+}
+
+function withStatus(
+	response: Response,
+	status: number,
+	extraHeaders: Record<string, string> = {}
+): Response {
+	const headers = new Headers(response.headers);
+	// Asking again with it would be answered as if there were a page.
+	headers.delete('etag');
+	for (const [name, value] of Object.entries(extraHeaders)) headers.set(name, value);
+	return new Response(response.body, { status, headers });
 }
