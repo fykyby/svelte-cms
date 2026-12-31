@@ -74,6 +74,8 @@ export interface StoredPage {
 	index?: boolean;
 	/** The id of the image for shared links. Empty or missing if it has none. */
 	image?: string;
+	/** Whether only visitors who are logged in can see it. Defaults to false. */
+	loginRequired?: boolean;
 	layout: string;
 	blocks: PageBlock[];
 }
@@ -102,6 +104,8 @@ export interface PageInput {
 	index?: boolean;
 	/** The id of the image for shared links. */
 	image?: string;
+	/** Whether only visitors who are logged in can see it. Defaults to false. */
+	loginRequired?: boolean;
 	layout: string;
 	blocks: BlockInput[];
 }
@@ -210,7 +214,14 @@ export function validatePage(
 ): StoredPage {
 	validatePageSettings(config, input);
 
-	const { title, description = '', index = true, image = '', layout } = input;
+	const {
+		title,
+		description = '',
+		index = true,
+		loginRequired = false,
+		image = '',
+		layout
+	} = input;
 	const blocks = storeBlocks(
 		config,
 		input.blocks,
@@ -242,7 +253,7 @@ export function validatePage(
 		const { settings: fields, label } = definition;
 		validateFields(fields, readFields(fields, block.settings), `Block ${index + 1} (${label})`);
 	}
-	return { title, description, index, image, layout, blocks };
+	return { title, description, index, loginRequired, image, layout, blocks };
 }
 
 /**

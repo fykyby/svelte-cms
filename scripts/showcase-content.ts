@@ -95,7 +95,8 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 					title: 'Actions',
 					links: [
 						{ label: 'Contact form', href: '/get-in-touch' },
-						{ label: 'Your account', href: '/account' }
+						{ label: 'Your account', href: '/account' },
+						{ label: 'Members', href: '/members' }
 					]
 				}
 			],
@@ -172,6 +173,23 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 			});
 			await pages.publish(id);
 		}
+
+		const members = await pages.saveDraft('/members', {
+			title: 'Members',
+			loginRequired: true,
+			layout: 'main',
+			blocks: [
+				{
+					type: 'hero',
+					data: {
+						title: 'Only for members',
+						description: 'Everyone else has to log in to see this page.',
+						buttons: [{ label: 'Your account', href: '/account' }]
+					}
+				}
+			]
+		});
+		await pages.publish(members);
 
 		const notFound = await pages.saveDraft('/404', {
 			title: 'Page not found',

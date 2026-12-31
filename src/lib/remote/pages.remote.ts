@@ -9,15 +9,18 @@ import type { MaintenanceMessage } from '../core/site-settings.js';
 import {
 	getServices,
 	isGone,
+	markLoginRequired,
 	markMaintenance,
 	markNotFound,
 	markRedirected
 } from '../server/context.js';
+import { findLogin } from '../server/guard.js';
 
 /** The page for addresses that lead nowhere has no `metadata`. */
 type PageResult =
 	| (PageContent & { metadata?: PageMetadata })
-	| { redirectTo: string }
+	/** With `reload`, what the browser knows so far is no longer right after that. */
+	| { redirectTo: string; reload?: true }
 	| { maintenance: MaintenanceMessage };
 
 /** The live page at a path, a redirect, the page for addresses that lead nowhere, or only a message during maintenance. Public: it must never return drafts. */
@@ -37,6 +40,18 @@ export const getPage = query(
 		const { locals, isRemoteRequest } = getRequestEvent();
 		const gone = !isRemoteRequest && isGone(locals);
 		const page = gone ? undefined : await pages.getPublished(path, number, params);
+		if (page?.loginRequired) {
+			markLoginRequired();
+			const query = new URLSearchParams(params);
+			if (number && number > 1) query.set('page', String(number));
+			const normalized = normalizePath(path);
+			const next = query.size ? `${normalized}?${query}` : normalized;
+			const login = await findLogin(normalized, next);
+			if (login) {
+				if (isRemoteRequest) return { redirectTo: login, reload: true };
+				redirect(302, login);
+			}
+		}
 		if (page) {
 			const metadata = await searchEngines.describePage(page);
 			const { title, description, index, breadcrumbs, layout, blocks } = page;

@@ -38,6 +38,7 @@
 
 	const user = $derived(await getCurrentUser());
 	const isAdmin = $derived(user.role === 'admin');
+	const canHaveAccounts = $derived(await hasVisitors());
 
 	const path = $derived(page.url.pathname);
 	const contentLinks = $derived([
@@ -119,7 +120,7 @@
 			icon: UsersIcon,
 			isActive: path === USERS_PATH
 		},
-		...(isAdmin && (await hasVisitors())
+		...(isAdmin && canHaveAccounts
 			? [
 					{
 						label: 'Visitors',

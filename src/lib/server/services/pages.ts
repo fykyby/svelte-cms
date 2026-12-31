@@ -75,7 +75,7 @@ export type PageService = ReturnType<typeof createPageService>;
 
 /** Pages saved before they had these must not count as changed once they are saved with the defaults. */
 const comparable = (content: typeof pages.draft | typeof pages.published) =>
-	sql`'{"description": "", "index": true, "image": ""}'::jsonb || ${content}`;
+	sql`'{"description": "", "index": true, "loginRequired": false, "image": ""}'::jsonb || ${content}`;
 
 export const pageStatus = sql<PageStatus>`case
 	when ${pages.published} is null then 'draft'
@@ -91,6 +91,7 @@ const summary = {
 	description: sql<string>`coalesce(${pages.draft} ->> 'description', '')`,
 	layout: sql<string>`${pages.draft} ->> 'layout'`,
 	index: sql<boolean>`coalesce((${pages.draft} ->> 'index')::boolean, true)`,
+	loginRequired: sql<boolean>`coalesce((${pages.draft} ->> 'loginRequired')::boolean, false)`,
 	image: sql<string>`coalesce(${pages.draft} ->> 'image', '')`,
 	status: pageStatus
 };
@@ -113,6 +114,8 @@ export const selectsNotFoundPage = (db: Database): SQL =>
 export interface PublishedPage extends PageContent {
 	/** The path, with the page of its lists if it isn't the first, but not how they are filtered. */
 	address: string;
+	/** Whether only visitors who are logged in can see it. Whoever sends it has to check that. */
+	loginRequired: boolean;
 	/** The item that it shows, as components get it. Not for visitors, as it has all of its fields. */
 	item?: { collection: CollectionDefinition; shown: Record<string, unknown> };
 }
@@ -132,6 +135,8 @@ export interface AppPage {
 	description: string;
 	/** Whether search engines can list it, as far as its own settings say. */
 	index: boolean;
+	/** Whether only visitors who are logged in can see it. */
+	loginRequired: boolean;
 	publishedAt: Date;
 }
 
@@ -141,6 +146,7 @@ const live = {
 	title: sql<string>`${pages.published} ->> 'title'`,
 	description: sql<string>`coalesce(${pages.published} ->> 'description', '')`,
 	index: sql<boolean>`coalesce((${pages.published} ->> 'index')::boolean, true)`,
+	loginRequired: sql<boolean>`coalesce((${pages.published} ->> 'loginRequired')::boolean, false)`,
 	publishedAt: sql`${pages.publishedAt}`.mapWith(pages.publishedAt)
 };
 
@@ -171,6 +177,7 @@ export function createPageService(
 			const isFirst = !isPaginated || number === 1 || Object.keys(params).length > 0;
 			return {
 				...content,
+				loginRequired: found.page.loginRequired ?? false,
 				address: normalizePath(path) + (isFirst ? '' : `?page=${number}`),
 				item
 			};
@@ -293,11 +300,20 @@ export function createPageService(
 			title,
 			description,
 			index,
+			loginRequired,
 			image,
 			layout,
 			collection: name
 		}: PageSettings & { collection?: string }): Promise<string> {
-			const draft = validatePage(config, { title, description, index, image, layout, blocks: [] });
+			const draft = validatePage(config, {
+				title,
+				description,
+				index,
+				loginRequired,
+				image,
+				layout,
+				blocks: []
+			});
 			const collection = name || null;
 			if (collection) requirePublic(config, collection);
 			const values = { path: checkPath(config, path, collection), collection, draft };
@@ -323,7 +339,7 @@ export function createPageService(
 		 */
 		async duplicate(
 			id: string,
-			{ path, title, description, index, image, layout }: PageSettings
+			{ path, title, description, index, loginRequired, image, layout }: PageSettings
 		): Promise<string> {
 			validatePageSettings(config, { title, layout });
 
@@ -339,7 +355,7 @@ export function createPageService(
 				await holdShared(tx, findSharedIds(blocks));
 				const values = {
 					path: checkPath(config, path, null),
-					draft: { title, description, index, image, layout, blocks }
+					draft: { title, description, index, loginRequired, image, layout, blocks }
 				};
 				const [page] = await tx
 					.insert(pages)
@@ -355,7 +371,7 @@ export function createPageService(
 		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
 		async updateSettings(
 			id: string,
-			{ path, title, description, index, image, layout }: PageSettings
+			{ path, title, description, index, loginRequired, image, layout }: PageSettings
 		): Promise<void> {
 			validatePageSettings(config, { title, layout });
 			const [page] = await db
@@ -369,7 +385,7 @@ export function createPageService(
 				await updatePage(id, {
 					path: newPath,
 					// Leaves the blocks alone, in case someone is editing them.
-					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, index, image, layout })}::jsonb`
+					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, index, loginRequired, image, layout })}::jsonb`
 				});
 			} catch (error) {
 				if (isUniqueViolation(error)) throw pathTaken(newPath);

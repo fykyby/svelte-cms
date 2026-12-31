@@ -5,6 +5,7 @@
 	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
+	import { hasVisitors } from '../../remote/admin-users.remote.js';
 	import MediaControl from '../editor/MediaControl.svelte';
 	import FormField from '../FormField.svelte';
 	import SearchPreview from '../seo/SearchPreview.svelte';
@@ -13,7 +14,7 @@
 	interface Props {
 		fields: Pick<
 			(typeof createPage)['fields'],
-			'path' | 'title' | 'description' | 'layout' | 'index' | 'image'
+			'path' | 'title' | 'description' | 'layout' | 'index' | 'loginRequired' | 'image'
 		>;
 		config: CmsConfig;
 		/** The collection whose items the page shows. */
@@ -48,6 +49,9 @@
 	);
 	let layout = $state(untrack(() => page?.layout ?? layouts[0]?.value ?? ''));
 	let index = $state(untrack(() => page?.index ?? true));
+	let loginRequired = $state(untrack(() => page?.loginRequired ?? false));
+	/** Can be turned off even if the site no longer has accounts. */
+	const canRequireLogin = $derived(untrack(() => page?.loginRequired) || (await hasVisitors()));
 	let image = $state(untrack(() => page?.image ?? ''));
 </script>
 
@@ -83,6 +87,22 @@
 		</Select.Root>
 		<Field.Error errors={fields.layout.issues()?.map(({ message }) => message)} />
 	</Field.Root>
+	{#if canRequireLogin}
+		<Field.Root>
+			<div class="flex items-center gap-3">
+				<Switch.Root name={fields.loginRequired.as('checkbox').name} bind:checked={loginRequired} />
+				<Field.Label>Only for logged-in visitors</Field.Label>
+			</div>
+			<Field.Description>
+				{#if collection}
+					Everyone else has to log in to see an item. Lists on other pages still show what is in
+					them.
+				{:else}
+					Everyone else has to log in first. Search engines can't list it.
+				{/if}
+			</Field.Description>
+		</Field.Root>
+	{/if}
 {/snippet}
 
 {#snippet search()}
@@ -123,7 +143,7 @@
 {/snippet}
 
 {#snippet searchPreview()}
-	{#if index}
+	{#if index && !loginRequired}
 		<SearchPreview
 			{config}
 			path={fields.path.value() ?? page?.path ?? ''}

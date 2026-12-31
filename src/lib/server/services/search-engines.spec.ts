@@ -109,7 +109,7 @@ let services: ReturnType<typeof createServices>;
 
 const publishPage = async (
 	path: string,
-	input: { index?: boolean; image?: string; collection?: string } = {}
+	input: { index?: boolean; loginRequired?: boolean; image?: string; collection?: string } = {}
 ) => {
 	const { pages } = services;
 	const id = await pages.saveDraft(path, { title: path, layout: 'main', blocks: [], ...input });
@@ -165,6 +165,25 @@ describe('getSitemap', () => {
 		await services.pages.publish(id);
 		expect(await listPaths()).not.toContain('/toggled');
 		expect((await services.pages.getPublished('/toggled'))?.index).toBe(false);
+		await services.pages.delete(id);
+	});
+
+	it('leaves out what visitors have to log in for', async () => {
+		const id = await publishPage('/members', { loginRequired: true });
+		expect(await listPaths()).not.toContain('/members');
+		// Whoever sends it to a browser has to know.
+		expect((await services.pages.getPublished('/members'))?.loginRequired).toBe(true);
+		expect(await services.pages.listLive('/members')).toMatchObject([{ loginRequired: true }]);
+		expect((await services.pages.getPublished('/'))?.loginRequired).toBe(false);
+
+		// It waits until the page is published, like the other settings.
+		const draft = await services.pages.getDraft(id);
+		if (!draft) throw new Error('There is no such page');
+		await services.pages.updateSettings(id, { ...draft, loginRequired: false });
+		expect((await services.pages.getDraft(id))?.status).toBe('changed');
+		expect((await services.pages.getPublished('/members'))?.loginRequired).toBe(true);
+		await services.pages.publish(id);
+		expect(await listPaths()).toContain('/members');
 		await services.pages.delete(id);
 	});
 

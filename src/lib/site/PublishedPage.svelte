@@ -23,7 +23,7 @@
 {#if 'maintenance' in result}
 	<MaintenancePage message={result.maintenance} />
 {:else if 'redirectTo' in result}
-	<FollowRedirect to={result.redirectTo} />
+	<FollowRedirect to={result.redirectTo} reload={result.reload} />
 {:else}
 	{#if result.metadata}<PageMetadata page={result} metadata={result.metadata} />{/if}
 	<PageView {config} page={result} />

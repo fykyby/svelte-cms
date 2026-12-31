@@ -165,6 +165,7 @@ beforeAll(async () => {
 		description: '',
 		layout: 'main',
 		index: true,
+		loginRequired: false,
 		image: ''
 	});
 	await pages.saveBlocks(ids.about, [

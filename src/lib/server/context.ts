@@ -10,6 +10,8 @@ const NOT_FOUND = Symbol.for('@fykyby/svelte-cms/not-found');
 
 const GONE = Symbol.for('@fykyby/svelte-cms/gone');
 
+const LOGIN_REQUIRED = Symbol.for('@fykyby/svelte-cms/login-required');
+
 const MAINTENANCE = Symbol.for('@fykyby/svelte-cms/maintenance');
 
 type Locals = {
@@ -17,6 +19,7 @@ type Locals = {
 	[REDIRECTED]?: boolean;
 	[NOT_FOUND]?: 404 | 410;
 	[GONE]?: boolean;
+	[LOGIN_REQUIRED]?: boolean;
 	[MAINTENANCE]?: boolean;
 };
 
@@ -64,6 +67,15 @@ export function markGone(locals: object): void {
 
 export function isGone(locals: object): boolean {
 	return !!(locals as Locals)[GONE];
+}
+
+/** Notes that the answer depends on who is logged in, for the `handle` hook. */
+export function markLoginRequired(): void {
+	(getRequestEvent().locals as Locals)[LOGIN_REQUIRED] = true;
+}
+
+export function isLoginRequired(locals: object): boolean {
+	return !!(locals as Locals)[LOGIN_REQUIRED];
 }
 
 /** Notes that this request gets the maintenance message instead of a page, for the `handle` hook. */

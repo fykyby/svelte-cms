@@ -105,7 +105,9 @@ export function createSearchEngineService(
 						path: pages.path,
 						collection: pages.collection,
 						changedAt: pages.publishedAt,
-						index: sql<boolean>`(${pages.published} -> 'index') is distinct from 'false'::jsonb`
+						// They can't open what visitors have to log in for either.
+						index: sql<boolean>`(${pages.published} -> 'index') is distinct from 'false'::jsonb
+							and (${pages.published} -> 'loginRequired') is distinct from 'true'::jsonb`
 					})
 					.from(pages)
 					.where(and(isNotNull(pages.published), not(selectsNotFoundPage(db))))

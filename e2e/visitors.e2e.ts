@@ -32,7 +32,8 @@ test('visitors create an account, change it, and never get into the admin panel'
 	page,
 	browser
 }) => {
-	test.setTimeout(90_000);
+	// It may have to wait for a limit, see below.
+	test.setTimeout(150_000);
 
 	// The account page sends them to log in, and leads to creating an account.
 	await open(page, '/account');
@@ -105,8 +106,11 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByRole('link', { name: 'Forgot your password?' }).click();
 	await expect(page.getByRole('button', { name: 'Send link' })).toBeVisible();
 	await page.getByLabel('Email').fill(newEmail);
-	await page.getByRole('button', { name: 'Send link' }).click();
-	await expect(page.getByRole('status')).toContainText('we sent a link');
+	// There can only be three in a minute, and the tests before this one ask for some too.
+	await expect(async () => {
+		await page.getByRole('button', { name: 'Send link' }).click();
+		await expect(page.getByRole('status')).toContainText('we sent a link', { timeout: 2000 });
+	}).toPass({ timeout: 70_000, intervals: [3000] });
 	await open(page, await nextLink('/new-password', 4));
 	const changed = 'a changed long password';
 	await page.getByLabel('New password').fill(changed);
@@ -119,10 +123,50 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await expect(alert(page)).toContainText('Wrong email or password');
 	await logIn(page, newEmail, changed);
 	await expect(page).toHaveURL('/account');
+
+	// A page for members leads there and back, also from a link inside the site.
+	await page.getByRole('button', { name: 'Log out' }).click();
+	await expect(page).toHaveURL('/');
+	await page.getByRole('link', { name: 'Members' }).click();
+	await expect(page).toHaveURL('/login?next=%2Fmembers');
+	await logIn(page, newEmail, changed);
+	await expect(page).toHaveURL('/members');
+	await expect(page.getByRole('heading', { name: 'Only for members' })).toBeVisible();
+	const members = await page.goto('/members');
+	expect(members?.headers()['cache-control']).toBe('private, no-store');
+
+	// Nothing of it stays in the browser after logging out.
+	await open(page, '/account');
+	await page.getByRole('link', { name: 'Members' }).click();
+	await expect(page.getByRole('heading', { name: 'Only for members' })).toBeVisible();
+	await page.getByRole('contentinfo').getByRole('link', { name: 'Your account' }).click();
+	await page.getByRole('button', { name: 'Log out' }).click();
+	await expect(page).toHaveURL('/');
+	await page.getByRole('link', { name: 'Members' }).click();
+	await expect(page).toHaveURL('/login?next=%2Fmembers');
+
+	// Nobody else gets anything of it.
+	const refused = await other.request.get('/members?page=2&sort=-date', { maxRedirects: 0 });
+	expect(refused.status()).toBe(302);
+	expect(refused.headers()['cache-control']).toBe('private, no-store');
+	expect(refused.headers().location).toContain('/login?next=%2Fmembers');
+	expect(await refused.text()).not.toContain('Only for members');
+	expect(await (await other.request.get('/sitemap.xml')).text()).not.toContain('/members');
 	await other.close();
 
 	const context = await browser.newContext({ storageState: adminSession });
 	const admin = await context.newPage();
+	await open(admin, '/_/admin?search=%2Fmembers');
+	// There is another one for small screens.
+	await expect(
+		admin.getByTitle('Only for logged-in visitors').filter({ visible: true })
+	).toHaveCount(1);
+	await admin.getByRole('button', { name: 'Actions for /members' }).click();
+	await admin.getByRole('menuitem', { name: 'Settings' }).click();
+	await expect(admin.getByRole('switch', { name: 'Only for logged-in visitors' })).toBeChecked();
+	// Editors can see the page, too.
+	await open(admin, '/members');
+	await expect(admin.getByRole('heading', { name: 'Only for members' })).toBeVisible();
 	await open(admin, '/_/admin/users');
 	await expect(admin.getByRole('cell', { name: newEmail })).toBeHidden();
 	await admin.getByRole('link', { name: 'Visitors' }).click();

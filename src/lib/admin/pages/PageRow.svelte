@@ -4,6 +4,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
+	import LockIcon from '@lucide/svelte/icons/lock';
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
@@ -45,6 +46,12 @@
 {#snippet status()}
 	<div class="flex items-center gap-2">
 		<StatusBadge status={page.status} />
+		{#if page.loginRequired}
+			<Badge.Root variant="outline" title="Only for logged-in visitors">
+				<LockIcon />
+				<span class="sr-only">Only for logged-in visitors</span>
+			</Badge.Root>
+		{/if}
 		{#if !page.index}
 			<Badge.Root variant="outline" title="Hidden from search engines">
 				<SearchXIcon />

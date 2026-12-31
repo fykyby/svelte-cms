@@ -7,6 +7,7 @@ import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import {
 	getNotFoundStatus,
+	isLoginRequired,
 	isMaintenance,
 	isRedirected,
 	markGone,
@@ -125,15 +126,23 @@ export function createCms(options: CmsOptions): Cms {
 			const isPreview = readPreviewPath(event.url.pathname) !== undefined;
 			const isAdmin = !!event.route.id?.startsWith(ADMIN_PATH);
 			const isVisitor = !!options.visitors && hasSession(event.cookies);
-			if (isPreview || isAdmin || isVisitor) {
+			if (isPreview || isAdmin) {
 				await (await services()).auth.renewSession(event);
+			} else if (isVisitor) {
+				try {
+					await (await services()).auth.renewSession(event);
+				} catch (error) {
+					// The app's own pages have to work without the database.
+					console.error("The CMS couldn't renew a visitor's session", error);
+				}
 			}
 
 			const response = await resolve(event);
 
 			// Drafts must not stay in a cache, where someone else could get them.
-			if (isPreview) response.headers.set('cache-control', 'private, no-store');
-
+			if (isPreview || isLoginRequired(event.locals)) {
+				response.headers.set('cache-control', 'private, no-store');
+			}
 			// Nor what only this visitor sees.
 			else if (isVisitor && !response.headers.has('cache-control')) {
 				response.headers.set('cache-control', 'private, no-cache');

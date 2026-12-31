@@ -225,7 +225,7 @@ export function createSeoService(
 		);
 
 		const own = rows.map(({ id, path, collection, page, focus, isNotFoundPage }): Source => {
-			const { title, description = '', index = true } = page;
+			const { title, description = '', index = true, loginRequired = false } = page;
 			// What is in shared blocks and layouts is reported once, for themselves.
 			const content = insertShared(page, new Map());
 			return {
@@ -234,9 +234,9 @@ export function createSeoService(
 				links: findInPage(config, content, undefined, findLinksIn),
 				...(collection || isNotFoundPage ? {} : { path, head: { title, description } }),
 				focus: focus ?? undefined,
-				...(index || isNotFoundPage
+				...((index && !loginRequired) || isNotFoundPage
 					? {}
-					: { hidden: collection ? 'All of its items are hidden' : 'Hidden in its settings' })
+					: { hidden: sayHidden(!!collection, loginRequired) })
 			};
 		});
 		const parts = [
@@ -306,7 +306,7 @@ export function createSeoService(
 					path: hasPage ? url : undefined,
 					failed: hasPage && failed,
 					focus: focuses.get(id),
-					...(hasPage && template?.index !== false
+					...(hasPage && template?.index !== false && !template?.loginRequired
 						? {
 								head: {
 									title,
@@ -642,6 +642,12 @@ function groupPaths(
 }
 
 /** That is often on purpose, so these go last. */
+/** Why search engines can't list a page. */
+function sayHidden(isTemplate: boolean, loginRequired: boolean): string {
+	if (loginRequired) return 'Only for visitors who are logged in';
+	return isTemplate ? 'All of its items are hidden' : 'Hidden in its settings';
+}
+
 const isOnlyHidden = ({ problems }: SeoResult) => problems.every(({ kind }) => kind === 'hidden');
 
 const compare = (a: string, b: string) => a.localeCompare(b, 'en');

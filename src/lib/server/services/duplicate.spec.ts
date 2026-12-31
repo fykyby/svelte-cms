@@ -63,6 +63,7 @@ describe('duplicating a page', () => {
 		description: 'About it',
 		layout: 'main',
 		index: false,
+		loginRequired: true,
 		image: ''
 	};
 

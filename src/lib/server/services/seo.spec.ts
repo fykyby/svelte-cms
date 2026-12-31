@@ -96,6 +96,7 @@ const publishPage = async (
 		title?: string;
 		description?: string;
 		index?: boolean;
+		loginRequired?: boolean;
 		collection?: string;
 		blocks?: Blocks;
 	} = {}
@@ -154,6 +155,7 @@ describe('check', () => {
 		await publishPage('/other', { title: 'same ', description: long });
 		await publishPage('/long', { title: long, description: long });
 		await publishPage('/hidden', { title: 'Same', description: '', index: false });
+		await publishPage('/members', { title: 'Same', description: '', loginRequired: true });
 
 		const unlinked = 'Nothing on the site links to it';
 		expect(await find('/plain')).toEqual(['Same title as /other', 'No description', unlinked]);
@@ -164,6 +166,7 @@ describe('check', () => {
 			unlinked
 		]);
 		expect(await find('/hidden')).toEqual(['Hidden in its settings']);
+		expect(await find('/members')).toEqual(['Only for visitors who are logged in']);
 	});
 
 	it('follows links, wherever they are', async () => {
@@ -430,6 +433,7 @@ describe('check', () => {
 			'/headings/hidden',
 			'/hidden',
 			'/jobs/[slug]',
+			'/members',
 			'/posts/secret'
 		]);
 		expect(report.counts.links).toBeGreaterThan(0);
@@ -455,6 +459,7 @@ describe('search focus', () => {
 			description: '',
 			layout: 'main',
 			index: true,
+			loginRequired: false,
 			image: ''
 		});
 		expect(await focus.get({ kind: 'page', id: copy })).toEqual(NO_FOCUS);

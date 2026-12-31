@@ -10,7 +10,7 @@ import {
 } from '../core/users.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireAdmin } from '../server/guard.js';
+import { requireAdmin, requireEditor } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 /** The users, and those who were invited. */
@@ -65,7 +65,7 @@ export const removeUser = form(userIdSchema, async ({ id }) => {
 
 /** Whether visitors can have an account. */
 export const hasVisitors = query(async () => {
-	await requireAdmin();
+	await requireEditor();
 	return !!(await getServices()).visitors.options;
 });
 
