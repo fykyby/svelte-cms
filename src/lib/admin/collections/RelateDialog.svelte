@@ -64,7 +64,9 @@
 		if (!(await form.submit().updates(listItems)) || !relate.result) return;
 		toast.success(
 			`${count} ${count === 1 ? noun : plural} changed`,
-			live ? undefined : { description: 'Visitors see it once they are published.' }
+			live || collection.private
+				? undefined
+				: { description: 'Visitors see it once they are published.' }
 		);
 		open = false;
 	});
@@ -110,15 +112,17 @@
 					JSON.stringify({ add: added, remove: removed, live })
 				)}
 			/>
-			<Field.Root>
-				<div class="flex items-center gap-3">
-					<Switch.Root bind:checked={live} />
-					<Field.Label>Also change what visitors see now</Field.Label>
-				</div>
-				<Field.Description>
-					Other unpublished changes stay in the drafts. If this is off, publish each {noun} later.
-				</Field.Description>
-			</Field.Root>
+			{#if !collection.private}
+				<Field.Root>
+					<div class="flex items-center gap-3">
+						<Switch.Root bind:checked={live} />
+						<Field.Label>Also change what visitors see now</Field.Label>
+					</div>
+					<Field.Description>
+						Other unpublished changes stay in the drafts. If this is off, publish each {noun} later.
+					</Field.Description>
+				</Field.Root>
+			{/if}
 			<Dialog.Footer>
 				<p class="mr-auto self-center text-subhead text-muted-foreground" role="status">
 					{added.length} to add, {removed.length} to remove

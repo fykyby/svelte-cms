@@ -73,7 +73,9 @@
 							{item.title}
 						</Link.Root>
 						<!-- Visitors don't see it until it is published itself. -->
-						{#if item.status === 'draft'}<StatusBadge status={item.status} />{/if}
+						{#if item.status === 'draft' && !collection.private}<StatusBadge
+								status={item.status}
+							/>{/if}
 					{:else}
 						<span class="text-muted-foreground">This {noun} was deleted.</span>
 					{/if}

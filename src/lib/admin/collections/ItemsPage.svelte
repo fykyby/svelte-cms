@@ -91,9 +91,12 @@
 	{#if selection.rows.length}
 		<BulkActions
 			{selection}
-			onpublish={(items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'publish', items })}
-			onunpublish={(items: ItemSummary[]) =>
-				(dialog = { type: 'bulk', action: 'unpublish', items })}
+			onpublish={collection.private
+				? undefined
+				: (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'publish', items })}
+			onunpublish={collection.private
+				? undefined
+				: (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'unpublish', items })}
 			ondelete={(items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'delete', items })}
 		/>
 	{:else}
@@ -144,8 +147,8 @@
 							/>{:else}<Table.Head class="max-sm:hidden">{label}</Table.Head>{/if}
 					{/each}
 					<SortHead
-						label="Status"
-						column="status"
+						label={collection.private ? 'Added' : 'Status'}
+						column={collection.private ? 'created' : 'status'}
 						{query}
 						write={writeItemListQuery}
 						class="max-sm:hidden"

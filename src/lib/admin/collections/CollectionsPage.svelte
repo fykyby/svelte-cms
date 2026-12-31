@@ -20,7 +20,7 @@
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
-				{#each collections as { name, label, items, path } (name)}
+				{#each collections as { name, label, items, path, isPrivate } (name)}
 					<Table.Row>
 						<Table.Cell class="w-full max-w-0">
 							<!-- As tall as the button in the rows of other tables. -->
@@ -34,7 +34,9 @@
 								</Link.Root>
 							</div>
 						</Table.Cell>
-						<Table.Cell class="max-sm:hidden">{path ?? 'None'}</Table.Cell>
+						<Table.Cell class="max-sm:hidden">
+							{isPrivate ? 'Private' : (path ?? 'None')}
+						</Table.Cell>
 						<Table.Cell class="text-right tabular-nums">{items}</Table.Cell>
 					</Table.Row>
 				{/each}

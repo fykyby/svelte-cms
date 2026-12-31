@@ -1,5 +1,11 @@
 import { and, asc, eq, exists, inArray, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
-import { findBlock, findCollection, findLayout, type CmsConfig } from '../../core/config.js';
+import {
+	findBlock,
+	findCollection,
+	findLayout,
+	findPublicCollection,
+	type CmsConfig
+} from '../../core/config.js';
 import {
 	checkItemBlocks,
 	ContentError,
@@ -10,7 +16,6 @@ import {
 	insertShared,
 	readDraftBlocks,
 	readPage,
-	requireCollection,
 	validateDraft,
 	validatePage,
 	validatePageSettings,
@@ -294,7 +299,7 @@ export function createPageService(
 		}: PageSettings & { collection?: string }): Promise<string> {
 			const draft = validatePage(config, { title, description, index, image, layout, blocks: [] });
 			const collection = name || null;
-			if (collection) requireCollection(config, collection);
+			if (collection) requirePublic(config, collection);
 			const values = { path: checkPath(config, path, collection), collection, draft };
 
 			try {
@@ -432,7 +437,7 @@ export function createPageService(
 		 */
 		async saveDraft(path: string, input: PageInput & { collection?: string }): Promise<string> {
 			const collection = input.collection ?? null;
-			if (collection) requireCollection(config, collection);
+			if (collection) requirePublic(config, collection);
 			const draft = validatePage(config, input, [], collection);
 			checkItemBlocks(config, draft.blocks, collection);
 			const values = { path: checkPath(config, path, collection), collection, draft };
@@ -688,6 +693,12 @@ function checkPath(config: CmsConfig, path: string, collection: string | null): 
 	const relationProblem = definition && findPathRelationProblem(normalized, definition);
 	if (relationProblem) throw new PathError(relationProblem);
 	return normalized;
+}
+
+function requirePublic(config: CmsConfig, collection: string): void {
+	if (!findPublicCollection(config, collection)) {
+		throw new ContentError(`No page can show the items of "${collection}"`);
+	}
 }
 
 function collectionTaken(): ContentError {

@@ -19,10 +19,12 @@
 		unsaved: boolean;
 		/** Whether what is saved can go live. */
 		publishable: boolean;
-		onpublish: () => void;
+		/** Left out if there are no drafts. */
+		onpublish?: () => void;
 		/** Left out if it isn't live, or can't be unpublished. */
 		onunpublish?: () => void;
-		preview: PreviewTarget;
+		/** Left out if no page can show it. */
+		preview?: PreviewTarget;
 		/** Where visitors find it. Left out if it has no address. */
 		livePath?: string;
 		/** What search engines can find here. Left out if there is no such page. */
@@ -55,22 +57,25 @@
 	label="Save"
 	Icon={SaveIcon}
 	type="submit"
+	variant={onpublish ? undefined : 'default'}
 	{form}
 	loading={saving}
 	disabled={!unsaved}
 />
-<!-- Publishes what is saved, so that it never puts something live by surprise. -->
-<ToolbarButton
-	label="Publish"
-	Icon={GlobeIcon}
-	variant="default"
-	disabled={unsaved || !publishable}
-	onclick={onpublish}
-/>
+{#if onpublish}
+	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
+	<ToolbarButton
+		label="Publish"
+		Icon={GlobeIcon}
+		variant="default"
+		disabled={unsaved || !publishable}
+		onclick={onpublish}
+	/>
+{/if}
 {#if onunpublish}
 	<ToolbarButton label="Unpublish" Icon={GlobeOffIcon} onclick={onunpublish} />
 {/if}
-<PreviewButton target={preview} {unsaved} />
+{#if preview}<PreviewButton target={preview} {unsaved} />{/if}
 {#if livePath}
 	<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
 {/if}
@@ -87,6 +92,6 @@
 	</span>
 {/if}
 {@render children?.()}
-{#if showsSeo && seo}
+{#if showsSeo && seo && preview}
 	<PageSeoDialog target={seo} {preview} {livePath} onclose={() => (showsSeo = false)} />
 {/if}

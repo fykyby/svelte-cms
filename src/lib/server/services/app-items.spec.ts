@@ -4,7 +4,7 @@ import { defineConfig } from '../../core/config.js';
 import { defineCollection } from '../../core/definitions.js';
 import { date, number, select, text } from '../../core/fields.js';
 import { relation } from '../../core/relations.js';
-import { items as itemsTable } from '../db/schema.js';
+import { items as itemsTable, user } from '../db/schema.js';
 import { createAppItemService } from './app-items.js';
 import { createItemService } from './items.js';
 
@@ -26,7 +26,18 @@ const events = defineCollection({
 		place: relation(places, { unique: true })
 	}
 });
-const config = defineConfig({ blocks: [], layouts: [], collections: [places, events] });
+const notes = defineCollection({
+	name: 'notes',
+	label: 'Notes',
+	itemLabel: 'Note',
+	private: true,
+	fields: {
+		title: text({ required: true }),
+		place: relation(places, { unique: true }),
+		parent: relation('self')
+	}
+});
+const config = defineConfig({ blocks: [], layouts: [], collections: [places, events, notes] });
 
 const MISSING = '7b7bd4b4-7dd0-4c5e-9d5e-0a8d7f3b1c11';
 
@@ -41,7 +52,10 @@ beforeAll(async () => {
 	app = createAppItemService(connection.db, config, media, admin);
 }, 30_000);
 afterAll(() => connection?.close());
-beforeEach(() => connection.db.delete(itemsTable));
+beforeEach(async () => {
+	await connection.db.delete(itemsTable);
+	await connection.db.delete(user);
+});
 
 const publish = { publish: true };
 
@@ -182,5 +196,63 @@ describe('lists', () => {
 			await expect(app.list(events, { filters: [filter] })).rejects.toThrow("can't be filtered");
 		}
 		await expect(app.list(events, { orderBy: 'nothing' as never })).rejects.toThrow('no field');
+	});
+});
+
+describe('private collections', () => {
+	it('have one version, which has no mistakes and never goes live', async () => {
+		await expect(app.create(notes, {})).rejects.toThrow('This field is required');
+		const { id, slug } = await app.create(notes, { title: 'Hello' });
+		expect(slug).toMatch(/^\w{8}$/);
+		expect(await app.get(notes, id)).toMatchObject({ title: 'Hello', publishedAt: undefined });
+		expect((await app.list(notes)).total).toBe(1);
+
+		await expect(app.publish(notes, id)).rejects.toThrow('Notes are private');
+		await expect(app.create(notes, { title: 'Live' }, publish)).rejects.toThrow('are private');
+		await expect(admin.publish(id)).rejects.toThrow('are private');
+		await expect(admin.saveDraft(id, { title: '' })).rejects.toThrow('This field is required');
+		expect((await app.list(notes)).total).toBe(1);
+	});
+
+	it('point to other private items, but only to live ones of a public collection', async () => {
+		const { id: place } = await app.create(places, { name: 'Hall' });
+		const { id: parent } = await app.create(notes, { title: 'Parent' });
+		const { id } = await app.create(notes, { title: 'Child', place, parent });
+		expect(await app.get(notes, id)).toMatchObject({
+			place: undefined,
+			parent: expect.objectContaining({ title: 'Parent' }) as unknown
+		});
+		await app.publish(places, place);
+		expect((await app.get(notes, id))?.place).toMatchObject({ name: 'Hall' });
+
+		await expect(app.update(notes, parent, { place })).rejects.toThrow('already has this place');
+	});
+
+	it('belong to users, who only get their own', async () => {
+		await connection.db
+			.insert(user)
+			.values(
+				['ada', 'eve'].map((id) => ({ id, name: id, email: `${id}@example.test`, role: 'editor' }))
+			);
+		const { id } = await app.create(notes, { title: 'Of Ada' }, { owner: 'ada' });
+		await app.create(notes, { title: 'Of nobody' });
+
+		expect((await app.list(notes, { owner: 'ada' })).items).toMatchObject([
+			{ title: 'Of Ada', owner: 'ada' }
+		]);
+		const eve = { owner: 'eve' };
+		expect((await app.list(notes, eve)).total).toBe(0);
+		expect(await app.get(notes, id, eve)).toBeUndefined();
+		expect(await app.update(notes, id, { title: 'X' }, eve)).toBe(false);
+		expect(await app.delete(notes, id, eve)).toBe(false);
+		expect((await admin.getDraft(id))?.owner).toEqual({ name: 'ada', email: 'ada@example.test' });
+
+		// Such as when nobody is logged in: that must not mean everyone's.
+		await expect(app.list(notes, { owner: undefined })).rejects.toThrow('id of a user');
+		await expect(app.get(notes, id, { owner: undefined })).rejects.toThrow('id of a user');
+		await expect(app.delete(notes, id, { owner: '' })).rejects.toThrow('id of a user');
+
+		await connection.db.delete(user);
+		expect((await app.get(notes, id))?.owner).toBeUndefined();
 	});
 });

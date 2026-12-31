@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
-import { findCollection, type CmsConfig } from '../../core/config.js';
+import { findCollection, findPublicCollection, type CmsConfig } from '../../core/config.js';
 import type { StoredItem } from '../../core/content.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
 import { isRecord } from '../../core/guards.js';
@@ -57,7 +57,8 @@ export async function getItemPaths(
 	/** The items that are part of an address, by their id. */
 	const found = new Map<string, AddressedItem>();
 	const wanted = rows.map((item) => {
-		const template = templates.get(item.collection);
+		const isPublic = !!findPublicCollection(config, item.collection);
+		const template = isPublic ? templates.get(item.collection) : undefined;
 		const relations = findPathRelations(template ?? '').map((name) => ({
 			name,
 			keys: name.split('.')
@@ -156,7 +157,7 @@ export async function matchItems(
 	const candidates = paths.flatMap((asked) =>
 		sorted.flatMap(([name, template]) => {
 			const slug = matchTemplatePath(asked, template)?.get('slug');
-			const collection = findCollection(config, name);
+			const collection = findPublicCollection(config, name);
 			return slug !== undefined && collection ? [{ asked, collection, slug }] : [];
 		})
 	);

@@ -1,0 +1,2 @@
+ALTER TABLE "cms"."items" ADD COLUMN "owner" text;--> statement-breakpoint
+ALTER TABLE "cms"."items" ADD CONSTRAINT "items_owner_user_id_fk" FOREIGN KEY ("owner") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;

@@ -1,4 +1,4 @@
-import { findCollection, type CmsConfig } from './config.js';
+import { findPublicCollection, type CmsConfig } from './config.js';
 import { toDay } from './days.js';
 import type { CollectionDefinition } from './definitions.js';
 import {
@@ -166,7 +166,7 @@ function readListConnection(
 	saved: unknown
 ): ListConnection | undefined {
 	if (!isRecord(saved) || typeof saved.collection !== 'string') return;
-	const collection = findCollection(config, saved.collection);
+	const collection = findPublicCollection(config, saved.collection);
 	if (!collection) return;
 
 	const hasCurrent = current?.name === collection.name;
@@ -265,7 +265,7 @@ export function findConnectedLists(
 	)) {
 		const field = fields[key];
 		if (field?.kind !== 'array' || !isListConnection(saved)) continue;
-		const collection = findCollection(config, saved.collection);
+		const collection = findPublicCollection(config, saved.collection);
 		if (!collection) continue;
 
 		const used = Object.values(saved.fields).flatMap((connection) =>
@@ -302,7 +302,7 @@ export function findOptionCollections(
 	return Object.values(readConnections(config, fields, undefined, connections)).flatMap(
 		(connection) => {
 			if (!isListConnection(connection)) return [];
-			const collection = findCollection(config, connection.collection);
+			const collection = findPublicCollection(config, connection.collection);
 			return (connection.visitors?.filters ?? []).flatMap((key) => {
 				const field = collection?.fields[key];
 				return isRelation(field) ? [field.collection] : [];
@@ -362,7 +362,7 @@ export function fillConnections(
 			continue;
 		}
 
-		const collection = findCollection(config, connection.collection);
+		const collection = findPublicCollection(config, connection.collection);
 		const list = loaded.lists?.get(listKey(block.id, key));
 		const items = collection
 			? (list?.items ?? []).map((item) =>

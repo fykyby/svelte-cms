@@ -58,7 +58,8 @@
 		/** Of the data. */
 		revision: number;
 		status: LayoutStatus;
-		preview: PreviewTarget;
+		/** Left out if no page can show it. */
+		preview?: PreviewTarget;
 		save: SaveForm;
 		/** The hidden input that says what is saved. */
 		identity: Snippet;
@@ -80,7 +81,8 @@
 		onduplicate?: () => void;
 		/** Buttons for what isn't part of the draft, such as Delete. */
 		actions?: Snippet;
-		publishDialog: Snippet<[options: PublishOptions]>;
+		/** Left out if there are no drafts. What is saved counts at once then, so it can't have mistakes. */
+		publishDialog?: Snippet<[options: PublishOptions]>;
 	}
 
 	/** Edits the fields of something with a draft: a layout, a shared block or an item. */
@@ -131,6 +133,7 @@
 	let publishing = $state(false);
 
 	const saveForm = untrack(() => save).enhance(async (form) => {
+		if (!publishDialog && (await findMistakes())) return;
 		const sent = content;
 		if (!(await submitDraft(form)) || !save.result) return;
 
@@ -138,7 +141,7 @@
 		if (newer) return merge(newer);
 		saved = sent;
 		revision = save.result.revision;
-		toast.success('Draft saved');
+		toast.success(publishDialog ? 'Draft saved' : 'Saved');
 	});
 
 	async function loadNewer() {
@@ -167,10 +170,15 @@
 		announceMerge(unsaved);
 	}
 
-	async function askToPublish() {
+	/** Shows the mistakes, if there are any. */
+	async function findMistakes(): Promise<boolean> {
 		showIssues = Object.keys(issues).length > 0;
 		if (showIssues) await showMistakes(() => formPane);
-		else publishing = true;
+		return showIssues;
+	}
+
+	async function askToPublish() {
+		if (!(await findMistakes())) publishing = true;
 	}
 </script>
 
@@ -189,7 +197,7 @@
 		saving={!!save.pending}
 		{unsaved}
 		publishable={savedStatus !== 'published' && savedStatus !== 'empty'}
-		onpublish={askToPublish}
+		onpublish={publishDialog && askToPublish}
 		{onunpublish}
 		{preview}
 		{livePath}
@@ -201,7 +209,11 @@
 
 {#snippet status()}
 	<PresenceBadge others={watch.activity?.others ?? []} />
-	<span role="status"><StatusBadge status={unsaved ? 'unsaved' : savedStatus} /></span>
+	<span role="status">
+		{#if unsaved || publishDialog}
+			<StatusBadge status={unsaved ? 'unsaved' : savedStatus} />
+		{/if}
+	</span>
 {/snippet}
 
 <AdminPage {title} {back} {status} fill>
@@ -240,7 +252,7 @@
 </AdminPage>
 
 {#if publishing}
-	{@render publishDialog({ revision, onnewer: merge, onclose: () => (publishing = false) })}
+	{@render publishDialog?.({ revision, onnewer: merge, onclose: () => (publishing = false) })}
 {/if}
 
 {#if conflict}

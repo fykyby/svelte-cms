@@ -10,6 +10,7 @@ import type {
 	CreateOptions,
 	ItemInput,
 	ListOptions,
+	OwnerOptions,
 	ReadOptions,
 	UpdateOptions
 } from './services/app-items.js';
@@ -29,12 +30,12 @@ export interface ItemsApi<F extends Fields> {
 	 */
 	update(id: string, values: ItemInput<F>, options?: UpdateOptions): Promise<boolean>;
 	/** Makes the whole draft live, also what an editor hasn't finished yet. */
-	publish(id: string): Promise<boolean>;
-	unpublish(id: string): Promise<boolean>;
+	publish(id: string, options?: OwnerOptions): Promise<boolean>;
+	unpublish(id: string, options?: OwnerOptions): Promise<boolean>;
 	/** Changes the slug, and with it the address, at once. */
-	move(id: string, slug: string): Promise<boolean>;
+	move(id: string, slug: string, options?: OwnerOptions): Promise<boolean>;
 	/** Removes the item for good. */
-	delete(id: string): Promise<boolean>;
+	delete(id: string, options?: OwnerOptions): Promise<boolean>;
 }
 
 interface LimitOptions {
@@ -79,10 +80,12 @@ export const cms: CmsApi = {
 			(await getServices()).appItems.create(collection, values, options),
 		update: async (id, values, options) =>
 			(await getServices()).appItems.update(collection, id, values, options),
-		publish: async (id) => (await getServices()).appItems.publish(collection, id),
-		unpublish: async (id) => (await getServices()).appItems.unpublish(collection, id),
-		move: async (id, slug) => (await getServices()).appItems.move(collection, id, slug),
-		delete: async (id) => (await getServices()).appItems.delete(collection, id)
+		publish: async (id, options) => (await getServices()).appItems.publish(collection, id, options),
+		unpublish: async (id, options) =>
+			(await getServices()).appItems.unpublish(collection, id, options),
+		move: async (id, slug, options) =>
+			(await getServices()).appItems.move(collection, id, slug, options),
+		delete: async (id, options) => (await getServices()).appItems.delete(collection, id, options)
 	}),
 
 	pages: {

@@ -89,6 +89,18 @@ interface PublishedValues {
 	publishedChangedAt: Date;
 }
 
+/** What to save for an item. Throws a `ContentError` if anything in it is wrong. */
+export async function checkItem(
+	tx: Reader,
+	config: CmsConfig,
+	{ id, collection, content }: { id: string; collection: string; content: StoredItem },
+	version: 'draft' | 'published'
+): Promise<StoredItem> {
+	const checked = validateItem(config, collection, content);
+	await checkRelations(tx, config, { id, collection, data: checked.data }, version);
+	return checked;
+}
+
 /** What to save to make the draft of an item live. Throws a `ContentError` if anything in it is wrong. */
 export async function preparePublished(
 	tx: Reader,
@@ -96,8 +108,9 @@ export async function preparePublished(
 	item: { id: string; collection: string; draft: StoredItem; publishedAt: Date | null }
 ): Promise<PublishedValues> {
 	const { id, collection, publishedAt } = item;
-	const draft = validateItem(config, collection, item.draft);
-	await checkRelations(tx, config, { id, collection, data: draft.data }, 'published');
+	const { label, private: isPrivate } = requireCollection(config, collection);
+	if (isPrivate) throw new ContentError(`${label} are private, so they can't be published`);
+	const draft = await checkItem(tx, config, { id, collection, content: item.draft }, 'published');
 	// Lists show the newest first, and correcting an old item doesn't make it new.
 	const now = new Date();
 	return {

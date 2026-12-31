@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Field, Select } from '@fykyby/svelte-ui';
-	import type { CmsConfig } from '../../core/config.js';
+	import { getPublicCollections, type CmsConfig } from '../../core/config.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
 
 	interface Props {
@@ -17,7 +17,7 @@
 	// Prefixed, so that no collection can have the same value as a normal page.
 	const options = $derived([
 		NONE,
-		...(config.collections ?? []).map(({ name, label }) => ({
+		...getPublicCollections(config).map(({ name, label }) => ({
 			value: `collection:${name}`,
 			label: `A page for every item of ${label}`
 		}))

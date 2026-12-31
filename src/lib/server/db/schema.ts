@@ -160,6 +160,8 @@ export const items = cmsSchema.table(
 		/** Who saved that one. Null if a script did, or the user was removed. */
 		revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 		published: jsonb('published').$type<StoredItem>(),
+		/** The user it belongs to, such as who sent it. Only the app's code sets it. */
+		owner: text('owner').references(() => user.id, { onDelete: 'set null' }),
 		/** Like that of a page. */
 		focus: jsonb('focus').$type<SearchFocus>(),
 		/** When it first went live. Publishing it again doesn't change it. */

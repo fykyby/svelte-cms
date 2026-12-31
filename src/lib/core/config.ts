@@ -81,6 +81,18 @@ export function findCollection(config: CmsConfig, name: string): CollectionDefin
 	return config.collections?.find((collection) => collection.name === name);
 }
 
+/** The collections whose items visitors can see. */
+export const getPublicCollections = ({ collections = [] }: CmsConfig): CollectionDefinition[] =>
+	collections.filter((collection) => !collection.private);
+
+/** Like `findCollection`, for everything that ends up on a page. */
+export function findPublicCollection(
+	config: CmsConfig,
+	name: string
+): CollectionDefinition | undefined {
+	return getPublicCollections(config).find((collection) => collection.name === name);
+}
+
 /** Checks that the collections that blocks and layouts use are in the config. */
 function assertCollections(config: CmsConfig) {
 	for (const { definition } of [...config.blocks, ...config.layouts]) {
@@ -88,6 +100,7 @@ function assertCollections(config: CmsConfig) {
 		const used = lists.map(({ collection }) => collection);
 		if (definition.type === 'block' && definition.item) used.push(definition.item);
 		assertListed(config, definition.name, used);
+		assertPublic(definition.name, used);
 
 		const settings = definition.type === 'block' ? definition.settings : {};
 		if ([definition.fields, settings].some((fields) => findRelations(fields).length)) {
@@ -101,12 +114,10 @@ function assertCollections(config: CmsConfig) {
 		}
 	}
 
-	for (const { name, fields } of config.collections ?? []) {
-		assertListed(
-			config,
-			name,
-			findRelations(fields).map(({ field }) => field.collection)
-		);
+	for (const { name, fields, private: isPrivate } of config.collections ?? []) {
+		const used = findRelations(fields).map(({ field }) => field.collection);
+		assertListed(config, name, used);
+		if (!isPrivate) assertPublic(name, used);
 	}
 }
 
@@ -115,6 +126,16 @@ function assertListed(config: CmsConfig, user: string, used: CollectionDefinitio
 	if (missing) {
 		throw new Error(
 			`CMS config: "${user}" uses the collection "${missing.name}", which isn't in \`collections\``
+		);
+	}
+}
+
+/** What a page shows can't lead to a private item, not even by mistake. */
+function assertPublic(user: string, used: CollectionDefinition[]) {
+	const hidden = used.find((collection) => collection.private);
+	if (hidden) {
+		throw new Error(
+			`CMS config: "${user}" can't use the collection "${hidden.name}", which is private`
 		);
 	}
 }

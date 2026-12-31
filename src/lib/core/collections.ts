@@ -12,6 +12,8 @@ export interface CollectionSummary {
 	label: string;
 	/** How many items it has, drafts included. */
 	items: number;
+	/** Whether visitors can never see them. */
+	isPrivate: boolean;
 	/** The path of the page that shows its items, like `/posts/[slug]`, live or not. */
 	path: string | null;
 }
@@ -30,6 +32,7 @@ export interface ItemSummary {
 	path: string | null;
 	/** Whether the collection has a live page. */
 	hasPage: boolean;
+	createdAt: Date;
 }
 
 /** An item in a list, with what was asked for besides. */
@@ -45,6 +48,8 @@ export interface ItemRow extends ItemSummary {
 /** An item as the editor loads it. Its data is as saved, so it may be older than the config. */
 export interface ItemDraft extends ItemSummary {
 	collection: string;
+	/** The user it belongs to, if the app's code gave it one. */
+	owner: { name: string; email: string } | null;
 	data: Record<string, unknown>;
 	/** Of the content above. */
 	revision: number;

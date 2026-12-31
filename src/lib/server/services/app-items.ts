@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { CmsConfig } from '../../core/config.js';
 import {
@@ -23,7 +23,7 @@ import type { Database } from '../db/index.js';
 import { items } from '../db/schema.js';
 import { SlugError } from './errors.js';
 import { getItemPaths, getTemplates } from './item-paths.js';
-import { checkRelations, preparePublished } from './item-relations.js';
+import { checkItem, checkRelations, preparePublished } from './item-relations.js';
 import { itemStatus, type ItemService } from './items.js';
 import { loadLists, toLiveItem } from './live-items.js';
 import type { MediaService } from './media.js';
@@ -43,11 +43,22 @@ export type AppItem<F extends Fields> = Omit<ItemValues<F>, 'publishedAt'> & {
 	/** When it first went live. Undefined if it isn't live. */
 	publishedAt: Date | undefined;
 	createdAt: Date;
+	/** The id of the user it belongs to, if it was created with one. */
+	owner: string | undefined;
+	/** Always `draft` in a private collection. */
 	status: PageStatus;
 };
 
-export interface ReadOptions {
-	/** Reads what is live, unless this is `draft`. Drafts must never be sent to visitors. */
+export interface OwnerOptions {
+	/** The id of a user. Items of others count as missing. */
+	owner?: string;
+}
+
+export interface ReadOptions extends OwnerOptions {
+	/**
+	 * Reads what is live, unless this is `draft`. Drafts must never be sent to visitors. Private items
+	 * have only one version, and this is for the items that they point to.
+	 */
 	version?: ContentVersion;
 }
 
@@ -69,11 +80,16 @@ export interface ListOptions<F extends Fields> extends ReadOptions {
 export interface CreateOptions {
 	/** The last part of its address. Made from the title or at random, as the collection says. */
 	slug?: string;
-	/** Makes it live at once, which needs all required fields. Otherwise it is a draft. */
+	/**
+	 * Makes it live at once, which needs all required fields. Otherwise it is a draft. A private item
+	 * always needs them, and is never live.
+	 */
 	publish?: boolean;
+	/** The id of the user it belongs to, for example to list only their own later. */
+	owner?: string;
 }
 
-export interface UpdateOptions {
+export interface UpdateOptions extends OwnerOptions {
 	/** Also changes what is live, if the item is. Otherwise only the draft changes. */
 	live?: boolean;
 }
@@ -98,11 +114,12 @@ export function createAppItemService(
 		): Promise<ItemList<AppItem<F>>> {
 			const definition = requireCollection(config, collection.name);
 			const { version = 'published' } = options;
-			const query = toQuery(config, definition, options);
+			const owner = readOwner(options);
+			const query = { ...toQuery(config, definition, options), owner };
 			const page = Number.isInteger(options.page) ? Math.max(1, options.page ?? 1) : 1;
-			const list = (await loadLists(db, config, new Map([['list', query]]), page, version)).get(
-				'list'
-			);
+			const saved = getSaved(definition, version);
+			const lists = await loadLists(db, config, new Map([['list', query]]), page, saved);
+			const list = lists.get('list');
 			if (!list) throw new Error('Loading the items returned nothing');
 			return { ...list, items: await showAll<F>(definition, list.items, version) };
 		},
@@ -111,23 +128,27 @@ export function createAppItemService(
 		async get<F extends Fields>(
 			collection: CollectionDefinition<F>,
 			by: string | { slug: string },
-			{ version = 'published' }: ReadOptions = {}
+			options: ReadOptions = {}
 		): Promise<AppItem<F> | undefined> {
 			const definition = requireCollection(config, collection.name);
+			const { version = 'published' } = options;
+			const saved = getSaved(definition, version);
+			const isTheirs = matchOwner(options);
 			if (typeof by === 'string' && !isId(by)) return;
 			const [row] = await db
 				.select({
 					id: items.id,
 					slug: items.slug,
 					publishedAt: items.publishedAt,
-					content: items[version]
+					content: items[saved]
 				})
 				.from(items)
 				.where(
 					and(
 						eq(items.collection, definition.name),
 						typeof by === 'string' ? eq(items.id, by) : eq(items.slug, by.slug),
-						isNotNull(items[version])
+						isNotNull(items[saved]),
+						isTheirs
 					)
 				);
 			if (!row) return;
@@ -142,7 +163,7 @@ export function createAppItemService(
 		async create<F extends Fields>(
 			collection: CollectionDefinition<F>,
 			input: ItemInput<F>,
-			{ slug, publish = false }: CreateOptions = {}
+			{ slug, publish = false, owner }: CreateOptions = {}
 		): Promise<{ id: string; slug: string }> {
 			const definition = requireCollection(config, collection.name);
 			const { name } = definition;
@@ -152,6 +173,9 @@ export function createAppItemService(
 			return db.transaction(async (tx) => {
 				const saved = await insert(tx, slug === undefined ? suggest(definition, values) : [slug]);
 				if (!saved) throw new SlugError(`There is already an item at "${slug}"`);
+				if (definition.private) {
+					await checkItem(tx, config, { id: saved.id, collection: name, content: draft }, 'draft');
+				}
 				if (publish) {
 					const item = { id: saved.id, collection: name, draft, publishedAt: null };
 					await tx
@@ -169,7 +193,7 @@ export function createAppItemService(
 					if (problem) throw new SlugError(problem);
 					const [saved] = await tx
 						.insert(items)
-						.values({ collection: name, slug, draft })
+						.values({ collection: name, slug, draft, owner })
 						.onConflictDoNothing({ target: [items.collection, items.slug] })
 						.returning({ id: items.id, slug: items.slug });
 					if (saved) return saved;
@@ -185,32 +209,36 @@ export function createAppItemService(
 			collection: CollectionDefinition<F>,
 			id: string,
 			input: ItemInput<F>,
-			{ live = false }: UpdateOptions = {}
+			options: UpdateOptions = {}
 		): Promise<boolean> {
 			const definition = requireCollection(config, collection.name);
 			const { name } = definition;
 			const changes = checkValues(definition, input);
+			const isTheirs = matchOwner(options);
 			if (!isId(id)) return false;
 
 			return db.transaction(async (tx) => {
 				const [item] = await tx
 					.select({ draft: items.draft, published: items.published, revision: items.revision })
 					.from(items)
-					.where(and(eq(items.id, id), eq(items.collection, name)))
+					.where(and(eq(items.id, id), eq(items.collection, name), isTheirs))
 					.for('update');
 				if (!item) return false;
 
 				const change = ({ data }: StoredItem) =>
 					readDraftItem(config, name, { ...data, ...changes });
-				const published = live && item.published ? change(item.published) : undefined;
-				if (published) {
-					const target = { id, collection: name, data: published.data };
-					await checkRelations(tx, config, target, 'published');
+				const draft = change(item.draft);
+				const published = options.live && item.published ? change(item.published) : undefined;
+				const target = { id, collection: name };
+				if (definition.private) {
+					await checkRelations(tx, config, { ...target, data: draft.data }, 'draft');
+				} else if (published) {
+					await checkRelations(tx, config, { ...target, data: published.data }, 'published');
 				}
 				await tx
 					.update(items)
 					.set({
-						draft: change(item.draft),
+						draft,
 						// Editors who have the item open get the changes, instead of overwriting them.
 						revision: item.revision + 1,
 						revisedBy: null,
@@ -222,34 +250,36 @@ export function createAppItemService(
 		},
 
 		/** Makes the draft live. Throws a `ContentError` if anything in it is wrong. */
-		publish: (collection: CollectionDefinition, id: string): Promise<boolean> =>
-			ifFound(collection, id, () => service.publish(id)),
+		publish: (collection: CollectionDefinition, id: string, options?: OwnerOptions) =>
+			ifFound(collection, id, options, () => service.publish(id)),
 
 		/** Takes the item offline. Its draft stays. */
-		unpublish: (collection: CollectionDefinition, id: string): Promise<boolean> =>
-			ifFound(collection, id, () => service.unpublish(id)),
+		unpublish: (collection: CollectionDefinition, id: string, options?: OwnerOptions) =>
+			ifFound(collection, id, options, () => service.unpublish(id)),
 
 		/** Changes the slug, and with it the address, at once. */
-		move: (collection: CollectionDefinition, id: string, slug: string): Promise<boolean> =>
-			ifFound(collection, id, () => service.move(id, slug)),
+		move: (collection: CollectionDefinition, id: string, slug: string, options?: OwnerOptions) =>
+			ifFound(collection, id, options, () => service.move(id, slug)),
 
 		/** Removes the item for good. */
-		delete: (collection: CollectionDefinition, id: string): Promise<boolean> =>
-			ifFound(collection, id, () => service.delete(id))
+		delete: (collection: CollectionDefinition, id: string, options?: OwnerOptions) =>
+			ifFound(collection, id, options, () => service.delete(id))
 	};
 
 	/** Does something with an item, unless the collection has no such item. */
 	async function ifFound(
 		{ name }: CollectionDefinition,
 		id: string,
+		options: OwnerOptions = {},
 		change: () => Promise<unknown>
 	): Promise<boolean> {
 		requireCollection(config, name);
+		const isTheirs = matchOwner(options);
 		if (!isId(id)) return false;
 		const [item] = await db
 			.select({ id: items.id })
 			.from(items)
-			.where(and(eq(items.id, id), eq(items.collection, name)));
+			.where(and(eq(items.id, id), eq(items.collection, name), isTheirs));
 		if (item) await change();
 		return !!item;
 	}
@@ -267,6 +297,7 @@ export function createAppItemService(
 					id: items.id,
 					createdAt: items.createdAt,
 					publishedAt: items.publishedAt,
+					owner: items.owner,
 					status: itemStatus
 				})
 				.from(items)
@@ -282,12 +313,40 @@ export function createAppItemService(
 			const info = infos.get(item.id);
 			// It can be deleted in the meantime.
 			if (!info) return [];
-			const { createdAt, publishedAt, status } = info;
+			const { createdAt, publishedAt, owner, status } = info;
 			// Once in the config, the exact types of the fields are no longer known.
-			const shown = { ...show(item), createdAt, publishedAt: publishedAt ?? undefined, status };
+			const shown = {
+				...show(item),
+				createdAt,
+				publishedAt: publishedAt ?? undefined,
+				owner: owner ?? undefined,
+				status
+			};
 			return [shown as unknown as AppItem<F>];
 		});
 	}
+}
+
+/** Private items have no live version. */
+const getSaved = (collection: CollectionDefinition, version: ContentVersion): ContentVersion =>
+	collection.private ? 'draft' : version;
+
+/**
+ * Whose items to find. An owner that is there but undefined is a mistake, such as when nobody is
+ * logged in, and must not find the items of everyone.
+ */
+function readOwner(options: OwnerOptions): string | undefined {
+	if ('owner' in options && !options.owner) {
+		throw new Error(
+			'`owner` has to be the id of a user. Leave it out to find the items of everyone'
+		);
+	}
+	return options.owner;
+}
+
+function matchOwner(options: OwnerOptions): SQL | undefined {
+	const owner = readOwner(options);
+	return owner === undefined ? undefined : eq(items.owner, owner);
 }
 
 /** Unlike the filters of editors, one that doesn't work isn't ignored: the list would have more in it. */

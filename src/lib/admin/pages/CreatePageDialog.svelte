@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
-	import type { CmsConfig } from '../../core/config.js';
+	import { getPublicCollections, type CmsConfig } from '../../core/config.js';
 	import type { PageListQuery } from '../../core/page-lists.js';
 	import { createPageSchema } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
@@ -52,7 +52,7 @@
 		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<FormAlerts issues={create.fields.issues()} />
 			<DialogScroll>
-				{#if config.collections?.length}
+				{#if getPublicCollections(config).length}
 					<CollectionField field={create.fields.collection} {config} bind:collection />
 				{/if}
 				<PageFields {collection} fields={create.fields} {config} />

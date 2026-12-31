@@ -34,12 +34,12 @@ const COLUMN_KINDS: readonly Field['kind'][] = [
 ];
 
 /** The keys that the admin's list of a collection can have columns for. */
-export function findColumns({ fields }: CollectionDefinition): string[] {
+export function findColumns({ fields, private: isPrivate }: CollectionDefinition): string[] {
 	const titleField = findTitleField(fields);
 	const keys = Object.entries(fields)
 		.filter(([key, { kind }]) => key !== titleField && COLUMN_KINDS.includes(kind))
 		.map(([key]) => key);
-	return [SLUG, ...keys];
+	return isPrivate ? keys : [SLUG, ...keys];
 }
 
 /** The columns until someone chooses others: those of the definition, or the slug and relations. */

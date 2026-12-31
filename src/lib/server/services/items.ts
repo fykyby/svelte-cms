@@ -40,14 +40,14 @@ import type { DraftResult } from '../../core/revisions.js';
 import { findSlugProblem } from '../../core/slugs.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
-import { items, pages } from '../db/schema.js';
+import { items, pages, user } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, SlugError } from './errors.js';
 import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getItemPaths, getTemplates } from './item-paths.js';
-import { checkUnique, pointsToItself, preparePublished } from './item-relations.js';
+import { checkItem, checkUnique, pointsToItself, preparePublished } from './item-relations.js';
 import { findItemPreview } from './preview-targets.js';
 import { getLinkTargets } from './links.js';
 import { findUsage } from './usage.js';
@@ -69,7 +69,8 @@ const columnsOf = {
 	draft: items.draft,
 	/** What its address comes from: the live version, if there is one. */
 	current: sql`coalesce(${items.published}, ${items.draft})`.mapWith(items.draft),
-	status: itemStatus
+	status: itemStatus,
+	createdAt: items.createdAt
 };
 
 type ItemChanges = Omit<Partial<typeof items.$inferInsert>, 'revision'> & { revision?: SQL };
@@ -84,6 +85,7 @@ interface Row {
 	draft: StoredItem;
 	current: StoredItem;
 	status: PageStatus;
+	createdAt: Date;
 }
 
 /** Whether an item goes before the others in a list. */
@@ -111,9 +113,10 @@ export function createItemService(db: Database, config: CmsConfig) {
 			]);
 			const byName = new Map(counts.map(({ name, count }) => [name, count]));
 
-			return (config.collections ?? []).map(({ name, label }) => ({
+			return (config.collections ?? []).map(({ name, label, private: isPrivate }) => ({
 				name,
 				label,
+				isPrivate,
 				items: byName.get(name) ?? 0,
 				path: templates.find((page) => page.name === name)?.path ?? null
 			}));
@@ -175,7 +178,8 @@ export function createItemService(db: Database, config: CmsConfig) {
 							...columnKeys,
 							title,
 							slug: items.slug,
-							status: statusRank(itemStatus)
+							status: statusRank(itemStatus),
+							created: items.createdAt
 						}),
 						...{
 							newest: [desc(items.createdAt)],
@@ -227,16 +231,21 @@ export function createItemService(db: Database, config: CmsConfig) {
 		/** An item's draft, to edit it. */
 		async getDraft(id: string): Promise<ItemDraft | undefined> {
 			const [row] = await db
-				.select({ ...columnsOf, revision: items.revision })
+				.select({
+					...columnsOf,
+					revision: items.revision,
+					owner: { name: user.name, email: user.email }
+				})
 				.from(items)
+				.leftJoin(user, eq(user.id, items.owner))
 				.where(eq(items.id, id));
 			const [summary] = row ? await toSummaries([row]) : [];
 			if (!row || !summary) return;
 
-			const { collection, slug, draft, revision } = row;
+			const { collection, slug, draft, revision, owner } = row;
 			const { data } = draft;
 			const preview = await findItemPreview(db, config, { collection, slug, data });
-			return { ...summary, collection, data, revision, preview };
+			return { ...summary, collection, owner, data, revision, preview };
 		},
 
 		/** Adds a draft. */
@@ -333,7 +342,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 
 		/**
 		 * Replaces the draft, mistakes included. The live site doesn't change. With a `revision`, only
-		 * if it wasn't changed since.
+		 * if it wasn't changed since. A private item has no other version, so there can't be any mistakes.
 		 */
 		async saveDraft(
 			id: string,
@@ -341,10 +350,13 @@ export function createItemService(db: Database, config: CmsConfig) {
 			revision?: number,
 			by?: string
 		): Promise<DraftResult<Record<string, unknown>>> {
-			return change(id, revision, ({ collection }) => ({
-				draft: readDraftItem(config, collection, data),
-				...revise(by)
-			}));
+			return change(id, revision, async ({ collection }, tx) => {
+				const content = readDraftItem(config, collection, data);
+				const draft = requireCollection(config, collection).private
+					? await checkItem(tx, config, { id, collection, content }, 'draft')
+					: content;
+				return { draft, ...revise(by) };
+			});
 		},
 
 		/**
@@ -506,7 +518,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 	}
 
 	/** Describes an item without looking up its address. */
-	function toSummary({ id, collection, slug, draft, status }: Row): ItemSummary {
+	function toSummary({ id, collection, slug, draft, status, createdAt }: Row): ItemSummary {
 		const fields = findCollection(config, collection)?.fields ?? {};
 		return {
 			id,
@@ -514,7 +526,8 @@ export function createItemService(db: Database, config: CmsConfig) {
 			title: summarize(fields, draft.data) ?? slug,
 			status,
 			path: null,
-			hasPage: false
+			hasPage: false,
+			createdAt
 		};
 	}
 

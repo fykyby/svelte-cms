@@ -1,5 +1,5 @@
 import { and, inArray, isNotNull, sql } from 'drizzle-orm';
-import { findBlock, findLayout, type CmsConfig } from '../../core/config.js';
+import { findBlock, findLayout, getPublicCollections, type CmsConfig } from '../../core/config.js';
 import { findInPage, findPageLists, findSharedIds, insertShared } from '../../core/content.js';
 import {
 	findLinksIn,
@@ -285,7 +285,7 @@ export function createSeoService(
 			).map(({ id, focus }) => [id, focus ?? undefined])
 		);
 
-		for (const collection of config.collections ?? []) {
+		for (const collection of getPublicCollections(config)) {
 			const { name, fields } = collection;
 			const template = rows.find((row) => row.collection === name)?.page;
 			for await (const { item, head, failed } of findItemPages(

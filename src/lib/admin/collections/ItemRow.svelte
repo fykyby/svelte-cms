@@ -59,6 +59,9 @@
 				: item.slug
 		}))
 	);
+	const created = $derived(
+		item.createdAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+	);
 	/** What phones show below the title. Without headings, a slug or a "No" would say nothing. */
 	const details = $derived(
 		cells
@@ -81,9 +84,9 @@
 		</Link.Root>
 		<!-- Small screens have no room for the other columns. -->
 		<div class="mt-2 flex items-center gap-2 sm:hidden">
-			<StatusBadge status={item.status} />
+			{#if !collection.private}<StatusBadge status={item.status} />{/if}
 			<span class="truncate text-footnote text-muted-foreground">
-				{details}
+				{collection.private ? [created, details].filter(Boolean).join(' · ') : details}
 			</span>
 		</div>
 	</Table.Cell>
@@ -92,7 +95,13 @@
 			<div class="max-w-48 truncate text-muted-foreground" title={text}>{text}</div>
 		</Table.Cell>
 	{/each}
-	<Table.Cell class="max-sm:hidden"><StatusBadge status={item.status} /></Table.Cell>
+	<Table.Cell class="max-sm:hidden">
+		{#if collection.private}
+			<span class="text-muted-foreground tabular-nums">{created}</span>
+		{:else}
+			<StatusBadge status={item.status} />
+		{/if}
+	</Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
@@ -103,19 +112,23 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
-				{#if item.status !== 'published'}
-					<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
+				{#if !collection.private}
+					{#if item.status !== 'published'}
+						<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
+					{/if}
+					{#if item.status !== 'draft'}
+						<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
+					{/if}
+					<PreviewItem draft={getItemDraft(item.id)} />
+					{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
 				{/if}
-				{#if item.status !== 'draft'}
-					<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
-				{/if}
-				<PreviewItem draft={getItemDraft(item.id)} />
-				{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
 				<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={onmove}>
-					<LinkIcon />
-					{getChangeSlugLabel(collection)}
-				</DropdownMenu.Item>
+				{#if !collection.private}
+					<DropdownMenu.Item onSelect={onmove}>
+						<LinkIcon />
+						{getChangeSlugLabel(collection)}
+					</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
 					<TrashIcon /> Delete

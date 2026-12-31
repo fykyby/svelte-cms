@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, Button, Field, InputGroup } from '@fykyby/svelte-ui';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import type { ComponentProps } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
 	import type { ItemDraft } from '../../core/collections.js';
@@ -47,6 +48,12 @@
 		return getItemDraft(item.id);
 	}
 
+	/** Who added the item, if the app's code says so, and when. */
+	const origin = $derived(
+		`Added on ${item.createdAt.toLocaleString()}` +
+			(item.owner ? ` by ${item.owner.name} (${item.owner.email})` : '')
+	);
+
 	const uid = $props.id();
 	const save = saveItem.for(uid);
 
@@ -65,6 +72,10 @@
 		void goto(listPath, { replaceState: true });
 	}
 </script>
+
+{#snippet publishDialog(options: Omit<ComponentProps<typeof PublishItemDialog>, 'item'>)}
+	<PublishItemDialog {item} {...options} />
+{/snippet}
 
 {#snippet related()}
 	<FormPanel label="Related items">
@@ -87,15 +98,16 @@
 	data={item.data}
 	revision={item.revision}
 	status={item.status}
-	preview={item.preview}
+	preview={collection.private ? undefined : item.preview}
 	onunpublish={item.status === 'draft' ? undefined : () => (dialog = 'unpublish')}
 	livePath={item.status === 'draft' ? undefined : (item.path ?? undefined)}
-	seo={item.hasPage ? { kind: 'item', id: item.id } : undefined}
+	seo={item.hasPage && !collection.private ? { kind: 'item', id: item.id } : undefined}
 	onduplicate={() => (dialog = 'duplicate')}
 	{save}
 	{deleted}
 	aside={sources.length ? related : undefined}
 	empty="This collection has no fields."
+	publishDialog={collection.private ? undefined : publishDialog}
 >
 	{#snippet intro()}
 		{#if item.status !== 'draft' && !item.path && item.hasPage}
@@ -106,31 +118,33 @@
 				</Alert.Description>
 			</Alert.Root>
 		{/if}
-		<!-- Changed in a dialog, as a new one works right away instead of waiting in the draft. -->
-		<Field.Root>
-			<Field.Label>{SLUG_LABELS[collection.slug]}</Field.Label>
-			<InputGroup.Root>
-				<InputGroup.Input value={item.slug} readonly />
-				<Button.Root
-					variant="ghost"
-					size="sm"
-					aria-label={getChangeSlugLabel(collection)}
-					onclick={() => (dialog = 'move')}
-				>
-					Change
-				</Button.Root>
-			</InputGroup.Root>
-			{#if item.path}<Field.Description>Address: {item.path}</Field.Description>{/if}
-		</Field.Root>
+		{#if collection.private || item.owner}
+			<p class="text-subhead text-muted-foreground">{origin}</p>
+		{/if}
+		{#if !collection.private}
+			<!-- Changed in a dialog, as a new one works right away instead of waiting in the draft. -->
+			<Field.Root>
+				<Field.Label>{SLUG_LABELS[collection.slug]}</Field.Label>
+				<InputGroup.Root>
+					<InputGroup.Input value={item.slug} readonly />
+					<Button.Root
+						variant="ghost"
+						size="sm"
+						aria-label={getChangeSlugLabel(collection)}
+						onclick={() => (dialog = 'move')}
+					>
+						Change
+					</Button.Root>
+				</InputGroup.Root>
+				{#if item.path}<Field.Description>Address: {item.path}</Field.Description>{/if}
+			</Field.Root>
+		{/if}
 	{/snippet}
 	{#snippet identity()}
 		<input {...save.fields.id.as('hidden', item.id)} />
 	{/snippet}
 	{#snippet actions()}
 		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
-	{/snippet}
-	{#snippet publishDialog(options)}
-		<PublishItemDialog {item} {...options} />
 	{/snippet}
 </ContentEditor>
 

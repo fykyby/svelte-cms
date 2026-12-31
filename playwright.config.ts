@@ -18,7 +18,8 @@ export default defineConfig({
 		// all login attempts.
 		{ name: 'users', testMatch: 'users.e2e.ts', dependencies: ['setup'] },
 		{ name: 'account', testMatch: 'account.e2e.ts', dependencies: ['users'] },
-		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['account'] },
+		{ name: 'actions', testMatch: 'actions.e2e.ts', dependencies: ['account'] },
+		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['actions'] },
 		{
 			name: 'admin',
 			testMatch: [
@@ -97,6 +98,7 @@ export default defineConfig({
 			GOOGLE_CLIENT_SECRET: 'client-secret',
 			SEARCH_CONSOLE_ENDPOINT: googleEndpoint,
 			EMAIL_FROM: 'CMS <cms@example.test>',
+			CONTACT_EMAIL: 'office@example.test',
 			BODY_SIZE_LIMIT: '8M',
 			BETTER_AUTH_SECRET: 'only-for-tests-and-long-enough-to-be-accepted'
 		}

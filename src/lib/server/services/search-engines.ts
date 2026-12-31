@@ -1,5 +1,5 @@
 import { and, isNotNull, not, sql } from 'drizzle-orm';
-import { findBlock, findCollection, type CmsConfig } from '../../core/config.js';
+import { findBlock, findPublicCollection, type CmsConfig } from '../../core/config.js';
 import { getLargestUrl, getShareUrl, SHARE_IMAGE, type CmsImage } from '../../core/media.js';
 import type { PageMetadata, ShareImage } from '../../core/page-metadata.js';
 import { describeLocations, showLocations, type Location } from '../../core/locations.js';
@@ -121,7 +121,7 @@ export function createSearchEngineService(
 			);
 
 			for (const { collection: name, index } of found) {
-				const collection = name && index && findCollection(config, name);
+				const collection = name && index && findPublicCollection(config, name);
 				if (!collection) continue;
 				const found = findItemPages(db, config, media, collection, templates);
 				for await (const { item, changedAt, head, failed } of found) {

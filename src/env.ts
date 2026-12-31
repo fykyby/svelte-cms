@@ -33,6 +33,10 @@ export const variables = defineEnvVars({
 		description: 'Sends emails through Resend, if there is no `SMTP_HOST`.',
 		schema: optional
 	},
+	CONTACT_EMAIL: {
+		description: 'Who gets the messages of the contact form. Without it, they are only saved.',
+		schema: optional
+	},
 	GOOGLE_CLIENT_ID: {
 		description:
 			'The ID of an OAuth client in Google Cloud. Lets admins connect Google Search Console, to see how people find the site.',

@@ -43,13 +43,15 @@
 	}
 </script>
 
-<FilterMenu
-	label="Status"
-	value={status}
-	options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
-	onchange={(value: string | undefined) =>
-		onchange({ status: value as ItemListQuery['status'], filters })}
-/>
+{#if !collection.private}
+	<FilterMenu
+		label="Status"
+		value={status}
+		options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+		onchange={(value: string | undefined) =>
+			onchange({ status: value as ItemListQuery['status'], filters })}
+	/>
+{/if}
 {#each findListFilters(collection) as { path, label, field } (path)}
 	{#if isRelation(field)}
 		<RelationFilter

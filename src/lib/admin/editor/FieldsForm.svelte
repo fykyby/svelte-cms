@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { findCollection, type CmsConfig } from '../../core/config.js';
+	import { findCollection, getPublicCollections, type CmsConfig } from '../../core/config.js';
 	import {
 		connectList,
 		findSources,
@@ -68,11 +68,11 @@
 		{const sources = $derived(config && collection ? findSources(config, field, collection) : [])}
 
 		{#snippet listActions()}
-			{#if field.kind === 'array' && config?.collections?.length}
+			{#if field.kind === 'array' && config && getPublicCollections(config).length}
 				<ConnectMenu
 					{label}
 					heading="Fill with"
-					options={config.collections.map(({ name, label }) => ({ value: name, label }))}
+					options={getPublicCollections(config).map(({ name, label }) => ({ value: name, label }))}
 					onselect={(name: string) => fill(key, field, name)}
 				/>
 			{/if}

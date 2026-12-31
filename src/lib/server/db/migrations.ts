@@ -83,5 +83,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0020_search-focus',
 		sql: 'ALTER TABLE "cms"."items" ADD COLUMN "focus" jsonb;\nALTER TABLE "cms"."pages" ADD COLUMN "focus" jsonb;'
+	},
+	{
+		name: '0021_item-owner',
+		sql: 'ALTER TABLE "cms"."items" ADD COLUMN "owner" text;\nALTER TABLE "cms"."items" ADD CONSTRAINT "items_owner_user_id_fk" FOREIGN KEY ("owner") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;'
 	}
 ];

@@ -57,7 +57,11 @@
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>New {collection.itemLabel}</Dialog.Title>
-			<Dialog.Description>Visitors can't see it until you publish it.</Dialog.Description>
+			<Dialog.Description>
+				{collection.private
+					? 'Visitors can never see it.'
+					: "Visitors can't see it until you publish it."}
+			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={create.fields.issues()} />
@@ -72,18 +76,22 @@
 					issues={create.fields.title.issues()}
 				/>
 			{/if}
-			<SlugField
-				{collection}
-				description={collection.slug === 'id'
-					? 'The last part of its address. You can also type your own.'
-					: `The last part of its address, such as my-first-${toSlug(noun) || 'item'}.`}
-				{...create.fields.slug.as('text', generated)}
-				oninput={({ currentTarget }: InputEvent) => {
-					ownSlug = collection.slug === 'id' || currentTarget.value !== '';
-				}}
-				ongenerate={(id: string) => create.fields.slug.set(id)}
-				issues={create.fields.slug.issues()}
-			/>
+			{#if collection.private}
+				<input {...create.fields.slug.as('hidden', generated)} />
+			{:else}
+				<SlugField
+					{collection}
+					description={collection.slug === 'id'
+						? 'The last part of its address. You can also type your own.'
+						: `The last part of its address, such as my-first-${toSlug(noun) || 'item'}.`}
+					{...create.fields.slug.as('text', generated)}
+					oninput={({ currentTarget }: InputEvent) => {
+						ownSlug = collection.slug === 'id' || currentTarget.value !== '';
+					}}
+					ongenerate={(id: string) => create.fields.slug.set(id)}
+					issues={create.fields.slug.issues()}
+				/>
+			{/if}
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!create.pending}>Create {noun}</Button.Root>
 			</Dialog.Footer>

@@ -75,6 +75,10 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 						{ label: 'Home', href: '/' },
 						{ label: 'About', href: '/about' }
 					]
+				},
+				{
+					title: 'Actions',
+					links: [{ label: 'Contact form', href: '/get-in-touch' }]
 				}
 			],
 			copyright: 'Svelte CMS showcase'
@@ -123,6 +127,23 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 			]
 		});
 		await pages.publish(about);
+
+		const contact = await pages.saveDraft('/get-in-touch', {
+			title: 'Contact',
+			description: 'Send a message with a form that the showcase defines in code.',
+			layout: 'main',
+			blocks: [
+				{
+					type: 'contact',
+					data: {
+						title: 'Say hello',
+						description: 'Messages are saved in a private collection of the CMS.',
+						thanks: 'Thank you. We will get back to you soon.'
+					}
+				}
+			]
+		});
+		await pages.publish(contact);
 
 		const notFound = await pages.saveDraft('/404', {
 			title: 'Page not found',

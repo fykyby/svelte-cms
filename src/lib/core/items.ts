@@ -61,6 +61,8 @@ export interface ItemsQuery {
 	search?: { text: string; keys: string[] };
 	/** The id of an item to leave out. */
 	exclude?: string;
+	/** The id of the user whose items these are. */
+	owner?: string;
 }
 
 /** What components get for an `items` field, and for an `array` with `paginate`. */

@@ -53,20 +53,25 @@ export async function loadRelated(
 	// Other collections can only be ones that were defined before, so this always ends.
 	while (missing.length) {
 		const collections = new Map(missing.map(({ collection }) => [collection.name, collection]));
-		const names = [...collections.keys()];
-		const [rows, templates] = await Promise.all([
-			db
-				.select({ ...columnsOf(version), collection: items.collection })
+		const ids = [...new Set(missing.map(({ id }) => id))];
+		const select = async (isPrivate: boolean) => {
+			const names = [...collections.values()]
+				.filter((collection) => collection.private === isPrivate)
+				.map(({ name }) => name);
+			if (!names.length) return [];
+			const saved = isPrivate ? 'draft' : version;
+			return db
+				.select({ ...columnsOf(saved), collection: items.collection })
 				.from(items)
 				.where(
-					and(
-						inArray(items.id, [...new Set(missing.map(({ id }) => id))]),
-						inArray(items.collection, names),
-						isNotNull(items[version])
-					)
-				),
-			getTemplates(db, names, version)
+					and(inArray(items.id, ids), inArray(items.collection, names), isNotNull(items[saved]))
+				);
+		};
+		const [selected, templates] = await Promise.all([
+			Promise.all([select(false), select(true)]),
+			getTemplates(db, [...collections.keys()], version)
 		]);
+		const rows = selected.flat();
 
 		const paths = await getItemPaths(db, config, rows.map(toAddressed), templates, version);
 		for (const [index, row] of rows.entries()) {
@@ -138,7 +143,17 @@ export async function loadLists(
 async function loadList(
 	db: Reader,
 	config: CmsConfig,
-	{ collection, perPage, paginated, orderBy, order, filters = [], search, exclude }: ItemsQuery,
+	{
+		collection,
+		perPage,
+		paginated,
+		orderBy,
+		order,
+		filters = [],
+		search,
+		exclude,
+		owner
+	}: ItemsQuery,
 	templates: ReadonlyMap<string, string>,
 	page: number,
 	version: ContentVersion
@@ -156,7 +171,8 @@ async function loadList(
 		isIn(collection.name, version),
 		...filters.map((filter) => passesFilter(filter, saved)),
 		search && contains(search.text, ...search.keys.map((key) => savedText(key, saved))),
-		exclude === undefined ? undefined : ne(items.id, exclude)
+		exclude === undefined ? undefined : ne(items.id, exclude),
+		owner === undefined ? undefined : eq(items.owner, owner)
 	);
 	const direction = order === 'asc' ? sql`asc` : sql`desc`;
 

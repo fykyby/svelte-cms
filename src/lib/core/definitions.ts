@@ -35,6 +35,11 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	/** What one item is called in the admin panel, such as `Post`. Defaults to `Item`. */
 	itemLabel?: string;
 	/**
+	 * Only for the admin panel and the app's own code, such as the messages of a contact form. No page
+	 * can show the items, and they have no drafts: what is saved counts at once. Defaults to `false`.
+	 */
+	private?: boolean;
+	/**
 	 * What fills in the last part of a new item's address. `title` makes `my-first-post` out of its
 	 * title, and `id` makes a random ID like `k7m2xq9d`. Editors can change it. Defaults to `title`.
 	 */
@@ -54,6 +59,7 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
 	version: number;
 	itemLabel: string;
+	private: boolean;
 	slug: SlugSource;
 	columns?: readonly string[];
 	type: 'collection';
@@ -144,7 +150,9 @@ export function defineCollection<F extends Fields>(
 	const collection: CollectionDefinition<F> = {
 		version: 1,
 		itemLabel: 'Item',
-		slug: 'title',
+		private: false,
+		// Nobody sees the slug of a private item.
+		slug: options.private ? 'id' : 'title',
 		...options,
 		type: 'collection'
 	};

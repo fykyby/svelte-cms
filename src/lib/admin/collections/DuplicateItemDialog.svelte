@@ -67,7 +67,11 @@
 		<Dialog.Header>
 			<Dialog.Title>Duplicate “{item.title}”</Dialog.Title>
 			<Dialog.Description>
-				The new {noun} gets a copy of the saved draft. Visitors can't see it until you publish it.
+				{#if collection.private}
+					The new {noun} gets a copy of what is saved.
+				{:else}
+					The new {noun} gets a copy of the saved draft. Visitors can't see it until you publish it.
+				{/if}
 				{#if omitted.length}
 					Not copied, as each can only be chosen once: {omitted.join(', ')}.
 				{/if}
@@ -86,16 +90,20 @@
 					issues={duplicate.fields.title.issues()}
 				/>
 			{/if}
-			<SlugField
-				{collection}
-				description="The last part of its address."
-				{...duplicate.fields.slug.as('text', slug)}
-				oninput={({ currentTarget }: InputEvent) => {
-					ownSlug = collection.slug === 'id' || currentTarget.value !== '';
-				}}
-				ongenerate={(id: string) => duplicate.fields.slug.set(id)}
-				issues={duplicate.fields.slug.issues()}
-			/>
+			{#if collection.private}
+				<input {...duplicate.fields.slug.as('hidden', slug)} />
+			{:else}
+				<SlugField
+					{collection}
+					description="The last part of its address."
+					{...duplicate.fields.slug.as('text', slug)}
+					oninput={({ currentTarget }: InputEvent) => {
+						ownSlug = collection.slug === 'id' || currentTarget.value !== '';
+					}}
+					ongenerate={(id: string) => duplicate.fields.slug.set(id)}
+					issues={duplicate.fields.slug.issues()}
+				/>
+			{/if}
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!duplicate.pending}>Duplicate {noun}</Button.Root>
 			</Dialog.Footer>

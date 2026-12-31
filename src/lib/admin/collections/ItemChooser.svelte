@@ -100,7 +100,7 @@
 		<span class="truncate">{item.title}</span>
 		{#if details}<span class="truncate text-footnote text-muted-foreground">{details}</span>{/if}
 	</span>
-	{#if item.status === 'draft'}<StatusBadge status={item.status} />{/if}
+	{#if item.status === 'draft' && !collection.private}<StatusBadge status={item.status} />{/if}
 {/snippet}
 
 <div class="flex items-center gap-2">

@@ -74,7 +74,7 @@
 							{related.title}
 						</ItemList.Title>
 					</ItemList.Content>
-					{#if related.status !== 'published'}
+					{#if related.status !== 'published' && !collection.private}
 						<ItemList.Actions><StatusBadge status={related.status} /></ItemList.Actions>
 					{/if}
 				</ItemList.Item>
