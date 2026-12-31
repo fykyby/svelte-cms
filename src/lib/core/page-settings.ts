@@ -41,6 +41,9 @@ export const createPageSchema = v.object({
 
 export const editPageSchema = v.object({ ...pageIdSchema.entries, ...pageSettingsSchema.entries });
 
+/** The `id` is that of the page to copy. The settings are those of the new one. */
+export const duplicatePageSchema = editPageSchema;
+
 export type PageSettings = v.InferOutput<typeof pageSettingsSchema>;
 
 /** `changed` means it is live, but the draft is different. */

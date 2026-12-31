@@ -15,6 +15,7 @@
 	import FormPanel from '../editor/FormPanel.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
+	import DuplicateItemDialog from './DuplicateItemDialog.svelte';
 	import { setEditedItem } from './edited-item.js';
 	import MoveItemDialog from './MoveItemDialog.svelte';
 	import PublishItemDialog from './PublishItemDialog.svelte';
@@ -45,7 +46,7 @@
 	const save = saveItem.for(uid);
 
 	const listPath = $derived(collectionPath(collection.name, readItemListQuery(route.url)));
-	let dialog = $state<'move' | 'unpublish' | 'delete'>();
+	let dialog = $state<'duplicate' | 'move' | 'unpublish' | 'delete'>();
 	const close = () => (dialog = undefined);
 	let deleted = $state(false);
 
@@ -80,6 +81,7 @@
 	preview={item.preview}
 	onunpublish={item.status === 'draft' ? undefined : () => (dialog = 'unpublish')}
 	livePath={item.status === 'draft' ? undefined : (item.path ?? undefined)}
+	onduplicate={() => (dialog = 'duplicate')}
 	{save}
 	{deleted}
 	aside={sources.length ? related : undefined}
@@ -122,7 +124,9 @@
 	{/snippet}
 </ContentEditor>
 
-{#if dialog === 'move'}
+{#if dialog === 'duplicate'}
+	<DuplicateItemDialog {collection} {item} list={readItemListQuery(route.url)} onclose={close} />
+{:else if dialog === 'move'}
 	<MoveItemDialog {collection} {item} onclose={close} />
 {:else if dialog === 'unpublish'}
 	<UnpublishItemDialog {item} onclose={close} />

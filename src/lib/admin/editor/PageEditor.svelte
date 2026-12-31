@@ -18,6 +18,7 @@
 	import { getSharedContent } from '../../remote/admin-shared-blocks.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import DeletePageDialog from '../pages/DeletePageDialog.svelte';
+	import DuplicatePageDialog from '../pages/DuplicatePageDialog.svelte';
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
 	import PublishDialog from '../pages/PublishDialog.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
@@ -59,7 +60,7 @@
 	);
 
 	let dialog = $state.raw<
-		| { type: 'settings' | 'publish' | 'unpublish' | 'delete' }
+		| { type: 'settings' | 'publish' | 'unpublish' | 'duplicate' | 'delete' }
 		| { type: 'block-settings'; block: EditorBlock; definition: BlockDefinition; label: string }
 		| { type: 'share'; block: OwnBlock }
 		| { type: 'remove'; index: number; label: string }
@@ -132,6 +133,12 @@
 		dialog = { type: 'block-settings', block, definition, label: info?.name ?? definition.label };
 	}
 
+	function duplicateCurrent(label: string) {
+		editor.duplicate(editor.index);
+		// Its form looks just like the one before it.
+		toast.success(`${label} duplicated`);
+	}
+
 	const askToRemoveCurrent = (label: string) => askToRemove(editor.index, label);
 
 	function askToRemove(index: number, label: string) {
@@ -177,6 +184,7 @@
 		onunpublish={page.status === 'draft' ? undefined : () => (dialog = { type: 'unpublish' })}
 		preview={page.preview}
 		livePath={page.status === 'draft' || page.collection ? undefined : page.path}
+		onduplicate={page.collection ? undefined : () => (dialog = { type: 'duplicate' })}
 	>
 		<ToolbarButton
 			label="Settings"
@@ -251,6 +259,7 @@
 							{detaching}
 							onsettings={() => openSettings(current)}
 							ondetach={() => detach(current.id, current.shared)}
+							onduplicate={duplicateCurrent}
 							onremove={askToRemoveCurrent}
 						/>
 					{:else}
@@ -262,6 +271,7 @@
 							issues={(showIssues && editor.issues[current.id]) || {}}
 							onsettings={() => openSettings(current)}
 							onshare={() => (dialog = { type: 'share', block: current })}
+							onduplicate={duplicateCurrent}
 							onremove={askToRemoveCurrent}
 						/>
 					{/if}
@@ -286,6 +296,8 @@
 	<PublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'unpublish'}
 	<UnpublishDialog {page} onclose={close} />
+{:else if dialog?.type === 'duplicate'}
+	<DuplicatePageDialog {config} {page} list={readPageListQuery(route.url)} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeletePageDialog {page} onclose={finishDelete} />
 {:else if dialog?.type === 'block-settings'}

@@ -4,7 +4,12 @@ import { form, query, requested } from '$app/server';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import { listPagesSchema } from '../core/page-lists.js';
 import { savePageSchema } from '../core/page-draft.js';
-import { createPageSchema, editPageSchema, pageIdSchema } from '../core/page-settings.js';
+import {
+	createPageSchema,
+	duplicatePageSchema,
+	editPageSchema,
+	pageIdSchema
+} from '../core/page-settings.js';
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
@@ -46,6 +51,14 @@ export const createPage = form(createPageSchema, async (settings, issue) => {
 	const { pages } = await getServices();
 
 	return { id: await orInvalid(pages.create(settings), issue.path) };
+});
+
+/** Creates a draft with the blocks of another page. */
+export const duplicatePage = form(duplicatePageSchema, async ({ id, ...settings }, issue) => {
+	await requireEditor();
+	const { pages } = await getServices();
+
+	return { id: await orInvalid(pages.duplicate(id, settings), issue.path) };
 });
 
 export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) => {

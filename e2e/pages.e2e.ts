@@ -18,7 +18,7 @@ async function createPage(page: Page, title: string, path: string) {
 async function choose(
 	page: Page,
 	path: string,
-	item: 'Settings' | 'Publish' | 'Unpublish' | 'Delete'
+	item: 'Duplicate' | 'Settings' | 'Publish' | 'Unpublish' | 'Delete'
 ) {
 	await page.getByRole('button', { name: `Actions for ${path}`, exact: true }).click();
 	await page.getByRole('menuitem', { name: item, exact: true }).click();
@@ -110,6 +110,39 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 	await page.getByRole('button', { name: 'Delete page' }).click();
 	await expect(row(page, '/contact-us')).toBeHidden();
 	expect(await status('/contact-us')).toBe(404);
+});
+
+test('duplicates a page, from the list and from its editor', async ({ page, request }) => {
+	const dialog = page.getByRole('dialog');
+	await page.goto('/_/admin?search=%2Fabout', { waitUntil: 'networkidle' });
+	await choose(page, '/about', 'Duplicate');
+	await expect(dialog.getByLabel('Path')).toHaveValue('/about-copy');
+	await dialog.getByLabel('Path').fill('/about');
+	await dialog.getByRole('button', { name: 'Duplicate page' }).click();
+	await expect(dialog).toContainText('There is already a page at "/about"');
+	await dialog.getByLabel('Path').fill('/copied-once');
+	// Another test looks for the only page with the title "About".
+	await dialog.getByLabel('Title').fill('Copied');
+	await dialog.getByRole('button', { name: 'Duplicate page' }).click();
+
+	await expect(page.getByRole('heading', { name: 'Page: /copied-once' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Draft' })).toBeVisible();
+	const blocks = page.getByRole('navigation', { name: 'Blocks' }).getByRole('listitem');
+	const count = await blocks.count();
+	expect(count).toBeGreaterThan(0);
+	expect((await request.get('/copied-once')).status()).toBe(404);
+
+	await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+	await dialog.getByLabel('Path').fill('/copied-twice');
+	await dialog.getByRole('button', { name: 'Duplicate page' }).click();
+	await expect(page.getByRole('heading', { name: 'Page: /copied-twice' })).toBeVisible();
+	await expect(blocks).toHaveCount(count);
+
+	// A collection can't have a second page.
+	await page.goto('/_/admin?search=%2Fposts', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Actions for /posts/[slug]', exact: true }).click();
+	await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeHidden();
 });
 
 test('explains what is wrong with a path', async ({ page }) => {

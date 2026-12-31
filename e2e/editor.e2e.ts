@@ -205,6 +205,44 @@ test('edits a list inside a block', async ({ page }) => {
 	await expect(list.getByRole('listitem')).toContainText(['Second', 'First']);
 });
 
+test('duplicates blocks and the items of a list', async ({ page }) => {
+	await createPage(page, 'Copies', '/editor-copies');
+	await addBlock(page, 'Hero', 'Original');
+	await addBlock(page, 'Call to action', 'Last');
+	await row(page, 'Hero').getByRole('button', { name: 'Original' }).click();
+
+	const list = form(page, 'Hero').getByRole('group', { name: 'Buttons', exact: true });
+	const item = (index: number) => list.getByRole('group', { name: `Buttons ${index}` });
+	await list.getByRole('button', { name: 'Add to Buttons' }).click();
+	await item(1).getByLabel('Label').fill('First');
+	await list.getByRole('button', { name: 'Add to Buttons' }).click();
+	await item(2).getByLabel('Label').fill('Second');
+
+	await list.getByRole('button', { name: 'Duplicate Buttons 1' }).click();
+	await expect(item(2).getByLabel('Label')).toBeFocused();
+	await expect(item(2).getByLabel('Label')).toHaveValue('First');
+	await item(2).getByLabel('Label').fill('Copy');
+	await expect(list.getByRole('listitem')).toContainText(['First', 'Copy', 'Second']);
+
+	await form(page, 'Hero').getByRole('button', { name: 'Duplicate Hero' }).click();
+	await expect(page.getByText('Hero duplicated')).toBeVisible();
+	await form(page, 'Hero').getByLabel('Title').fill('Changed');
+	const order = blocks(page).getByRole('listitem');
+	await expect(order).toContainText(['Original', 'Changed', 'Last']);
+
+	// The buttons of a block stay in one row on phones.
+	await page.setViewportSize({ width: 360, height: 800 });
+	const top = async (name: string) =>
+		(await form(page, 'Hero').getByRole('button', { name, exact: true }).boundingBox())?.y;
+	expect(await top('Remove Hero')).toBe(await top('Share Hero'));
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	await save(page).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await page.reload();
+	await expect(order).toContainText(['Original', 'Changed', 'Last']);
+});
+
 test('edits numbers, dates, times, switches and a list with limits', async ({ page, request }) => {
 	await createPage(page, 'Event', '/editor-event');
 	await addBlock(page, 'Event', 'Meetup');
@@ -506,7 +544,7 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 	const left = async (name: string) =>
 		(await page.getByRole('button', { name, exact: true }).boundingBox())?.x ?? NaN;
 	const order = ['Save', 'Publish', 'Unpublish', 'Settings', 'Delete'];
-	const positions = await Promise.all(order.map(left));
+	const positions = await Promise.all(order.toSpliced(3, 0, 'Duplicate').map(left));
 	expect(positions).toEqual(positions.toSorted((a, b) => a - b));
 
 	// Every button is still there on a small phone, next to each other.

@@ -5,6 +5,7 @@ import { bulkSchema } from '../core/bulk.js';
 import { listSchema } from '../core/pagination.js';
 import {
 	createSharedBlockSchema,
+	duplicateSharedBlockSchema,
 	renameSharedBlockSchema,
 	saveSharedBlockSchema,
 	sharedBlockIdSchema
@@ -53,6 +54,17 @@ export const createSharedBlock = form(createSharedBlockSchema, async (input, iss
 	await requested(listSharedBlocks, MAX_REFRESHES).refreshAll();
 	return block;
 });
+
+/** Creates a shared block with the content of another one. No page has it yet. */
+export const duplicateSharedBlock = form(
+	duplicateSharedBlockSchema,
+	async ({ id, name }, issue) => {
+		await requireEditor();
+		const { sharedBlocks } = await getServices();
+
+		return { id: await orInvalid(sharedBlocks.duplicate(id, name), issue.name) };
+	}
+);
 
 export const renameSharedBlock = form(renameSharedBlockSchema, async ({ id, name }, issue) => {
 	await requireEditor();

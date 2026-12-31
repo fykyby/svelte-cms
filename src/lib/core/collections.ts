@@ -113,6 +113,13 @@ export const createItemSchema = v.object({
 	slug
 });
 
+/** The `id` is that of the item to copy. The rest is for the new one. */
+export const duplicateItemSchema = v.object({
+	...itemIdSchema.entries,
+	title: createItemSchema.entries.title,
+	slug
+});
+
 export const moveItemSchema = v.object({ ...itemIdSchema.entries, slug });
 
 /** What the editor sends. The data can have mistakes until the item is published. */

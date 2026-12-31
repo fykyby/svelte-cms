@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
@@ -27,6 +28,7 @@
 		list: ItemListQuery;
 		selected: boolean;
 		onselect: (selected: boolean) => void;
+		onduplicate: () => void;
 		onmove: () => void;
 		onpublish: () => void;
 		onunpublish: () => void;
@@ -41,6 +43,7 @@
 		list,
 		selected,
 		onselect,
+		onduplicate,
 		onmove,
 		onpublish,
 		onunpublish,
@@ -108,6 +111,7 @@
 				{/if}
 				<PreviewItem draft={getItemDraft(item.id)} />
 				{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
+				<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={onmove}>
 					<LinkIcon />
 					{getChangeSlugLabel(collection)}

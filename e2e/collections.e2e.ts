@@ -65,6 +65,30 @@ test('goes from the collections to an item', async ({ page }) => {
 	await expect(page).toHaveURL('/_/admin/collections/posts?search=page%20sections');
 });
 
+test('duplicates a post', async ({ page }) => {
+	await createPost(page, 'Copied post');
+	await fillPost(page, 'Copied text');
+	await expect(button(page, 'Duplicate')).toBeDisabled();
+	await save(page);
+
+	await button(page, 'Duplicate').click();
+	await expect(dialog(page).getByLabel('Title')).toHaveValue('Copied post (copy)');
+	await expect(dialog(page).getByLabel('Slug')).toHaveValue('copied-post-copy');
+	await dialog(page).getByLabel('Title').fill('Another copied post');
+	await expect(dialog(page).getByLabel('Slug')).toHaveValue('another-copied-post');
+	await button(page, 'Duplicate post').click();
+
+	await expect(page.getByRole('heading', { name: 'Post: Another copied post' })).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Body' })).toContainText('Copied text');
+
+	await page.goto('/_/admin/collections/posts?search=copied-post', { waitUntil: 'networkidle' });
+	await expect(page.locator('tbody tr')).toHaveCount(2);
+	await button(page, 'Actions for Copied post').click();
+	await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+	await button(page, 'Duplicate post').click();
+	await expect(page.getByRole('heading', { name: 'Post: Copied post (copy)' })).toBeVisible();
+});
+
 test('publishes a post on a page of its own', async ({ page, request }) => {
 	const open = async (path: string) => {
 		const response = await request.get(path, { maxRedirects: 0 });

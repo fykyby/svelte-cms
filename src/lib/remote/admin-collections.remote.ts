@@ -4,6 +4,7 @@ import { form, query, requested } from '$app/server';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import {
 	createItemSchema,
+	duplicateItemSchema,
 	itemIdSchema,
 	listItemsSchema,
 	moveItemSchema,
@@ -65,6 +66,14 @@ export const createItem = form(createItemSchema, async (input, issue) => {
 	const { items } = await getServices();
 
 	return { id: await orInvalid(items.create(input), issue.slug) };
+});
+
+/** Creates a draft with the content of another item. */
+export const duplicateItem = form(duplicateItemSchema, async ({ id, ...input }, issue) => {
+	await requireEditor();
+	const { items } = await getServices();
+
+	return { id: await orInvalid(items.duplicate(id, input), issue.slug) };
 });
 
 /** Changes the slug. The item moves at once. */

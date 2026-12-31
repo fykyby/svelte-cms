@@ -177,6 +177,24 @@ export function changeRelation(
 	return chosen ? field.read([...field.read(value), id]) : others;
 }
 
+/**
+ * Empties the relations that can't point to the same item twice, lists included. For a copy of an
+ * item, which could otherwise never be published next to the first one.
+ */
+export function omitUnique(fields: Fields, data: Record<string, unknown>): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(data).map(([key, value]) => {
+			const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
+			if (isRelation(field)) return [key, field.unique ? field.read(undefined) : value];
+			if (field?.kind !== 'array' || !Array.isArray(value)) return [key, value];
+			return [
+				key,
+				value.map((item: unknown) => (isRecord(item) ? omitUnique(field.fields, item) : item))
+			];
+		})
+	);
+}
+
 /** What a relation in saved data points to. */
 export interface Reference {
 	collection: CollectionDefinition;

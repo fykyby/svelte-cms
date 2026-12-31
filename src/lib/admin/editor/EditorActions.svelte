@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Button } from '@fykyby/svelte-ui';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
@@ -21,6 +23,8 @@
 		preview: PreviewTarget;
 		/** Where visitors find it. Left out if it has no address. */
 		livePath?: string;
+		/** Left out if there can't be another one. */
+		onduplicate?: () => void;
 		/** Buttons for what isn't part of the draft, such as Settings and Delete. */
 		children?: Snippet;
 	}
@@ -35,6 +39,7 @@
 		onunpublish,
 		preview,
 		livePath,
+		onduplicate,
 		children
 	}: Props = $props();
 </script>
@@ -61,5 +66,20 @@
 <PreviewButton target={preview} {unsaved} />
 {#if livePath}
 	<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
+{/if}
+{#if onduplicate}
+	<!-- Copies what is saved. Without a label, so that all buttons fit in one row. Phones have no room
+	     for it at all, but the menus in the lists have it too. -->
+	<Button.Root
+		variant="outline"
+		size="icon"
+		aria-label="Duplicate"
+		title="Duplicate"
+		class="max-sm:hidden"
+		disabled={unsaved}
+		onclick={onduplicate}
+	>
+		<CopyIcon />
+	</Button.Root>
 {/if}
 {@render children?.()}

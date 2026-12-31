@@ -35,6 +35,7 @@ import {
 	findRelations,
 	getRelationLabel,
 	isRelation,
+	omitUnique,
 	readIds,
 	type FoundRelation
 } from '../../core/relations.js';
@@ -255,6 +256,44 @@ export function createItemService(db: Database, config: CmsConfig) {
 					slug: checkSlug(slug),
 					draft: readDraftItem(config, collection, data)
 				})
+				.onConflictDoNothing({ target: [items.collection, items.slug] })
+				.returning({ id: items.id });
+
+			if (!item) throw slugTaken(slug);
+			return item.id;
+		},
+
+		/**
+		 * Adds a draft with the content of another item's draft, mistakes included. Relations that can
+		 * point to an item only once are left empty.
+		 */
+		async duplicate(
+			id: string,
+			{
+				slug,
+				title
+			}: {
+				slug: string;
+				/** For the first text field, if the collection has one. */
+				title: string;
+			}
+		): Promise<string> {
+			const [source] = await db
+				.select({ collection: items.collection, draft: items.draft })
+				.from(items)
+				.where(eq(items.id, id));
+			if (!source) throw gone();
+
+			const { collection, draft } = source;
+			const { fields } = requireCollection(config, collection);
+			const titleField = findTitleField(fields);
+			const data = {
+				...omitUnique(fields, draft.data),
+				...(titleField ? { [titleField]: title } : {})
+			};
+			const [item] = await db
+				.insert(items)
+				.values({ collection, slug: checkSlug(slug), draft: { ...draft, data } })
 				.onConflictDoNothing({ target: [items.collection, items.slug] })
 				.returning({ id: items.id });
 

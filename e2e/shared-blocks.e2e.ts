@@ -105,6 +105,27 @@ test('changes a block on every page that has it', async ({ page, request }) => {
 	}
 });
 
+test('duplicates a shared block, and its place on a page', async ({ page }) => {
+	const name = 'Duplicated note';
+	await createPage(page, '/shared-duplicate');
+	await share(page, 'Text to copy', name);
+	await button(page, `Duplicate ${name}`).click();
+	await expect(blocks(page).getByRole('listitem')).toContainText([name, name]);
+	await save(page);
+
+	await page.goto('/_/admin/shared-blocks?search=Duplicated', { waitUntil: 'networkidle' });
+	await button(page, `Actions for ${name}`).click();
+	await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Name').fill(name);
+	await dialog.getByRole('button', { name: 'Duplicate block' }).click();
+	await expect(dialog).toContainText('There is already a shared block named');
+	await dialog.getByLabel('Name').fill('Duplicated again');
+	await dialog.getByRole('button', { name: 'Duplicate block' }).click();
+	await expect(page.getByRole('heading', { name: 'Shared block: Duplicated again' })).toBeVisible();
+	await expect(page.getByLabel('Title')).toHaveValue('Text to copy');
+});
+
 test('detaches a block, and only deletes it once no page has it', async ({ page, request }) => {
 	const name = 'Detached note';
 	await createPage(page, '/shared-detach');

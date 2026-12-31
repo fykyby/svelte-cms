@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
@@ -20,14 +21,24 @@
 		list: PageListQuery;
 		selected: boolean;
 		onselect: (selected: boolean) => void;
+		onduplicate: () => void;
 		onedit: () => void;
 		onpublish: () => void;
 		onunpublish: () => void;
 		ondelete: () => void;
 	}
 
-	let { page, list, selected, onselect, onedit, onpublish, onunpublish, ondelete }: Props =
-		$props();
+	let {
+		page,
+		list,
+		selected,
+		onselect,
+		onduplicate,
+		onedit,
+		onpublish,
+		onunpublish,
+		ondelete
+	}: Props = $props();
 </script>
 
 <Table.Row data-state={selected && 'selected'}>
@@ -72,6 +83,10 @@
 						: { current: { preview: { path: page.path } } }}
 				/>
 				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
+				<!-- A collection can only have one page. -->
+				{#if !page.collection}
+					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>

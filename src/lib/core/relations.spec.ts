@@ -25,6 +25,7 @@ import {
 	findReferences,
 	findRelations,
 	findRelationSources,
+	omitUnique,
 	relation,
 	toRelationPattern
 } from './relations.js';
@@ -69,6 +70,35 @@ const latest = defineBlock({
 	name: 'latest',
 	label: 'Latest',
 	fields: { posts: items(posts, { pick: ['category'], limit: 3 }) }
+});
+
+describe('omitUnique', () => {
+	it('empties only the relations that can point to an item once, in lists too', () => {
+		const fields = {
+			title: text(),
+			topic: relation(topics),
+			only: relation(topics, { unique: true }),
+			several: relation(topics, { many: true, unique: true }),
+			rows: array({ name: text(), only: relation(topics, { unique: true }) })
+		};
+		const data = {
+			title: 'Kept',
+			topic: TOPIC,
+			only: TOPIC,
+			several: [TOPIC],
+			rows: [{ name: 'Row', only: TOPIC }],
+			gone: 1
+		};
+
+		expect(omitUnique(fields, data)).toEqual({
+			title: 'Kept',
+			topic: TOPIC,
+			only: '',
+			several: [],
+			rows: [{ name: 'Row', only: '' }],
+			gone: 1
+		});
+	});
 });
 
 const component = (() => ({})) as unknown as Component<Record<string, unknown>>;

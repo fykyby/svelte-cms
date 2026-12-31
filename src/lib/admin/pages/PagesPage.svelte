@@ -26,6 +26,7 @@
 	import BulkPagesDialog from './BulkPagesDialog.svelte';
 	import CreatePageDialog from './CreatePageDialog.svelte';
 	import DeletePageDialog from './DeletePageDialog.svelte';
+	import DuplicatePageDialog from './DuplicatePageDialog.svelte';
 	import EditPageDialog from './EditPageDialog.svelte';
 	import PageFilters from './PageFilters.svelte';
 	import PageRow from './PageRow.svelte';
@@ -48,7 +49,7 @@
 	let dialog = $state.raw<
 		| { type: 'create' }
 		| { type: 'bulk'; action: BulkAction; pages: PageSummary[] }
-		| { type: 'edit' | 'publish' | 'unpublish' | 'delete'; page: PageSummary }
+		| { type: 'duplicate' | 'edit' | 'publish' | 'unpublish' | 'delete'; page: PageSummary }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -122,6 +123,7 @@
 						list={latest}
 						selected={selection.has(item)}
 						onselect={(selected: boolean) => selection.set(item, selected)}
+						onduplicate={() => (dialog = { type: 'duplicate', page: item })}
 						onedit={() => (dialog = { type: 'edit', page: item })}
 						onpublish={() => (dialog = { type: 'publish', page: item })}
 						onunpublish={() => (dialog = { type: 'unpublish', page: item })}
@@ -149,6 +151,8 @@
 
 {#if dialog?.type === 'create'}
 	<CreatePageDialog {config} list={latest} onclose={close} />
+{:else if dialog?.type === 'duplicate'}
+	<DuplicatePageDialog {config} page={dialog.page} list={latest} onclose={close} />
 {:else if dialog?.type === 'edit'}
 	<EditPageDialog {config} page={dialog.page} onclose={close} />
 {:else if dialog?.type === 'publish'}

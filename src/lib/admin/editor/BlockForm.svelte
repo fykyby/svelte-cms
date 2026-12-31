@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Heading } from '@fykyby/svelte-ui';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import Share2Icon from '@lucide/svelte/icons/share-2';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { CmsConfig } from '../../core/config.js';
@@ -19,6 +20,7 @@
 		issues: FieldIssues;
 		onsettings: () => void;
 		onshare: () => void;
+		onduplicate: (label: string) => void;
 		onremove: (label: string) => void;
 	}
 
@@ -30,6 +32,7 @@
 		issues,
 		onsettings,
 		onshare,
+		onduplicate,
 		onremove
 	}: Props = $props();
 
@@ -45,12 +48,27 @@
 		<Heading.Root level={2} class="min-w-0 truncate text-headline">{label}</Heading.Root>
 		<div class="flex flex-wrap gap-3">
 			{#if canShare}
-				<Button.Root variant="outline" size="sm" aria-label="Share {label}" onclick={onshare}>
-					<Share2Icon data-icon="inline-start" /> Share
+				<Button.Root
+					variant="outline"
+					size="sm"
+					aria-label="Share {label}"
+					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
+					onclick={onshare}
+				>
+					<Share2Icon data-icon="inline-start" /> <span class="max-sm:sr-only">Share</span>
 				</Button.Root>
 			{/if}
 			{#if definition}
 				<BlockSettingsButton {label} {definition} settings={block.settings} onclick={onsettings} />
+				<Button.Root
+					variant="outline"
+					size="sm"
+					aria-label="Duplicate {label}"
+					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
+					onclick={() => onduplicate(label)}
+				>
+					<CopyIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Duplicate</span>
+				</Button.Root>
 			{/if}
 			<Button.Root
 				variant="outline"

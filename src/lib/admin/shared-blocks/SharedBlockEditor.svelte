@@ -9,6 +9,7 @@
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteSharedBlockDialog from './DeleteSharedBlockDialog.svelte';
+	import DuplicateSharedBlockDialog from './DuplicateSharedBlockDialog.svelte';
 	import PublishSharedBlockDialog from './PublishSharedBlockDialog.svelte';
 	import RenameSharedBlockDialog from './RenameSharedBlockDialog.svelte';
 
@@ -18,7 +19,7 @@
 	const save = saveSharedBlock.for(uid);
 
 	const definition = $derived(findBlock(config, block.type)?.definition);
-	let dialog = $state<'rename' | 'delete'>();
+	let dialog = $state<'duplicate' | 'rename' | 'delete'>();
 	let deleted = $state(false);
 
 	function finishDelete(isDeleted: boolean) {
@@ -40,6 +41,7 @@
 	data={block.data}
 	status={block.status}
 	preview={block.preview}
+	onduplicate={() => (dialog = 'duplicate')}
 	{save}
 	{deleted}
 	empty={definition
@@ -58,7 +60,9 @@
 	{/snippet}
 </ContentEditor>
 
-{#if dialog === 'rename'}
+{#if dialog === 'duplicate'}
+	<DuplicateSharedBlockDialog {block} onclose={() => (dialog = undefined)} />
+{:else if dialog === 'rename'}
 	<RenameSharedBlockDialog {block} onclose={() => (dialog = undefined)} />
 {:else if dialog === 'delete'}
 	<DeleteSharedBlockDialog {block} onclose={finishDelete} />

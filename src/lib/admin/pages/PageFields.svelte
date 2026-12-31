@@ -15,10 +15,13 @@
 		config: CmsConfig;
 		/** The collection whose items the page shows. */
 		collection: string | null;
+		/** What is filled in at first. */
 		page?: PageSettings;
+		/** Whether the page doesn't exist yet. */
+		isNew?: boolean;
 	}
 
-	let { fields, config, collection, page }: Props = $props();
+	let { fields, config, collection, page, isNew = !page }: Props = $props();
 
 	const layouts = $derived(
 		config.layouts.map(({ definition: { name, label } }) => ({ value: name, label }))
@@ -29,13 +32,13 @@
 	});
 	const pathHelp = $derived(
 		[
-			page && 'A new path works right away, and the old one stops working.',
-			collection && !page
+			!isNew && 'A new path works right away, and the old one stops working.',
+			collection && isNew
 				? 'Such as /posts/[slug]. The slug or ID of each item takes the place of [slug].'
 				: undefined,
 			pathRelations.length > 0 &&
 				`Items it points to can be parts of it too: ${pathRelations.join(', ')}.`,
-			!collection && !page && 'Such as /about, or / for the home page.'
+			!collection && isNew && 'Such as /about, or / for the home page.'
 		]
 			.filter(Boolean)
 			.join(' ')

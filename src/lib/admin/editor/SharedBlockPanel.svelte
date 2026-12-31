@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Heading, Link } from '@fykyby/svelte-ui';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import UnlinkIcon from '@lucide/svelte/icons/unlink';
 	import type { BlockDefinition } from '../../core/definitions.js';
@@ -20,11 +21,22 @@
 		detaching: boolean;
 		onsettings: () => void;
 		ondetach: () => void;
+		/** Adds the same shared block again. */
+		onduplicate: (label: string) => void;
 		onremove: (label: string) => void;
 	}
 
 	/** Takes the place of the form for a shared block, which has its own editor. */
-	let { shared, definition, settings, detaching, onsettings, ondetach, onremove }: Props = $props();
+	let {
+		shared,
+		definition,
+		settings,
+		detaching,
+		onsettings,
+		ondetach,
+		onduplicate,
+		onremove
+	}: Props = $props();
 
 	const label = $derived(shared?.name ?? 'Deleted shared block');
 </script>
@@ -38,14 +50,26 @@
 					variant="outline"
 					size="sm"
 					aria-label="Detach {label}"
+					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
 					loading={detaching}
 					onclick={ondetach}
 				>
-					<UnlinkIcon data-icon="inline-start" /> Detach
+					<UnlinkIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Detach</span>
 				</Button.Root>
 			{/if}
 			{#if definition}
 				<BlockSettingsButton {label} {definition} {settings} onclick={onsettings} />
+			{/if}
+			{#if shared && definition}
+				<Button.Root
+					variant="outline"
+					size="sm"
+					aria-label="Duplicate {label}"
+					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
+					onclick={() => onduplicate(label)}
+				>
+					<CopyIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Duplicate</span>
+				</Button.Root>
 			{/if}
 			<Button.Root
 				variant="outline"

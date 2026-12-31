@@ -45,6 +45,8 @@
 		onunpublish?: () => void;
 		/** Where visitors find it. Left out if it has no address. */
 		livePath?: string;
+		/** Left out if there can't be another one. */
+		onduplicate?: () => void;
 		/** Buttons for what isn't part of the draft, such as Delete. */
 		actions?: Snippet;
 		publishDialog: Snippet<[onclose: () => void]>;
@@ -67,6 +69,7 @@
 		deleted = false,
 		onunpublish,
 		livePath,
+		onduplicate,
 		actions: moreActions,
 		publishDialog
 	}: Props = $props();
@@ -118,6 +121,7 @@
 		{onunpublish}
 		{preview}
 		{livePath}
+		{onduplicate}
 		children={moreActions}
 	/>
 {/snippet}

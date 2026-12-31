@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
@@ -16,11 +17,12 @@
 		type: string;
 		selected: boolean;
 		onselect: (selected: boolean) => void;
+		onduplicate: () => void;
 		onrename: () => void;
 		ondelete: () => void;
 	}
 
-	let { block, type, selected, onselect, onrename, ondelete }: Props = $props();
+	let { block, type, selected, onselect, onduplicate, onrename, ondelete }: Props = $props();
 </script>
 
 <Table.Row data-state={selected && 'selected'}>
@@ -47,6 +49,7 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
 				<PreviewItem draft={getSharedBlockDraft(block.id)} />
+				<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
 				<DropdownMenu.Item onSelect={onrename}><PencilIcon /> Rename</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>

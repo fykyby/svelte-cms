@@ -1,6 +1,7 @@
 <script lang="ts" generics="Item extends object">
 	import { Button, Collapsible, DragDrop } from '@fykyby/svelte-ui';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick, untrack, type Snippet } from 'svelte';
@@ -62,17 +63,36 @@
 		});
 	});
 
-	async function add() {
+	function add() {
+		return openNew(() => {
+			onadd();
+			return items.length - 1;
+		});
+	}
+
+	/** Adds a copy of an item below it. */
+	function duplicate(index: number) {
+		const item = items[index];
+		if (!item) return;
+		const copy: unknown = $state.snapshot(item);
+		return openNew(() => {
+			items.splice(index + 1, 0, copy as Item);
+			return index + 1;
+		});
+	}
+
+	/** Unfolds an item that was just added, to type in it. `insert` says where it is. */
+	async function openNew(insert: () => number) {
 		const focused = document.activeElement;
-		onadd();
-		const added = items.at(-1);
+		const index = insert();
+		const added = items[index];
 		if (added) unfolded.add(added);
 		open = true;
 
 		await tick();
 		// Not if someone was quicker and is already typing somewhere else.
 		if (document.activeElement !== focused) return;
-		list?.lastElementChild?.querySelector<HTMLElement>('input, textarea')?.focus();
+		list?.children[index]?.querySelector<HTMLElement>('input, textarea')?.focus();
 	}
 </script>
 
@@ -131,6 +151,15 @@
 									class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-glass group-data-[state=open]:rotate-90"
 								/>
 							</Collapsible.Trigger>
+							<Button.Root
+								variant="ghost"
+								size="icon"
+								aria-label="Duplicate {name}"
+								disabled={full}
+								onclick={() => duplicate(index)}
+							>
+								<CopyIcon />
+							</Button.Root>
 							<Button.Root
 								variant="ghost"
 								size="icon"

@@ -138,6 +138,15 @@ export class EditorState {
 		this.select(id);
 	}
 
+	/** Adds a copy of a block below it and selects it. A shared block stays shared. */
+	duplicate(index: number): void {
+		const block = this.blocks[index];
+		if (!block) return;
+		const copy: EditorBlock = { ...$state.snapshot(block), id: createId() };
+		this.blocks.splice(index + 1, 0, copy);
+		this.select(copy.id);
+	}
+
 	/** Changes how a block looks in its place on the page. */
 	changeSettings(id: string, settings: Record<string, unknown>): void {
 		const block = this.blocks.find((block) => block.id === id);

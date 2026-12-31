@@ -135,6 +135,24 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 			return { id: block.id, name, type, status: 'draft' };
 		},
 
+		/** Adds a draft with the content of another one's draft, mistakes included. */
+		async duplicate(id: string, name: string): Promise<string> {
+			const [source] = await db
+				.select({ draft: sharedBlocks.draft })
+				.from(sharedBlocks)
+				.where(eq(sharedBlocks.id, id));
+			if (!source) throw gone();
+
+			const [block] = await db
+				.insert(sharedBlocks)
+				.values({ name, draft: source.draft })
+				.onConflictDoNothing({ target: sharedBlocks.name })
+				.returning({ id: sharedBlocks.id });
+
+			if (!block) throw nameTaken(name);
+			return block.id;
+		},
+
 		async rename(id: string, name: string): Promise<void> {
 			try {
 				const renamed = await db

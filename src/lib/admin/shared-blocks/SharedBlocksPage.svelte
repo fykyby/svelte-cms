@@ -19,6 +19,7 @@
 	import BulkSharedBlocksDialog from './BulkSharedBlocksDialog.svelte';
 	import CreateSharedBlockDialog from './CreateSharedBlockDialog.svelte';
 	import DeleteSharedBlockDialog from './DeleteSharedBlockDialog.svelte';
+	import DuplicateSharedBlockDialog from './DuplicateSharedBlockDialog.svelte';
 	import RenameSharedBlockDialog from './RenameSharedBlockDialog.svelte';
 	import SharedBlockRow from './SharedBlockRow.svelte';
 
@@ -37,7 +38,7 @@
 	let dialog = $state.raw<
 		| { type: 'create' }
 		| { type: 'bulk'; action: 'publish' | 'delete'; blocks: SharedBlockSummary[] }
-		| { type: 'rename' | 'delete'; block: SharedBlockSummary }
+		| { type: 'duplicate' | 'rename' | 'delete'; block: SharedBlockSummary }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -89,6 +90,7 @@
 						type={findBlock(config, block.type)?.definition.label ?? block.type}
 						selected={selection.has(block)}
 						onselect={(selected: boolean) => selection.set(block, selected)}
+						onduplicate={() => (dialog = { type: 'duplicate', block })}
 						onrename={() => (dialog = { type: 'rename', block })}
 						ondelete={() => (dialog = { type: 'delete', block })}
 					/>
@@ -113,6 +115,8 @@
 
 {#if dialog?.type === 'create'}
 	<CreateSharedBlockDialog {config} onclose={close} />
+{:else if dialog?.type === 'duplicate'}
+	<DuplicateSharedBlockDialog block={dialog.block} onclose={close} />
 {:else if dialog?.type === 'rename'}
 	<RenameSharedBlockDialog block={dialog.block} onclose={close} />
 {:else if dialog?.type === 'delete'}

@@ -1,12 +1,11 @@
-import postgres from 'postgres';
 import type { Component } from 'svelte';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { testDatabaseUrl } from '../../../../e2e/database.js';
+import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import { block, defineConfig, layout } from '../../core/config.js';
 import { defineBlock, defineCollection, defineLayout } from '../../core/definitions.js';
 import { array, link, text } from '../../core/fields.js';
 import { relation } from '../../core/relations.js';
-import { connect, type Database } from '../db/index.js';
+import type { Database } from '../db/index.js';
 import { items } from '../db/schema.js';
 import { createItemService } from './items.js';
 import { createLayoutService } from './layouts.js';
@@ -55,23 +54,6 @@ const config = defineConfig({
 	collections: [sections, categories, posts]
 });
 
-// Apart from the one of the end-to-end tests, which can run at the same time.
-const database = new URL(testDatabaseUrl);
-database.pathname = database.pathname.replace(/_test$/, '_unit_test');
-
-async function resetDatabase() {
-	const name = decodeURIComponent(database.pathname.slice(1));
-	const server = new URL(database);
-	server.pathname = '/postgres';
-	const sql = postgres(server.href, { max: 1, onnotice: () => {} });
-	try {
-		await sql`drop database if exists ${sql(name)} with (force)`;
-		await sql`create database ${sql(name)}`;
-	} finally {
-		await sql.end();
-	}
-}
-
 let db: Database;
 let close: () => Promise<void>;
 let services: ReturnType<typeof createServices>;
@@ -114,8 +96,7 @@ const postsPage = (cards: object) => ({
 
 /** Each test only reads. Live content comes first, then drafts that change all of it. */
 beforeAll(async () => {
-	await resetDatabase();
-	({ db, close } = await connect(database.href));
+	({ db, close } = await connectUnitDatabase());
 	services = createServices(db);
 	const { pages, items, layouts, shared, settings } = services;
 

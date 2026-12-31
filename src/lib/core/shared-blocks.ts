@@ -46,5 +46,8 @@ export const createSharedBlockSchema = v.object({
 
 export const renameSharedBlockSchema = v.object({ ...sharedBlockIdSchema.entries, name });
 
+/** The `id` is that of the block to copy, and the name is for the new one. */
+export const duplicateSharedBlockSchema = renameSharedBlockSchema;
+
 /** What the editor sends. The data can have mistakes until the block is published. */
 export const saveSharedBlockSchema = v.object({ ...sharedBlockIdSchema.entries, data });

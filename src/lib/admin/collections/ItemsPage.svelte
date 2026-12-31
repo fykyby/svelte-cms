@@ -33,6 +33,7 @@
 	import ColumnsMenu from './ColumnsMenu.svelte';
 	import CreateItemDialog from './CreateItemDialog.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
+	import DuplicateItemDialog from './DuplicateItemDialog.svelte';
 	import ItemFilters from './ItemFilters.svelte';
 	import ItemRow from './ItemRow.svelte';
 	import MoveItemDialog from './MoveItemDialog.svelte';
@@ -64,7 +65,7 @@
 	let dialog = $state.raw<
 		| { type: 'create' }
 		| { type: 'bulk'; action: BulkAction; items: ItemSummary[] }
-		| { type: 'move' | 'publish' | 'unpublish' | 'delete'; item: ItemSummary }
+		| { type: 'duplicate' | 'move' | 'publish' | 'unpublish' | 'delete'; item: ItemSummary }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -162,6 +163,7 @@
 						list={latest}
 						selected={selection.has(item)}
 						onselect={(selected: boolean) => selection.set(item, selected)}
+						onduplicate={() => (dialog = { type: 'duplicate', item })}
 						onmove={() => (dialog = { type: 'move', item })}
 						onpublish={() => (dialog = { type: 'publish', item })}
 						onunpublish={() => (dialog = { type: 'unpublish', item })}
@@ -189,6 +191,8 @@
 
 {#if dialog?.type === 'create'}
 	<CreateItemDialog {collection} list={latest} onclose={close} />
+{:else if dialog?.type === 'duplicate'}
+	<DuplicateItemDialog {collection} item={dialog.item} list={latest} onclose={close} />
 {:else if dialog?.type === 'move'}
 	<MoveItemDialog {collection} item={dialog.item} onclose={close} />
 {:else if dialog?.type === 'publish'}

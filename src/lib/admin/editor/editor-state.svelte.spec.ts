@@ -111,6 +111,34 @@ describe('EditorState', () => {
 		expect(JSON.parse(editor.content)).toEqual([{ id: 'a', type: 'gone', data: { anything: 1 } }]);
 	});
 
+	it('adds a copy below a block, which can change on its own', () => {
+		const editor = new EditorState(config, [
+			{
+				...saved('a', { title: 'a', buttons: [{ label: 'One' }] }),
+				settings: { spaceBelow: 'none' }
+			},
+			{ id: 'b', shared: 'shared-1' }
+		]);
+
+		editor.duplicate(0);
+		expect(editor.index).toBe(1);
+		const copy = own(editor, 1);
+		expect(copy).toEqual({ ...own(editor, 0), id: copy.id });
+		expect(new Set(ids(editor)).size).toBe(3);
+
+		copy.data.buttons = [];
+		copy.settings.spaceBelow = 'normal';
+		expect(own(editor, 0)).toMatchObject({
+			data: { buttons: [{ label: 'One' }] },
+			settings: { spaceBelow: 'none' }
+		});
+
+		editor.duplicate(2);
+		expect(editor.index).toBe(3);
+		expect(editor.blocks[3]).toMatchObject({ shared: 'shared-1' });
+		expect(ids(editor)[3]).not.toBe('b');
+	});
+
 	it('keeps the settings of a place when its block is shared or detached', () => {
 		const editor = new EditorState(config, [saved('a')]);
 		const settings = { spaceBelow: 'none' };

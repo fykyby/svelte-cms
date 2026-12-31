@@ -226,6 +226,41 @@ export function createPageService(
 			}
 		},
 
+		/**
+		 * Adds a draft with the blocks that another page's draft has, mistakes included. A shared
+		 * block stays shared. The page of a collection has no copy, as there can only be one.
+		 */
+		async duplicate(
+			id: string,
+			{ path, title, description, layout }: PageSettings
+		): Promise<string> {
+			validatePageSettings(config, { title, layout });
+
+			return db.transaction(async (tx) => {
+				const [source] = await tx
+					.select({ draft: pages.draft, collection: pages.collection })
+					.from(pages)
+					.where(eq(pages.id, id));
+				if (!source) throw gone();
+				if (source.collection) throw collectionTaken();
+
+				const { blocks } = source.draft;
+				await holdShared(tx, findSharedIds(blocks));
+				const values = {
+					path: checkPath(config, path, null),
+					draft: { title, description, layout, blocks }
+				};
+				const [page] = await tx
+					.insert(pages)
+					.values(values)
+					.onConflictDoNothing({ target: pages.path })
+					.returning({ id: pages.id });
+
+				if (!page) throw pathTaken(values.path);
+				return page.id;
+			});
+		},
+
 		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
 		async updateSettings(
 			id: string,
