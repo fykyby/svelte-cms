@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Button } from '@fykyby/svelte-ui';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
@@ -68,18 +67,9 @@
 	<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
 {/if}
 {#if onduplicate}
-	<!-- Copies what is saved. Without a label, so that all buttons fit in one row. Phones have no room
-	     for it at all, but the menus in the lists have it too. -->
-	<Button.Root
-		variant="outline"
-		size="icon"
-		aria-label="Duplicate"
-		title="Duplicate"
-		class="max-sm:hidden"
-		disabled={unsaved}
-		onclick={onduplicate}
-	>
-		<CopyIcon />
-	</Button.Root>
+	<!-- Copies what is saved. Phones have no room for it, but the menus in the lists have it too. -->
+	<span class="inline-flex max-sm:hidden">
+		<ToolbarButton label="Duplicate" Icon={CopyIcon} disabled={unsaved} onclick={onduplicate} />
+	</span>
 {/if}
 {@render children?.()}
