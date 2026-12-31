@@ -1,7 +1,8 @@
+import { invalid } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form } from '$app/server';
 import { CONTACT_EMAIL } from '$app/env/private';
-import { cms } from '#lib/server/index.ts';
+import { cms, ContentError } from '#lib/server/index.ts';
 import { messages } from '../collections/messages.ts';
 
 const line = (missing: string) =>
@@ -17,11 +18,27 @@ export const sendMessage = form(
 			v.trim(),
 			v.nonEmpty('Enter a message'),
 			v.maxLength(5000, 'Use at most 5000 characters')
-		)
+		),
+		attachment: v.optional(v.file())
 	}),
-	async ({ name, email, message }) => {
+	async ({ name, email, message, attachment }, issue) => {
 		await cms.limit('contact', { max: 5, minutes: 10 });
-		await cms.items(messages).create({ name, email, message });
+
+		// Private, so only the admin panel can open it.
+		let file: string | undefined;
+		try {
+			// Without a file, browsers send an empty one.
+			if (attachment?.size) {
+				file = await cms.files.upload(attachment, {
+					accept: ['pdf', 'jpg', 'jpeg', 'png'],
+					maxSize: 5 * 1024 * 1024
+				});
+			}
+		} catch (error) {
+			if (error instanceof ContentError) invalid(issue.attachment(error.message));
+			throw error;
+		}
+		await cms.items(messages).create({ name, email, message, attachment: file });
 
 		// Never let the browser say who gets it, or the form could send emails to anyone.
 		if (CONTACT_EMAIL) {

@@ -25,6 +25,16 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 
 	await page.getByLabel('Email').fill('grace@example.test');
 	await page.getByLabel('Message').fill('<b>Hello</b> there');
+	const attach = (name: string) =>
+		page.getByLabel('Attachment').setInputFiles({
+			name,
+			mimeType: 'application/pdf',
+			buffer: Buffer.from('What I want')
+		});
+	await attach('order.exe');
+	await page.getByRole('button', { name: 'Send message' }).click();
+	await expect(page.getByText('Use one of these files: pdf, jpg, jpeg, png')).toBeVisible();
+	await attach('order.pdf');
 	await page.getByRole('button', { name: 'Send message' }).click();
 	await expect(page.getByText('Thank you.')).toBeVisible();
 
@@ -47,12 +57,43 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	for (const name of ['Publish', 'Preview', 'SEO']) {
 		await expect(admin.getByRole('button', { name, exact: true })).toBeHidden();
 	}
+
+	// Nobody else can download the attachment, and pages can't use it.
+	const link = await admin.getByRole('link', { name: 'Download' }).getAttribute('href');
+	expect(link).toMatch(/order\.pdf$/);
+	const file = await context.request.get(link ?? '');
+	expect(await file.text()).toBe('What I want');
+	expect(file.headers()['cache-control']).toBe('private, no-store');
+	expect((await page.request.get(link ?? '')).status()).toBe(404);
+	await admin.getByRole('button', { name: 'Change' }).click();
+	const picker = admin.getByRole('dialog');
+	const library = picker.getByRole('list', { name: 'Library' });
+	await expect(library.or(picker.getByText('No files yet.'))).toBeVisible();
+	await expect(picker.getByRole('button', { name: 'order.pdf', exact: true })).toBeHidden();
+	await admin.keyboard.press('Escape');
+	await expect(picker).toBeHidden();
+
 	await admin.getByLabel('Name').fill('');
 	await admin.getByRole('button', { name: 'Save' }).click();
 	await expect(admin.getByText('This field is required')).toBeVisible();
 	await admin.getByLabel('Name').fill('Grace Hopper');
 	await admin.getByRole('button', { name: 'Save' }).click();
 	await expect(admin.getByText('Saved', { exact: true })).toBeVisible();
+
+	// The library has it, marked as private, until the message is deleted.
+	await admin.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	await admin.getByLabel('Search files').fill('order');
+	const card = admin.getByRole('listitem').filter({ hasText: 'order.pdf' });
+	await expect(card).toContainText('Private');
+	await admin.goto('/_/admin/collections/messages', { waitUntil: 'networkidle' });
+	await admin.getByRole('button', { name: /^Actions for/ }).click();
+	await admin.getByRole('menuitem', { name: 'Delete' }).click();
+	await admin
+		.getByRole('alertdialog')
+		.getByRole('button', { name: /^Delete/ })
+		.click();
+	await expect(admin.getByText('Nothing here yet')).toBeVisible();
+	expect((await context.request.get(link ?? '')).status()).toBe(404);
 
 	// A page can't show the items, and lists can't be filled with them.
 	await admin.goto('/_/admin', { waitUntil: 'networkidle' });
@@ -81,7 +122,8 @@ test('refuses a script that sends the form again and again', async ({ page }) =>
 	await page.getByLabel('Email').fill('eve@example.test');
 	await page.getByLabel('Message').fill('Buy now');
 	const send = page.getByRole('button', { name: 'Send message' });
-	for (let sent = 0; sent < 3; sent++) {
+	// The tests before this one sent three, one of them with a file that isn't allowed.
+	for (let sent = 0; sent < 2; sent++) {
 		await send.click();
 		await expect(page.getByText('Thank you.')).toBeVisible();
 		await page.reload({ waitUntil: 'networkidle' });

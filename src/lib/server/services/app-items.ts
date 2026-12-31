@@ -27,6 +27,7 @@ import { checkItem, checkRelations, preparePublished } from './item-relations.js
 import { itemStatus, type ItemService } from './items.js';
 import { loadLists, toLiveItem } from './live-items.js';
 import type { MediaService } from './media.js';
+import { readOwner, type OwnerOptions } from './owners.js';
 import { createItemReader } from './shown-items.js';
 import type { ContentVersion } from './version.js';
 
@@ -48,11 +49,6 @@ export type AppItem<F extends Fields> = Omit<ItemValues<F>, 'publishedAt'> & {
 	/** Always `draft` in a private collection. */
 	status: PageStatus;
 };
-
-export interface OwnerOptions {
-	/** The id of a user. Items of others count as missing. */
-	owner?: string;
-}
 
 export interface ReadOptions extends OwnerOptions {
 	/**
@@ -330,19 +326,6 @@ export function createAppItemService(
 /** Private items have no live version. */
 const getSaved = (collection: CollectionDefinition, version: ContentVersion): ContentVersion =>
 	collection.private ? 'draft' : version;
-
-/**
- * Whose items to find. An owner that is there but undefined is a mistake, such as when nobody is
- * logged in, and must not find the items of everyone.
- */
-function readOwner(options: OwnerOptions): string | undefined {
-	if ('owner' in options && !options.owner) {
-		throw new Error(
-			'`owner` has to be the id of a user. Leave it out to find the items of everyone'
-		);
-	}
-	return options.owner;
-}
 
 function matchOwner(options: OwnerOptions): SQL | undefined {
 	const owner = readOwner(options);

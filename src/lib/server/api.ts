@@ -6,15 +6,16 @@ import type { ItemList } from '../core/items.js';
 import { visitorAuth, type VisitorAuthApi } from './auth-api.js';
 import { getServices } from './context.js';
 import type { AppEmail } from './email/app-email.js';
+import type { AppFileService } from './services/app-files.js';
 import type {
 	AppItem,
 	CreateOptions,
 	ItemInput,
 	ListOptions,
-	OwnerOptions,
 	ReadOptions,
 	UpdateOptions
 } from './services/app-items.js';
+import type { OwnerOptions } from './services/owners.js';
 import type { AppPage } from './services/pages.js';
 
 /** The items of one collection. */
@@ -61,6 +62,12 @@ export interface CmsApi {
 		list(): Promise<AppPage[]>;
 		get(path: string): Promise<AppPage | undefined>;
 	};
+	/**
+	 * Saves what visitors upload. Files are private unless you say otherwise: only the user they belong
+	 * to and those who can use the admin panel can download them. Keep the id in a `file()` field of an
+	 * item: a private file is deleted with the last item that has it.
+	 */
+	files: AppFileService;
 	/** Sends an email the way the app passed to `createCms`. Throws if that fails. */
 	sendEmail(email: AppEmail): Promise<void>;
 	/**
@@ -96,6 +103,12 @@ export const cms: CmsApi = {
 	pages: {
 		list: async () => (await getServices()).pages.listLive(),
 		get: async (path) => (await (await getServices()).pages.listLive(path))[0]
+	},
+
+	files: {
+		upload: async (file, options) => (await getServices()).appFiles.upload(file, options),
+		get: async (id, options) => (await getServices()).appFiles.get(id, options),
+		delete: async (id, options) => (await getServices()).appFiles.delete(id, options)
 	},
 
 	sendEmail: async (email) => (await getServices()).sendEmail(email),

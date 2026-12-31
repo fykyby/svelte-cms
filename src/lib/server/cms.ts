@@ -9,6 +9,7 @@ import { createLimiter, type Limiter } from './limiter.js';
 import { readUploadLimit } from './media/upload-limit.js';
 import type { SearchConsole } from './google/search-console.js';
 import { createActivityService, type ActivityService } from './services/activity.js';
+import { createAppFileService, type AppFileService } from './services/app-files.js';
 import { createAppItemService, type AppItemService } from './services/app-items.js';
 import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
@@ -51,6 +52,7 @@ export interface CmsOptions extends AuthOptions {
 export interface Services {
 	activity: ActivityService;
 	/** Items for the app's own code. */
+	appFiles: AppFileService;
 	appItems: AppItemService;
 	auth: AuthService;
 	pages: PageService;
@@ -115,7 +117,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		maxUploadBytes
 	);
 
-	const items = createItemService(db, options.config);
+	const items = createItemService(db, options.config, media);
 	const siteSettings = createSiteSettingsService(db);
 	const redirects = createRedirectService(db, options.config);
 
@@ -123,6 +125,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 
 	return {
 		activity: createActivityService(db),
+		appFiles: createAppFileService(db, media),
 		appItems: createAppItemService(db, options.config, media, items),
 		auth: createAuthService(db, options),
 		pages: createPageService(db, options.config, media),

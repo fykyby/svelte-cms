@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
+	import DownloadIcon from '@lucide/svelte/icons/download';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import ReplaceIcon from '@lucide/svelte/icons/replace';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
@@ -41,6 +42,11 @@
 			<PlusIcon data-icon="inline-start" /> Choose {kind}
 		{/if}
 	</Button.Root>
+	{#if item && kind === 'file'}
+		<Button.Root variant="ghost" size="sm" href={item.url} download="">
+			<DownloadIcon data-icon="inline-start" /> Download
+		</Button.Root>
+	{/if}
 	{#if value}
 		<Button.Root variant="ghost" size="sm" onclick={() => (dialog = 'remove')}>
 			<TrashIcon data-icon="inline-start" /> Remove

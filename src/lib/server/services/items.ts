@@ -15,7 +15,7 @@ import {
 	type StoredItem
 } from '../../core/content.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
-import { summarize } from '../../core/fields.js';
+import { findMediaIds, summarize } from '../../core/fields.js';
 import {
 	findColumnIds,
 	findColumns,
@@ -48,6 +48,7 @@ import { isUniqueViolation, SlugError } from './errors.js';
 import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getItemPaths, getTemplates } from './item-paths.js';
 import { checkItem, checkUnique, pointsToItself, preparePublished } from './item-relations.js';
+import type { MediaService } from './media.js';
 import { findItemPreview } from './preview-targets.js';
 import { getLinkTargets } from './links.js';
 import { findUsage } from './usage.js';
@@ -100,7 +101,11 @@ function matchFirst(
 	return found && pointsTo(found.path, found.field, [first.id], items.draft);
 }
 
-export function createItemService(db: Database, config: CmsConfig) {
+export function createItemService(
+	db: Database,
+	config: CmsConfig,
+	media?: Pick<MediaService, 'deleteLeftovers'>
+) {
 	return {
 		/** The collections in the order of the config. */
 		async listCollections(): Promise<CollectionSummary[]> {
@@ -441,10 +446,21 @@ export function createItemService(db: Database, config: CmsConfig) {
 			return path;
 		},
 
-		/** Removes an item for good, live version included. Returns the path where visitors found it, if they did. */
+		/**
+		 * Removes an item for good, live version included, and the private files that only it had. Returns
+		 * the path where visitors found it, if they did.
+		 */
 		async delete(id: string): Promise<string | undefined> {
 			const path = await getLivePath(id);
-			await db.delete(items).where(eq(items.id, id));
+			const [deleted] = await db.delete(items).where(eq(items.id, id)).returning();
+			const fields = deleted && findCollection(config, deleted.collection)?.fields;
+			if (fields) {
+				const { draft, published } = deleted;
+				const files = [draft, published].flatMap((content) =>
+					content ? findMediaIds(fields, content.data) : []
+				);
+				await media?.deleteLeftovers([...new Set(files)]);
+			}
 			return path;
 		}
 	};

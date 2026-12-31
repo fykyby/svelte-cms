@@ -143,8 +143,9 @@ describe('serveMedia', () => {
 				: undefined
 		)
 	);
+	const nobody = () => Promise.resolve(undefined);
 	const open = (path: string, method = 'GET') =>
-		serveMedia({ method, url: new URL(`http://site.test/_/media/${path}`) }, { read });
+		serveMedia({ method, url: new URL(`http://site.test/_/media/${path}`) }, { read }, nobody);
 
 	it('serves a file that browsers can keep', async () => {
 		const response = await open(`${ID}/320.webp`);
@@ -175,7 +176,7 @@ describe('serveMedia', () => {
 			read: () => Promise.resolve({ redirect: 'https://cdn.example.com/a.pdf' })
 		};
 		const url = new URL(`http://site.test/_/media/${ID}/a.pdf`);
-		const response = await serveMedia({ method: 'GET', url }, redirecting);
+		const response = await serveMedia({ method: 'GET', url }, redirecting, nobody);
 		expect(response.status).toBe(302);
 		expect(response.headers.get('location')).toBe('https://cdn.example.com/a.pdf');
 		expect(response.headers.get('cache-control')).toBe('no-cache');

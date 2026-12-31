@@ -91,5 +91,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0022_visitor-sign-ups',
 		sql: 'CREATE TABLE "cms"."sign_ups" (\n\t"email" text PRIMARY KEY NOT NULL,\n\t"token_hash" text NOT NULL,\n\t"expires_at" timestamp with time zone NOT NULL,\n\tCONSTRAINT "sign_ups_token_hash_unique" UNIQUE("token_hash")\n);\n'
+	},
+	{
+		name: '0023_private-files',
+		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "private" boolean DEFAULT false NOT NULL;\nALTER TABLE "cms"."media" ADD COLUMN "owner" text;\nALTER TABLE "cms"."media" ADD CONSTRAINT "media_owner_user_id_fk" FOREIGN KEY ("owner") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;'
 	}
 ];

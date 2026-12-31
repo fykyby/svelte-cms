@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, not, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
@@ -17,6 +17,7 @@ import {
 import type { Paginated } from '../../core/pagination.js';
 import { SITE_ICONS, type SiteIcon } from '../../core/site-icons.js';
 import type { Usage } from '../../core/usage.js';
+import { VISITOR_ROLE, type SiteUser } from '../../core/users.js';
 import type { Database } from '../db/index.js';
 import { media, siteSettings } from '../db/schema.js';
 import { convertIcon, convertImage, convertShareImage } from '../media/convert.js';
@@ -36,7 +37,7 @@ type Upload = Pick<File, 'name' | 'type' | 'size' | 'arrayBuffer'>;
 interface Prepared {
 	files: { key: string; file: Uint8Array<ArrayBuffer> }[];
 	headers: FileHeaders;
-	values: Omit<MediaRow, 'id' | 'alt' | 'decorative' | 'createdAt'>;
+	values: Omit<MediaRow, 'id' | 'alt' | 'decorative' | 'private' | 'owner' | 'createdAt'>;
 }
 
 /** A file to send to the browser. */
@@ -45,6 +46,8 @@ export interface ServedFile extends FileHeaders {
 	size?: number;
 	/** Whether the address always has this same file. */
 	immutable: boolean;
+	/** Whether it was only sent because of who asked. */
+	private?: boolean;
 }
 
 const WEBP = 'image/webp';
@@ -72,10 +75,11 @@ function isOfType(type: MediaType): SQL {
 	return type === 'image' ? sql`(${isImage} or ${hasExtension})` : hasExtension;
 }
 
-function matchFilters({ type, usage, alt }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
+function matchFilters({ type, usage, alt, access }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
 	const isUsed = isMentioned(media.id);
 	return [
 		type && isOfType(type),
+		access && eq(media.private, access === 'private'),
 		usage && (usage === 'used' ? isUsed : sql`not ${isUsed}`),
 		alt && isNotNull(media.widths),
 		alt && (alt === 'filled' ? sql`${media.alt} <> ''` : sql`${media.alt} = ''`),
@@ -98,12 +102,18 @@ export function createMediaService(
 		/** The largest file that can be uploaded. */
 		maxUploadBytes,
 
-		/** Images are converted, and their original isn't kept. Other files are saved as they are. */
-		async upload(upload: Upload): Promise<string> {
+		/**
+		 * Images are converted, and their original isn't kept. Other files are saved as they are, and so
+		 * are private ones: the sizes of an image could be opened by everyone.
+		 */
+		async upload(
+			upload: Upload,
+			{ private: isPrivate = false, owner }: { private?: boolean; owner?: string } = {}
+		): Promise<string> {
 			checkSize(upload);
 			const id = crypto.randomUUID();
-			await store(await prepare(upload), async (values) => {
-				await db.insert(media).values({ id, ...values });
+			await store(await prepare(upload, isPrivate), async (values) => {
+				await db.insert(media).values({ id, ...values, private: isPrivate, owner });
 			});
 			return id;
 		},
@@ -118,7 +128,7 @@ export function createMediaService(
 				throw new ContentError('Replace it with a JPEG, PNG, WebP, AVIF or TIFF image');
 			}
 
-			await store(await prepare(upload), async (values) => {
+			await store(await prepare(upload, old.private), async (values) => {
 				// A name that was chosen in the library stays. That of the old file doesn't.
 				const name = old.name === old.fileName ? values.name : old.name;
 				const updated = await db
@@ -138,6 +148,7 @@ export function createMediaService(
 		async list({
 			search,
 			imagesOnly,
+			publicOnly,
 			page,
 			order,
 			...filters
@@ -145,6 +156,7 @@ export function createMediaService(
 			const filter = and(
 				contains(search, media.name, media.alt),
 				imagesOnly ? isNotNull(media.widths) : undefined,
+				publicOnly ? eq(media.private, false) : undefined,
 				...matchFilters(filters)
 			);
 
@@ -223,6 +235,16 @@ export function createMediaService(
 			if (row) await deleteFiles([...listKeys(row), ...listDerivedKeys(row)]);
 		},
 
+		/** Removes those of the files that are private and that nothing uses anymore. */
+		async deleteLeftovers(ids: string[]): Promise<void> {
+			if (!ids.length) return;
+			const rows = await db
+				.delete(media)
+				.where(and(inArray(media.id, ids), eq(media.private, true), not(isMentioned(media.id))))
+				.returning();
+			await deleteFiles(rows.flatMap(listKeys));
+		},
+
 		/** The icons made from the favicon. Empty if none is chosen. */
 		async getSiteIcons(): Promise<SiteIcon[]> {
 			const [favicon] = await db
@@ -238,8 +260,14 @@ export function createMediaService(
 			}));
 		},
 
-		/** What the CMS serves at a path: a size of an image, one made from it, or the download of a file. */
-		async read(path: string): Promise<ServedFile | { redirect: string } | undefined> {
+		/**
+		 * What the CMS serves at a path: a size of an image, one made from it, or the download of a file.
+		 * `findUser` says who asks, for a private file. Others don't find out that there is one.
+		 */
+		async read(
+			path: string,
+			findUser?: () => Promise<Pick<SiteUser, 'id' | 'role'> | undefined>
+		): Promise<ServedFile | { redirect: string } | undefined> {
 			// The path says enough about images, which pages can have many of.
 			if (IMAGE_KEY.test(path)) {
 				const body = await storage.get(path);
@@ -261,11 +289,11 @@ export function createMediaService(
 			// The name is only there to be read, so that links also work once the file is replaced.
 			const [id = ''] = path.split('/');
 			const [row] = await db.select().from(media).where(eq(media.id, id));
-			if (!row) return;
+			if (!row || (row.private && !canOpen(row, await findUser?.()))) return;
 
 			const key = largestKey(row);
 			// Images are stored without the header that makes them a download.
-			const address = row.widths ? undefined : storage.publicUrl?.(key);
+			const address = row.widths || row.private ? undefined : storage.publicUrl?.(key);
 			if (address) return { redirect: address };
 
 			const body = await storage.get(key);
@@ -274,7 +302,8 @@ export function createMediaService(
 					body,
 					size: row.widths ? undefined : row.size,
 					...downloadHeaders(row.type, downloadName(row)),
-					immutable: false
+					immutable: false,
+					private: row.private
 				}
 			);
 		}
@@ -371,7 +400,7 @@ export function createMediaService(
 	}
 
 	function toItem(row: MediaRow): MediaItem {
-		return { id: row.id, decorative: row.decorative, ...toFile(row) };
+		return { id: row.id, decorative: row.decorative, private: row.private, ...toFile(row) };
 	}
 }
 
@@ -379,9 +408,15 @@ function isImage({ type }: Upload): boolean {
 	return IMAGE_TYPES.includes(type);
 }
 
-function prepare(upload: Upload): Promise<Prepared> | Prepared {
-	return isImage(upload) ? prepareImage(upload) : prepareFile(upload);
+function prepare(upload: Upload, isPrivate: boolean): Promise<Prepared> {
+	return isImage(upload) && !isPrivate ? prepareImage(upload) : prepareFile(upload);
 }
+
+/** Visitors only get their own files. */
+const canOpen = (
+	{ owner }: Pick<MediaRow, 'owner'>,
+	user: Pick<SiteUser, 'id' | 'role'> | undefined
+): boolean => !!user && (user.role !== VISITOR_ROLE || user.id === owner);
 
 async function readBytes(upload: Upload) {
 	return new Uint8Array(await upload.arrayBuffer());

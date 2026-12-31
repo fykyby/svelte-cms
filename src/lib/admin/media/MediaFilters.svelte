@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
 	import {
+		MEDIA_ACCESS,
 		MEDIA_ALTS,
 		MEDIA_TYPES,
 		MEDIA_USAGES,
@@ -42,12 +43,19 @@
 		options={toOptions(MEDIA_ALTS)}
 		onchange={(alt: MediaView['alt']) => onchange({ alt })}
 	/>
+	<FilterMenu
+		label="Access"
+		value={view.access}
+		options={toOptions(MEDIA_ACCESS)}
+		onchange={(access: MediaView['access']) => onchange({ access })}
+	/>
 {/if}
-{#if view.type || view.usage || view.alt}
+{#if view.type || view.usage || view.alt || view.access}
 	<Button.Root
 		variant="ghost"
 		size="sm"
-		onclick={() => onchange({ type: undefined, usage: undefined, alt: undefined })}
+		onclick={() =>
+			onchange({ type: undefined, usage: undefined, alt: undefined, access: undefined })}
 	>
 		Clear filters
 	</Button.Root>

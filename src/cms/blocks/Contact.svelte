@@ -10,14 +10,14 @@
 
 	let { title, description, thanks, settings }: BlockProps<typeof contact> = $props();
 
-	const { name, email, message } = sendMessage.fields;
+	const { name, email, message, attachment } = sendMessage.fields;
 </script>
 
 <FormSection {title} {description} {...sectionProps(settings)}>
 	{#if sendMessage.result?.sent}
 		<p role="status">{thanks}</p>
 	{:else}
-		<form {...sendMessage} class="grid gap-6" novalidate>
+		<form {...sendMessage} enctype="multipart/form-data" class="grid gap-6" novalidate>
 			<FormErrors issues={sendMessage.fields.issues()} />
 			<FormField label="Name" autocomplete="name" {...name.as('text')} issues={name.issues()} />
 			<FormField
@@ -27,6 +27,13 @@
 				issues={email.issues()}
 			/>
 			<FormField label="Message" multiline {...message.as('text')} issues={message.issues()} />
+			<FormField
+				label="Attachment"
+				description="Optional. A PDF or an image, of up to 5 MB."
+				accept=".pdf,.jpg,.jpeg,.png"
+				{...attachment.as('file')}
+				issues={attachment.issues()}
+			/>
 			<Button.Root type="submit" class="justify-self-start" loading={!!sendMessage.pending}>
 				Send message
 			</Button.Root>

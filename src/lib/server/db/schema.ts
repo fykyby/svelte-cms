@@ -121,6 +121,10 @@ export const media = cmsSchema.table('media', {
 	fileName: text('file_name'),
 	/** Bytes of all files together. */
 	size: integer('size').notNull(),
+	/** Whether only its owner and those who can use the admin panel can download it. */
+	private: boolean('private').notNull().default(false),
+	/** The user it belongs to. Only the app's code sets it. */
+	owner: text('owner').references(() => user.id, { onDelete: 'set null' }),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 

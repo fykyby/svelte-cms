@@ -22,6 +22,7 @@ export { cms, type CmsApi, type ItemsApi } from './api.js';
 export type { VisitorAuthApi } from './auth-api.js';
 export type { VisitorOptions } from './visitors.js';
 export type { SiteUser } from '../core/users.js';
+export type { AppFile, UploadOptions } from './services/app-files.js';
 export { ContentError } from '../core/content.js';
 export type { AppEmail } from './email/app-email.js';
 export type { AppItem, ItemInput } from './services/app-items.js';
@@ -94,8 +95,10 @@ export function createCms(options: CmsOptions): Cms {
 	return {
 		handle: async ({ event, resolve }) => {
 			if (isMediaRequest(event.url)) {
-				const { media } = await services();
-				return serveMedia({ method: event.request.method, url: event.url }, media);
+				const { auth, media } = await services();
+				return serveMedia({ method: event.request.method, url: event.url }, media, () =>
+					auth.getSiteUser(event.cookies)
+				);
 			}
 
 			if (isLeaveRequest(event.url)) return serveLeave(event.request, await services());

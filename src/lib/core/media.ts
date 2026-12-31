@@ -43,6 +43,8 @@ export interface MediaItem extends CmsFile {
 	id: string;
 	/** Only for images: whether it says nothing that needs an alt text. */
 	decorative: boolean;
+	/** Whether only its owner and those who can use the admin panel can download it. */
+	private: boolean;
 }
 
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
@@ -93,13 +95,17 @@ export const MEDIA_USAGES = { used: 'Used', unused: 'Not used' };
 /** Only images have an alt text. Those that are only decoration don't need one. */
 export const MEDIA_ALTS = { empty: 'Missing', filled: 'Filled in', decorative: 'Not needed' };
 
+/** Who can open a file. Those that visitors upload are private, unless the app says otherwise. */
+export const MEDIA_ACCESS = { public: 'Public', private: 'Private' };
+
 const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
 
 const mediaViewSchema = v.object({
 	order: v.optional(v.picklist(keysOf(MEDIA_ORDERS)), 'newest'),
 	type: v.optional(v.picklist(keysOf(MEDIA_TYPES))),
 	usage: v.optional(v.picklist(keysOf(MEDIA_USAGES))),
-	alt: v.optional(v.picklist(keysOf(MEDIA_ALTS)))
+	alt: v.optional(v.picklist(keysOf(MEDIA_ALTS))),
+	access: v.optional(v.picklist(keysOf(MEDIA_ACCESS)))
 });
 
 /** How the library is sorted and filtered. */
@@ -110,6 +116,8 @@ export const DEFAULT_MEDIA_VIEW: MediaView = { order: 'newest' };
 
 export const listMediaSchema = v.object({
 	imagesOnly: v.boolean(),
+	/** Leaves out private files, to choose one that visitors get. */
+	publicOnly: v.optional(v.boolean(), false),
 	...mediaViewSchema.entries,
 	...v.omit(listSchema, ['sort']).entries
 });
