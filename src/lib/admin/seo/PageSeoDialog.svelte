@@ -60,7 +60,8 @@
 				</p>
 			</section>
 			{#if livePath && isConnected}
-				<section class="grid grid-cols-1 gap-3">
+				<!-- Cards are darker than dialogs in dark mode, so here they get the color of the dialog. -->
+				<section class="grid grid-cols-1 gap-3 [--glass-bg:var(--glass-bg-thick)]">
 					<h3 class="text-headline">In Google</h3>
 					<PageNumbers path={livePath} />
 				</section>
