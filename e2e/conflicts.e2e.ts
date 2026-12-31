@@ -9,6 +9,8 @@ async function save(page: Page) {
 	await button(page, 'Save').click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
 	await expect(button(page, 'Save')).toBeDisabled();
+	// It is also disabled while saving, and the message can be from the save before.
+	await expect(button(page, 'Save')).not.toHaveAttribute('aria-busy');
 }
 
 async function addBlock(page: Page, name: string, title: string) {

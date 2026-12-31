@@ -218,4 +218,12 @@ test('says where customers can come, and when', async ({ page, request }) => {
 	expect(await (await request.get('/about')).text()).not.toContain('streetAddress');
 	await page.goto('/about');
 	await expect(page.getByRole('contentinfo')).toContainText('Quay 1, 80-001 Gdańsk');
+
+	await openSettings(page);
+	await button(page, 'Change locations').click();
+	await getByRole('Remove').click();
+	await button(page, 'Save').click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(setting).not.toContainText('Harbour office');
+	expect(await (await request.get('/')).text()).not.toContain('LocalBusiness');
 });

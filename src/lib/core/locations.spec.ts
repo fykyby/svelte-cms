@@ -13,6 +13,7 @@ const office = {
 	city: 'Gdańsk',
 	country: 'pl',
 	coordinates: '54.35, 18.65',
+	serviceArea: 'Gdańsk, Sopot,',
 	hours: [
 		{ days: 'monday-to-friday', opens: '09:00', closes: '17:00' },
 		{ days: 'saturday', opens: '10:00', closes: '14:00' }
@@ -87,6 +88,7 @@ describe('describeLocations', () => {
 			name: 'Acme',
 			parentOrganization: { '@id': `${url}#owner` },
 			address: { streetAddress: 'Długa 1', addressLocality: 'Gdańsk', addressCountry: 'PL' },
+			areaServed: ['Gdańsk', 'Sopot'],
 			geo: { latitude: 54.35, longitude: 18.65 }
 		});
 		expect(described?.openingHoursSpecification).toMatchObject([

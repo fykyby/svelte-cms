@@ -108,6 +108,7 @@ const LOCATION_FIELDS = {
 		(value) => readCoordinates(value) !== undefined,
 		'Enter the latitude and longitude, such as 52.2297, 21.0122'
 	),
+	serviceArea: text({ label: 'Areas it serves, with commas between them' }),
 	hours: array(
 		{
 			days: select(Object.keys(DAYS) as [keyof typeof DAYS, ...(keyof typeof DAYS)[]]),
@@ -138,9 +139,11 @@ export interface OpeningHours {
 /** A place where visitors can come, as apps get it. What isn't known is an empty string. */
 export interface Location extends Omit<
 	FieldValues<typeof LOCATION_FIELDS>,
-	'coordinates' | 'hours'
+	'coordinates' | 'hours' | 'serviceArea'
 > {
 	coordinates?: { latitude: number; longitude: number };
+	/** Such as cities. Empty if it isn't said. */
+	serviceArea: string[];
 	hours: OpeningHours[];
 }
 
@@ -166,11 +169,15 @@ export function showLocations(
 	{ name, locale }: { name: string; locale: string }
 ): Location[] {
 	const { locations } = showFields(LOCATIONS_FIELDS, { locations: stored }, new Map());
-	return locations.map(({ coordinates, hours, ...location }) => ({
+	return locations.map(({ coordinates, serviceArea, hours, ...location }) => ({
 		...location,
 		name: location.name.trim() || name,
 		country: location.country.trim().toUpperCase(),
 		coordinates: readCoordinates(coordinates),
+		serviceArea: serviceArea
+			.split(',')
+			.map((area) => area.trim())
+			.filter(Boolean),
 		hours: hours
 			.filter(({ opens, closes }) => opens && closes)
 			.map(({ days: key, opens, closes }) => {
@@ -212,6 +219,7 @@ export function describeLocations(
 				addressCountry: location.country
 			},
 			geo: location.coordinates && { '@type': 'GeoCoordinates', ...location.coordinates },
+			areaServed: location.serviceArea.length ? location.serviceArea : undefined,
 			openingHoursSpecification: location.hours.length
 				? location.hours.map(({ days, opens, closes }) => ({
 						'@type': 'OpeningHoursSpecification',
