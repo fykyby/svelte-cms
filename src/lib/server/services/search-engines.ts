@@ -2,6 +2,8 @@ import { and, isNotNull, not, sql } from 'drizzle-orm';
 import { findBlock, findCollection, type CmsConfig } from '../../core/config.js';
 import { getLargestUrl, getShareUrl, SHARE_IMAGE, type CmsImage } from '../../core/media.js';
 import type { PageMetadata, ShareImage } from '../../core/page-metadata.js';
+import { describeLocations, showLocations, type Location } from '../../core/locations.js';
+import type { SiteSettings } from '../../core/site-settings.js';
 import { describeSite, getOwnerId } from '../../core/site-identity.js';
 import {
 	describeTrail,
@@ -39,17 +41,32 @@ export function createSearchEngineService(
 	/** The full address of a path on the site, which can have a query. */
 	const toUrl = (path: string): string => new URL(path, origin).href;
 
+	const readLocations = ({ identity, locations }: Pick<SiteSettings, 'identity' | 'locations'>) =>
+		showLocations(locations, { name: identity.name, locale: config.locale ?? 'en' });
+
 	return {
 		toUrl,
 
+		/** Where customers can come. None during maintenance, when no content of the site is sent. */
+		async getLocations(): Promise<Location[]> {
+			const settings = await siteSettings.get();
+			return settings.maintenance.enabled ? [] : readLocations(settings);
+		},
+
 		/** What the head of a live page has for search engines and shared links. */
 		async describePage(page: PublishedPage): Promise<PageMetadata> {
-			const { identity, logo, shareImage, verification } = await siteSettings.get();
+			const settings = await siteSettings.get();
+			const { identity, logo, shareImage, verification } = settings;
 			const files = await media.getFiles([logo, shareImage].filter((id) => id !== null));
 			const logoImage = logo ? files.get(logo)?.image : undefined;
 			const image = page.image ?? (shareImage ? files.get(shareImage)?.image : undefined);
 
-			const site = { identity, url: toUrl('/'), locale: config.locale ?? 'en' };
+			const site = {
+				identity,
+				url: toUrl('/'),
+				locale: config.locale ?? 'en',
+				logo: logoImage && toUrl(getLargestUrl(logoImage))
+			};
 			const canonical = toUrl(page.address);
 			const context = { url: canonical, toUrl, owner: getOwnerId(site) };
 			const crumbs = describeTrail(
@@ -61,7 +78,9 @@ export function createSearchEngineService(
 				siteName: identity.name,
 				image: image && toShareImage(image),
 				structuredData: writeStructuredData([
-					...describeSite({ ...site, logo: logoImage && toUrl(getLargestUrl(logoImage)) }),
+					...describeSite(site),
+					// Once is enough, and visitors look for them from there.
+					...(page.address === '/' ? describeLocations(readLocations(settings), site) : []),
 					...(crumbs ? [crumbs] : []),
 					...describeContent(page, context)
 				]),

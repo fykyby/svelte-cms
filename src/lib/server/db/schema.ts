@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { StoredLocation } from '../../core/locations.js';
 import type { SiteIdentity } from '../../core/site-identity.js';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import type { DraftTarget } from '../../core/presence.js';
@@ -62,6 +63,8 @@ export const siteSettings = cmsSchema.table(
 		/** Who runs the site. Null until it is saved. */
 		identity: jsonb('identity').$type<SiteIdentity>(),
 		logo: uuid('logo').references(() => media.id, { onDelete: 'set null' }),
+		/** Where customers can come. Null until they are saved. */
+		locations: jsonb('locations').$type<StoredLocation[]>(),
 		/** What shared links show for pages without an image of their own. */
 		shareImage: uuid('share_image').references(() => media.id, { onDelete: 'set null' }),
 		/** What breadcrumbs call the home page. Null until one is saved. */

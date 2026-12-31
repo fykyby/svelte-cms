@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { getRequestEvent, query } from '$app/server';
 import type { PageContent } from '../core/content.js';
+import type { Location } from '../core/locations.js';
 import { addressSchema } from '../core/pagination.js';
 import { normalizePath } from '../core/paths.js';
 import type { PageMetadata } from '../core/page-metadata.js';
@@ -49,6 +50,14 @@ export const getPage = query(
 		// Admins decide where redirects go, and only web addresses can be saved.
 		redirect(target.type === 'permanent' ? 301 : 302, target.href, { external: true });
 	}
+);
+
+/**
+ * Where customers can come, and when, as the site settings say. Use it in any component of the app,
+ * like `const locations = $derived(await getLocations())`. Public.
+ */
+export const getLocations = query(async (): Promise<Location[]> =>
+	(await getServices()).searchEngines.getLocations()
 );
 
 /** The icons of the site, if a favicon was chosen. Public. */

@@ -8,6 +8,7 @@ import {
 	type SiteSettings,
 	type SiteVerification
 } from '../../core/site-settings.js';
+import type { StoredLocation } from '../../core/locations.js';
 import { DEFAULT_IDENTITY, type SiteIdentity } from '../../core/site-identity.js';
 import type { Database } from '../db/index.js';
 import { media, pages, siteSettings } from '../db/schema.js';
@@ -43,6 +44,7 @@ export function createSiteSettingsService(db: Database) {
 					blockAiTraining: siteSettings.blockAiTraining,
 					identity: siteSettings.identity,
 					logo: siteSettings.logo,
+					locations: siteSettings.locations,
 					shareImage: siteSettings.shareImage,
 					google: siteSettings.googleVerification,
 					bing: siteSettings.bingVerification,
@@ -58,6 +60,7 @@ export function createSiteSettingsService(db: Database) {
 				blockAiTraining: row?.blockAiTraining ?? false,
 				identity: { ...DEFAULT_IDENTITY, ...row?.identity },
 				logo: row?.logo ?? null,
+				locations: row?.locations ?? [],
 				shareImage: row?.shareImage ?? null,
 				verification: { google: row?.google ?? '', bing: row?.bing ?? '' },
 				homeLabel: row?.homeLabel ?? DEFAULT_HOME_LABEL
@@ -108,6 +111,11 @@ export function createSiteSettingsService(db: Database) {
 				if (logo) await holdImage(tx, logo);
 				await save(tx, { identity, logo });
 			});
+		},
+
+		/** Says where customers can come, and when. */
+		async setLocations(locations: StoredLocation[]): Promise<void> {
+			await save(db, { locations });
 		},
 
 		/** Chooses the image that the icons of the site are made from, or none. */

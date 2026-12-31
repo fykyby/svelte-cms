@@ -188,3 +188,34 @@ test('changes what breadcrumbs call the home page', async ({ page }) => {
 	const trail = page.getByRole('navigation', { name: /breadcrumb/i });
 	await expect(trail.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/');
 });
+
+test('says where customers can come, and when', async ({ page, request }) => {
+	const setting = page.getByRole('listitem').filter({ has: button(page, 'Change locations') });
+	await openSettings(page);
+	await button(page, 'Change locations').click();
+	const { getByLabel, getByRole } = {
+		getByLabel: (name: string) => dialog(page).getByLabel(name, { exact: true }),
+		getByRole: (name: string) => dialog(page).getByRole('button', { name })
+	};
+	await getByRole('Add').click();
+	await getByLabel('Name, if it has one of its own').fill('Harbour office');
+	await getByLabel('Street and number').fill('Quay 1');
+	await getByLabel('Postal code').fill('80-001');
+	await getByLabel('Country, as two letters such as PL').fill('Poland');
+	await button(page, 'Save').click();
+	await expect(dialog(page)).toContainText('Enter the two letters of the country');
+	await expect(dialog(page)).toContainText('This field is required');
+	await getByLabel('City').fill('Gdańsk');
+	await getByLabel('Country, as two letters such as PL').fill('pl');
+	await button(page, 'Save').click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(setting).toContainText('Harbour office');
+
+	// Search engines get it with the home page, and visitors where the app shows it.
+	const html = await (await request.get('/')).text();
+	expect(html).toContain('"streetAddress":"Quay 1"');
+	expect(html).toContain('"@type":"LocalBusiness"');
+	expect(await (await request.get('/about')).text()).not.toContain('streetAddress');
+	await page.goto('/about');
+	await expect(page.getByRole('contentinfo')).toContainText('Quay 1, 80-001 Gdańsk');
+});

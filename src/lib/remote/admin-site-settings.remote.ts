@@ -9,11 +9,12 @@ import {
 	saveVerificationSchema,
 	type SiteStatus
 } from '../core/site-settings.js';
+import { saveLocationsSchema } from '../core/locations.js';
 import { readProfiles, saveIdentitySchema } from '../core/site-identity.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireAdmin, requireEditor } from '../server/guard.js';
-import { getSiteIcons } from './pages.remote.js';
+import { getLocations, getSiteIcons } from './pages.remote.js';
 
 export const getSiteSettings = query(async () => {
 	await requireAdmin();
@@ -75,8 +76,20 @@ export const saveIdentity = form(saveIdentitySchema, async ({ logo, profiles, ..
 	await orInvalid(
 		siteSettings.setIdentity({ ...identity, profiles: readProfiles(profiles) }, logo || null)
 	);
-	await Promise.all([getSiteSettings().refresh(), getSharing().refresh()]);
+	await Promise.all([
+		getSiteSettings().refresh(),
+		getSharing().refresh(),
+		getLocations().refresh()
+	]);
 	return { name: identity.name };
+});
+
+/** Says where customers can come, and when. */
+export const saveLocations = form(saveLocationsSchema, async ({ locations }) => {
+	await requireAdmin();
+	await (await getServices()).siteSettings.setLocations(locations);
+	await Promise.all([getSiteSettings().refresh(), getLocations().refresh()]);
+	return { count: locations.length };
 });
 
 /** Changes what breadcrumbs call the home page. */

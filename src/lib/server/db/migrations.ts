@@ -71,5 +71,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0017_home-label',
 		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "home_label" text;'
+	},
+	{
+		name: '0018_locations',
+		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "locations" jsonb;'
 	}
 ];

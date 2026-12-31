@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Breadcrumb, Footer, Header, ThemeToggle } from '@fykyby/svelte-ui';
-	import type { LayoutProps } from '#lib/index.ts';
+	import { getLocations, type LayoutProps } from '#lib/index.ts';
 	import { page } from '$app/state';
 	import type { main } from './main.ts';
 
@@ -12,6 +12,8 @@
 		breadcrumbs,
 		children
 	}: LayoutProps<typeof main> = $props();
+
+	const locations = $derived(await getLocations());
 
 	/** Links to pages that aren't live have no `href`. */
 	const findWorking = <Link extends { href: string }>(links: Link[]) =>
@@ -61,6 +63,16 @@
 	<Footer.Root {columns} copyright={copyright || undefined}>
 		{#snippet brand()}
 			<span class="text-headline text-foreground">{siteName}</span>
+			{#each locations as { name, street, postalCode, city, phone, hours }, index (index)}
+				<address class="mt-4 grid gap-1 text-subhead text-muted-foreground not-italic">
+					{#if name && name !== siteName}<span class="font-medium">{name}</span>{/if}
+					<span>{street}, {postalCode} {city}</span>
+					{#if phone}<a href="tel:{phone.replace(/[^+\d]/g, '')}">{phone}</a>{/if}
+					{#each hours as { label, opens, closes }, index (index)}
+						<span>{label}: {opens}–{closes}</span>
+					{/each}
+				</address>
+			{/each}
 		{/snippet}
 	</Footer.Root>
 </div>

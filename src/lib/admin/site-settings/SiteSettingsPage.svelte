@@ -7,6 +7,7 @@
 	import FaviconDialog from './FaviconDialog.svelte';
 	import HomeLabelDialog from './HomeLabelDialog.svelte';
 	import IdentityDialog from './IdentityDialog.svelte';
+	import LocationsDialog from './LocationsDialog.svelte';
 	import MaintenanceDialog from './MaintenanceDialog.svelte';
 	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
 	import SearchEnginesDialog from './SearchEnginesDialog.svelte';
@@ -16,7 +17,7 @@
 	const { notFoundPage, favicon, maintenance, indexed, ...settings } = $derived(
 		await getSiteSettings()
 	);
-	const { identity, logo, shareImage, verification, blockAiTraining, homeLabel } =
+	const { identity, logo, shareImage, verification, blockAiTraining, homeLabel, locations } =
 		$derived(settings);
 	const icon = $derived(favicon && (await getMedia(favicon)));
 	const sharing = $derived(shareImage && (await getMedia(shareImage)));
@@ -26,6 +27,7 @@
 
 	let dialog = $state.raw<
 		| 'identity'
+		| 'locations'
 		| 'favicon'
 		| 'share-image'
 		| 'not-found'
@@ -52,6 +54,24 @@
 					variant="outline"
 					aria-label="Change identity"
 					onclick={() => (dialog = 'identity')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Locations</ItemList.Title>
+				<ItemList.Description class="truncate">
+					{locations.map(({ name, city }) => name || city).join(', ') ||
+						'None: only needed if customers come to you'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change locations"
+					onclick={() => (dialog = 'locations')}
 				>
 					Change
 				</Button.Root>
@@ -210,6 +230,8 @@
 
 {#if dialog === 'identity'}
 	<IdentityDialog {identity} {logo} onclose={close} />
+{:else if dialog === 'locations'}
+	<LocationsDialog current={locations} onclose={close} />
 {:else if dialog === 'share-image'}
 	<ShareImageDialog current={shareImage} onclose={close} />
 {:else if dialog === 'breadcrumbs'}
