@@ -1,10 +1,17 @@
 // Makes SvelteKit refuse to load this entry in the browser.
 import '$app/server';
+import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { ADMIN_PATH, readPreviewPath } from '../core/paths.js';
+import { ADMIN_PATH, isReservedPath, readPreviewPath } from '../core/paths.js';
 import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
-import { getNotFoundStatus, isMaintenance, isRedirected, provideServices } from './context.js';
+import {
+	getNotFoundStatus,
+	isMaintenance,
+	isRedirected,
+	markGone,
+	provideServices
+} from './context.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
@@ -56,6 +63,18 @@ export function createCms(options: CmsOptions): Cms {
 		}
 	};
 
+	/** Where an address like `/?p=123` leads. A page's remote function can't read what follows its path. */
+	const findQueryRedirect = async ({ request, url, isRemoteRequest }: RequestEvent) => {
+		if (!url.search || isRemoteRequest || !['GET', 'HEAD'].includes(request.method)) return;
+		if (isReservedPath(url.pathname)) return;
+		try {
+			return await (await services()).redirects.resolveQuery(url);
+		} catch (error) {
+			// The app's own pages have to work without the database.
+			console.error("The CMS couldn't look for a redirect", error);
+		}
+	};
+
 	return {
 		handle: async ({ event, resolve }) => {
 			if (isMediaRequest(event.url)) {
@@ -70,6 +89,20 @@ export function createCms(options: CmsOptions): Cms {
 			}
 
 			provideServices(event.locals, services);
+
+			const redirect = await findQueryRedirect(event);
+			if (redirect?.type === 'gone') markGone(event.locals);
+			else if (redirect) {
+				const isPermanent = redirect.type === 'permanent';
+				return new Response(null, {
+					status: isPermanent ? 301 : 302,
+					headers: {
+						location: redirect.href,
+						// As below.
+						...(isPermanent ? { 'cache-control': 'no-cache' } : {})
+					}
+				});
+			}
 
 			// The route of a preview is the app's own, for all of its pages.
 			const isPreview = readPreviewPath(event.url.pathname) !== undefined;

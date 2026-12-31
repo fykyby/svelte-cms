@@ -8,12 +8,15 @@ const REDIRECTED = Symbol.for('@fykyby/svelte-cms/redirected');
 
 const NOT_FOUND = Symbol.for('@fykyby/svelte-cms/not-found');
 
+const GONE = Symbol.for('@fykyby/svelte-cms/gone');
+
 const MAINTENANCE = Symbol.for('@fykyby/svelte-cms/maintenance');
 
 type Locals = {
 	[KEY]?: () => Promise<Services>;
 	[REDIRECTED]?: boolean;
 	[NOT_FOUND]?: 404 | 410;
+	[GONE]?: boolean;
 	[MAINTENANCE]?: boolean;
 };
 
@@ -52,6 +55,15 @@ export function markNotFound(status: 404 | 410 = 404): void {
 /** Undefined if there is something at the address. */
 export function getNotFoundStatus(locals: object): 404 | 410 | undefined {
 	return (locals as Locals)[NOT_FOUND];
+}
+
+/** Notes that this address is gone for good, although there may be a page at its path. */
+export function markGone(locals: object): void {
+	(locals as Locals)[GONE] = true;
+}
+
+export function isGone(locals: object): boolean {
+	return !!(locals as Locals)[GONE];
 }
 
 /** Notes that this request gets the maintenance message instead of a page, for the `handle` hook. */

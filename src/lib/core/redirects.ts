@@ -4,10 +4,21 @@ import {
 	fillTemplatePath,
 	findPathRelations,
 	isTemplatePath,
-	matchTemplatePath,
 	type PathValues
 } from './item-paths.js';
 import { pageIdSchema, templatePathSchema } from './page-settings.js';
+import {
+	compareWildcards,
+	fillWildcard,
+	findRedirectPathProblem,
+	hasQuery,
+	hasWildcard,
+	isPattern,
+	isWildcardPath,
+	matchesQuery,
+	matchPattern,
+	normalizeRedirectPath
+} from './redirect-paths.js';
 import { normalizePath } from './paths.js';
 import { SLUG_PLACEHOLDER } from './slugs.js';
 
@@ -19,6 +30,8 @@ export interface RedirectTarget {
 	href: string;
 	/** The path, if the target is on this site. */
 	path?: string;
+	/** The path with what follows it, such as `?p=123`. */
+	address?: string;
 }
 
 /** Reads where a redirect goes: a path on the site, or a full web address. */
@@ -33,7 +46,7 @@ export function parseTarget(target: string): RedirectTarget | undefined {
 
 	try {
 		const path = normalizePath(decodeURI(url.pathname));
-		return { href: encodeURI(path) + url.search + url.hash, path };
+		return { href: encodeURI(path) + url.search + url.hash, path, address: path + url.search };
 	} catch {
 		// A stray `%`.
 		return;
@@ -54,23 +67,31 @@ export interface MatchedRedirect<T extends RedirectEnds> {
 }
 
 /**
- * Finds the redirects for a path, the one to use first. One from exactly the path goes before one
- * from `/posts/[slug]`, which is for every path right below `/posts`.
+ * Finds the redirects for a path, the one to use first. One for certain parameters goes before one
+ * from exactly the path, then comes `/posts/[slug]`, which is for every path right below `/posts`,
+ * and at last `/posts/*`, which is for everything below it.
  */
 function createFinder<T extends RedirectEnds>(
 	redirects: T[]
 ): (path: string) => MatchedRedirect<T>[] {
 	const own = new Map(redirects.map((redirect) => [redirect.from, redirect]));
-	const templates = redirects
-		.filter(({ from }) => isTemplatePath(from))
-		.sort((a, b) => compareTemplatePaths(a.from, b.from));
+	const queries = redirects
+		.filter(({ from }) => hasQuery(from))
+		.sort((a, b) => b.from.length - a.from.length);
+	const patterns = redirects
+		.filter(({ from }) => isPattern(from))
+		.sort((a, b) => compareWildcards(a.from, b.from) || compareTemplatePaths(a.from, b.from));
 
-	return (path) => {
+	return (address) => {
+		const [path = ''] = address.split('?');
 		const redirect = own.get(path);
 		return [
+			...queries
+				.filter(({ from }) => matchesQuery(address, from))
+				.map((redirect) => ({ redirect })),
 			...(redirect ? [{ redirect }] : []),
-			...templates.flatMap((redirect) => {
-				const values = matchTemplatePath(path, redirect.from);
+			...patterns.flatMap((redirect) => {
+				const values = matchPattern(path, redirect.from);
 				return values ? [{ redirect, values }] : [];
 			})
 		];
@@ -88,6 +109,9 @@ export function fillTarget({
 	values
 }: MatchedRedirect<RedirectEnds>): RedirectTarget | undefined {
 	if (redirect.to === null) return;
+	if (isWildcardPath(redirect.from) && values) {
+		return parseTarget(fillWildcard(redirect.to, values));
+	}
 	const target = values ? fillTemplatePath(redirect.to, values) : redirect.to;
 	return target === undefined ? undefined : parseTarget(target);
 }
@@ -103,22 +127,26 @@ export function isLoop({ from, to }: RedirectEnds, existing: RedirectEnds[]): bo
 	const added = { from, to };
 	const all = [...existing, added];
 	const find = createFinder(all);
-	if (!isTemplatePath(from)) return isInCircle(added, from, find);
+	if (!isPattern(from)) return isInCircle(added, from, find);
 
 	// Any address may lead back. A circle has the address of a redirect for one path, or only parts
 	// that come from the targets, so these are all that have to be followed.
 	const starts = all.flatMap(({ from, to }) => [
 		fillWithAny(from),
-		(to !== null && parseTarget(fillWithAny(to))?.path) || []
+		(to !== null && parseTarget(fillWithAny(to))?.address) || []
 	]);
 	return [...new Set(starts.flat())].some((start) => isInCircle(added, start, find));
 }
 
-/** Makes an address of a path like `/posts/[slug]`. */
+/** Makes an address of a path like `/posts/[slug]` or `/blog/*`. */
 function fillWithAny(path: string): string {
+	if (hasWildcard(path)) return fillWildcard(path, new Map([['*', 'any-other-slug']]));
 	const names = ['slug', ...findPathRelations(path)];
 	return fillTemplatePath(path, new Map(names.map((name) => [name, 'any-other-slug']))) ?? path;
 }
+
+/** Browsers give up after about as many. */
+const MAX_STEPS = 20;
 
 interface Step {
 	redirect: RedirectEnds;
@@ -135,18 +163,19 @@ function isInCircle(
 	const followed = new Map<string, RedirectEnds>();
 	let path: string | undefined = start;
 
-	while (path !== undefined && !followed.has(path)) {
+	while (path !== undefined && !followed.has(path) && followed.size < MAX_STEPS) {
 		const step: Step | undefined = find(path)
 			.map((match) => ({ redirect: match.redirect, target: fillTarget(match) }))
 			.find(({ redirect, target }) => target || redirect.to === null);
 		if (!step?.target) return false;
 		followed.set(path, step.redirect);
-		path = step.target.path;
+		path = step.target.address;
 	}
 	if (path === undefined) return false;
 
+	// Without a circle, the path gets longer each time, as from `/a/*` to `/a/b/*`.
 	const used = [...followed.values()];
-	return used.slice([...followed.keys()].indexOf(path)).includes(redirect);
+	return used.slice(Math.max(0, [...followed.keys()].indexOf(path))).includes(redirect);
 }
 
 /**
@@ -167,6 +196,19 @@ export const REDIRECT_LABELS: Record<RedirectType, string> = {
 export type ResolvedRedirect =
 	{ type: Exclude<RedirectType, 'gone'>; href: string } | { type: 'gone' };
 
+/** A path, `/posts/[slug]`, `/blog/*` or `/?p=123`. */
+const redirectPathSchema = v.pipe(
+	v.string('Enter a path'),
+	v.trim(),
+	v.nonEmpty('Enter a path'),
+	v.maxLength(1024, 'Use a shorter path'),
+	v.check(
+		(path) => findRedirectPathProblem(path) === undefined,
+		({ input }) => findRedirectPathProblem(input) ?? ''
+	),
+	v.transform(normalizeRedirectPath)
+);
+
 export const redirectIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
 const saveRedirectEntries = v.object({
@@ -175,7 +217,7 @@ const saveRedirectEntries = v.object({
 	 * the key of the form.
 	 */
 	redirectId: v.optional(redirectIdSchema.entries.id),
-	from: templatePathSchema,
+	from: redirectPathSchema,
 	/** Missing or not used for what is gone. */
 	to: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2048, 'Use a shorter address')), ''),
 	type: v.optional(v.picklist(REDIRECT_TYPES, 'Choose a type'), 'permanent')
@@ -207,6 +249,13 @@ export const saveRedirectSchema = v.pipe(
 				isTemplatePath(from) ||
 				!(to.includes(SLUG_PLACEHOLDER) || findPathRelations(to).length),
 			'Only use [slug] or other placeholders here if the other path ends with [slug]'
+		),
+		['to']
+	),
+	v.forward(
+		v.check(
+			({ from, to, type }) => type === 'gone' || isWildcardPath(from) || !hasWildcard(to),
+			'Only use * here if the other path ends with *'
 		),
 		['to']
 	)

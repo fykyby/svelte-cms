@@ -269,3 +269,31 @@ test('refuses changes once the session is gone', async ({ page, context }) => {
 	await expect(row(page, '/guarded')).toContainText('/about');
 	await expect(row(page, '/intruder')).toBeHidden();
 });
+
+test('redirects everything below a path, and old addresses with parameters', async ({
+	page,
+	request
+}) => {
+	const open = async (path: string) => {
+		const response = await request.get(path, { maxRedirects: 0 });
+		return [response.status(), response.headers().location];
+	};
+	await openRedirects(page);
+	await createRedirect(page, '/wild/*', '/about/*');
+	await expect(row(page, '/wild/*')).toContainText('/about/*');
+	expect(await open('/wild/a/b')).toEqual([301, '/about/a/b']);
+	expect((await open('/wild'))[0]).toBe(404);
+
+	// The home page is live, and still opens without the parameter.
+	await createRedirect(page, '/?p=123', '/about');
+	await expect(row(page, '/?p=123')).toContainText('/about');
+	expect(await open('/?utm=x&p=123')).toEqual([301, '/about']);
+	expect((await open('/?p=1234'))[0]).toBe(200);
+
+	await choose(page, '/?p=123', 'Edit');
+	await page.getByRole('radio', { name: 'Gone' }).click();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(row(page, '/?p=123')).toContainText('Gone');
+	expect((await open('/?p=123'))[0]).toBe(410);
+	expect((await open('/'))[0]).toBe(200);
+});

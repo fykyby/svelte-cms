@@ -6,7 +6,13 @@ import { addressSchema } from '../core/pagination.js';
 import { normalizePath } from '../core/paths.js';
 import type { PageMetadata } from '../core/page-metadata.js';
 import type { MaintenanceMessage } from '../core/site-settings.js';
-import { getServices, markMaintenance, markNotFound, markRedirected } from '../server/context.js';
+import {
+	getServices,
+	isGone,
+	markMaintenance,
+	markNotFound,
+	markRedirected
+} from '../server/context.js';
 
 /** The page for addresses that lead nowhere has no `metadata`. */
 type PageResult =
@@ -27,14 +33,17 @@ export const getPage = query(
 			return { maintenance };
 		}
 
-		const page = await pages.getPublished(path, number, params);
+		// Said by the `handle` hook, for an address like `/?p=123`.
+		const { locals, isRemoteRequest } = getRequestEvent();
+		const gone = !isRemoteRequest && isGone(locals);
+		const page = gone ? undefined : await pages.getPublished(path, number, params);
 		if (page) {
 			const metadata = await searchEngines.describePage(page);
 			const { title, description, index, breadcrumbs, layout, blocks } = page;
 			return { title, description, index, breadcrumbs, layout, blocks, metadata };
 		}
 
-		const target = await redirects.resolve(normalizePath(path));
+		const target = gone ? { type: 'gone' as const } : await redirects.resolve(normalizePath(path));
 		if (!target || target.type === 'gone') {
 			const status = target ? 410 : 404;
 			const notFound = await pages.getNotFound();

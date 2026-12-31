@@ -54,14 +54,14 @@
 			{#if redirect}<input {...save.fields.redirectId.as('hidden', redirect.id)} />{/if}
 			<FormField
 				label="From"
-				description="A path on this site without a live page, such as /old-page."
+				description="A path on this site without a live page, such as /old-page. End it with /* for everything below it, or with something like ?p=123 for old addresses that have it."
 				{...save.fields.from.as('text', redirect?.from)}
 				issues={save.fields.from.issues()}
 			/>
 			{#if type !== 'gone'}
 				<FormField
 					label="To"
-					description="A path such as /about, or a full address such as https://example.com."
+					description="A path such as /about, or a full address such as https://example.com. If both end with /*, the rest of the path stays."
 					{...save.fields.to.as('text', redirect?.to ?? undefined)}
 					issues={save.fields.to.issues()}
 				/>

@@ -223,6 +223,9 @@ describe('check', () => {
 		await save('/r/all/[slug]', '/news/[slug]');
 		await save('/r/older/[slug]', '/r/all/[slug]');
 		await save('/r/oldest/[slug]', '/r/gone/[slug]');
+		await save('/w/good/*', '/news/*');
+		await save('/w/lost/*', '/w/nowhere/*');
+		await save('/?p=1', '/w/nowhere');
 		await services.redirects.save({ from: '/r/removed', to: '', type: 'gone' });
 		await save('/r/to-removed', '/r/removed');
 
@@ -238,6 +241,17 @@ describe('check', () => {
 		]) {
 			expect(await find(`/r/${path}`)).toEqual([]);
 		}
+		expect(await find('/w/good/*')).toEqual([]);
+		expect(await find('/w/lost/*')).toEqual(['Leads nowhere: /w/nowhere/*']);
+		expect(await find('/?p=1')).toEqual(['Leads nowhere: /w/nowhere']);
+		expect(await services.redirects.resolve('/w/lost/a/b')).toMatchObject({
+			href: '/w/nowhere/a/b'
+		});
+		const resolve = (address: string) =>
+			services.redirects.resolveQuery(new URL(address, 'https://site.test'));
+		expect(await resolve('/?p=1&x=2')).toMatchObject({ href: '/w/nowhere' });
+		expect(await resolve('/?p=2')).toBeUndefined();
+		expect(await resolve('/%?p=1')).toBeUndefined();
 		expect(await find('/r/first')).toEqual(['Leads to another redirect. Send it straight to /end']);
 		expect(await find('/r/to-removed')).toEqual(['Leads nowhere: /r/removed']);
 		expect(await find('/r/lost')).toEqual(['Leads nowhere: /r/nowhere']);

@@ -18,6 +18,7 @@ import {
 	type RedirectType,
 	type ResolvedRedirect
 } from '../../core/redirects.js';
+import { hasQuery, isWildcardPath, splitAddress } from '../../core/redirect-paths.js';
 import type { Database } from '../db/index.js';
 import { items, pages, redirects } from '../db/schema.js';
 import { paginate } from '../pagination.js';
@@ -31,6 +32,7 @@ export type RedirectService = ReturnType<typeof createRedirectService>;
 export function createRedirectService(db: Database, config: CmsConfig) {
 	return {
 		resolve,
+		resolveQuery,
 
 		/**
 		 * The path that a page or item had, if nothing answers there anymore. Undefined for one that
@@ -88,7 +90,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 			const to = type === 'gone' ? null : input.to;
 			if (await isTaken(from)) throw new PathError(`There is a live page at "${from}"`);
 
-			if (to !== null && parseTarget(to)?.path === from) {
+			if (to !== null && parseTarget(to)?.address === from) {
 				throw new ContentError('A redirect must lead to a different path');
 			}
 
@@ -184,19 +186,55 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 		const rows = await db
 			.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
 			.from(redirects)
-			.where(or(eq(redirects.from, path), like(redirects.from, '%/[slug]')));
+			.where(
+				or(eq(redirects.from, path), like(redirects.from, '%/[slug]'), like(redirects.from, '%/*'))
+			);
 
-		for (const match of findRedirects(path, rows)) {
+		const isWide = ({ redirect }: MatchedRedirect<RedirectEnds>) => isWildcardPath(redirect.from);
+		const matches = findRedirects(path, rows);
+		return (
+			(await findFirst(matches.filter((match) => !isWide(match)))) ??
+			// It knows the item, and `/blog/*` only where it was.
+			(await findMovedItem(path)) ??
+			(await findFirst(matches.filter(isWide)))
+		);
+	}
+
+	/**
+	 * Where a redirect from something like `/?p=123` leads. These go before live pages, as there is one
+	 * at the path itself.
+	 */
+	async function resolveQuery(url: URL): Promise<ResolvedRedirect | undefined> {
+		if (!url.search) return;
+		let path;
+		try {
+			path = normalizePath(decodeURI(url.pathname));
+		} catch {
+			// A stray `%`.
+			return;
+		}
+		const rows = await db
+			.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
+			.from(redirects)
+			.where(sql`starts_with(${redirects.from}, ${`${path}?`})`);
+		return findFirst(findRedirects(path + url.search, rows));
+	}
+
+	/** The first redirect that leads somewhere, or says that nothing is there anymore. */
+	async function findFirst(
+		matches: MatchedRedirect<RedirectEnds & { permanent: boolean }>[]
+	): Promise<ResolvedRedirect | undefined> {
+		for (const match of matches) {
 			if (match.redirect.to === null) return { type: 'gone' };
 			const target = await findTarget(match);
 			const type = match.redirect.permanent ? 'permanent' : 'temporary';
 			if (target) return { href: target.href, type };
 		}
-		return findMovedItem(path);
 	}
 
 	/** Whether a live page or item is at a path. */
 	async function isTaken(path: string): Promise<boolean> {
+		if (hasQuery(path) || isWildcardPath(path)) return false;
 		const [page] = await db
 			.select({ id: pages.id })
 			.from(pages)
@@ -209,7 +247,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 		const [page] = await db
 			.select({ collection: pages.collection })
 			.from(pages)
-			.where(eq(pages.path, splitTarget(target).path));
+			.where(eq(pages.path, normalizePath(splitAddress(target).path)));
 		return page?.collection ?? undefined;
 	}
 
@@ -226,7 +264,8 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 			return fillTarget({ redirect, values });
 		}
 
-		const { path: template, suffix } = splitTarget(redirect.to);
+		const { path: written, suffix } = splitAddress(redirect.to);
+		const template = normalizePath(written);
 		const templates = await getTemplates(db);
 		const collection = [...templates].find(([, path]) => path === template)?.[0];
 		if (collection === undefined) return fillTarget({ redirect, values });
@@ -256,13 +295,6 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 		const target = matches.find((match) => match.path !== undefined)?.path;
 		return target === undefined ? undefined : { href: encodeURI(target), type: 'temporary' };
 	}
-}
-
-/** Splits `/posts/[slug]?a=1` after the path. */
-function splitTarget(target: string): { path: string; suffix: string } {
-	const end = target.search(/[?#]/);
-	const path = end < 0 ? target : target.slice(0, end);
-	return { path: normalizePath(path), suffix: target.slice(path.length) };
 }
 
 async function follow(

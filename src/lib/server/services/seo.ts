@@ -10,7 +10,7 @@ import {
 } from '../../core/fields.js';
 import { readLinkTarget, toLink } from '../../core/links.js';
 import { findHeadingProblems } from '../../core/headings.js';
-import { isTemplatePath, matchTemplatePath } from '../../core/item-paths.js';
+import { isPattern, matchPattern } from '../../core/redirect-paths.js';
 import { isReservedPath } from '../../core/paths.js';
 import { parseTarget, type RedirectType } from '../../core/redirects.js';
 import { findReferences } from '../../core/relations.js';
@@ -350,11 +350,11 @@ export function createSeoService(
 		]);
 		const paths = sources.flatMap(({ path }) => path ?? []);
 
-		/** Like `follow`, for a target like `/news/[slug]`, which stands for many paths. */
-		const followTemplate = async (path: string): Promise<Destination> => {
+		/** Like `follow`, for a target like `/news/[slug]` or `/news/*`, which stands for many paths. */
+		const followPattern = async (path: string): Promise<Destination> => {
 			const isFound =
 				[...templates.values()].includes(path) ||
-				paths.some((other) => matchTemplatePath(other, path)) ||
+				[...templates.values(), ...paths].some((other) => matchPattern(other, path)) ||
 				(await isAppPath(path));
 			if (isFound) return { types: [] };
 			const next = rows.find(({ from }) => from === path);
@@ -368,11 +368,7 @@ export function createSeoService(
 			// What is gone leads nowhere on purpose.
 			const path = to === null ? undefined : toOwnPath(to);
 			if (path === undefined) return;
-			const {
-				path: end,
-				lost,
-				types
-			} = await (isTemplatePath(path) ? followTemplate : follow)(path);
+			const { path: end, lost, types } = await (isPattern(path) ? followPattern : follow)(path);
 			if (lost !== undefined) return `Leads nowhere: ${lost}`;
 			// One that is temporary may end, so it is right to go through it.
 			if (types[0] === 'permanent') {
