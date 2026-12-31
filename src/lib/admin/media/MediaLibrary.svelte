@@ -54,10 +54,8 @@
 	let panel = $state<HTMLElement>();
 	let previewed = $state.raw<MediaItem>();
 
-	const list = $derived(
-		await listMedia({ search, imagesOnly, publicOnly: inDialog, page, ...view })
-	);
-	const isNarrowed = $derived(!!(search || view.type || view.usage || view.alt || view.access));
+	const list = $derived(await listMedia({ search, imagesOnly, page, ...view }));
+	const isNarrowed = $derived(!!(search || view.type || view.usage || view.alt));
 
 	const centered = $derived(!list.items.length && 'flex flex-col justify-center');
 

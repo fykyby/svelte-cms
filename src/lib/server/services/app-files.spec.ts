@@ -14,10 +14,12 @@ import type { MediaStorage } from '../media/storage.js';
 import { createAppFileService } from './app-files.js';
 import { createItemService } from './items.js';
 import { createMediaService } from './media.js';
+import { createUploadService } from './uploads.js';
 
 const messages = defineCollection({
 	name: 'messages',
 	label: 'Messages',
+	itemLabel: 'Message',
 	private: true,
 	fields: { name: text(), attachment: file() }
 });
@@ -40,6 +42,7 @@ let connection: Awaited<ReturnType<typeof connectUnitDatabase>>;
 let media: ReturnType<typeof createMediaService>;
 let files: ReturnType<typeof createAppFileService>;
 let items: ReturnType<typeof createItemService>;
+let uploads: ReturnType<typeof createUploadService>;
 
 beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), 'svelte-cms-files-'));
@@ -53,6 +56,7 @@ beforeAll(async () => {
 	media = createMediaService(db, config, storage, 1000);
 	files = createAppFileService(db, media);
 	items = createItemService(db, config, media);
+	uploads = createUploadService(db, config, media);
 	await db.insert(user).values([
 		{ id: 'grace', name: 'Grace', email: 'grace@example.test', role: 'visitor' },
 		{ id: 'joan', name: 'Joan', email: 'joan@example.test', role: 'visitor' }
@@ -94,31 +98,45 @@ describe('a private file', () => {
 		expect((await open(id, { id: 'grace', role: 'visitor' })).status).toBe(404);
 		expect((await open(id, { id: 'ada', role: 'editor' })).status).toBe(200);
 	});
+});
 
-	it('is kept as it is, even if it is an image, also when it is replaced', async () => {
-		const id = await files.upload(png());
-		expect(await files.get(id)).toMatchObject({ private: true, type: 'image/png', name: 'Me.PNG' });
-		expect((await files.get(id))?.image).toBeUndefined();
-
-		await media.replace(id, png());
-		expect((await files.get(id))?.image).toBeUndefined();
-		expect((await open(id)).status).toBe(404);
+describe('an upload', () => {
+	it('is kept as it is, even if it is a public image', async () => {
+		for (const options of [{}, { public: true }]) {
+			const id = await files.upload(png(), options);
+			expect(await files.get(id)).toMatchObject({
+				private: !options.public,
+				type: 'image/png',
+				name: 'Me.PNG'
+			});
+			expect((await files.get(id))?.image).toBeUndefined();
+		}
 	});
 
-	it('is left out where editors choose one for a page', async () => {
-		const id = await files.upload(pdf('chosen.pdf'));
-		const query = { search: 'chosen', imagesOnly: false, page: 1, order: 'newest' } as const;
-		const find = async (options: { publicOnly?: boolean; access?: 'public' | 'private' }) =>
-			(await media.list({ ...query, publicOnly: false, ...options })).items.map(({ id }) => id);
-		expect(await find({})).toEqual([id]);
-		expect(await find({ access: 'private' })).toEqual([id]);
-		expect(await find({ access: 'public' })).toEqual([]);
-		expect(await find({ publicOnly: true })).toEqual([]);
+	it('is not part of the media library', async () => {
+		const id = await files.upload(pdf('apart.pdf'), { public: true });
+		const own = await media.upload(pdf('apart too.pdf'));
+		const { items: found } = await media.list({
+			search: 'apart',
+			imagesOnly: false,
+			page: 1,
+			order: 'newest'
+		});
+		expect(found.map(({ id }) => id)).toEqual([own]);
+
+		// Editors can't change it there, and the app's code can't reach the files of the library.
+		await media.setAlt(id, 'Changed', false);
+		await media.delete(id);
+		expect(await files.get(id)).toMatchObject({ name: 'apart.pdf' });
+		expect(await files.get(own)).toBeUndefined();
+		expect(await files.delete(own)).toBe(false);
+		await uploads.delete(own);
+		expect((await media.getFiles([own])).size).toBe(1);
 	});
 
-	it('goes with the last item that has it', async () => {
-		const id = await files.upload(pdf());
-		const shown = await files.upload(pdf(), { public: true });
+	it('goes with the last item that has it, unlike a file of the library', async () => {
+		const id = await files.upload(pdf(), { public: true });
+		const shown = await media.upload(pdf());
 		const first = await items.putDraft('messages', 'first', { name: 'A', attachment: id });
 		const second = await items.putDraft('messages', 'second', { name: 'B', attachment: id });
 		const third = await items.putDraft('messages', 'third', { name: 'C', attachment: shown });
@@ -127,15 +145,40 @@ describe('a private file', () => {
 		expect(await files.get(id)).toBeDefined();
 		await items.delete(second);
 		expect(await files.get(id)).toBeUndefined();
-		// Editors look after public files in the media library.
 		await items.delete(third);
-		expect(await files.get(shown)).toBeDefined();
+		expect((await media.getFiles([shown])).size).toBe(1);
+	});
+
+	it('is listed with who sent it and what has it, and stays while something does', async () => {
+		const id = await files.upload(pdf('listed.pdf'), { owner: 'joan' });
+		const unused = await files.upload(pdf('listed too.pdf'), { public: true });
+		const holder = await items.putDraft('messages', 'holder', { name: 'Joan', attachment: id });
+		const list = async (search: string, usage?: 'used' | 'unused') =>
+			(await uploads.list({ search, page: 1, usage })).items;
+
+		expect(await list('listed', 'used')).toEqual([
+			expect.objectContaining({
+				id,
+				name: 'listed.pdf',
+				size: 6,
+				isPublic: false,
+				owner: { name: 'Joan', email: 'joan@example.test' },
+				items: [{ id: holder, collection: 'messages', title: 'Joan' }]
+			})
+		]);
+		expect(await list('listed', 'unused')).toEqual([
+			expect.objectContaining({ id: unused, isPublic: true, owner: null, items: [] })
+		]);
+		expect((await list('joan@example')).map(({ id }) => id)).toEqual([id]);
+
+		await expect(uploads.delete(id)).rejects.toThrow('It belongs to the Message “Joan”');
+		expect(await files.get(id)).toBeDefined();
+		await uploads.delete(unused);
+		expect(await files.get(unused)).toBeUndefined();
 	});
 });
 
-it('converts public images, and sends other public files to everyone', async () => {
-	const image = await files.upload(png(), { public: true });
-	expect((await files.get(image))?.image?.src).toMatch(/^https:\/\/cdn\.test\/.+\.webp$/);
+it('sends public files to everyone', async () => {
 	const id = await files.upload(pdf(), { public: true });
 	expect((await open(id)).headers.get('location')).toMatch(/^https:\/\/cdn\.test\//);
 });

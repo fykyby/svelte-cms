@@ -30,6 +30,7 @@ import {
 import { createSeoService, type SeoService } from './services/seo.js';
 import { createSiteSettingsService, type SiteSettingsService } from './services/site-settings.js';
 import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
+import { createUploadService, type UploadService } from './services/uploads.js';
 import { createUserService, type UserService } from './services/users.js';
 import { createVisitorService, type VisitorService } from './services/visitors.js';
 import { checkVisitorOptions } from './visitors.js';
@@ -70,6 +71,7 @@ export interface Services {
 	seo: SeoService;
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
+	uploads: UploadService;
 	users: UserService;
 	visitors: VisitorService;
 }
@@ -126,6 +128,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	return {
 		activity: createActivityService(db),
 		appFiles: createAppFileService(db, media),
+		uploads: createUploadService(db, options.config, media),
 		appItems: createAppItemService(db, options.config, media, items),
 		auth: createAuthService(db, options),
 		pages: createPageService(db, options.config, media),

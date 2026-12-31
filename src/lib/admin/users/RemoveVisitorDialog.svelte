@@ -23,7 +23,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete the account of {visitor.name}?</AlertDialog.Title>
 			<AlertDialog.Description>
-				{visitor.email} is logged out at once. Items in collections that belong to them stay, but no longer
+				{visitor.email} is logged out at once. Items and uploads that belong to them stay, but no longer
 				say whose they are. You can't undo this.
 			</AlertDialog.Description>
 		</AlertDialog.Header>

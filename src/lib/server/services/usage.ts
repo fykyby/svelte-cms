@@ -1,7 +1,8 @@
 import { and, inArray, notInArray, or, sql, type Column, type SQL } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
-import { summarize } from '../../core/fields.js';
+import { findMediaIds, summarize } from '../../core/fields.js';
+import type { UploadHolder } from '../../core/uploads.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { items, layouts, pages, sharedBlocks, siteSettings } from '../db/schema.js';
@@ -76,6 +77,34 @@ export function isMentioned(id: Column): SQL {
 		(image) => sql`select ${image}::text from ${siteSettings} where ${image} is not null`
 	);
 	return sql`(${id}::text in (${sql.join([...mentions, ...siteImages], sql` union all `)}))`;
+}
+
+/** The items that have each of these files, drafts included. */
+export async function findHolders(
+	db: Database,
+	config: CmsConfig,
+	ids: string[]
+): Promise<Map<string, UploadHolder[]>> {
+	const holders = new Map<string, UploadHolder[]>();
+	if (!ids.length) return holders;
+	const rows = await db
+		.select()
+		.from(items)
+		.where(sql`concat(${items.draft}::text, ${items.published}::text) ~ ${ids.join('|')}`)
+		.orderBy(items.createdAt);
+
+	for (const { id, collection, slug, draft, published } of rows) {
+		const fields = findCollection(config, collection)?.fields;
+		if (!fields) continue;
+		const title = summarize(fields, draft.data) ?? slug;
+		const files = [draft, published].flatMap((content) =>
+			content ? findMediaIds(fields, content.data) : []
+		);
+		for (const file of new Set(files)) {
+			holders.set(file, [...(holders.get(file) ?? []), { id, collection, title }]);
+		}
+	}
+	return holders;
 }
 
 /** Names items in messages, such as `Post “Hello”`. */

@@ -14,8 +14,7 @@
 	const details = $derived([
 		item.image ? 'WebP' : getExtension(item).toUpperCase(),
 		formatBytes(item.size) + (item.image && explain ? ' for all sizes' : ''),
-		item.image && `${item.image.width} × ${item.image.height}`,
-		item.private && 'Private'
+		item.image && `${item.image.width} × ${item.image.height}`
 	]);
 </script>
 

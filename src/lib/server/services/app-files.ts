@@ -10,11 +10,7 @@ import { readOwner, type OwnerOptions } from './owners.js';
 export type AppFileService = ReturnType<typeof createAppFileService>;
 
 export interface UploadOptions {
-	/**
-	 * Lets everyone open it, and converts images like in the media library, for `image()` fields.
-	 * Without it, a file is kept as it is, and only its owner and those who can use the admin panel can
-	 * download it.
-	 */
+	/** Lets everyone open it. Without it, only its owner and those who can use the admin panel can. */
 	public?: boolean;
 	/** The extensions that it can have, like `['pdf', 'jpg']`. Anything if this is left out. */
 	accept?: string[];
@@ -33,10 +29,13 @@ export interface AppFile extends CmsFile {
 	owner: string | undefined;
 }
 
-/** Files for the app's own code, such as what visitors upload. Checks no permissions. */
+/**
+ * What visitors upload, for the app's own code. Never finds files of the media library, as ids can come
+ * from visitors. Checks no permissions.
+ */
 export function createAppFileService(
 	db: Database,
-	files: Pick<MediaService, 'upload' | 'getFiles' | 'delete' | 'maxUploadBytes'>
+	files: Pick<MediaService, 'receive' | 'getFiles' | 'deleteUploads' | 'maxUploadBytes'>
 ) {
 	return {
 		/** Saves a file, and returns its id for a `file()` field. Throws a `ContentError` if it isn't allowed. */
@@ -52,7 +51,7 @@ export function createAppFileService(
 			if (accept && !accept.some((allowed) => allowed.toLowerCase() === extension)) {
 				throw new ContentError(`Use one of these files: ${accept.join(', ')}`);
 			}
-			return files.upload(file, { private: !isPublic, owner });
+			return files.receive(file, { private: !isPublic, owner });
 		},
 
 		/** Undefined if there is no such file. */
@@ -65,7 +64,7 @@ export function createAppFileService(
 		/** Removes a file for good. False if there is no such file. */
 		async delete(id: string, options: OwnerOptions = {}): Promise<boolean> {
 			const row = await find(id, options);
-			if (row) await files.delete(id);
+			if (row) await files.deleteUploads([id]);
 			return !!row;
 		}
 	};
@@ -76,7 +75,13 @@ export function createAppFileService(
 		const [row] = await db
 			.select({ private: media.private, owner: media.owner })
 			.from(media)
-			.where(and(eq(media.id, id), owner === undefined ? undefined : eq(media.owner, owner)));
+			.where(
+				and(
+					eq(media.id, id),
+					eq(media.upload, true),
+					owner === undefined ? undefined : eq(media.owner, owner)
+				)
+			);
 		return row;
 	}
 }

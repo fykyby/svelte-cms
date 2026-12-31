@@ -102,7 +102,7 @@ export const googleConnection = cmsSchema.table(
 	(table) => [check('google_connection_single_row', sql`${table.id} = 1`)]
 );
 
-/** The media library. The files themselves are in the storage. */
+/** The media library, and what visitors uploaded. The files themselves are in the storage. */
 export const media = cmsSchema.table('media', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	/** The first part of the storage keys. Replacing the file changes it, but not the id. */
@@ -121,6 +121,8 @@ export const media = cmsSchema.table('media', {
 	fileName: text('file_name'),
 	/** Bytes of all files together. */
 	size: integer('size').notNull(),
+	/** Whether a visitor sent it. It isn't in the library then, but in a list of its own. */
+	upload: boolean('upload').notNull().default(false),
 	/** Whether only its owner and those who can use the admin panel can download it. */
 	private: boolean('private').notNull().default(false),
 	/** The user it belongs to. Only the app's code sets it. */

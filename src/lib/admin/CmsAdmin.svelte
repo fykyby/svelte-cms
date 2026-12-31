@@ -26,6 +26,7 @@
 	import SharedBlockEditorPage from './shared-blocks/SharedBlockEditorPage.svelte';
 	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
 	import SiteSettingsPage from './site-settings/SiteSettingsPage.svelte';
+	import UploadsPage from './uploads/UploadsPage.svelte';
 	import UsersPage from './users/UsersPage.svelte';
 	import VisitorsPage from './users/VisitorsPage.svelte';
 
@@ -90,6 +91,8 @@
 	<AdminShell {config}><LayoutEditorPage {config} name={layoutName} /></AdminShell>
 {:else if path === 'media'}
 	<AdminShell {config}><MediaPage /></AdminShell>
+{:else if path === 'uploads'}
+	<AdminShell {config}><UploadsPage /></AdminShell>
 {:else if path === 'redirects'}
 	<AdminShell {config}><RedirectsPage /></AdminShell>
 {:else if path === 'seo'}

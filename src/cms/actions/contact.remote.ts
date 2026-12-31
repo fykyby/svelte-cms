@@ -24,21 +24,23 @@ export const sendMessage = form(
 	async ({ name, email, message, attachment }, issue) => {
 		await cms.limit('contact', { max: 5, minutes: 10 });
 
-		// Private, so only the admin panel can open it.
+		// Known if they are logged in. They can download their own file then, like editors.
+		const owner = (await cms.auth.getUser())?.id;
 		let file: string | undefined;
 		try {
 			// Without a file, browsers send an empty one.
 			if (attachment?.size) {
 				file = await cms.files.upload(attachment, {
 					accept: ['pdf', 'jpg', 'jpeg', 'png'],
-					maxSize: 5 * 1024 * 1024
+					maxSize: 5 * 1024 * 1024,
+					owner
 				});
 			}
 		} catch (error) {
 			if (error instanceof ContentError) invalid(issue.attachment(error.message));
 			throw error;
 		}
-		await cms.items(messages).create({ name, email, message, attachment: file });
+		await cms.items(messages).create({ name, email, message, attachment: file }, { owner });
 
 		// Never let the browser say who gets it, or the form could send emails to anyone.
 		if (CONTACT_EMAIL) {

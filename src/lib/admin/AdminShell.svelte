@@ -2,6 +2,7 @@
 	import { Sidebar } from '@fykyby/svelte-ui';
 	import BlocksIcon from '@lucide/svelte/icons/blocks';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
+	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
@@ -26,10 +27,12 @@
 		SEO_SETTINGS_PATH,
 		SHARED_BLOCKS_PATH,
 		SITE_SETTINGS_PATH,
+		UPLOADS_PATH,
 		USERS_PATH,
 		VISITORS_PATH
 	} from '../core/paths.js';
 	import { hasSearchConsole } from '../remote/admin-search-performance.remote.js';
+	import { hasUploads } from '../remote/admin-uploads.remote.js';
 	import { hasVisitors } from '../remote/admin-users.remote.js';
 	import { getCurrentUser } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
@@ -76,6 +79,16 @@
 			icon: ImagesIcon,
 			isActive: path === MEDIA_PATH
 		},
+		...((await hasUploads())
+			? [
+					{
+						label: 'Uploads',
+						href: UPLOADS_PATH,
+						icon: FileUpIcon,
+						isActive: path === UPLOADS_PATH
+					}
+				]
+			: []),
 		{
 			label: 'Redirects',
 			href: REDIRECTS_PATH,

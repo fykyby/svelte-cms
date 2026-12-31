@@ -104,7 +104,7 @@ function matchFirst(
 export function createItemService(
 	db: Database,
 	config: CmsConfig,
-	media?: Pick<MediaService, 'deleteLeftovers'>
+	media?: Pick<MediaService, 'deleteUploads'>
 ) {
 	return {
 		/** The collections in the order of the config. */
@@ -447,7 +447,7 @@ export function createItemService(
 		},
 
 		/**
-		 * Removes an item for good, live version included, and the private files that only it had. Returns
+		 * Removes an item for good, live version included, and what visitors uploaded only for it. Returns
 		 * the path where visitors found it, if they did.
 		 */
 		async delete(id: string): Promise<string | undefined> {
@@ -459,7 +459,7 @@ export function createItemService(
 				const files = [draft, published].flatMap((content) =>
 					content ? findMediaIds(fields, content.data) : []
 				);
-				await media?.deleteLeftovers([...new Set(files)]);
+				await media?.deleteUploads([...new Set(files)], { unused: true });
 			}
 			return path;
 		}

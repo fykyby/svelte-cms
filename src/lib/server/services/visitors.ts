@@ -4,7 +4,7 @@ import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { VISITOR_ROLE, type VisitorSummary } from '../../core/users.js';
 import type { AuthOptions } from '../auth.js';
 import type { Database } from '../db/index.js';
-import { invitations, signUps, user } from '../db/schema.js';
+import { invitations, media, signUps, user } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy } from '../sorting.js';
@@ -105,7 +105,8 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 						id: user.id,
 						name: user.name,
 						email: user.email,
-						createdAt: user.createdAt
+						createdAt: user.createdAt,
+						uploads: db.$count(media, eq(media.owner, user.id))
 					})
 					.from(user)
 					.where(filter)
@@ -113,7 +114,8 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 						...sortBy(sort, {
 							name: sql`lower(${user.name})`,
 							email: user.email,
-							created: user.createdAt
+							created: user.createdAt,
+							uploads: sql`(${db.$count(media, eq(media.owner, user.id))})`
 						}),
 						sql`${user.createdAt} desc`,
 						user.id
@@ -123,7 +125,7 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 			);
 		},
 
-		/** Deletes an account, which also ends its sessions. Items that belong to it stay. */
+		/** Deletes an account, which also ends its sessions. Items and files that belong to it stay. */
 		async remove(id: string): Promise<void> {
 			const removed = await db
 				.delete(user)

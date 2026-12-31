@@ -37,7 +37,10 @@ type Upload = Pick<File, 'name' | 'type' | 'size' | 'arrayBuffer'>;
 interface Prepared {
 	files: { key: string; file: Uint8Array<ArrayBuffer> }[];
 	headers: FileHeaders;
-	values: Omit<MediaRow, 'id' | 'alt' | 'decorative' | 'private' | 'owner' | 'createdAt'>;
+	values: Omit<
+		MediaRow,
+		'id' | 'alt' | 'decorative' | 'upload' | 'private' | 'owner' | 'createdAt'
+	>;
 }
 
 /** A file to send to the browser. */
@@ -61,6 +64,9 @@ const SHARE_SUFFIX = `/${SHARE_IMAGE.name}`;
 /** Browsers without `srcset` get the largest size up to this width. */
 const FALLBACK_WIDTH = 1280;
 
+/** What visitors uploaded isn't. */
+const isInLibrary = eq(media.upload, false);
+
 const lowerName = sql`lower(${media.name})`;
 
 /** Without the dot. Empty for converted images, and files that have none. */
@@ -75,11 +81,10 @@ function isOfType(type: MediaType): SQL {
 	return type === 'image' ? sql`(${isImage} or ${hasExtension})` : hasExtension;
 }
 
-function matchFilters({ type, usage, alt, access }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
+function matchFilters({ type, usage, alt }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
 	const isUsed = isMentioned(media.id);
 	return [
 		type && isOfType(type),
-		access && eq(media.private, access === 'private'),
 		usage && (usage === 'used' ? isUsed : sql`not ${isUsed}`),
 		alt && isNotNull(media.widths),
 		alt && (alt === 'filled' ? sql`${media.alt} <> ''` : sql`${media.alt} = ''`),
@@ -103,17 +108,27 @@ export function createMediaService(
 		maxUploadBytes,
 
 		/**
-		 * Images are converted, and their original isn't kept. Other files are saved as they are, and so
-		 * are private ones: the sizes of an image could be opened by everyone.
+		 * Adds a file to the library. Images are converted, and their original isn't kept. Other files are
+		 * saved as they are.
 		 */
-		async upload(
+		async upload(upload: Upload): Promise<string> {
+			checkSize(upload);
+			const id = crypto.randomUUID();
+			await store(await prepare(upload), async (values) => {
+				await db.insert(media).values({ id, ...values });
+			});
+			return id;
+		},
+
+		/** Keeps a file from a visitor, apart from the library. Always as it is, images included. */
+		async receive(
 			upload: Upload,
-			{ private: isPrivate = false, owner }: { private?: boolean; owner?: string } = {}
+			{ private: isPrivate, owner }: { private: boolean; owner?: string }
 		): Promise<string> {
 			checkSize(upload);
 			const id = crypto.randomUUID();
-			await store(await prepare(upload, isPrivate), async (values) => {
-				await db.insert(media).values({ id, ...values, private: isPrivate, owner });
+			await store(await prepareFile(upload), async (values) => {
+				await db.insert(media).values({ id, ...values, upload: true, private: isPrivate, owner });
 			});
 			return id;
 		},
@@ -121,14 +136,17 @@ export function createMediaService(
 		/** Puts another file in the place of one, everywhere it is used. Its links keep working. */
 		async replace(id: string, upload: Upload): Promise<string> {
 			checkSize(upload);
-			const [old] = await db.select().from(media).where(eq(media.id, id));
+			const [old] = await db
+				.select()
+				.from(media)
+				.where(and(eq(media.id, id), isInLibrary));
 			if (!old) throw new ContentError('This file no longer exists');
 			if (old.widths && !isImage(upload)) {
 				// Blocks that show it would have no image anymore.
 				throw new ContentError('Replace it with a JPEG, PNG, WebP, AVIF or TIFF image');
 			}
 
-			await store(await prepare(upload, old.private), async (values) => {
+			await store(await prepare(upload), async (values) => {
 				// A name that was chosen in the library stays. That of the old file doesn't.
 				const name = old.name === old.fileName ? values.name : old.name;
 				const updated = await db
@@ -148,15 +166,14 @@ export function createMediaService(
 		async list({
 			search,
 			imagesOnly,
-			publicOnly,
 			page,
 			order,
 			...filters
 		}: ListMediaQuery): Promise<Paginated<MediaItem>> {
 			const filter = and(
+				isInLibrary,
 				contains(search, media.name, media.alt),
 				imagesOnly ? isNotNull(media.widths) : undefined,
-				publicOnly ? eq(media.private, false) : undefined,
 				...matchFilters(filters)
 			);
 
@@ -213,7 +230,7 @@ export function createMediaService(
 			const updated = await db
 				.update(media)
 				.set({ name, alt: decorative ? '' : alt, decorative })
-				.where(eq(media.id, id))
+				.where(and(eq(media.id, id), isInLibrary))
 				.returning({ id: media.id });
 			if (!updated.length) throw new ContentError('This file no longer exists');
 		},
@@ -231,16 +248,25 @@ export function createMediaService(
 
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {
-			const [row] = await db.delete(media).where(eq(media.id, id)).returning();
+			const [row] = await db
+				.delete(media)
+				.where(and(eq(media.id, id), isInLibrary))
+				.returning();
 			if (row) await deleteFiles([...listKeys(row), ...listDerivedKeys(row)]);
 		},
 
-		/** Removes those of the files that are private and that nothing uses anymore. */
-		async deleteLeftovers(ids: string[]): Promise<void> {
+		/** Removes files from visitors, or with `unused` only those that nothing has anymore. */
+		async deleteUploads(ids: string[], { unused = false } = {}): Promise<void> {
 			if (!ids.length) return;
 			const rows = await db
 				.delete(media)
-				.where(and(inArray(media.id, ids), eq(media.private, true), not(isMentioned(media.id))))
+				.where(
+					and(
+						inArray(media.id, ids),
+						eq(media.upload, true),
+						unused ? not(isMentioned(media.id)) : undefined
+					)
+				)
 				.returning();
 			await deleteFiles(rows.flatMap(listKeys));
 		},
@@ -400,7 +426,7 @@ export function createMediaService(
 	}
 
 	function toItem(row: MediaRow): MediaItem {
-		return { id: row.id, decorative: row.decorative, private: row.private, ...toFile(row) };
+		return { id: row.id, decorative: row.decorative, ...toFile(row) };
 	}
 }
 
@@ -408,8 +434,8 @@ function isImage({ type }: Upload): boolean {
 	return IMAGE_TYPES.includes(type);
 }
 
-function prepare(upload: Upload, isPrivate: boolean): Promise<Prepared> {
-	return isImage(upload) && !isPrivate ? prepareImage(upload) : prepareFile(upload);
+function prepare(upload: Upload): Promise<Prepared> {
+	return isImage(upload) ? prepareImage(upload) : prepareFile(upload);
 }
 
 /** Visitors only get their own files. */

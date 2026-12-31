@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Button, EmptyState, Table } from '@fykyby/svelte-ui';
+	import { Button, EmptyState, Link, Table } from '@fykyby/svelte-ui';
 	import ContactIcon from '@lucide/svelte/icons/contact';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { page } from '$app/state';
 	import { readListQuery } from '../../core/pagination.js';
+	import { uploadListPath } from '../../core/uploads.js';
 	import type { VisitorSummary } from '../../core/users.js';
 	import { listVisitors } from '../../remote/admin-users.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -33,6 +34,7 @@
 				<Table.Row>
 					<SortHead label="Name" column="name" {query} />
 					<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
+					<SortHead label="Uploads" column="uploads" {query} class="max-sm:hidden" />
 					<SortHead label="Joined" column="created" {query} class="max-sm:hidden" />
 					<Table.Head><span class="sr-only">Actions</span></Table.Head>
 				</Table.Row>
@@ -48,6 +50,19 @@
 						</Table.Cell>
 						<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
 							<div class="truncate">{visitor.email}</div>
+						</Table.Cell>
+						<Table.Cell class="tabular-nums max-sm:hidden">
+							{#if visitor.uploads}
+								<Link.Root
+									href={uploadListPath(visitor.email)}
+									variant="subtle"
+									aria-label="Uploads of {visitor.name}: {visitor.uploads}"
+								>
+									{visitor.uploads}
+								</Link.Root>
+							{:else}
+								0
+							{/if}
 						</Table.Cell>
 						<Table.Cell class="tabular-nums max-sm:hidden">
 							{visitor.createdAt.toLocaleDateString(undefined, { dateStyle: 'medium' })}

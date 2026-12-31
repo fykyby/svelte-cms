@@ -15,6 +15,8 @@ export const INVITATION_PATH = `${ADMIN_PATH}/invitation`;
 export const SHARED_BLOCKS_PATH = `${ADMIN_PATH}/shared-blocks`;
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
+/** What visitors uploaded. */
+export const UPLOADS_PATH = `${ADMIN_PATH}/uploads`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 /** What could be better for search engines. */
 export const SEO_PATH = `${ADMIN_PATH}/seo`;

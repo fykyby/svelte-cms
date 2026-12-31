@@ -67,7 +67,7 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	expect((await page.request.get(link ?? '')).status()).toBe(404);
 	await admin.getByRole('button', { name: 'Change' }).click();
 	const picker = admin.getByRole('dialog');
-	const library = picker.getByRole('list', { name: 'Library' });
+	const library = admin.getByRole('list', { name: 'Library' });
 	await expect(library.or(picker.getByText('No files yet.'))).toBeVisible();
 	await expect(picker.getByRole('button', { name: 'order.pdf', exact: true })).toBeHidden();
 	await admin.keyboard.press('Escape');
@@ -80,11 +80,23 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	await admin.getByRole('button', { name: 'Save' }).click();
 	await expect(admin.getByText('Saved', { exact: true })).toBeVisible();
 
-	// The library has it, marked as private, until the message is deleted.
+	// It has a list of its own instead of being in the library, and can't be taken out of the message.
 	await admin.goto('/_/admin/media', { waitUntil: 'networkidle' });
-	await admin.getByLabel('Search files').fill('order');
-	const card = admin.getByRole('listitem').filter({ hasText: 'order.pdf' });
-	await expect(card).toContainText('Private');
+	await expect(library.or(admin.getByText('No files yet.'))).toBeVisible();
+	await expect(admin.getByRole('button', { name: 'order.pdf', exact: true })).toBeHidden();
+	await admin.getByRole('link', { name: 'Uploads', exact: true }).click();
+	await admin.getByLabel('Search uploads').fill('order');
+	const upload = admin.getByRole('row').filter({ hasText: 'order.pdf' });
+	await expect(upload.getByRole('link', { name: 'Grace Hopper' })).toBeVisible();
+	await upload.getByRole('button', { name: 'Delete order.pdf' }).click();
+	const confirm = admin.getByRole('alertdialog');
+	await confirm.getByRole('button', { name: /^Delete/ }).click();
+	await expect(confirm).toContainText('It belongs to the Message “Grace Hopper”');
+	await confirm.getByRole('button', { name: 'Close' }).click();
+	await expect(confirm).toBeHidden();
+	await expect(upload).toBeVisible();
+
+	// It goes with the message.
 	await admin.goto('/_/admin/collections/messages', { waitUntil: 'networkidle' });
 	await admin.getByRole('button', { name: /^Actions for/ }).click();
 	await admin.getByRole('menuitem', { name: 'Delete' }).click();
@@ -94,6 +106,8 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 		.click();
 	await expect(admin.getByText('Nothing here yet')).toBeVisible();
 	expect((await context.request.get(link ?? '')).status()).toBe(404);
+	await admin.goto('/_/admin/uploads?search=order.pdf', { waitUntil: 'networkidle' });
+	await expect(admin.getByText('Nothing found')).toBeVisible();
 
 	// A page can't show the items, and lists can't be filled with them.
 	await admin.goto('/_/admin', { waitUntil: 'networkidle' });

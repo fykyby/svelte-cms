@@ -63,9 +63,10 @@ export interface CmsApi {
 		get(path: string): Promise<AppPage | undefined>;
 	};
 	/**
-	 * Saves what visitors upload. Files are private unless you say otherwise: only the user they belong
-	 * to and those who can use the admin panel can download them. Keep the id in a `file()` field of an
-	 * item: a private file is deleted with the last item that has it.
+	 * Keeps what visitors upload, apart from the media library and always as it is. Files are private
+	 * unless you say otherwise: only the user they belong to and those who can use the admin panel can
+	 * download them. Save the id in a `file()` field of an item: they are deleted with the last item that
+	 * has them.
 	 */
 	files: AppFileService;
 	/** Sends an email the way the app passed to `createCms`. Throws if that fails. */

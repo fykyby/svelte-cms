@@ -99,5 +99,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0024_closed-tabs',
 		sql: 'ALTER TABLE "cms"."draft_tabs" ADD COLUMN "closed" boolean DEFAULT false NOT NULL;'
+	},
+	{
+		name: '0025_uploads',
+		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "upload" boolean DEFAULT false NOT NULL;\nUPDATE "cms"."media" SET "upload" = true WHERE "private";'
 	}
 ];

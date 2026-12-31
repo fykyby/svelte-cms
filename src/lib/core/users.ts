@@ -30,6 +30,8 @@ export interface VisitorSummary {
 	name: string;
 	email: string;
 	createdAt: Date;
+	/** How many files belong to them. */
+	uploads: number;
 }
 
 /** Someone who can use the admin panel. */

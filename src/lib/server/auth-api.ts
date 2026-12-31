@@ -19,7 +19,7 @@ type WeakPassword = 'weak-password';
  * `weak-password` with fewer than 9 or more than 128 characters.
  */
 export interface VisitorAuthApi {
-	/** Who is logged in. Undefined if nobody is. */
+	/** Who is logged in. Undefined if nobody is, or visitors can't have accounts. */
 	getUser(): Promise<SiteUser | undefined>;
 	/**
 	 * Who is logged in. Sends everyone else to the `signInPath`, which gets the path to go to after that
@@ -92,7 +92,11 @@ async function open() {
 
 const isWeak = (password: string) => !v.is(newPassword, password);
 
-const getUser = async () => (await open()).auth.getSiteUser(getRequestEvent().cookies);
+async function getUser(): Promise<SiteUser | undefined> {
+	const { auth, visitors } = await getServices();
+	// So that a form can be for everyone, and remember who sent it if that is known.
+	return visitors.options && auth.getSiteUser(getRequestEvent().cookies);
+}
 
 async function requireUser(next?: string): Promise<SiteUser> {
 	const { site } = await open();
