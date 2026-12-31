@@ -122,14 +122,16 @@
 					<PreviewItem draft={getItemDraft(item.id)} />
 					{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
 				{/if}
-				<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+				{#if !collection.readOnly}
+					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+				{/if}
 				{#if !collection.private}
 					<DropdownMenu.Item onSelect={onmove}>
 						<LinkIcon />
 						{getChangeSlugLabel(collection)}
 					</DropdownMenu.Item>
 				{/if}
-				<DropdownMenu.Separator />
+				{#if !collection.readOnly}<DropdownMenu.Separator />{/if}
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
 					<TrashIcon /> Delete
 				</DropdownMenu.Item>

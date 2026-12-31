@@ -55,6 +55,8 @@
 	const isNarrowed = $derived(
 		!!query.search || !!query.status || Object.keys(query.filters).length > 0
 	);
+	/** Whether there is anything to search, filter or show in columns. */
+	const isListed = $derived(list.total > 0 || isNarrowed);
 	const noun = $derived(collection.itemLabel.toLowerCase());
 
 	const selection = new Selection(
@@ -99,11 +101,19 @@
 				: (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'unpublish', items })}
 			ondelete={(items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'delete', items })}
 		/>
-	{:else}
+	{:else if !collection.readOnly}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
 			<PlusIcon data-icon="inline-start" /> New {noun}
 		</Button.Root>
+	{:else if isListed}
+		<!-- With nothing else to do here, these don't need a row of their own. -->
+		{@render filters()}
+		{@render columnsMenu()}
 	{/if}
+{/snippet}
+
+{#snippet columnsMenu()}
+	<ColumnsMenu {collection} {columns} onchange={showColumns} />
 {/snippet}
 
 {#snippet filters()}
@@ -116,16 +126,16 @@
 	fill
 >
 	<Toolbar {actions}>
-		{#if list.total || isNarrowed}
+		{#if isListed}
 			<ListSearch
 				label="Search {collection.label}"
 				write={(search: string) => writeItemListQuery({ ...query, search, page: 1 })}
 			/>
 		{/if}
 	</Toolbar>
-	{#if list.total || isNarrowed}
+	{#if isListed && !collection.readOnly}
 		<Toolbar actions={filters}>
-			<ColumnsMenu {collection} {columns} onchange={showColumns} />
+			{@render columnsMenu()}
 		</Toolbar>
 	{/if}
 
@@ -147,7 +157,7 @@
 							/>{:else}<Table.Head class="max-sm:hidden">{label}</Table.Head>{/if}
 					{/each}
 					<SortHead
-						label={collection.private ? 'Added' : 'Status'}
+						label={collection.private ? 'Created' : 'Status'}
 						column={collection.private ? 'created' : 'status'}
 						{query}
 						write={writeItemListQuery}
@@ -186,7 +196,11 @@
 			<EmptyState.Icon><DatabaseIcon /></EmptyState.Icon>
 			<EmptyState.Header>
 				<EmptyState.Title level={2}>Nothing here yet</EmptyState.Title>
-				<EmptyState.Description>Create the first {noun}.</EmptyState.Description>
+				<EmptyState.Description>
+					{collection.readOnly
+						? `Each ${noun} that the site saves is listed here.`
+						: `Create the first ${noun}.`}
+				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>
 	{/if}

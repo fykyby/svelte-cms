@@ -29,7 +29,7 @@
 		source.field.unique ? collection.itemLabel.toLowerCase() : collection.label.toLowerCase()
 	);
 	/** An entry in a list has other fields, which can only be filled in there. */
-	const canChoose = $derived(!source.path.includes('.'));
+	const canChoose = $derived(!source.path.includes('.') && !collection.readOnly);
 
 	let choosing = $state(false);
 </script>

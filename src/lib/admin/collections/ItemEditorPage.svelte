@@ -4,6 +4,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { getItemDraft } from '../../remote/admin-collections.remote.js';
 	import ItemEditor from './ItemEditor.svelte';
+	import ItemView from './ItemView.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -18,6 +19,8 @@
 
 {#if item.collection !== collection.name}
 	{error(404, 'Item not found')}
+{:else if collection.readOnly}
+	<ItemView {config} {collection} {item} />
 {:else}
 	<ItemEditor {config} {collection} {item} />
 {/if}

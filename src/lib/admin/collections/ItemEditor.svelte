@@ -13,14 +13,14 @@
 	import { getChangeSlugLabel, SLUG_LABELS } from '../../core/slugs.js';
 	import { getItemDraft, saveItem } from '../../remote/admin-collections.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
-	import FormPanel from '../editor/FormPanel.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
 	import DuplicateItemDialog from './DuplicateItemDialog.svelte';
 	import { setEditedItem } from './edited-item.js';
+	import ItemOrigin from './ItemOrigin.svelte';
 	import MoveItemDialog from './MoveItemDialog.svelte';
 	import PublishItemDialog from './PublishItemDialog.svelte';
-	import RelatedItems from './RelatedItems.svelte';
+	import RelatedPanel from './RelatedPanel.svelte';
 	import UnpublishItemDialog from './UnpublishItemDialog.svelte';
 
 	interface Props {
@@ -48,12 +48,6 @@
 		return getItemDraft(item.id);
 	}
 
-	/** Who added the item, if the app's code says so, and when. */
-	const origin = $derived(
-		`Added on ${item.createdAt.toLocaleString()}` +
-			(item.owner ? ` by ${item.owner.name} (${item.owner.email})` : '')
-	);
-
 	const uid = $props.id();
 	const save = saveItem.for(uid);
 
@@ -78,13 +72,7 @@
 {/snippet}
 
 {#snippet related()}
-	<FormPanel label="Related items">
-		<div class="grid grid-cols-1 gap-8">
-			{#each sources as source (source.collection.name + source.path)}
-				<RelatedItems {item} {source} />
-			{/each}
-		</div>
-	</FormPanel>
+	<RelatedPanel {item} {sources} />
 {/snippet}
 
 <ContentEditor
@@ -119,7 +107,7 @@
 			</Alert.Root>
 		{/if}
 		{#if collection.private || item.owner}
-			<p class="text-subhead text-muted-foreground">{origin}</p>
+			<ItemOrigin {item} />
 		{/if}
 		{#if !collection.private}
 			<!-- Changed in a dialog, as a new one works right away instead of waiting in the draft. -->

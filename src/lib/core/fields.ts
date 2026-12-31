@@ -64,7 +64,7 @@ export interface SelectField<Option extends string = string> extends BaseField<O
 	options: readonly Option[];
 }
 
-/** Saves the id of a file in the media library. */
+/** Saves the id of a file, which is in the media library unless a visitor uploaded it. */
 interface MediaField<Kind extends string, Shown> extends BaseField<string, Shown | undefined> {
 	kind: Kind;
 	required: boolean;
@@ -309,8 +309,8 @@ export function image(options: TextOptions = {}): ImageField {
 }
 
 /**
- * Any file from the media library, images included. Components get its `url`, `name`, `type` and
- * `size`. Like an image, it can always be undefined.
+ * Any file from the media library, images included, or one that a visitor uploaded. Components get its
+ * `url`, `name`, `type` and `size`. Like an image, it can always be undefined.
  */
 export function file(options: TextOptions = {}): FileField {
 	return mediaField('file', options, 'Choose a file', (file) => file);

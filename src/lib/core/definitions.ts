@@ -40,6 +40,11 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	 */
 	private?: boolean;
 	/**
+	 * Editors can only look at the items and delete them, such as what visitors sent. The app's own code
+	 * can still add and change them. Only for private collections. Defaults to `false`.
+	 */
+	readOnly?: boolean;
+	/**
 	 * What fills in the last part of a new item's address. `title` makes `my-first-post` out of its
 	 * title, and `id` makes a random ID like `k7m2xq9d`. Editors can change it. Defaults to `title`.
 	 */
@@ -60,6 +65,7 @@ export interface CollectionDefinition<F extends Fields = Fields> extends Collect
 	version: number;
 	itemLabel: string;
 	private: boolean;
+	readOnly: boolean;
 	slug: SlugSource;
 	columns?: readonly string[];
 	type: 'collection';
@@ -147,10 +153,15 @@ export function defineCollection<F extends Fields>(
 	options: CollectionOptions<F> & ColumnOptions<F>
 ): CollectionDefinition<F> {
 	assertItemFields(options.name, options.fields);
+	if (options.readOnly && !options.private) {
+		// Nobody could publish its items.
+		throw new Error(`Collection "${options.name}": only a private one can be \`readOnly\``);
+	}
 	const collection: CollectionDefinition<F> = {
 		version: 1,
 		itemLabel: 'Item',
 		private: false,
+		readOnly: false,
 		// Nobody sees the slug of a private item.
 		slug: options.private ? 'id' : 'title',
 		...options,

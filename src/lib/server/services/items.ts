@@ -101,6 +101,15 @@ function matchFirst(
 	return found && pointsTo(found.path, found.field, [first.id], items.draft);
 }
 
+/** Refuses what editors can't do in a read-only collection. The app's code has a service of its own. */
+function requireEditable(config: CmsConfig, name: string): CollectionDefinition {
+	const collection = requireCollection(config, name);
+	if (collection.readOnly) {
+		throw new ContentError(`${collection.label} can only be viewed or deleted`);
+	}
+	return collection;
+}
+
 export function createItemService(
 	db: Database,
 	config: CmsConfig,
@@ -261,7 +270,7 @@ export function createItemService(
 			title: string;
 		}): Promise<string> {
 			const { collection, slug, title } = input;
-			const titleField = findTitleField(requireCollection(config, collection).fields);
+			const titleField = findTitleField(requireEditable(config, collection).fields);
 			const data = titleField ? { [titleField]: title } : {};
 			const [item] = await db
 				.insert(items)
@@ -299,7 +308,7 @@ export function createItemService(
 			if (!source) throw gone();
 
 			const { collection, draft } = source;
-			const { fields } = requireCollection(config, collection);
+			const { fields } = requireEditable(config, collection);
 			const titleField = findTitleField(fields);
 			const data = {
 				...omitUnique(fields, draft.data),
@@ -337,6 +346,12 @@ export function createItemService(
 
 		/** Changes the slug, and with it the path. Like a page's, it isn't part of the draft. */
 		async move(id: string, slug: string): Promise<void> {
+			const [item] = await db
+				.select({ collection: items.collection })
+				.from(items)
+				.where(eq(items.id, id));
+			if (!item) throw gone();
+			requireEditable(config, item.collection);
 			try {
 				await update(id, { slug: checkSlug(slug) });
 			} catch (error) {
@@ -356,8 +371,9 @@ export function createItemService(
 			by?: string
 		): Promise<DraftResult<Record<string, unknown>>> {
 			return change(id, revision, async ({ collection }, tx) => {
+				const { private: isPrivate } = requireEditable(config, collection);
 				const content = readDraftItem(config, collection, data);
-				const draft = requireCollection(config, collection).private
+				const draft = isPrivate
 					? await checkItem(tx, config, { id, collection, content }, 'draft')
 					: content;
 				return { draft, ...revise(by) };
@@ -377,7 +393,7 @@ export function createItemService(
 		 * changes the relation in their drafts, and with `live` also in what visitors see.
 		 */
 		async relate({ id, collection, path, changes }: RelateItemsInput, by?: string): Promise<void> {
-			const { fields, itemLabel, label } = requireCollection(config, collection);
+			const { fields, itemLabel, label } = requireEditable(config, collection);
 			const field = Object.hasOwn(fields, path) ? fields[path] : undefined;
 			if (!isRelation(field)) throw new ContentError(`${label} have no relation "${path}"`);
 

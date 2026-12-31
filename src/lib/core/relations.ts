@@ -79,6 +79,7 @@ const UNKNOWN: CollectionDefinition = {
 	label: 'Items',
 	itemLabel: 'Item',
 	private: false,
+	readOnly: false,
 	slug: 'title',
 	version: 1,
 	fields: {},

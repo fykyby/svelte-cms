@@ -49,49 +49,40 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	await admin.goto('/_/admin/collections/messages', { waitUntil: 'networkidle' });
 	const row = admin.getByRole('row').filter({ hasText: 'Grace' });
 	await expect(row).toContainText('grace@example.test');
-	await expect(admin.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
+	await expect(admin.getByRole('columnheader', { name: 'Created' })).toHaveCount(1);
+	await expect(admin.getByRole('button', { name: 'New message' })).toBeHidden();
 	await row.getByRole('link', { name: 'Grace' }).click();
 
-	// What is saved counts at once, so there is nothing to publish or preview.
-	await expect(admin.getByText(/^Added on/)).toBeVisible();
-	for (const name of ['Publish', 'Preview', 'SEO']) {
+	// Editors can read what someone sent, but not change it.
+	const message = admin.getByRole('region', { name: 'Message' });
+	await expect(message).toContainText('Created');
+	await expect(message).toContainText('<b>Hello</b> there');
+	await expect(message.getByRole('textbox')).toHaveCount(0);
+	for (const name of ['Save', 'Duplicate', 'Publish', 'Preview', 'Change', 'Remove']) {
 		await expect(admin.getByRole('button', { name, exact: true })).toBeHidden();
 	}
 
-	// Nobody else can download the attachment, and pages can't use it.
+	// Nobody else can download the attachment.
 	const link = await admin.getByRole('link', { name: 'Download' }).getAttribute('href');
 	expect(link).toMatch(/order\.pdf$/);
 	const file = await context.request.get(link ?? '');
 	expect(await file.text()).toBe('What I want');
 	expect(file.headers()['cache-control']).toBe('private, no-store');
 	expect((await page.request.get(link ?? '')).status()).toBe(404);
-	await admin.getByRole('button', { name: 'Change' }).click();
-	const picker = admin.getByRole('dialog');
-	const library = admin.getByRole('list', { name: 'Library' });
-	await expect(library.or(picker.getByText('No files yet.'))).toBeVisible();
-	await expect(picker.getByRole('button', { name: 'order.pdf', exact: true })).toBeHidden();
-	await admin.keyboard.press('Escape');
-	await expect(picker).toBeHidden();
-
-	await admin.getByLabel('Name').fill('');
-	await admin.getByRole('button', { name: 'Save' }).click();
-	await expect(admin.getByText('This field is required')).toBeVisible();
-	await admin.getByLabel('Name').fill('Grace Hopper');
-	await admin.getByRole('button', { name: 'Save' }).click();
-	await expect(admin.getByText('Saved', { exact: true })).toBeVisible();
 
 	// It has a list of its own instead of being in the library, and can't be taken out of the message.
 	await admin.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	const library = admin.getByRole('list', { name: 'Library' });
 	await expect(library.or(admin.getByText('No files yet.'))).toBeVisible();
 	await expect(admin.getByRole('button', { name: 'order.pdf', exact: true })).toBeHidden();
 	await admin.getByRole('link', { name: 'Uploads', exact: true }).click();
 	await admin.getByLabel('Search uploads').fill('order');
 	const upload = admin.getByRole('row').filter({ hasText: 'order.pdf' });
-	await expect(upload.getByRole('link', { name: 'Grace Hopper' })).toBeVisible();
+	await expect(upload.getByRole('link', { name: 'Grace', exact: true })).toBeVisible();
 	await upload.getByRole('button', { name: 'Delete order.pdf' }).click();
 	const confirm = admin.getByRole('alertdialog');
 	await confirm.getByRole('button', { name: /^Delete/ }).click();
-	await expect(confirm).toContainText('It belongs to the Message “Grace Hopper”');
+	await expect(confirm).toContainText('It belongs to the Message “Grace”');
 	await confirm.getByRole('button', { name: 'Close' }).click();
 	await expect(confirm).toBeHidden();
 	await expect(upload).toBeVisible();
@@ -99,6 +90,7 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	// It goes with the message.
 	await admin.goto('/_/admin/collections/messages', { waitUntil: 'networkidle' });
 	await admin.getByRole('button', { name: /^Actions for/ }).click();
+	await expect(admin.getByRole('menuitem', { name: 'Duplicate' })).toBeHidden();
 	await admin.getByRole('menuitem', { name: 'Delete' }).click();
 	await admin
 		.getByRole('alertdialog')

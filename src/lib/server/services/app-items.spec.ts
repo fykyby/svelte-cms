@@ -37,7 +37,19 @@ const notes = defineCollection({
 		parent: relation('self')
 	}
 });
-const config = defineConfig({ blocks: [], layouts: [], collections: [places, events, notes] });
+const orders = defineCollection({
+	name: 'orders',
+	label: 'Orders',
+	itemLabel: 'Order',
+	private: true,
+	readOnly: true,
+	fields: { title: text({ required: true }), place: relation(places) }
+});
+const config = defineConfig({
+	blocks: [],
+	layouts: [],
+	collections: [places, events, notes, orders]
+});
 
 const MISSING = '7b7bd4b4-7dd0-4c5e-9d5e-0a8d7f3b1c11';
 
@@ -226,6 +238,30 @@ describe('private collections', () => {
 		expect((await app.get(notes, id))?.place).toMatchObject({ name: 'Hall' });
 
 		await expect(app.update(notes, parent, { place })).rejects.toThrow('already has this place');
+	});
+
+	it('can be read-only for editors, but not for the app', async () => {
+		const { id: place } = await app.create(places, { name: 'Hall' });
+		const { id } = await app.create(orders, { title: 'First' });
+		expect(await app.update(orders, id, { title: 'Second' })).toBe(true);
+
+		const refused = 'Orders can only be viewed or deleted';
+		const slug = 'new';
+		await expect(admin.saveDraft(id, { title: 'Third' })).rejects.toThrow(refused);
+		await expect(admin.move(id, slug)).rejects.toThrow(refused);
+		await expect(admin.duplicate(id, { slug, title: 'Copy' })).rejects.toThrow(refused);
+		await expect(admin.create({ collection: 'orders', slug, title: 'X' })).rejects.toThrow(refused);
+		const changes = { add: [id], remove: [], live: false };
+		const relation = { id: place, collection: 'orders', path: 'place', changes };
+		await expect(admin.relate(relation)).rejects.toThrow(refused);
+		expect((await app.list(orders)).items).toMatchObject([{ title: 'Second', place: undefined }]);
+
+		await admin.delete(id);
+		expect((await app.list(orders)).total).toBe(0);
+		// Nobody could publish the items of a public one.
+		expect(() =>
+			defineCollection({ name: 'open', label: 'Open', readOnly: true, fields: {} })
+		).toThrow('only a private one can be `readOnly`');
 	});
 
 	it('belong to users, who only get their own', async () => {
