@@ -106,12 +106,13 @@ export const publishItem = form(publishItemSchema, async ({ id, revision }) => {
 	return result;
 });
 
-/** Takes the item offline. Its draft stays. */
+/** Takes the item offline. Its draft stays. `gone` is its path, if a redirect would help there. */
 export const unpublishItem = form(itemIdSchema, async ({ id }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).items.unpublish(id));
+	const { items, redirects } = await getServices();
+	const path = await orInvalid(items.unpublish(id));
 	await refreshItem(id);
-	return { id };
+	return { id, gone: await redirects.findGone(path) };
 });
 
 /** Changes which items of a collection point to one, such as the posts of a category. */
@@ -122,11 +123,13 @@ export const relateItems = form(relateItemsSchema, async (input) => {
 	return { id: input.id };
 });
 
+/** Returns `gone`, like `unpublishItem`. */
 export const deleteItem = form(itemIdSchema, async ({ id }) => {
 	await requireEditor();
-	await (await getServices()).items.delete(id);
+	const { items, redirects } = await getServices();
+	const path = await items.delete(id);
 	await requested(listItems, MAX_REFRESHES).refreshAll();
-	return { id };
+	return { id, gone: await redirects.findGone(path) };
 });
 
 /** Redirects the path an item had before to the one it has now. */

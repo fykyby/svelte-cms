@@ -1,0 +1,52 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { findLayout, type CmsConfig } from '../../core/config.js';
+	import { normalizePath } from '../../core/paths.js';
+	import { DESCRIPTION_LENGTH, getFullTitle, shorten, TITLE_LENGTH } from '../../core/seo.js';
+	import { getLayoutDraft } from '../../remote/admin-layouts.remote.js';
+
+	interface Props {
+		config: CmsConfig;
+		path: string;
+		title: string;
+		description: string;
+		/** Its name. */
+		layout: string;
+	}
+
+	/** About how a page looks in search results, while its settings are typed. */
+	let { config, path, title, description, layout }: Props = $props();
+
+	// Not awaited, so that the form never waits for it.
+	const content = $derived(findLayout(config, layout) ? getLayoutDraft(layout) : undefined);
+	const full = $derived(
+		title.trim() && getFullTitle(config, layout, content?.current?.data, title.trim())
+	);
+	const text = $derived(description.trim());
+	const address = $derived(
+		[page.url.host, ...normalizePath(path).split('/').filter(Boolean)].join(' › ')
+	);
+</script>
+
+{#snippet length(label: string, count: number, limit: number)}
+	<span class={[count > limit && 'text-warning-text']}>
+		{label}: {count} of about {limit} characters{count > limit ? ', may be cut off' : ''}
+	</span>
+{/snippet}
+
+<section class="grid grid-cols-1 gap-2" aria-label="Search result preview">
+	<p class="text-subhead font-medium">In search results</p>
+	<div class="grid grid-cols-1 gap-1 rounded-panel border p-4">
+		<p class="truncate text-footnote text-muted-foreground">{address}</p>
+		<p class="font-medium break-words">{full ? shorten(full, TITLE_LENGTH) : 'No title yet'}</p>
+		<p class="text-footnote break-words text-muted-foreground">
+			{text
+				? shorten(text, DESCRIPTION_LENGTH)
+				: 'Without a description, search engines choose a text from the page.'}
+		</p>
+	</div>
+	<p class="grid gap-1 text-footnote text-muted-foreground">
+		{@render length('Title', full.length, TITLE_LENGTH)}
+		{@render length('Description', text.length, DESCRIPTION_LENGTH)}
+	</p>
+</section>

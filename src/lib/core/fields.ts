@@ -480,12 +480,16 @@ export const findMediaIds: FindInFields = (fields, data) =>
 		return field.kind === 'richText' ? findImageIds(field.read(value)) : [];
 	});
 
-/** The links to pages and items in a set of values. */
-export const findTargetLinks: FindInFields = (fields, data) =>
+/** All links in a set of values, as they are saved. */
+export const findLinksIn: FindInFields = (fields, data) =>
 	collect(fields, data, (field, value) => {
 		if (field.kind === 'link') return [field.read(value)];
 		return field.kind === 'richText' ? findLinks(field.read(value)) : [];
-	}).filter((link) => readLinkTarget(link));
+	}).filter(Boolean);
+
+/** Those that lead to pages and items. */
+export const findTargetLinks: FindInFields = (fields, data) =>
+	findLinksIn(fields, data).filter((link) => readLinkTarget(link));
 
 function collect(
 	fields: Fields,

@@ -29,22 +29,15 @@ export type RedirectService = ReturnType<typeof createRedirectService>;
 
 export function createRedirectService(db: Database, config: CmsConfig) {
 	return {
-		/**
-		 * Where a path redirects to. Look for a live page first: pages go before redirects.
-		 * An address with other relations than those that an item has now leads to the item.
-		 */
-		async resolve(path: string): Promise<{ href: string; type: RedirectType } | undefined> {
-			// There are few for all items of a collection, and they are matched here.
-			const rows = await db
-				.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
-				.from(redirects)
-				.where(or(eq(redirects.from, path), like(redirects.from, '%/[slug]')));
+		resolve,
 
-			for (const match of findRedirects(path, rows)) {
-				const target = await findTarget(match);
-				if (target) return { href: target.href, type: toType(match.redirect.permanent) };
-			}
-			return findMovedItem(path);
+		/**
+		 * The path that a page or item had, if nothing answers there anymore. Undefined for one that
+		 * wasn't live.
+		 */
+		async findGone(path: string | undefined): Promise<string | undefined> {
+			if (path === undefined || (await isTaken(path)) || (await resolve(path))) return;
+			return path;
 		},
 
 		/** The redirects, by the path they are for if there is no other order. Searches both ends. */
@@ -91,12 +84,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 
 		/** Creates a redirect, or changes the one with the id. */
 		async save({ redirectId: id, from, to, type }: RedirectInput): Promise<string> {
-			const [page] = await db
-				.select({ id: pages.id })
-				.from(pages)
-				.where(and(eq(pages.path, from), isNotNull(pages.published)));
-			if (page || (await findItemPaths(db, config, [from])).has(from))
-				throw new PathError(`There is a live page at "${from}"`);
+			if (await isTaken(from)) throw new PathError(`There is a live page at "${from}"`);
 
 			if (parseTarget(to)?.path === from) {
 				throw new ContentError('A redirect must lead to a different path');
@@ -184,6 +172,33 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 			await db.delete(redirects).where(eq(redirects.id, id));
 		}
 	};
+
+	/**
+	 * Where a path redirects to. Look for a live page first: pages go before redirects.
+	 * An address with other relations than those that an item has now leads to the item.
+	 */
+	async function resolve(path: string): Promise<{ href: string; type: RedirectType } | undefined> {
+		// There are few for all items of a collection, and they are matched here.
+		const rows = await db
+			.select({ from: redirects.from, to: redirects.to, permanent: redirects.permanent })
+			.from(redirects)
+			.where(or(eq(redirects.from, path), like(redirects.from, '%/[slug]')));
+
+		for (const match of findRedirects(path, rows)) {
+			const target = await findTarget(match);
+			if (target) return { href: target.href, type: toType(match.redirect.permanent) };
+		}
+		return findMovedItem(path);
+	}
+
+	/** Whether a live page or item is at a path. */
+	async function isTaken(path: string): Promise<boolean> {
+		const [page] = await db
+			.select({ id: pages.id })
+			.from(pages)
+			.where(and(eq(pages.path, path), isNotNull(pages.published)));
+		return !!page || (await findItemPaths(db, config, [path])).has(path);
+	}
 
 	/** The collection whose page has a path like `/[category]/[slug]`, live or not. */
 	async function findCollectionAt(target: string): Promise<string | undefined> {

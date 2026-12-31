@@ -5,6 +5,7 @@
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
+	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import UsersIcon from '@lucide/svelte/icons/users';
@@ -17,6 +18,7 @@
 		COLLECTIONS_PATH,
 		LAYOUTS_PATH,
 		REDIRECTS_PATH,
+		SEO_PATH,
 		SHARED_BLOCKS_PATH,
 		SITE_SETTINGS_PATH,
 		USERS_PATH
@@ -69,6 +71,12 @@
 			href: REDIRECTS_PATH,
 			icon: SignpostIcon,
 			isActive: path === REDIRECTS_PATH
+		},
+		{
+			label: 'SEO check',
+			href: SEO_PATH,
+			icon: SearchCheckIcon,
+			isActive: path === SEO_PATH
 		}
 	]);
 	// Only hides them: the server refuses what editors can't do.

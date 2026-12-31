@@ -445,16 +445,36 @@ export function createItemService(db: Database, config: CmsConfig) {
 			});
 		},
 
-		/** Takes the item offline. What was live is gone, but the draft stays. */
-		async unpublish(id: string): Promise<void> {
+		/**
+		 * Takes the item offline. What was live is gone, but the draft stays. Returns the path where
+		 * visitors found it, if they did.
+		 */
+		async unpublish(id: string): Promise<string | undefined> {
+			const path = await getLivePath(id);
 			await update(id, { published: null, publishedAt: null, publishedChangedAt: null });
+			return path;
 		},
 
-		/** Removes an item for good, live version included. */
-		async delete(id: string): Promise<void> {
+		/** Removes an item for good, live version included. Returns the path where visitors found it, if they did. */
+		async delete(id: string): Promise<string | undefined> {
+			const path = await getLivePath(id);
 			await db.delete(items).where(eq(items.id, id));
+			return path;
 		}
 	};
+
+	/** Where visitors find an item. */
+	async function getLivePath(id: string): Promise<string | undefined> {
+		const [item] = await db
+			.select({ collection: items.collection, slug: items.slug, content: items.published })
+			.from(items)
+			.where(and(eq(items.id, id), isNotNull(items.published)));
+		if (!item) return;
+		const { collection, slug, content } = item;
+		const templates = await getTemplates(db, [collection]);
+		const row = { collection, slug, data: content?.data };
+		return (await getItemPaths(db, config, [row], templates))[0];
+	}
 
 	/** The titles of items, by their id. */
 	async function getTitles(ids: string[]): Promise<Map<string, string>> {

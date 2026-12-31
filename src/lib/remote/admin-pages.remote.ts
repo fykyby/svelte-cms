@@ -83,11 +83,13 @@ export const savePage = form(savePageSchema, async ({ id, blocks, revision }) =>
 	return result;
 });
 
+/** Returns `gone`, like `unpublishPage`. */
 export const deletePage = form(pageIdSchema, async ({ id }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).pages.delete(id));
+	const { pages, redirects } = await getServices();
+	const path = await orInvalid(pages.delete(id));
 	await requested(listPages, MAX_REFRESHES).refreshAll();
-	return { id };
+	return { id, gone: await redirects.findGone(path) };
 });
 
 /** Puts the draft live. Refused if any of its fields are wrong. Returns `newer` ones, like `savePage`. */
@@ -98,12 +100,13 @@ export const publishPage = form(publishPageSchema, async ({ id, revision }) => {
 	return result;
 });
 
-/** Takes the page offline. Its draft stays. */
+/** Takes the page offline. Its draft stays. `gone` is its path, if a redirect would help there. */
 export const unpublishPage = form(pageIdSchema, async ({ id }) => {
 	await requireEditor();
-	await orInvalid((await getServices()).pages.unpublish(id));
+	const { pages, redirects } = await getServices();
+	const path = await orInvalid(pages.unpublish(id));
 	await refreshPage(id);
-	return { id };
+	return { id, gone: await redirects.findGone(path) };
 });
 
 /*

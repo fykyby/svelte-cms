@@ -13,6 +13,7 @@ import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
 import { createSearchEngineService, type SearchEngineService } from './services/search-engines.js';
+import { createSeoService, type SeoService } from './services/seo.js';
 import { createSiteSettingsService, type SiteSettingsService } from './services/site-settings.js';
 import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
 import { createUserService, type UserService } from './services/users.js';
@@ -40,6 +41,7 @@ export interface Services {
 	media: MediaService;
 	redirects: RedirectService;
 	searchEngines: SearchEngineService;
+	seo: SeoService;
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
 	users: UserService;
@@ -87,6 +89,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	);
 
 	const siteSettings = createSiteSettingsService(db);
+	const redirects = createRedirectService(db, options.config);
 
 	return {
 		activity: createActivityService(db),
@@ -96,7 +99,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		items: createItemService(db, options.config),
 		links: createLinkService(db, options.config),
 		media,
-		redirects: createRedirectService(db, options.config),
+		redirects,
 		searchEngines: createSearchEngineService(
 			db,
 			options.config,
@@ -104,6 +107,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 			siteSettings,
 			options.origin
 		),
+		seo: createSeoService(db, options.config, media, redirects, options.origin),
 		sharedBlocks: createSharedBlockService(db, options.config),
 		siteSettings,
 		users: createUserService(db, options)

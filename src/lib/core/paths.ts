@@ -16,6 +16,7 @@ export const SHARED_BLOCKS_PATH = `${ADMIN_PATH}/shared-blocks`;
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
+export const SEO_PATH = `${ADMIN_PATH}/seo`;
 /** Confirms a new email. The link in the email adds `?token=…`. */
 export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
 /** The signed-in user's own account. */

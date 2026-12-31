@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { adminSession } from './login.js';
+import { skipRedirect } from './redirect.js';
 
 const row = (page: Page, path: string) =>
 	page.getByRole('row').filter({ has: page.getByRole('link', { name: path, exact: true }) });
@@ -99,6 +100,7 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 
 	await choose(page, '/contact-us', 'Unpublish');
 	await page.getByRole('button', { name: 'Unpublish page' }).click();
+	await skipRedirect(page);
 	await expect(row(page, '/contact-us')).toContainText('Draft');
 	expect(await status('/contact-us')).toBe(404);
 
@@ -175,11 +177,24 @@ test('explains what is wrong with a path', async ({ page }) => {
 
 test('refuses every change once the session is gone', async ({ page, context }) => {
 	const session = await context.cookies();
+	const preview = page.getByRole('region', { name: 'Search result preview' });
 	const actions = {
-		create: () => createPage(page, 'Intruder', '/intruder'),
+		create: async () => {
+			// The dialogs themselves already need the session, for how the page looks in search results.
+			await context.addCookies(session);
+			await page.getByRole('button', { name: 'New page' }).click();
+			await page.getByLabel('Title').fill('Intruder');
+			await page.getByLabel('Path').fill('/intruder');
+			await expect(preview).toContainText('Intruder - ');
+			await context.clearCookies();
+			await page.getByRole('button', { name: 'Create page' }).click();
+		},
 		edit: async () => {
+			await context.addCookies(session);
 			await choose(page, '/draft', 'Settings');
 			await page.getByLabel('Title').fill('Intruder');
+			await expect(preview).toContainText('Intruder - ');
+			await context.clearCookies();
 			await page.getByRole('button', { name: 'Save' }).click();
 		},
 		unpublish: async () => {

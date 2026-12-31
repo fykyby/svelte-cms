@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { drag } from './drag.js';
 import { linkInput, typeLink } from './link.js';
+import { skipRedirect } from './redirect.js';
 
 /** The form of the selected block. */
 const form = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -78,6 +79,7 @@ test('builds, saves, publishes and unpublishes a page', async ({ page, request }
 	await page.getByRole('button', { name: 'Unpublish' }).click();
 	await page.getByRole('button', { name: 'Unpublish page' }).click();
 	await expect(page.getByText('is no longer live')).toBeVisible();
+	await skipRedirect(page);
 	await expect(page.getByRole('button', { name: 'Unpublish' })).toBeHidden();
 	expect(await status()).toBe(404);
 
@@ -621,6 +623,7 @@ test('deletes a page, and leads back to the list', async ({ page, request }) => 
 
 	await remove.click();
 	await page.getByRole('button', { name: 'Delete page' }).click();
+	await skipRedirect(page);
 	await expect(page).toHaveURL('/_/admin?search=editor-delete');
 	await expect(page.getByText('No pages found')).toBeVisible();
 	await expect(page.getByRole('alertdialog')).toBeHidden();

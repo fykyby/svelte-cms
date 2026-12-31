@@ -1,0 +1,124 @@
+<script lang="ts">
+	import { Button, EmptyState, Link, Table } from '@fykyby/svelte-ui';
+	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import {
+		editorPath,
+		itemEditorPath,
+		layoutEditorPath,
+		SEO_PATH,
+		sharedBlockPath
+	} from '../../core/paths.js';
+	import {
+		readSeoQuery,
+		SEO_PROBLEMS,
+		writeSeoQuery,
+		type SeoProblemKind,
+		type SeoResult
+	} from '../../core/seo.js';
+	import { checkSeo } from '../../remote/admin-seo.remote.js';
+	import AdminPage from '../AdminPage.svelte';
+	import FilterMenu from '../FilterMenu.svelte';
+	import ListPagination from '../ListPagination.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
+	import Toolbar from '../Toolbar.svelte';
+
+	const query = $derived(readSeoQuery(page.url));
+	/** For links, which must not lead to the last filter while the results of the next one load. */
+	const latest = $derived(readSeoQuery($state.eager(page.url)));
+	const report = $derived(await checkSeo(query));
+	const options = $derived(
+		(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]).map((value) => ({
+			value,
+			label: `${SEO_PROBLEMS[value]} (${report.counts[value]})`
+		}))
+	);
+
+	function filter(problem?: SeoProblemKind) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		void goto(SEO_PATH + writeSeoQuery({ page: 1, problem }), { reset: false });
+	}
+
+	function getEditor({ type, id, collection = '' }: SeoResult): string {
+		if (type === 'layout') return layoutEditorPath(id);
+		if (type === 'shared-block') return sharedBlockPath(id);
+		if (type === 'item') return itemEditorPath(collection, id);
+		return editorPath(id, { search: '', page: 1 });
+	}
+</script>
+
+{#snippet filters()}
+	<FilterMenu label="Problem" value={query.problem} {options} onchange={filter} />
+	{#if query.problem}
+		<Button.Root variant="ghost" size="sm" onclick={() => filter()}>Clear filters</Button.Root>
+	{/if}
+{/snippet}
+
+<AdminPage title="SEO check" fill>
+	<p class="max-w-prose text-subhead text-muted-foreground">
+		What could be better for search engines, in everything that is live. Drafts and links in the
+		site's code aren't checked.
+	</p>
+	{#if report.total || query.problem}<Toolbar actions={filters} />{/if}
+
+	{#if report.total}
+		<TablePanel>
+			<Table.Header>
+				<Table.Row>
+					<Table.Head>Where</Table.Head>
+					<Table.Head class="max-sm:hidden">Problems</Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each report.items as result (`${result.type}:${result.id}`)}
+					{#snippet problems()}
+						<ul class="grid gap-1">
+							{#each result.problems as { kind, text } (text)}
+								<li class={['break-words', kind === 'hidden' && 'text-muted-foreground']}>
+									{text}
+								</li>
+							{/each}
+						</ul>
+					{/snippet}
+					<Table.Row>
+						<!-- `max-w-0` lets a long path or title be cut off instead of widening the table. -->
+						<Table.Cell class="w-full max-w-0 align-top sm:w-2/5">
+							<Link.Root
+								href={getEditor(result)}
+								variant="subtle"
+								class="block truncate font-medium"
+							>
+								{result.label}
+							</Link.Root>
+							<div class="truncate text-footnote text-muted-foreground" title={result.title}>
+								{result.title}
+							</div>
+							<!-- Small screens have no room for the other column. -->
+							<div class="mt-2 whitespace-normal sm:hidden">{@render problems()}</div>
+						</Table.Cell>
+						<Table.Cell class="w-3/5 max-w-0 align-top whitespace-normal max-sm:hidden">
+							{@render problems()}
+						</Table.Cell>
+					</Table.Row>
+				{/each}
+			</Table.Body>
+		</TablePanel>
+		<ListPagination
+			list={report}
+			write={(number: number) => writeSeoQuery({ ...latest, page: number })}
+		/>
+	{:else if query.problem}
+		<p class="text-center text-subhead text-muted-foreground">Nothing has this problem.</p>
+	{:else}
+		<EmptyState.Root>
+			<EmptyState.Icon><SearchCheckIcon /></EmptyState.Icon>
+			<EmptyState.Header>
+				<EmptyState.Title level={2}>No problems found</EmptyState.Title>
+				<EmptyState.Description>
+					Titles, descriptions, links and alt texts look good.
+				</EmptyState.Description>
+			</EmptyState.Header>
+		</EmptyState.Root>
+	{/if}
+</AdminPage>

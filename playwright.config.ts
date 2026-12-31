@@ -72,7 +72,7 @@ export default defineConfig({
 		{
 			// It hides the whole site from search engines, which the header of every admin page shows.
 			name: 'search engines',
-			testMatch: 'search-engines.e2e.ts',
+			testMatch: ['search-engines.e2e.ts', 'seo.e2e.ts'],
 			dependencies: ['maintenance'],
 			use: { storageState: adminSession }
 		}

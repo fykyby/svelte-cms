@@ -7,6 +7,7 @@
 	import type { createPage } from '../../remote/admin-pages.remote.js';
 	import MediaControl from '../editor/MediaControl.svelte';
 	import FormField from '../FormField.svelte';
+	import SearchPreview from '../seo/SearchPreview.svelte';
 
 	interface Props {
 		fields: Pick<
@@ -74,11 +75,21 @@
 		{#if collection}
 			Optional. Only for items without a description of their own.
 		{:else}
-			Optional. A sentence or two for search results, about 150 characters.
+			Optional. A sentence or two for search results, in at most about 160 characters.
 		{/if}
 	</Field.Description>
 	<Field.Error errors={fields.description.issues()?.map(({ message }) => message)} />
 </Field.Root>
+<!-- The items of a collection each have their own. -->
+{#if !collection && index}
+	<SearchPreview
+		{config}
+		path={fields.path.value() ?? page?.path ?? ''}
+		title={fields.title.value() ?? page?.title ?? ''}
+		description={fields.description.value() ?? page?.description ?? ''}
+		{layout}
+	/>
+{/if}
 <Field.Root>
 	<Field.Label>Layout</Field.Label>
 	<Select.Root type="single" name={fields.layout.as('text').name} bind:value={layout}>

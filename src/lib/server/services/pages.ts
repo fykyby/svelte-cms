@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, isNull, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
 import { findBlock, findCollection, findLayout, type CmsConfig } from '../../core/config.js';
 import {
 	checkItemBlocks,
@@ -392,16 +392,21 @@ export function createPageService(
 			});
 		},
 
-		/** Takes the page offline. What was live is gone, but the draft stays. */
-		async unpublish(id: string): Promise<void> {
+		/**
+		 * Takes the page offline. What was live is gone, but the draft stays. Returns the path where
+		 * visitors found it, if they did.
+		 */
+		async unpublish(id: string): Promise<string | undefined> {
+			const path = await getLivePath(id);
 			await updatePage(id, { published: null, publishedAt: null });
+			return path;
 		},
 
 		/** What links to these pages. */
 		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
 
-		/** Removes a page for good, live version included. */
-		async delete(id: string): Promise<void> {
+		/** Removes a page for good, live version included. Returns the path where visitors found it, if they did. */
+		async delete(id: string): Promise<string | undefined> {
 			const [used] = await db
 				.select({ id: pages.id })
 				.from(pages)
@@ -411,9 +416,20 @@ export function createPageService(
 					'Visitors get this page for addresses that lead nowhere. Choose another one in the site settings first'
 				);
 			}
+			const path = await getLivePath(id);
 			await db.delete(pages).where(eq(pages.id, id));
+			return path;
 		}
 	};
+
+	/** Where visitors find a page. The one for addresses that lead nowhere has none. */
+	async function getLivePath(id: string): Promise<string | undefined> {
+		const [page] = await db
+			.select({ path: pages.path })
+			.from(pages)
+			.where(and(eq(pages.id, id), isNotNull(pages.published), not(isNotFoundPage)));
+		return page?.path;
+	}
 
 	/** Adds everything that a page shows, in the same version. */
 	async function load(

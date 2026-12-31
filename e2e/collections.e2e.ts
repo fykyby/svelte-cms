@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { skipRedirect } from './redirect.js';
 
 // Uses the showcase's posts, and the page that shows them. New posts get an old date, so that they
 // stay off the first page of the list, which another test looks at.
@@ -128,6 +129,7 @@ test('publishes a post on a page of its own', async ({ page, request }) => {
 	await button(page, 'Unpublish item').click();
 	await expect(page.getByText('is no longer live')).toBeVisible();
 	expect((await open('/posts/renamed-post')).status).toBe(404);
+	await skipRedirect(page);
 
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await button(page, 'Delete').click();
@@ -426,6 +428,7 @@ test('relates posts to a category, seen from both sides', async ({ page, request
 	await page.goto(category, { waitUntil: 'networkidle' });
 	await button(page, 'Delete').click();
 	await button(page, 'Delete item').click();
+	await skipRedirect(page);
 	await expect(page).toHaveURL('/_/admin/collections/categories');
 	const old = await request.get('/posts/related-to-a-category');
 	expect(old.status()).toBe(200);
