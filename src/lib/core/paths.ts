@@ -78,6 +78,9 @@ export function readPreviewPath(path: string): string | undefined {
 	return normalizePath(normalized.slice(PREVIEW_PATH.length));
 }
 
+/** Goes after the address of a preview, to open it with the check of its text. */
+export const TEXT_CHECK_HASH = '#text-check';
+
 /** Where search engines look for these. They can't be under `/_`. */
 export const SITEMAP_PATH = '/sitemap.xml';
 export const ROBOTS_PATH = '/robots.txt';

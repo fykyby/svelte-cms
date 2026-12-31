@@ -34,6 +34,13 @@ export interface SearchRow extends SearchNumbers {
 	path?: string;
 }
 
+/** A phrase that Google shows several pages for, so that they compete with each other. */
+export interface ContestedPhrase {
+	phrase: string;
+	/** The one with the most impressions first. */
+	paths: string[];
+}
+
 export interface SearchPerformance {
 	/** The first and last day, like `2026-05-31`. */
 	from: string;

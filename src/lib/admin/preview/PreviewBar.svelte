@@ -2,6 +2,7 @@
 	import { Banner, Button } from '@fykyby/svelte-ui';
 	import ListIcon from '@lucide/svelte/icons/list';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import SpellCheckIcon from '@lucide/svelte/icons/spell-check';
 	import { goto } from '$app/navigation';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { ADMIN_PATH, editorPath, itemEditorPath, previewPath } from '../../core/paths.js';
@@ -10,7 +11,16 @@
 	import ItemPicker from '../collections/ItemPicker.svelte';
 
 	/** Says that this isn't the live site, and leads to the editors of what is shown. */
-	let { config, preview }: { config: CmsConfig; preview: PagePreview | null } = $props();
+	let {
+		config,
+		preview,
+		checking = $bindable()
+	}: {
+		config: CmsConfig;
+		preview: PagePreview | null;
+		/** Whether the check of the text is open. */
+		checking: boolean;
+	} = $props();
 
 	const item = $derived(preview?.item);
 	const collection = $derived(item && findCollection(config, item.collection));
@@ -41,8 +51,8 @@
 	</Button.Root>
 {/snippet}
 
-<!-- Above whatever the site has at the bottom of the window. It can be closed to see that. -->
-<div class="pointer-events-none fixed inset-x-3 bottom-3 z-50 print:hidden">
+<!-- It can be closed to see what the site has at the bottom of the window. -->
+<div class="w-full">
 	<Banner.Root
 		variant="floating"
 		role="region"
@@ -66,6 +76,14 @@
 				{@render edit(`Edit ${noun}`, itemEditorPath(item.collection, item.id))}
 			{/if}
 			{#if preview}
+				<Button.Root
+					size="sm"
+					variant="outline"
+					aria-pressed={checking}
+					onclick={() => (checking = !checking)}
+				>
+					<SpellCheckIcon data-icon="inline-start" /> Check text
+				</Button.Root>
 				{@render edit('Edit page', editorPath(preview.page, { search: '', page: 1 }))}
 			{:else}
 				<Button.Root href={ADMIN_PATH} size="sm" variant="outline">All pages</Button.Root>

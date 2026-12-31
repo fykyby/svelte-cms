@@ -8,11 +8,14 @@
 		editorPath,
 		itemEditorPath,
 		layoutEditorPath,
+		previewPath,
 		REDIRECTS_PATH,
 		SEO_PATH,
-		sharedBlockPath
+		sharedBlockPath,
+		TEXT_CHECK_HASH
 	} from '../../core/paths.js';
 	import {
+		isOpenedProblem,
 		MAX_OPENED_PAGES,
 		readSeoQuery,
 		SEO_PROBLEMS,
@@ -20,15 +23,22 @@
 		type SeoProblemKind,
 		type SeoResult
 	} from '../../core/seo.js';
+	import { findLanguage } from '../../core/text/language.js';
 	import { checkSeo, getLaunchChecks } from '../../remote/admin-seo.remote.js';
 	import AltsDialog from '../media/AltsDialog.svelte';
 	import HeadsDialog from '../pages/HeadsDialog.svelte';
+	import { getConfig } from '../config-context.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FilterMenu from '../FilterMenu.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import LaunchDialog from './LaunchDialog.svelte';
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
+
+	const config = getConfig();
+	/** The problems of texts, which need rules for the language of the site. */
+	const isTextProblem = (kind: SeoProblemKind) => kind === 'readability' || kind === 'phrases';
+	const canCheckTexts = $derived(!!findLanguage(config.locale));
 
 	const query = $derived(readSeoQuery(page.url));
 	/** For links, which must not lead to the last filter while the results of the next one load. */
@@ -46,15 +56,26 @@
 	/** The pages when the dialog was opened, as they leave the list once they are saved. */
 	let editedPages = $state.raw<string[]>();
 	let addingAlts = $state(false);
-	const isOpeningPages = $derived(latest.problem === 'headings' && query.problem !== 'headings');
+	const isWaiting = $derived(latest.problem !== query.problem);
+	const waitsFor = $derived(
+		!isWaiting
+			? ''
+			: isOpenedProblem(latest.problem)
+				? 'Opening every page…'
+				: latest.problem === 'overlap'
+					? 'Asking Google…'
+					: ''
+	);
 	const options = $derived(
-		(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]).map((value) => ({
-			value,
-			label:
-				report.counts[value] === undefined
-					? SEO_PROBLEMS[value]
-					: `${SEO_PROBLEMS[value]} (${report.counts[value]})`
-		}))
+		(Object.keys(SEO_PROBLEMS) as SeoProblemKind[])
+			.filter((kind) => canCheckTexts || !isTextProblem(kind))
+			.map((value) => ({
+				value,
+				label:
+					report.counts[value] === undefined
+						? SEO_PROBLEMS[value]
+						: `${SEO_PROBLEMS[value]} (${report.counts[value]})`
+			}))
 	);
 
 	function filter(problem?: SeoProblemKind) {
@@ -77,15 +98,15 @@
 		<Button.Root variant="ghost" size="sm" onclick={() => filter()}>Clear filters</Button.Root>
 	{/if}
 	<span role="status" class="flex items-center gap-2 text-subhead text-muted-foreground">
-		{#if isOpeningPages}<Spinner.Root label="" /> Opening every page…{/if}
+		{#if waitsFor}<Spinner.Root label="" /> {waitsFor}{/if}
 	</span>
 {/snippet}
 
 <AdminPage title="SEO check" fill>
 	<p class="max-w-prose text-subhead text-muted-foreground">
 		What could be better for search engines, in everything that is live. Drafts and links in the
-		site's code aren't checked. Headings are only checked when you choose them as the problem, as
-		every page has to be opened for that.
+		site's code aren't checked. {canCheckTexts ? 'Headings, texts and phrases' : 'Headings'} are only
+		checked when you choose them as the problem, as every page has to be opened for that.
 	</p>
 	<Toolbar actions={filters}>
 		{#if pageIds.length}
@@ -99,9 +120,15 @@
 	</Toolbar>
 	{#if report.unopened}
 		<p class="text-subhead text-warning-text">
-			The headings of {report.unopened}
-			{report.unopened === 1 ? 'page' : 'pages'} weren't checked. At most {MAX_OPENED_PAGES} pages are
-			opened, and none during maintenance.
+			{report.unopened}
+			{report.unopened === 1 ? "page wasn't" : "pages weren't"} checked. At most {MAX_OPENED_PAGES} pages
+			are opened, and none during maintenance.
+		</p>
+	{/if}
+
+	{#if report.googleProblem}
+		<p class="text-subhead text-warning-text">
+			Only the phrases that editors chose were compared, as Google gave no numbers. {report.googleProblem}
 		</p>
 	{/if}
 
@@ -123,6 +150,16 @@
 								</li>
 							{/each}
 						</ul>
+						{#if result.problems.some(({ kind }) => isTextProblem(kind))}
+							<!-- Only what has a page has these, and goes by its path. -->
+							<Link.Root
+								href={previewPath(result.label) + TEXT_CHECK_HASH}
+								target="_blank"
+								class="mt-2 inline-block"
+							>
+								Show in the preview
+							</Link.Root>
+						{/if}
 					{/snippet}
 					<Table.Row>
 						<!-- `max-w-0` lets a long path or title be cut off instead of widening the table. -->

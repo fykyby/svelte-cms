@@ -14,6 +14,7 @@ import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
 import { createSearchEngineService, type SearchEngineService } from './services/search-engines.js';
+import { createSearchFocusService, type SearchFocusService } from './services/search-focus.js';
 import {
 	createSearchConnectionService,
 	type SearchConnectionService
@@ -53,6 +54,7 @@ export interface Services {
 	redirects: RedirectService;
 	searchConnection: SearchConnectionService;
 	searchEngines: SearchEngineService;
+	searchFocus: SearchFocusService;
 	searchPerformance: SearchPerformanceService;
 	seo: SeoService;
 	sharedBlocks: SharedBlockService;
@@ -123,6 +125,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 			options.origin
 		),
 		searchConnection,
+		searchFocus: createSearchFocusService(db),
 		searchPerformance: createSearchPerformanceService(searchConnection, options.origin),
 		seo: createSeoService(db, options.config, media, redirects, options.origin),
 		sharedBlocks: createSharedBlockService(db, options.config),

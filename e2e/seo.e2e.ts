@@ -112,6 +112,34 @@ test('opens the pages to check their headings', async ({ page }) => {
 	await expect(page.getByRole('link', { name: '/', exact: true })).toBeHidden();
 });
 
+test('finds pages that are hard to read, or lack their phrase', async ({ page }) => {
+	await createPage(page, 'Our bakery', '/0-seo-text');
+	await button(page, 'Add block').click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	const hero = page.getByRole('region', { name: 'Hero', exact: true });
+	await hero.getByLabel('Title').fill('Fresh bread');
+	await hero.getByLabel('Description').fill(`We ${'quite '.repeat(30)}bake.`);
+	await button(page, 'Save').click();
+	await expect(button(page, 'Save')).toBeDisabled();
+	await publish(page);
+
+	await page.goto('/_/admin/seo?problem=readability', { waitUntil: 'networkidle' });
+	const row = page.getByRole('row').filter({ hasText: '/0-seo-text' });
+	await expect(row).toContainText('1 sentence with more than 25 words');
+	const opened = page.waitForEvent('popup');
+	await row.getByRole('link', { name: 'Show in the preview' }).click();
+	const tab = await opened;
+	const panel = tab.getByRole('region', { name: 'Text check' });
+	await expect(panel).toContainText('1 sentence with more than 25 words');
+	await panel.getByRole('button', { name: 'Add', exact: true }).click();
+	await tab.getByRole('dialog').getByLabel('Main phrase').fill('rye bread');
+	await tab.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await expect(panel).toContainText('Not in the title');
+
+	await page.goto('/_/admin/seo?problem=phrases', { waitUntil: 'networkidle' });
+	await expect(row).toContainText("“rye bread” isn't in the title");
+});
+
 test('lists redirects that lead nowhere, with a link to them', async ({ page }) => {
 	await page.goto('/_/admin/redirects', { waitUntil: 'networkidle' });
 	await button(page, 'New redirect').click();

@@ -79,5 +79,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0019_google-connection',
 		sql: 'CREATE TABLE "cms"."google_connection" (\n\t"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,\n\t"account" text NOT NULL,\n\t"token" text NOT NULL,\n\t"property" text,\n\tCONSTRAINT "google_connection_single_row" CHECK ("cms"."google_connection"."id" = 1)\n);\n'
+	},
+	{
+		name: '0020_search-focus',
+		sql: 'ALTER TABLE "cms"."items" ADD COLUMN "focus" jsonb;\nALTER TABLE "cms"."pages" ADD COLUMN "focus" jsonb;'
 	}
 ];

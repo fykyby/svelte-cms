@@ -5,7 +5,8 @@
 	let { label }: { label: string } = $props();
 </script>
 
-<div class="mx-auto w-full max-w-(--reading-width) p-6">
+<!-- Not a text of the page, so the checks leave it out. -->
+<div data-cms-ignore class="mx-auto w-full max-w-(--reading-width) p-6">
 	<Alert.Root variant="destructive">
 		<Alert.Title>“{label}” can't be shown</Alert.Title>
 		<Alert.Description>

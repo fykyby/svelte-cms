@@ -4,6 +4,7 @@ import type { StoredLocation } from '../../core/locations.js';
 import type { SiteIdentity } from '../../core/site-identity.js';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import type { DraftTarget } from '../../core/presence.js';
+import type { SearchFocus } from '../../core/search-focus.js';
 import type { UserRole } from '../../core/users.js';
 import { user } from './auth.schema.js';
 import { cmsSchema } from './cms-schema.js';
@@ -34,6 +35,8 @@ export const pages = cmsSchema.table('pages', {
 	revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 	/** What visitors see. Empty until the page is published. */
 	published: jsonb('published').$type<StoredPage>(),
+	/** What it should be found for. Only for editors, so it isn't part of the draft. */
+	focus: jsonb('focus').$type<SearchFocus>(),
 	publishedAt: timestamp('published_at', { withTimezone: true }),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -157,6 +160,8 @@ export const items = cmsSchema.table(
 		/** Who saved that one. Null if a script did, or the user was removed. */
 		revisedBy: text('revised_by').references(() => user.id, { onDelete: 'set null' }),
 		published: jsonb('published').$type<StoredItem>(),
+		/** Like that of a page. */
+		focus: jsonb('focus').$type<SearchFocus>(),
 		/** When it first went live. Publishing it again doesn't change it. */
 		publishedAt: timestamp('published_at', { withTimezone: true }),
 		/**

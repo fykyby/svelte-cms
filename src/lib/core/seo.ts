@@ -14,6 +14,9 @@ export const SEO_PROBLEMS = {
 	links: 'Broken links',
 	redirects: 'Redirects',
 	headings: 'Headings',
+	readability: 'Hard to read',
+	phrases: 'Phrases',
+	overlap: 'Same phrases',
 	alt: 'Missing alt texts',
 	unlinked: 'Not linked',
 	hidden: 'Hidden from search'
@@ -21,7 +24,20 @@ export const SEO_PROBLEMS = {
 
 export type SeoProblemKind = keyof typeof SEO_PROBLEMS;
 
-/** How many pages are opened to check their headings, as that takes much longer than the rest. */
+/** Those that the pages have to be opened for, as their texts come from the app's components. */
+export const OPENED_PROBLEMS = ['headings', 'readability', 'phrases'] as const;
+export type OpenedProblemKind = (typeof OPENED_PROBLEMS)[number];
+
+export const isOpenedProblem = (kind: SeoProblemKind | undefined): kind is OpenedProblemKind =>
+	OPENED_PROBLEMS.some((opened) => opened === kind);
+
+/** Those that are only checked in full if they are asked for: Google has to be asked for the last one. */
+type SlowProblemKind = OpenedProblemKind | 'overlap';
+
+export const isSlowProblem = (kind: SeoProblemKind): kind is SlowProblemKind =>
+	kind === 'overlap' || isOpenedProblem(kind);
+
+/** How many pages are opened to check their texts, as that takes much longer than the rest. */
 export const MAX_OPENED_PAGES = 500;
 
 export interface SeoProblem {
@@ -45,12 +61,15 @@ export interface SeoResult {
 
 export interface SeoReport extends Paginated<SeoResult> {
 	/**
-	 * How many have each kind of problem, whichever one is asked for. That of `headings` is missing
-	 * unless they are asked for, as only then the pages are opened.
+	 * How many have each kind of problem, whichever one is asked for. Those that take long are missing
+	 * unless they are asked for.
 	 */
-	counts: Record<Exclude<SeoProblemKind, 'headings'>, number> & { headings?: number };
-	/** How many pages weren't opened to check their headings, though they should have been. */
+	counts: Record<Exclude<SeoProblemKind, SlowProblemKind>, number> &
+		Partial<Record<SlowProblemKind, number>>;
+	/** How many pages weren't opened to check their texts, though they should have been. */
 	unopened: number;
+	/** Why Google couldn't be asked which pages compete, if it should have been. */
+	googleProblem?: string;
 }
 
 export const listSeoSchema = v.object({

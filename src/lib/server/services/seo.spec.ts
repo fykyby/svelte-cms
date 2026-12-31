@@ -5,12 +5,14 @@ import { block, defineConfig, layout } from '../../core/config.js';
 import { defineBlock, defineCollection, defineLayout } from '../../core/definitions.js';
 import { array, bool, image, link, text } from '../../core/fields.js';
 import { PER_PAGE } from '../../core/pagination.js';
+import { NO_FOCUS } from '../../core/search-focus.js';
 import type { SeoProblemKind } from '../../core/seo.js';
 import type { Database } from '../db/index.js';
 import { createItemService } from './items.js';
 import { createLayoutService } from './layouts.js';
 import { createPageService } from './pages.js';
 import { createRedirectService } from './redirects.js';
+import { createSearchFocusService } from './search-focus.js';
 import { createSeoService, type SeoSite } from './seo.js';
 import { createSharedBlockService } from './shared-blocks.js';
 
@@ -74,6 +76,7 @@ const createServices = (db: Database) => {
 		layouts: createLayoutService(db, config),
 		sharedBlocks: createSharedBlockService(db, config),
 		redirects,
+		focus: createSearchFocusService(db),
 		seo: createSeoService(db, config, media, redirects, 'https://site.test')
 	};
 };
@@ -119,7 +122,9 @@ const opened = new Map<string, { status: number; html: string }>();
 const open = vi.fn((path: string) =>
 	Promise.resolve(opened.get(path) ?? { status: 200, html: '<h1>Title</h1>' })
 );
+const findContested = vi.fn<SeoSite['findContested']>(() => Promise.resolve(undefined));
 const site: SeoSite = {
+	findContested,
 	isAppPath: (path) => Promise.resolve(path === '/app-route'),
 	open
 };
@@ -310,6 +315,58 @@ describe('check', () => {
 		expect(open).not.toHaveBeenCalledWith('/headings/hidden');
 	});
 
+	it('opens pages to check their texts', async () => {
+		const page = await publishPage('/texts/page', { title: 'Our bakery' });
+		await publishPage('/texts/no-focus');
+		const long = `We ${'really '.repeat(30)}bake.`;
+		for (const path of ['page', 'no-focus']) {
+			opened.set(`/texts/${path}`, { status: 200, html: `<h1>Bakery</h1><p>${long}</p>` });
+		}
+		await services.focus.save(
+			{ kind: 'page', id: page },
+			{ ...NO_FOCUS, phrase: 'rye bread', intent: 'find' }
+		);
+
+		expect(await find('/texts/page', 'readability')).toContainEqual(
+			expect.stringMatching(/^1 sentence with more than 25 words: “We really/)
+		);
+		open.mockClear();
+		expect(await find('/texts/page', 'phrases')).toContain(
+			"“rye bread” isn't in the title, description, headings or start of the text"
+		);
+		expect(open).not.toHaveBeenCalledWith('/texts/no-focus');
+		expect((await services.seo.check({ page: 1 }, site)).counts).not.toHaveProperty('phrases');
+	});
+
+	it('finds pages that compete for a phrase', async () => {
+		const save = async (path: string, phrase: string, more: string[] = [], index = true) => {
+			const id = await publishPage(path, { index });
+			await services.focus.save({ kind: 'page', id }, { ...NO_FOCUS, phrase, more });
+		};
+		await save('/compete/one', 'wedding cakes', ['birthday cakes']);
+		await save('/compete/two', 'Cake for a wedding');
+		await save('/compete/three', 'birthday cake');
+		await save('/compete/hidden', 'wedding cake', [], false);
+		const same = 'Same main phrase as /compete/two: “wedding cakes”';
+		const more = '“birthday cakes” is the main phrase of /compete/three';
+
+		findContested.mockClear();
+		expect(await find('/compete/one')).toEqual(expect.arrayContaining([same, more]));
+		expect(findContested).not.toHaveBeenCalled();
+		expect(await find('/compete/hidden')).toEqual(['Hidden in its settings']);
+
+		findContested.mockResolvedValue({
+			data: [{ phrase: 'party cake', paths: ['/compete/three', '/compete/one'] }]
+		});
+		expect(await find('/compete/three', 'overlap')).toContain(
+			'For “party cake”, Google also shows /compete/one'
+		);
+
+		findContested.mockResolvedValue({ problem: 'Too many requests' });
+		const report = await services.seo.check({ page: 1, problem: 'overlap' }, site);
+		expect(report).toMatchObject({ googleProblem: 'Too many requests', counts: { overlap: 2 } });
+	});
+
 	it('checks layouts and shared blocks once, for themselves', async () => {
 		await services.layouts.saveDraft('main', { menu: '/not-there' });
 		await services.layouts.publish('main');
@@ -369,12 +426,45 @@ describe('check', () => {
 
 		expect(report.total).toBe(report.counts.hidden);
 		expect(report.items.map(({ label }) => label)).toEqual([
+			'/compete/hidden',
 			'/headings/hidden',
 			'/hidden',
 			'/jobs/[slug]',
 			'/posts/secret'
 		]);
 		expect(report.counts.links).toBeGreaterThan(0);
+	});
+});
+
+describe('search focus', () => {
+	it('is saved apart from the draft, and not copied', async () => {
+		const { pages, items, focus } = services;
+		const id = await publishPage('/focus');
+		const target = { kind: 'page', id } as const;
+		const before = await pages.getDraft(id);
+		expect(await focus.get(target)).toEqual(NO_FOCUS);
+		await focus.save(target, { phrase: 'bread', more: ['rolls', 'bread', 'rolls'], intent: 'act' });
+		expect(await focus.get(target)).toEqual({ phrase: 'bread', more: ['rolls'], intent: 'act' });
+
+		const after = await pages.getDraft(id);
+		expect([after?.status, after?.revision]).toEqual(['published', before?.revision]);
+		expect(JSON.stringify(await pages.getPublished('/focus'))).not.toContain('rolls');
+		const copy = await pages.duplicate(id, {
+			path: '/focus-copy',
+			title: 'Copy',
+			description: '',
+			layout: 'main',
+			index: true,
+			image: ''
+		});
+		expect(await focus.get({ kind: 'page', id: copy })).toEqual(NO_FOCUS);
+
+		const item = await items.putDraft('jobs', 'baker', { title: 'Baker' });
+		await focus.save({ kind: 'item', id: item }, { ...NO_FOCUS, phrase: 'baker' });
+		expect(await focus.get({ kind: 'item', id: item })).toMatchObject({ phrase: 'baker' });
+		await focus.save({ kind: 'item', id: item }, NO_FOCUS);
+		expect(await focus.get({ kind: 'item', id: item })).toEqual(NO_FOCUS);
+		await expect(focus.save({ kind: 'item', id }, NO_FOCUS)).rejects.toThrow('no longer exists');
 	});
 });
 

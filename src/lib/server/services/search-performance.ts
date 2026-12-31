@@ -1,5 +1,6 @@
-import { SITEMAP_PATH } from '../../core/paths.js';
+import { normalizePath, SITEMAP_PATH } from '../../core/paths.js';
 import type {
+	ContestedPhrase,
 	FromGoogle,
 	IndexStatus,
 	SearchNumbers,
@@ -20,6 +21,12 @@ const DELAY_DAYS = 3;
 const KEEP_MS = 15 * 60 * 1000;
 const MAX_KEPT = 200;
 const MAX_ROWS = 25;
+const CONTESTED_DAYS = 28;
+/** The most rows that Google sends at once. */
+const MAX_CONTESTED_ROWS = 25_000;
+/** A page only competes if it is shown this often, and has this part of all impressions for a phrase. */
+const MIN_IMPRESSIONS = 10;
+const MIN_SHARE = 0.2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const NOTHING: SearchNumbers = { clicks: 0, impressions: 0, ctr: 0, position: 0 };
@@ -122,6 +129,21 @@ export function createSearchPerformanceService(
 			});
 		},
 
+		/** The phrases that several pages of the site were found for. */
+		getContested(): Promise<FromGoogle<ContestedPhrase[]>> {
+			const to = addDays(getToday(), -DELAY_DAYS);
+			const from = addDays(to, 1 - CONTESTED_DAYS);
+			return ask(`contested ${from} ${to}`, async ({ api, property }) => {
+				const rows = await api.query(property, {
+					startDate: from,
+					endDate: to,
+					dimensions: ['query', 'page'],
+					limit: MAX_CONTESTED_ROWS
+				});
+				return findContested(rows, new URL(site).origin);
+			});
+		},
+
 		/** Whether Google shows a page in its results. */
 		inspect(path: string): Promise<FromGoogle<IndexStatus>> {
 			const url = toUrl(path);
@@ -163,6 +185,29 @@ export function createSearchPerformanceService(
 			});
 		}
 	};
+}
+
+function findContested(rows: AnalyticsRow[], origin: string): ContestedPhrase[] {
+	/** How often each path was shown, by phrase. */
+	const phrases = new Map<string, Map<string, number>>();
+	for (const { keys, impressions } of rows) {
+		const [phrase = '', address = ''] = keys;
+		const url = URL.canParse(address) ? new URL(address) : undefined;
+		if (url?.origin !== origin) continue;
+		// The pages of a list and links to a part of a page don't compete with each other.
+		const path = normalizePath(readable(url.pathname));
+		const paths = phrases.get(phrase) ?? new Map<string, number>();
+		paths.set(path, (paths.get(path) ?? 0) + impressions);
+		phrases.set(phrase, paths);
+	}
+	return [...phrases].flatMap(([phrase, shown]) => {
+		const total = [...shown.values()].reduce((sum, number) => sum + number, 0);
+		const paths = [...shown]
+			.filter(([, number]) => number >= MIN_IMPRESSIONS && number >= total * MIN_SHARE)
+			.sort(([, a], [, b]) => b - a)
+			.map(([path]) => path);
+		return paths.length > 1 ? [{ phrase, paths }] : [];
+	});
 }
 
 const toNumbers = (row: AnalyticsRow | undefined): SearchNumbers =>

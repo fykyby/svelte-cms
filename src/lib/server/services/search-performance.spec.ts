@@ -62,6 +62,36 @@ const connect = (google?: ReturnType<typeof searchConsole>) =>
 const create = (property?: string) =>
 	createSearchPerformanceService(connect(searchConsole({ key, property })), options.origin);
 
+describe('getContested', () => {
+	it('finds phrases with several pages that are shown often enough', async () => {
+		const page = (phrase: string, path: string, clicks: number) =>
+			row([phrase, `https://site.test${path}`], clicks);
+		answer = () =>
+			json({
+				rows: [
+					page('cakes', '/a', 4),
+					page('cakes', '/b?page=2', 3),
+					page('cakes', '/b/#top', 3),
+					page('cakes', '/rare', 1),
+					// The same page twice, and one that is hardly ever shown.
+					page('bread', '/a', 5),
+					page('bread', '/a?x=1', 5),
+					page('rolls', '/a', 50),
+					page('rolls', '/b', 2),
+					row(['rolls', 'https://old.test/c'], 50)
+				]
+			});
+		expect(await create().getContested()).toEqual({
+			data: [{ phrase: 'cakes', paths: ['/b', '/a'] }]
+		});
+		expect(sent.at(-1)?.body).toMatchObject({
+			dimensions: ['query', 'page'],
+			startDate: '2026-05-11',
+			endDate: '2026-06-07'
+		});
+	});
+});
+
 describe('getPerformance', () => {
 	beforeEach(() => {
 		answer = ({ body }) => {

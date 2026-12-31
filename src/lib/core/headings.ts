@@ -1,3 +1,4 @@
+import { ATTRIBUTES, collapseSpace, decodeEntities, findMain, removeHidden } from './html.js';
 import { nameSome, shorten } from './seo.js';
 
 export interface Heading {
@@ -6,30 +7,10 @@ export interface Heading {
 	text: string;
 }
 
-/** The rest of a tag. Classes can have a `>` in them, so it doesn't always end at the first one. */
-const ATTRIBUTES = String.raw`(?:\s(?:"[^"]*"|'[^']*'|[^'">])*)?`;
-const NOT_SHOWN = new RegExp(
-	String.raw`<!--[\s\S]*?-->|<(script|style|template|noscript)${ATTRIBUTES}>[\s\S]*?</\1>`,
-	'gi'
-);
-const MAIN = new RegExp(String.raw`<main${ATTRIBUTES}>([\s\S]*)</main>`, 'i');
 const HEADING = new RegExp(String.raw`<h([1-6])${ATTRIBUTES}>([\s\S]*?)</h\1>`, 'gi');
 const TAG = new RegExp(String.raw`</?[a-z][^\s/>]*${ATTRIBUTES}/?>`, 'gi');
-const ENTITIES: Record<string, string> = {
-	'&lt;': '<',
-	'&gt;': '>',
-	'&quot;': '"',
-	'&#39;': "'",
-	'&nbsp;': ' ',
-	'&amp;': '&'
-};
 
-const readText = (html: string) =>
-	html
-		.replace(TAG, ' ')
-		.replace(/&(?:lt|gt|quot|#39|nbsp|amp);/g, (entity) => ENTITIES[entity] ?? entity)
-		.replace(/\s+/g, ' ')
-		.trim();
+const readText = (html: string) => collapseSpace(decodeEntities(html.replace(TAG, ' ')));
 
 /** The headings in HTML that Svelte rendered, in their order. */
 function findHeadings(html: string): Heading[] {
@@ -41,10 +22,10 @@ function findHeadings(html: string): Heading[] {
 
 /** What is wrong with the headings of a whole page. */
 export function findHeadingProblems(page: string): string[] {
-	const html = page.replace(NOT_SHOWN, '');
+	const html = removeHidden(page);
 	const all = findHeadings(html);
 	// Those of a header or footer are the same on every page, and not part of its outline.
-	const main = MAIN.exec(html)?.[1];
+	const main = findMain(html);
 	const outline = main === undefined ? all : findHeadings(main);
 
 	const titles = all.filter(({ level }) => level === 1);

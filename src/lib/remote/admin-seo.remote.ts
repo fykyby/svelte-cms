@@ -9,10 +9,12 @@ import type { OpenedPage } from '../server/services/seo.js';
 /** What could be better for search engines, in everything that is live. */
 export const checkSeo = query(listSeoSchema, async (options) => {
 	await requireEditor();
-	const { seo, searchEngines } = await getServices();
+	const { seo, searchEngines, searchPerformance } = await getServices();
 	return seo.check(options, {
 		isAppPath: (path) => isAppUrl(new URL(searchEngines.toUrl(path))),
-		open: openPage
+		open: openPage,
+		findContested: async () =>
+			(await searchPerformance.isConnected()) ? searchPerformance.getContested() : undefined
 	});
 });
 
