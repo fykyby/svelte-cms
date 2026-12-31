@@ -26,11 +26,14 @@ type VisitorEmail = keyof typeof EMAILS;
 export interface VisitorOptions {
 	/** The page to log in, like `/login`. `cms.auth.requireUser` sends visitors there. */
 	signInPath: string;
-	/** The page to choose a name and password for a new account. The email's link adds `?token=…`. */
-	createAccountPath: string;
-	/** The page to choose a new password. The email's link adds `?token=…`. */
+	/**
+	 * Where the email to sign up leads, with `?token=…`, to choose a name and a password. Like the ones
+	 * below, it can be the page that sent the email: without a token, that shows its first step.
+	 */
+	signUpPath: string;
+	/** Where the email to reset a password leads, with `?token=…`, to choose a new one. */
 	resetPasswordPath: string;
-	/** The page to confirm a new email. The email's link adds `?token=…`. */
+	/** Where the email to a new address leads, with `?token=…`, to confirm it. */
 	confirmEmailPath: string;
 	/** Texts of your own for the emails, such as in another language. The others stay in English. */
 	emails?: {
@@ -50,10 +53,10 @@ export const writeVisitorEmail =
 export function checkVisitorOptions({ visitors, email }: AuthOptions): void {
 	if (!visitors) return;
 	if (!email) throw new Error('createCms: `visitors` needs `email`, to send them links');
-	const { signInPath, createAccountPath, resetPasswordPath, confirmEmailPath } = visitors;
+	const { signInPath, signUpPath, resetPasswordPath, confirmEmailPath } = visitors;
 	for (const [name, path] of Object.entries({
 		signInPath,
-		createAccountPath,
+		signUpPath,
 		resetPasswordPath,
 		confirmEmailPath
 	})) {

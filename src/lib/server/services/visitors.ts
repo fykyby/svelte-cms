@@ -33,7 +33,7 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 			await db.delete(signUps).where(lt(signUps.expiresAt, new Date()));
 
 			const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-			const link = new URL(existing ? site.signInPath : site.createAccountPath, origin);
+			const link = new URL(existing ? site.signInPath : site.signUpPath, origin);
 			if (!existing) {
 				const { token, values } = createToken(1);
 				await db

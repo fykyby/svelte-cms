@@ -10,7 +10,7 @@ import { createVisitorService } from './visitors.js';
 
 const visitorPaths = {
 	signInPath: '/login',
-	createAccountPath: '/create-account',
+	signUpPath: '/sign-up',
 	resetPasswordPath: '/new-password',
 	confirmEmailPath: '/confirm-email'
 };
@@ -43,7 +43,7 @@ beforeEach(async () => {
 /** The token in the last email. */
 function readToken(): string {
 	const text = send.mock.lastCall?.[0].text ?? '';
-	return /https:\/\/www\.site\.test\/create-account\?token=([\w-]+)/.exec(text)?.[1] ?? '';
+	return /https:\/\/www\.site\.test\/sign-up\?token=([\w-]+)/.exec(text)?.[1] ?? '';
 }
 const findRole = async (email: string) =>
 	(await connection.db.select().from(user)).find((saved) => saved.email === email)?.role;

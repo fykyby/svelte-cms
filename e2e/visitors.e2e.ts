@@ -44,7 +44,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByLabel('Email').fill(visitor.email);
 	await page.getByRole('button', { name: 'Continue' }).click();
 	await expect(page.getByRole('status')).toContainText(`We sent an email to ${visitor.email}`);
-	const signUpLink = await nextLink('/create-account', 1);
+	const signUpLink = await nextLink('/sign-up', 1);
 
 	await open(page, signUpLink);
 	await expect(page.getByLabel('Email')).toHaveValue(visitor.email);
@@ -62,12 +62,33 @@ test('visitors create an account, change it, and never get into the admin panel'
 	const otherPage = await other.newPage();
 	await open(otherPage, signUpLink);
 	await expect(otherPage.getByText('This link has expired')).toBeVisible();
-	await otherPage.getByRole('link', { name: 'Get a new link' }).click();
 	await otherPage.getByLabel('Email').fill(visitor.email);
 	await otherPage.getByRole('button', { name: 'Continue' }).click();
 	await expect(otherPage.getByRole('status')).toContainText('We sent an email');
 	await nextLink('/login', 2);
 	expect(mailbox.emails[1]).toContain('there already is one');
+
+	// Without a link, the pages start with their first step.
+	for (const [path, name] of [
+		['/sign-up', 'Continue'],
+		['/reset-password', 'Send link']
+	]) {
+		await open(otherPage, path ?? '');
+		await expect(otherPage.getByRole('button', { name })).toBeVisible();
+		await expect(otherPage.getByRole('alert')).toBeHidden();
+	}
+	// One that doesn't work leads to a new one.
+	await open(otherPage, '/reset-password?token=wrong');
+	await otherPage.getByLabel('New password').fill(visitor.password);
+	await otherPage.getByRole('button', { name: 'Change password' }).click();
+	await expect(otherPage.getByRole('alert')).toContainText('This link has expired');
+	await otherPage.getByRole('link', { name: 'Get a new one' }).click();
+	await expect(otherPage.getByRole('button', { name: 'Send link' })).toBeVisible();
+
+	// The login page says so to those who are logged in.
+	await open(page, '/login');
+	await page.getByRole('link', { name: 'Go to your account' }).click();
+	await expect(page.getByLabel('Name')).toHaveValue(visitor.name);
 
 	// Being logged in is not enough for the admin panel, nor are its functions open.
 	expect((await page.goto('/_/admin'))?.status()).toBe(403);
@@ -91,7 +112,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByLabel('New email').fill(newEmail);
 	await page.getByRole('button', { name: 'Change email' }).click();
 	await expect(page.getByText('Open the link that we sent')).toBeVisible();
-	await open(page, await nextLink('/confirm-email', 3));
+	await open(page, await nextLink('/account', 3));
 	await page.getByLabel('Current password').fill(visitor.password);
 	await page.getByRole('button', { name: 'Confirm email' }).click();
 	await expect(page.getByText('Your email was changed.')).toBeVisible();
@@ -111,7 +132,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 		await page.getByRole('button', { name: 'Send link' }).click();
 		await expect(page.getByRole('status')).toContainText('we sent a link', { timeout: 2000 });
 	}).toPass({ timeout: 70_000, intervals: [3000] });
-	await open(page, await nextLink('/new-password', 4));
+	await open(page, await nextLink('/reset-password', 4));
 	const changed = 'a changed long password';
 	await page.getByLabel('New password').fill(changed);
 	await page.getByRole('button', { name: 'Change password' }).click();

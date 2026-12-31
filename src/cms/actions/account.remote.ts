@@ -26,6 +26,9 @@ const newPassword = v.pipe(v.string('Choose a password'), v.nonEmpty('Choose a p
 /** Who is logged in. Sends everyone else to log in. */
 export const getAccount = query(() => cms.auth.requireUser('/account'));
 
+/** Who is logged in, if anyone is. */
+export const getVisitor = query(async () => (await cms.auth.getUser()) ?? null);
+
 /** Emails a link to create an account. The answer is the same if there already is one. */
 export const signUp = form(v.object({ email }), async ({ email }) => {
 	if ((await cms.auth.signUp({ email })) !== 'ok') invalid(TOO_MANY_ATTEMPTS);

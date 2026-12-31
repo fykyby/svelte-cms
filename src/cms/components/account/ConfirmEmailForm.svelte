@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { Button } from '@fykyby/svelte-ui';
-	import { page } from '$app/state';
+	import { Button, Link } from '@fykyby/svelte-ui';
 	import { confirmEmail } from '../../actions/account.remote.ts';
 	import FormErrors from '../FormErrors.svelte';
 	import FormField from '../FormField.svelte';
-	import WrongLink from './WrongLink.svelte';
+
+	/** The second step of changing the email, with the link that went to the new one. */
+	let { token }: { token: string } = $props();
 
 	const { _token, _password } = confirmEmail.fields;
-	const token = $derived(page.url.searchParams.get('token'));
 </script>
 
 {#if confirmEmail.result}
@@ -15,9 +15,10 @@
 		<p role="status">Your email was changed. Log in with the new one from now on.</p>
 		<Button.Root href="/account">Continue</Button.Root>
 	</div>
-{:else if token}
+{:else}
 	<!-- The link isn't enough: with a typo in the address, someone else gets it. -->
 	<form {...confirmEmail} class="grid gap-6" novalidate>
+		<p>Enter your password to confirm your new email.</p>
 		<FormErrors issues={confirmEmail.fields.issues()} />
 		<input {..._token.as('hidden', token)} />
 		<FormField
@@ -27,7 +28,8 @@
 			issues={_password.issues()}
 		/>
 		<Button.Root type="submit" loading={!!confirmEmail.pending}>Confirm email</Button.Root>
+		<p class="text-subhead text-muted-foreground">
+			The link doesn't work? <Link.Root href="/account">Get a new one</Link.Root>
+		</p>
 	</form>
-{:else}
-	<WrongLink href="/account" />
 {/if}

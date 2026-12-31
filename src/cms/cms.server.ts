@@ -83,9 +83,9 @@ export const { handle } = createCms({
 	// Visitors get links by email, so they can't have accounts without it.
 	visitors: email && {
 		signInPath: '/login',
-		createAccountPath: '/create-account',
-		resetPasswordPath: '/new-password',
-		confirmEmailPath: '/confirm-email'
+		signUpPath: '/sign-up',
+		resetPasswordPath: '/reset-password',
+		confirmEmailPath: '/account'
 	},
 	searchConsole: chooseSearchConsole(),
 	storage: S3_BUCKET
