@@ -15,7 +15,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Upload files</Dialog.Title>
+			<Dialog.Title>Upload Files</Dialog.Title>
 			<Dialog.Description>You can close this while files are uploading.</Dialog.Description>
 		</Dialog.Header>
 		<MediaUploader {queue} />

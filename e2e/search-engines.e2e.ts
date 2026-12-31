@@ -5,7 +5,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const dialog = (page: Page) => page.getByRole('dialog');
 const question = (page: Page) => page.getByRole('alertdialog');
 
-/** A row of the site settings, by the end of its button's name. */
+/** A row of the SEO settings, by the end of its button's name. */
 const settingRow = (page: Page, name: string) =>
 	page
 		.getByRole('main')
@@ -78,7 +78,7 @@ test('hides the whole site from search engines', async ({ page, request }) => {
 	expect(robots.text).toContain('Sitemap: http://localhost:4173/sitemap.xml');
 	expect((await open(request, '/_/admin/login')).headers['x-robots-tag']).toBe('noindex');
 
-	await page.goto('/_/admin/settings', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/seo/settings', { waitUntil: 'networkidle' });
 	await expect(setting).toContainText('On');
 	await button(page, 'Change search engines').click();
 	await toggle.click();
@@ -122,7 +122,7 @@ test('describes the site for shared links and search engines', async ({ page, re
 	const types = readData((await open(request, post)).text)['@graph']?.map((part) => part['@type']);
 	expect(types).toEqual(['BreadcrumbList', 'BlogPosting']);
 
-	await page.goto('/_/admin/settings', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/seo/settings', { waitUntil: 'networkidle' });
 	await button(page, 'Change identity').click();
 	await dialog(page).getByLabel('Name').fill('Showcase </script><b>');
 	await dialog(page).getByLabel('Profiles').fill('not an address');

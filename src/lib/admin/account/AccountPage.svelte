@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Button, ItemList } from '@fykyby/svelte-ui';
+	import { ItemList } from '@fykyby/svelte-ui';
 	import { canSendEmail, getCurrentUser } from '../../remote/auth.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import SettingRow from '../SettingRow.svelte';
 	import EmailDialog from './EmailDialog.svelte';
 	import NameDialog from './NameDialog.svelte';
 	import PasswordDialog from './PasswordDialog.svelte';
@@ -13,35 +14,24 @@
 	const close = () => (dialog = undefined);
 </script>
 
-{#snippet item(title: string, value: string, name: 'name' | 'email' | 'password', disabled = false)}
-	<ItemList.Item>
-		<ItemList.Content class="min-w-0">
-			<ItemList.Title>{title}</ItemList.Title>
-			<ItemList.Description class="truncate">{value}</ItemList.Description>
-		</ItemList.Content>
-		<ItemList.Actions>
-			<Button.Root
-				variant="outline"
-				aria-label="Change {name}"
-				{disabled}
-				onclick={() => (dialog = name)}
-			>
-				Change
-			</Button.Root>
-		</ItemList.Actions>
-	</ItemList.Item>
-{/snippet}
-
 <AdminPage title="Account">
 	<ItemList.Root card>
-		{@render item('Name', user.name, 'name')}
-		{@render item(
-			'Email',
-			canChangeEmail ? user.email : `${user.email} (this site can't send emails to change it)`,
-			'email',
-			!canChangeEmail
-		)}
-		{@render item('Password', 'Changing it logs you out on other devices', 'password')}
+		<SettingRow title="Name" name="name" value={user.name} onchange={() => (dialog = 'name')} />
+		<SettingRow
+			title="Email"
+			name="email"
+			value={canChangeEmail
+				? user.email
+				: `${user.email} (this site can't send emails to change it)`}
+			disabled={!canChangeEmail}
+			onchange={() => (dialog = 'email')}
+		/>
+		<SettingRow
+			title="Password"
+			name="password"
+			value="Changing it logs you out on other devices"
+			onchange={() => (dialog = 'password')}
+		/>
 	</ItemList.Root>
 </AdminPage>
 

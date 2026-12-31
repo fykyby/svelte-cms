@@ -56,7 +56,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>New {noun}</Dialog.Title>
+			<Dialog.Title>New {collection.itemLabel}</Dialog.Title>
 			<Dialog.Description>Visitors can't see it until you publish it.</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>

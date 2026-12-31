@@ -55,7 +55,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{collection ? `Choose a ${noun}` : 'Choose a page'}</Dialog.Title>
+			<Dialog.Title>
+				{collection ? `Choose a ${collection.itemLabel}` : 'Choose a Page'}
+			</Dialog.Title>
 			<Dialog.Description>
 				{collection
 					? `The link leads to the page of this ${noun}.`

@@ -40,7 +40,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Choose the not found page</Dialog.Title>
+			<Dialog.Title>Choose the Not Found Page</Dialog.Title>
 			<Dialog.Description>
 				Visitors get it for every address that leads nowhere, as soon as you choose it.
 			</Dialog.Description>

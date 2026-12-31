@@ -1,4 +1,5 @@
 import { form, query } from '$app/server';
+import { checkLaunch } from '../core/launch.js';
 import {
 	saveSiteImageSchema,
 	saveHomeLabelSchema,
@@ -21,6 +22,14 @@ export const getSiteSettings = query(async () => {
 	return (await getServices()).siteSettings.get();
 });
 
+/** What to look at before the site goes live. */
+export const getLaunchChecks = query(async () => {
+	await requireAdmin();
+	const { pages, searchEngines, siteSettings } = await getServices();
+	const [settings, hasHomePage] = await Promise.all([siteSettings.get(), pages.isLive('/')]);
+	return checkLaunch({ origin: new URL(searchEngines.toUrl('/')).origin, settings, hasHomePage });
+});
+
 /** What is unusual about the whole site. For editors too, as their admin panel says so. */
 export const getSiteStatus = query(async (): Promise<SiteStatus> => {
 	await requireEditor();
@@ -41,7 +50,11 @@ export const getSharing = query(async () => {
 export const saveMaintenance = form(saveMaintenanceSchema, async (maintenance) => {
 	await requireAdmin();
 	await (await getServices()).siteSettings.setMaintenance(maintenance);
-	await Promise.all([getSiteSettings().refresh(), getSiteStatus().refresh()]);
+	await Promise.all([
+		getSiteSettings().refresh(),
+		getSiteStatus().refresh(),
+		getLaunchChecks().refresh()
+	]);
 	return maintenance;
 });
 
@@ -57,7 +70,11 @@ export const saveIndexed = form(saveIndexedSchema, async ({ indexed }) => {
 export const saveFavicon = form(saveSiteImageSchema, async ({ image }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).siteSettings.setFavicon(image || null));
-	await Promise.all([getSiteSettings().refresh(), getSiteIcons().refresh()]);
+	await Promise.all([
+		getSiteSettings().refresh(),
+		getSiteIcons().refresh(),
+		getLaunchChecks().refresh()
+	]);
 	return { image };
 });
 
@@ -120,6 +137,6 @@ export const saveAiTraining = form(saveAiTrainingSchema, async ({ blocked }) => 
 export const saveNotFoundPage = form(saveNotFoundPageSchema, async ({ page }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).siteSettings.setNotFoundPage(page || null));
-	await getSiteSettings().refresh();
+	await Promise.all([getSiteSettings().refresh(), getLaunchChecks().refresh()]);
 	return { page };
 });

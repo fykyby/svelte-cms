@@ -26,7 +26,7 @@
 			<InvitationSent sent={invite.result} ondone={() => (open = false)} />
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Invite user</Dialog.Title>
+				<Dialog.Title>Invite User</Dialog.Title>
 				<Dialog.Description>
 					They get a link to choose their own name and password.
 				</Dialog.Description>

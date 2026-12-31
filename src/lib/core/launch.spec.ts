@@ -44,13 +44,25 @@ describe('checkLaunch', () => {
 	it('is done once everything is set', () => {
 		expect(findOpen({})).toEqual([]);
 		expect(findOpen({ indexed: false, identity: DEFAULT_IDENTITY })).toEqual([
-			'Search engines',
+			'Search Engines',
 			'Identity'
+		]);
+	});
+
+	it('says where to change what is not in the site settings', () => {
+		const settings = { ...ready.settings, indexed: false, favicon: null as unknown as string };
+		const open = checkLaunch({ ...ready, hasHomePage: false, settings })
+			.filter(({ done }) => !done)
+			.map(({ label, elsewhere }) => [label, elsewhere?.label]);
+		expect(open).toEqual([
+			['Home Page', 'Pages'],
+			['Search Engines', 'SEO Settings'],
+			['Favicon', undefined]
 		]);
 	});
 
 	it('waits until the not found page is live', () => {
 		const notFoundPage = { id: '1', path: '/404', status: 'draft' as 'published' };
-		expect(findOpen({ notFoundPage })).toEqual(['Not found page']);
+		expect(findOpen({ notFoundPage })).toEqual(['Not Found Page']);
 	});
 });

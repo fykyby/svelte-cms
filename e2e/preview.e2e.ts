@@ -238,7 +238,7 @@ test('checks the text of a page, and marks passages', async ({ page }) => {
 	await form(page, 'Hero').getByLabel('Description').fill(long);
 	await save(page);
 	const tab = await preview(page);
-	const panel = tab.getByRole('region', { name: 'Text check' });
+	const panel = tab.getByRole('region', { name: 'Text Check' });
 	const countMarked = (name: string) =>
 		tab.evaluate((name) => CSS.highlights.get(name)?.size ?? 0, name);
 
@@ -255,7 +255,7 @@ test('checks the text of a page, and marks passages', async ({ page }) => {
 	await expect.poll(() => countMarked('cms-chosen-passage')).toBe(1);
 
 	await panel.getByRole('button', { name: 'Add', exact: true }).click();
-	const dialog = tab.getByRole('dialog', { name: 'Search phrases' });
+	const dialog = tab.getByRole('dialog', { name: 'Search Phrases' });
 	await dialog.getByLabel('Main phrase').fill('wedding cakes');
 	await dialog.getByLabel('More phrases').fill('rye bread');
 	await dialog.getByLabel('More phrases').press('Enter');

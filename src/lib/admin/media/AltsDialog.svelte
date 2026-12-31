@@ -4,6 +4,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { MediaItem } from '../../core/media.js';
 	import { listMedia, saveAlts } from '../../remote/admin-media.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import MediaPreview from './MediaPreview.svelte';
@@ -61,56 +62,62 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Images without alt text</Dialog.Title>
+			<Dialog.Title>Images without Alt Text</Dialog.Title>
 			<Dialog.Description>
 				Alt text describes an image to people who can't see it, and to search engines. It changes on
 				the site at once.
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if list.total}
-			<!-- Only the images scroll, so that the buttons stay in view. -->
-			<ul bind:this={panel} class="min-h-40 flex-1 divide-y overflow-y-auto rounded-panel border">
-				{#each list.items as item (item.id)}
-					{const values = $derived(changes.get(item.id))}
-					<li class="flex gap-4 p-4 max-sm:flex-col">
-						<button
-							type="button"
-							class="size-24 shrink-0 self-start rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
-							title="Preview"
-							aria-label="Preview {item.name}"
-							onclick={() => (previewed = item)}
-						>
-							<MediaThumbnail {item} sizes="96px" class="size-24 rounded-card" />
-						</button>
-						<div class="grid min-w-0 flex-1 grid-cols-1 gap-3" role="group" aria-label={item.name}>
-							<p class="truncate text-subhead font-medium">{item.name}</p>
-							{#if !values?.decorative}
+			<DialogScroll bind:ref={panel} flush class="min-h-40 flex-1 overflow-y-auto">
+				<ul class="divide-y">
+					{#each list.items as item (item.id)}
+						{const values = $derived(changes.get(item.id))}
+						<li class="flex gap-4 px-(--card-padding) py-4 max-sm:flex-col">
+							<button
+								type="button"
+								class="size-24 shrink-0 self-start rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
+								title="Preview"
+								aria-label="Preview {item.name}"
+								onclick={() => (previewed = item)}
+							>
+								<MediaThumbnail {item} sizes="96px" class="size-24 rounded-card" />
+							</button>
+							<div
+								class="grid min-w-0 flex-1 grid-cols-1 gap-3"
+								role="group"
+								aria-label={item.name}
+							>
+								<p class="truncate text-subhead font-medium">{item.name}</p>
+								{#if !values?.decorative}
+									<Field.Root>
+										<Field.Label class="sr-only">Alt text</Field.Label>
+										<Textarea.Root
+											placeholder="Alt text"
+											maxlength={500}
+											bind:value={
+												() => values?.alt ?? '',
+												(alt) => change(item.id, { alt: String(alt ?? '') })
+											}
+										/>
+									</Field.Root>
+								{/if}
 								<Field.Root>
-									<Field.Label class="sr-only">Alt text</Field.Label>
-									<Textarea.Root
-										placeholder="Alt text"
-										maxlength={500}
-										bind:value={
-											() => values?.alt ?? '', (alt) => change(item.id, { alt: String(alt ?? '') })
-										}
-									/>
+									<div class="flex items-center gap-3">
+										<Switch.Root
+											bind:checked={
+												() => values?.decorative ?? false,
+												(decorative) => change(item.id, { decorative })
+											}
+										/>
+										<Field.Label>Only decoration</Field.Label>
+									</div>
 								</Field.Root>
-							{/if}
-							<Field.Root>
-								<div class="flex items-center gap-3">
-									<Switch.Root
-										bind:checked={
-											() => values?.decorative ?? false,
-											(decorative) => change(item.id, { decorative })
-										}
-									/>
-									<Field.Label>Only decoration</Field.Label>
-								</div>
-							</Field.Root>
-						</div>
-					</li>
-				{/each}
-			</ul>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</DialogScroll>
 			<ListPagination
 				{list}
 				onchange={(number: number) => {

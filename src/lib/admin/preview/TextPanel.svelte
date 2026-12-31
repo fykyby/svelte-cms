@@ -6,11 +6,11 @@
 	import type { CmsConfig } from '../../core/config.js';
 	import { findHeadingProblems } from '../../core/headings.js';
 	import type { PagePreview } from '../../core/preview.js';
-	import { INTENTS, type FocusTarget } from '../../core/search-focus.js';
+	import type { FocusTarget } from '../../core/search-focus.js';
 	import { checkText } from '../../core/text/check.js';
 	import { findLanguage } from '../../core/text/language.js';
 	import { getSearchFocus } from '../../remote/admin-search-focus.remote.js';
-	import FocusDialog from './FocusDialog.svelte';
+	import SearchPhrases from '../seo/SearchPhrases.svelte';
 	import { findPassages, markPassages, scrollToPassage } from './passages.js';
 	import TextFindings from './TextFindings.svelte';
 
@@ -71,7 +71,6 @@
 	]);
 
 	let chosen = $state<string>();
-	let editing = $state(false);
 
 	$effect(() => {
 		void page;
@@ -92,7 +91,7 @@
 
 <!-- Stays at the top while the rest scrolls. -->
 <div class="flex shrink-0 items-center justify-between gap-3 border-b px-(--card-padding) py-4">
-	<h2 class="text-title-3">Text check</h2>
+	<h2 class="text-title-3">Text Check</h2>
 	<Button.Root
 		variant="secondary"
 		size="icon-sm"
@@ -111,24 +110,7 @@
 		that make it better for readers.
 	</p>
 
-	<section class="grid grid-cols-1 gap-3">
-		<div class="flex items-center justify-between gap-3">
-			<h3 class="text-headline">Search phrases</h3>
-			<Button.Root variant="outline" size="sm" onclick={() => (editing = true)}>
-				{focus.phrase ? 'Change' : 'Add'}
-			</Button.Root>
-		</div>
-		{#if focus.phrase}
-			<p class="font-medium break-words">{focus.phrase}</p>
-		{:else}
-			<p class="text-muted-foreground">Say what people should find this {target.kind} for.</p>
-		{/if}
-		{#if focus.more.length}
-			<p class="text-footnote break-words text-muted-foreground">Also {focus.more.join(', ')}</p>
-		{/if}
-		{#if focus.intent}
-			<p class="text-footnote text-muted-foreground">People want to: {INTENTS[focus.intent]}</p>
-		{/if}
+	<SearchPhrases {target} {focus}>
 		{#if check?.placements.length}
 			<ul class="grid grid-cols-1 gap-2" aria-label="Where the main phrase is">
 				{#each check.placements as { place, found } (place)}
@@ -145,12 +127,12 @@
 				{/each}
 			</ul>
 		{/if}
-	</section>
+	</SearchPhrases>
 
 	{#if check}
 		{#if check.phrases.length}
 			<TextFindings
-				title="Use of the phrases"
+				title="Use of the Phrases"
 				findings={check.phrases}
 				none=""
 				{chosen}
@@ -158,7 +140,7 @@
 			/>
 		{/if}
 		<TextFindings
-			title="Easy to read"
+			title="Easy to Read"
 			findings={check.readability}
 			none="Nothing to improve."
 			{chosen}
@@ -175,7 +157,3 @@
 		</p>
 	{/if}
 </div>
-
-{#if editing}
-	<FocusDialog {target} current={focus} onclose={() => (editing = false)} />
-{/if}

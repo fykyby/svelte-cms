@@ -41,7 +41,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Maintenance mode</Dialog.Title>
+			<Dialog.Title>Maintenance Mode</Dialog.Title>
 			<Dialog.Description>
 				Visitors get this message instead of every page. The admin panel and previews keep working.
 			</Dialog.Description>

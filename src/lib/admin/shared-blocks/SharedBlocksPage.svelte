@@ -60,7 +60,7 @@
 	{/if}
 {/snippet}
 
-<AdminPage title="Shared blocks" fill>
+<AdminPage title="Shared Blocks" fill>
 	<Toolbar {actions}>
 		{#if list.total || query.search}<ListSearch label="Search shared blocks" />{/if}
 	</Toolbar>

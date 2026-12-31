@@ -10,6 +10,7 @@
 		type MediaView
 	} from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import SearchInput from '../SearchInput.svelte';
 	import SortMenu from '../SortMenu.svelte';
@@ -21,7 +22,7 @@
 
 	interface Props {
 		imagesOnly?: boolean;
-		/** Always as high as the room there is, and closer together. */
+		/** Always as high as the room there is. */
 		inDialog?: boolean;
 		/** Which page of the list is open. */
 		page?: number;
@@ -56,6 +57,8 @@
 	const list = $derived(await listMedia({ search, imagesOnly, page, ...view }));
 	const isNarrowed = $derived(!!(search || view.type || view.usage || view.alt));
 
+	const centered = $derived(!list.items.length && 'flex flex-col justify-center');
+
 	function find(text: string) {
 		search = text;
 		page = 1;
@@ -76,126 +79,131 @@
 	}
 </script>
 
+{#snippet files()}
+	{#if list.items.length}
+		<ul
+			class="grid grid-cols-2 gap-4 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6"
+			aria-label="Library"
+		>
+			{#each list.items as item (item.id)}
+				<li class="relative">
+					<!-- The button has the card's corners, as the card would cut off its focus ring. -->
+					<Card.Root class="h-full gap-0 overflow-visible rounded-item py-0">
+						<button
+							type="button"
+							class={[
+								'grid w-full flex-1 grid-cols-1 content-start rounded-t-item text-left focus-ring',
+								!actions && 'rounded-b-item'
+							]}
+							aria-label={item.name}
+							onclick={() => onselect(item)}
+						>
+							<MediaThumbnail
+								{item}
+								sizes="(min-width: 640px) 240px, 50vw"
+								class="w-full rounded-t-item transition-opacity duration-200 ease-glass hover:opacity-80"
+							/>
+							<span class="truncate px-4 pt-3 text-subhead">{item.name}</span>
+							<span class="px-4 pt-2 pb-4"><MediaDetails {item} /></span>
+						</button>
+						{#if actions}
+							<div class="border-t p-2">{@render actions(item)}</div>
+						{/if}
+					</Card.Root>
+					{#if item.image}
+						<Button.Root
+							variant="ghost"
+							size="icon-sm"
+							class="absolute top-2 right-2 glass hover:tint"
+							title="Preview"
+							aria-label="Preview {item.name}"
+							onclick={() => (previewed = item)}
+						>
+							<MaximizeIcon />
+						</Button.Root>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="text-center text-subhead text-muted-foreground">
+			{isNarrowed ? `No ${noun} found.` : `No ${noun} yet.`}
+		</p>
+	{/if}
+{/snippet}
+
 <!-- A container, as the picker is much narrower than the window. -->
 <div
 	bind:this={element}
 	class={[
 		'@container',
 		'flex flex-col',
-		inDialog ? 'min-h-60 flex-1 gap-4' : 'scroll-mt-22 gap-6 cms-fill:grow'
+		inDialog ? 'min-h-80 flex-1 gap-(--card-padding)' : 'scroll-mt-22 gap-6 cms-fill:grow'
 	]}
 >
 	{#if list.total || isNarrowed || toolbar}
-		<Toolbar actions={toolbar}>
-			{#if list.total || isNarrowed}
-				<!-- As wide as the files, unless it shares its row with buttons. -->
-				<SearchInput
-					label="Search {noun}"
-					class={toolbar ? undefined : 'max-w-none'}
-					bind:text
-					onsearch={find}
-				/>
-			{/if}
-		</Toolbar>
-		{#if list.total || isNarrowed}
-			<!-- Not a `Toolbar`, so that the order stays on the right when the filters wrap. -->
-			<div class="flex items-start justify-between gap-3">
-				{#if imagesOnly}
-					<!-- They are all of the same type, so there is nothing to filter by. -->
-					<p class="self-center text-footnote text-muted-foreground">
-						{list.total}
-						{list.total === 1 ? 'image' : 'images'}
-					</p>
-				{:else}
-					<div class="flex flex-wrap gap-3 max-sm:gap-2">
-						<MediaFilters {view} typeOnly={inDialog} onchange={change} />
-					</div>
+		<div class={['flex flex-col', inDialog ? 'gap-4' : 'gap-6']}>
+			<Toolbar actions={toolbar}>
+				{#if list.total || isNarrowed}
+					<!-- As wide as the files, unless it shares its row with buttons. -->
+					<SearchInput
+						label="Search {noun}"
+						class={toolbar ? undefined : 'max-w-none'}
+						bind:text
+						onsearch={find}
+					/>
 				{/if}
-				<SortMenu
-					size="sm"
-					orders={MEDIA_ORDERS}
-					value={view.order}
-					onchange={(order: MediaOrder) => change({ order })}
-				/>
-			</div>
-		{/if}
+			</Toolbar>
+			{#if list.total || isNarrowed}
+				<!-- Not a `Toolbar`, so that the order stays on the right when the filters wrap. -->
+				<div class="flex items-start justify-between gap-3">
+					{#if imagesOnly}
+						<!-- They are all of the same type, so there is nothing to filter by. -->
+						<p class="self-center text-footnote text-muted-foreground">
+							{list.total}
+							{list.total === 1 ? 'image' : 'images'}
+						</p>
+					{:else}
+						<div class="flex flex-wrap gap-3 max-sm:gap-2">
+							<MediaFilters {view} typeOnly={inDialog} onchange={change} />
+						</div>
+					{/if}
+					<SortMenu
+						size="sm"
+						orders={MEDIA_ORDERS}
+						value={view.order}
+						onchange={(order: MediaOrder) => change({ order })}
+					/>
+				</div>
+			{/if}
+		</div>
 	{/if}
 
-	<!-- Only the files scroll, so that the search and pages stay in view. On the page, there is always
-	     room for a row of them: a window that is too low for that scrolls as well. -->
-	<div
-		class={[
-			'flex flex-col',
-			inDialog ? 'min-h-0 flex-1' : 'cms-fill:min-h-96 cms-fill:flex-1 cms-fill:basis-0'
-		]}
-	>
+	<!-- Only the files scroll, between lines from edge to edge, so that the search and pages stay in
+	     view. On the page, there is always room for a row of them: a window that is too low for that
+	     scrolls as well. -->
+	{#if inDialog}
+		<DialogScroll
+			bind:ref={panel}
+			flush
+			class={['flex-1 overflow-y-auto p-(--card-padding)', centered]}
+		>
+			{@render files()}
+		</DialogScroll>
+	{:else}
 		<!-- `relative` keeps hidden inputs from making the page longer. -->
 		<div
 			bind:this={panel}
 			class={[
-				'relative',
-				// The corners of the cards are smaller by the padding, so that both are parallel.
-				inDialog
-					? 'flex-1 overflow-y-auto rounded-panel border p-2'
-					: 'cms-fill:min-h-0 cms-fill:flex-1 cms-fill:overflow-y-auto cms-fill:overscroll-contain cms-fill:rounded-dialog cms-fill:border cms-fill:p-4',
-				!list.items.length && 'flex flex-col justify-center'
+				'relative cms-fill:-mx-6 cms-fill:min-h-96 cms-fill:flex-1 cms-fill:basis-0 cms-fill:border-y cms-fill:p-6',
+				'cms-fill:overflow-y-auto cms-fill:overscroll-contain',
+				'cms-fill:cms-last:-mb-6 cms-fill:cms-last:border-b-0',
+				centered
 			]}
 		>
-			{#if list.items.length}
-				<ul
-					class={[
-						'grid grid-cols-2 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6',
-						inDialog ? 'gap-2' : 'gap-4'
-					]}
-					aria-label="Library"
-				>
-					{#each list.items as item (item.id)}
-						<li class="relative">
-							<!-- The button has the card's corners, as the card would cut off its focus ring. -->
-							<Card.Root class="h-full gap-0 overflow-visible rounded-item py-0">
-								<button
-									type="button"
-									class={[
-										'grid w-full flex-1 grid-cols-1 content-start rounded-t-item text-left focus-ring',
-										!actions && 'rounded-b-item'
-									]}
-									aria-label={item.name}
-									onclick={() => onselect(item)}
-								>
-									<MediaThumbnail
-										{item}
-										sizes="(min-width: 640px) 240px, 50vw"
-										class="w-full rounded-t-item transition-opacity duration-200 ease-glass hover:opacity-80"
-									/>
-									<span class="truncate px-4 pt-3 text-subhead">{item.name}</span>
-									<span class="px-4 pt-2 pb-4"><MediaDetails {item} /></span>
-								</button>
-								{#if actions}
-									<div class="border-t p-2">{@render actions(item)}</div>
-								{/if}
-							</Card.Root>
-							{#if item.image}
-								<Button.Root
-									variant="ghost"
-									size="icon-sm"
-									class="absolute top-2 right-2 glass hover:tint"
-									title="Preview"
-									aria-label="Preview {item.name}"
-									onclick={() => (previewed = item)}
-								>
-									<MaximizeIcon />
-								</Button.Root>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="text-center text-subhead text-muted-foreground">
-					{isNarrowed ? `No ${noun} found.` : `No ${noun} yet.`}
-				</p>
-			{/if}
+			{@render files()}
 		</div>
-	</div>
+	{/if}
 
 	<ListPagination {list} onchange={open} />
 </div>

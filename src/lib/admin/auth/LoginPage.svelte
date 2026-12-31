@@ -14,7 +14,7 @@
 	const formIssues = $derived(signIn.fields.issues() ?? []);
 </script>
 
-<AuthCard title="Log in" description="Log in to manage this site.">
+<AuthCard title="Log In" description="Log in to manage this site.">
 	<form {...signIn.preflight(signInSchema)} class="grid gap-6" novalidate>
 		{#each formIssues as { message } (message)}
 			<Alert.Root variant="destructive" role="alert">

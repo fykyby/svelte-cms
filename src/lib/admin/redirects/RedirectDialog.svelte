@@ -43,10 +43,10 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{redirect ? 'Edit redirect' : 'New redirect'}</Dialog.Title>
+			<Dialog.Title>{redirect ? 'Edit Redirect' : 'New Redirect'}</Dialog.Title>
 			<Dialog.Description>It works as soon as you save it.</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			{#each save.fields.issues() ?? [] as { message } (message)}
 				<Alert.Root variant="destructive" role="alert">
 					<Alert.Title>{message}</Alert.Title>

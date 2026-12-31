@@ -6,9 +6,9 @@ const dialog = (page: Page) => page.getByRole('dialog');
 
 async function openSettings(page: Page) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
-	await page.getByRole('link', { name: 'Settings', exact: true }).click();
+	await page.getByRole('link', { name: 'Site Settings', exact: true }).click();
 	await expect(
-		page.getByRole('heading', { name: 'Settings', exact: true, level: 1 })
+		page.getByRole('heading', { name: 'Site Settings', exact: true, level: 1 })
 	).toBeVisible();
 }
 

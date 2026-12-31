@@ -42,7 +42,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Search engines</Dialog.Title>
+			<Dialog.Title>Search Engines</Dialog.Title>
 			<Dialog.Description>
 				While this is off, search engines are asked not to list any page, whatever its own settings
 				say. Visitors can still open the site.

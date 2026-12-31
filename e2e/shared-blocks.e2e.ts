@@ -173,7 +173,7 @@ test('deletes a block from its editor', async ({ page }) => {
 	await button(page, 'Delete').click();
 	await page.getByRole('button', { name: 'Delete block' }).click();
 	await expect(page).toHaveURL('/_/admin/shared-blocks');
-	await expect(page.getByRole('heading', { name: 'Shared blocks', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Shared Blocks', level: 1 })).toBeVisible();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await expect(row(page, name)).toBeHidden();
 });

@@ -2,7 +2,7 @@
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { moveItemSchema, type ItemSummary } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
-	import { getChangeSlugLabel, SLUG_LABELS } from '../../core/slugs.js';
+	import { SLUG_LABELS } from '../../core/slugs.js';
 	import { listItems, moveItem, redirectMovedItem } from '../../remote/admin-collections.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import RedirectOffer from '../redirects/RedirectOffer.svelte';
@@ -51,7 +51,7 @@
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="sm:max-w-md">
 			<Dialog.Header>
-				<Dialog.Title>{getChangeSlugLabel(collection)}</Dialog.Title>
+				<Dialog.Title>Change {SLUG_LABELS[collection.slug]}</Dialog.Title>
 				<Dialog.Description>
 					The last part of its address. A new one works right away, and the old one stops working.
 				</Dialog.Description>

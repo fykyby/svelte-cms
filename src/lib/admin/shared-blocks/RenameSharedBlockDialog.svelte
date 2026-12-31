@@ -22,7 +22,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Rename shared block</Dialog.Title>
+			<Dialog.Title>Rename Shared Block</Dialog.Title>
 			<Dialog.Description>Visitors never see the name.</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>

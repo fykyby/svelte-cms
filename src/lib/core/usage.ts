@@ -6,8 +6,10 @@ export interface Usage {
 	sharedBlocks: string[];
 	/** Items of collections, such as `Post “Hello”`. */
 	items: string[];
-	/** Whether it is an image of the whole site, such as the favicon. */
+	/** Whether it is the favicon. */
 	siteSettings: boolean;
+	/** Whether it is the logo of the site, or the image for shared links. */
+	seoSettings: boolean;
 }
 
 /** An image can be on hundreds of pages. */
@@ -19,10 +21,12 @@ export function describeUsage({
 	layouts,
 	sharedBlocks,
 	items,
-	siteSettings
+	siteSettings,
+	seoSettings
 }: Usage): string {
 	const places = [
 		...(siteSettings ? ['the site settings'] : []),
+		...(seoSettings ? ['the SEO settings'] : []),
 		...layouts.map((label) => `the ${label} layout`),
 		...sharedBlocks.map((name) => `the shared block “${name}”`),
 		...items.map((item) => `the ${item}`),

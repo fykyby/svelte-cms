@@ -17,7 +17,7 @@
 </script>
 
 {#if request.result}
-	<AuthCard title="Check your email" description="The link works for one hour.">
+	<AuthCard title="Check Your Email" description="The link works for one hour.">
 		<div class="grid gap-6">
 			<Text.Root role="status">
 				If {request.result.email} has an account, we sent it a link to choose a new password.

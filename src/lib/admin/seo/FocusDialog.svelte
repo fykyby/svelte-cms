@@ -42,13 +42,13 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Search phrases</Dialog.Title>
+			<Dialog.Title>Search Phrases</Dialog.Title>
 			<Dialog.Description>
 				What people should find this {target.kind} for. It is only used to check the text: visitors and
 				search engines never see it.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="contents" novalidate>
+		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<input {...save.fields.kind.as('hidden', target.kind)} />
 			<input {...save.fields.id.as('hidden', target.id)} />
 			<input {...save.fields.more.as('hidden', JSON.stringify(more))} />

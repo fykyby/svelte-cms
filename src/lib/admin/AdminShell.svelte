@@ -8,6 +8,7 @@
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import type { Snippet } from 'svelte';
@@ -19,22 +20,24 @@
 		COLLECTIONS_PATH,
 		LAYOUTS_PATH,
 		REDIRECTS_PATH,
-		SEARCH_PATH,
+		SEARCH_PERFORMANCE_PATH,
 		SEO_PATH,
+		SEO_SETTINGS_PATH,
 		SHARED_BLOCKS_PATH,
 		SITE_SETTINGS_PATH,
 		USERS_PATH
 	} from '../core/paths.js';
-	import { hasSearchConsole } from '../remote/admin-search.remote.js';
+	import { hasSearchConsole } from '../remote/admin-search-performance.remote.js';
 	import { getCurrentUser } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
 	let { config, children }: { config: CmsConfig; children: Snippet } = $props();
 
 	const user = $derived(await getCurrentUser());
+	const isAdmin = $derived(user.role === 'admin');
 
 	const path = $derived(page.url.pathname);
-	const links = $derived([
+	const contentLinks = $derived([
 		{
 			label: 'Pages',
 			href: ADMIN_PATH,
@@ -52,7 +55,7 @@
 				]
 			: []),
 		{
-			label: 'Shared blocks',
+			label: 'Shared Blocks',
 			href: SHARED_BLOCKS_PATH,
 			icon: BlocksIcon,
 			isActive: path.startsWith(SHARED_BLOCKS_PATH)
@@ -74,25 +77,38 @@
 			href: REDIRECTS_PATH,
 			icon: SignpostIcon,
 			isActive: path === REDIRECTS_PATH
-		},
+		}
+	]);
+	// Links that are left out are only hidden: the server refuses what editors can't do.
+	const seoLinks = $derived([
 		{
-			label: 'SEO check',
+			label: 'SEO Check',
 			href: SEO_PATH,
 			icon: SearchCheckIcon,
 			isActive: path === SEO_PATH
 		},
-		...((await hasSearchConsole())
+		// Without a connection, it is only where admins make one.
+		...(isAdmin || (await hasSearchConsole())
 			? [
 					{
-						label: 'Search performance',
-						href: SEARCH_PATH,
+						label: 'Search Performance',
+						href: SEARCH_PERFORMANCE_PATH,
 						icon: ChartLineIcon,
-						isActive: path === SEARCH_PATH
+						isActive: path === SEARCH_PERFORMANCE_PATH
+					}
+				]
+			: []),
+		...(isAdmin
+			? [
+					{
+						label: 'SEO Settings',
+						href: SEO_SETTINGS_PATH,
+						icon: SlidersHorizontalIcon,
+						isActive: path === SEO_SETTINGS_PATH
 					}
 				]
 			: [])
 	]);
-	// Only hides them: the server refuses what editors can't do.
 	const siteLinks = $derived([
 		{
 			label: 'Users',
@@ -101,7 +117,7 @@
 			isActive: path === USERS_PATH
 		},
 		{
-			label: 'Settings',
+			label: 'Site Settings',
 			href: SITE_SETTINGS_PATH,
 			icon: SettingsIcon,
 			isActive: path === SITE_SETTINGS_PATH
@@ -109,7 +125,7 @@
 	]);
 </script>
 
-{#snippet group(label: string, items: typeof links)}
+{#snippet group(label: string, items: typeof contentLinks)}
 	<Sidebar.Group>
 		<Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
 		<Sidebar.Menu>
@@ -128,9 +144,13 @@
 <!-- Always open on desktop. On small screens it slides in over the page. -->
 <Sidebar.Provider shortcut={false}>
 	<Sidebar.Root collapsible="none">
-		<Sidebar.Content>
-			{@render group('Content', links)}
-			{#if user.role === 'admin'}{@render group('Site', siteLinks)}{/if}
+		<!-- On small screens, the kit puts a header with the button to close it above this. -->
+		<Sidebar.Content
+			class="border-sidebar-border in-data-[mobile=true]:mt-2 in-data-[mobile=true]:border-t"
+		>
+			{@render group('Content', contentLinks)}
+			{@render group('SEO', seoLinks)}
+			{#if isAdmin}{@render group('Site', siteLinks)}{/if}
 		</Sidebar.Content>
 
 		<Sidebar.Footer>

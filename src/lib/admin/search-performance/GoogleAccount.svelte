@@ -4,7 +4,7 @@
 		chooseSearchProperty,
 		disconnectGoogle,
 		getSearchProperties
-	} from '../../remote/admin-search.remote.js';
+	} from '../../remote/admin-search-performance.remote.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
 

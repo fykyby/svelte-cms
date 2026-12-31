@@ -20,8 +20,9 @@
 	import MediaPage from './media/MediaPage.svelte';
 	import PagesPage from './pages/PagesPage.svelte';
 	import RedirectsPage from './redirects/RedirectsPage.svelte';
-	import SearchPage from './search/SearchPage.svelte';
+	import SearchPerformancePage from './search-performance/SearchPerformancePage.svelte';
 	import SeoPage from './seo/SeoPage.svelte';
+	import SeoSettingsPage from './seo/SeoSettingsPage.svelte';
 	import SharedBlockEditorPage from './shared-blocks/SharedBlockEditorPage.svelte';
 	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
 	import SiteSettingsPage from './site-settings/SiteSettingsPage.svelte';
@@ -92,8 +93,10 @@
 	<AdminShell {config}><RedirectsPage /></AdminShell>
 {:else if path === 'seo'}
 	<AdminShell {config}><SeoPage /></AdminShell>
-{:else if path === 'search'}
-	<AdminShell {config}><SearchPage /></AdminShell>
+{:else if path === 'seo/performance'}
+	<AdminShell {config}><SearchPerformancePage /></AdminShell>
+{:else if path === 'seo/settings'}
+	<AdminShell {config}><SeoSettingsPage /></AdminShell>
 {:else if path === 'users'}
 	<AdminShell {config}><UsersPage /></AdminShell>
 {:else if path === 'settings'}

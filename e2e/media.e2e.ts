@@ -257,10 +257,10 @@ test('the picker has fewer columns than the page, and only its files scroll', as
 	const search = page.locator('[data-slot="input-group"]', { has: page.getByRole('searchbox') });
 	const panel = list.locator('..');
 	const width = async (locator: typeof list) => (await locator.boundingBox())?.width;
-	expect(await width(search)).toBe(await width(panel));
+	expect(await width(search)).toBe(await width(list));
 	await page.setViewportSize({ width: 390, height: 780 });
 	expect(await columns()).toBe(2);
-	expect(await width(search)).toBe(await width(panel));
+	expect(await width(search)).toBe(await width(list));
 
 	// The title and the search stay where they are.
 	const scrolls = (locator: typeof list) =>
@@ -518,23 +518,18 @@ test('shows a whole image in the library, the picker and its dialog', async ({ p
 	await expect(thumbnail(page, 'preview-text.txt')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Preview preview-text.txt' })).toBeHidden();
 
-	// Few files leave the panel as high as many do, with the same distance to its corners.
+	// Few files leave the panel as high as many do. Without other pages below it, it goes down to the
+	// edge of the window, and it always goes from the sidebar to the other side.
 	const panel = page.getByRole('list', { name: 'Library' }).locator('..');
-	const height = async () => Math.round((await panel.boundingBox())?.height ?? 0);
 	await page.getByRole('searchbox').fill('preview-');
 	await expect(page.getByRole('list', { name: 'Library' }).getByRole('listitem')).toHaveCount(2);
-	const bottom = await panel.evaluate((element) => element.getBoundingClientRect().bottom);
-	expect(await height()).toBeGreaterThan(384);
-	expect(await page.evaluate(() => innerHeight - 24)).toBeCloseTo(bottom, 0);
+	const box = await panel.boundingBox();
+	const main = await page.locator('header').boundingBox();
+	if (!box || !main) throw new Error('The files are not visible');
+	expect(box.height).toBeGreaterThan(384);
+	expect(box.y + box.height).toBeCloseTo(await page.evaluate(() => innerHeight), 0);
+	expect([box.x, box.width]).toEqual([main.x, main.width]);
 	expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
-	const corners = await panel.evaluate((element) => {
-		const radius = (part: Element) => parseFloat(getComputedStyle(part).borderTopLeftRadius);
-		const card = element.querySelector('[data-slot=card]');
-		return (
-			radius(element) - (card ? radius(card) : 0) - parseFloat(getComputedStyle(element).padding)
-		);
-	});
-	expect(corners).toBe(0);
 
 	await button.click();
 	const image = preview.getByRole('img', { name: 'preview-wide' });

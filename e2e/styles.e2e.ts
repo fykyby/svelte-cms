@@ -93,10 +93,10 @@ test('scrolls only the fields of a long dialog', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 600 });
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
-	const dialog = page.getByRole('dialog', { name: 'New page' });
+	const dialog = page.getByRole('dialog', { name: 'New Page' });
 	await expect(dialog.getByRole('button', { name: 'Create page' })).toBeInViewport({ ratio: 1 });
 	expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
 
 	await dialog.getByText('Show in search engines').scrollIntoViewIfNeeded();
-	await expect(dialog.getByRole('heading', { name: 'New page' })).toBeInViewport({ ratio: 1 });
+	await expect(dialog.getByRole('heading', { name: 'New Page' })).toBeInViewport({ ratio: 1 });
 });

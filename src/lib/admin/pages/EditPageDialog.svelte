@@ -53,12 +53,12 @@
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="flex flex-col sm:max-w-3xl">
 			<Dialog.Header>
-				<Dialog.Title>Page settings</Dialog.Title>
+				<Dialog.Title>Page Settings</Dialog.Title>
 				<Dialog.Description>
 					Apart from the path, changes go live when you publish the page.
 				</Dialog.Description>
 			</Dialog.Header>
-			<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+			<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 				<input {...edit.fields.id.as('hidden', page.id)} />
 				<FormAlerts issues={edit.fields.issues()} />
 				<DialogScroll>

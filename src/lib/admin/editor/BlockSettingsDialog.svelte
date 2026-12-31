@@ -20,7 +20,6 @@
 	/** Changes how a block looks in its place on the page. The changes are saved with the page. */
 	let { label, definition, settings, onchange, onclose }: Props = $props();
 
-	const uid = $props.id();
 	const fields = $derived(definition.settings);
 	let open = $state(true);
 	let values = $state(untrack(() => readFields(fields, $state.snapshot(settings))));
@@ -47,18 +46,18 @@
 				They are only for this place on this page, and go live when you publish it.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form id={uid} onsubmit={apply} class="flex flex-col cms-tall:min-h-0" novalidate>
+		<form onsubmit={apply} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<DialogScroll>
 				<FieldsForm {fields} bind:values issues={tried ? issues : {}} pairs />
 			</DialogScroll>
+			<Dialog.Footer>
+				{#if changed}
+					<Button.Root variant="outline" onclick={() => (values = readFields(fields, {}))}>
+						Reset
+					</Button.Root>
+				{/if}
+				<Button.Root type="submit">Apply</Button.Root>
+			</Dialog.Footer>
 		</form>
-		<Dialog.Footer>
-			{#if changed}
-				<Button.Root variant="outline" onclick={() => (values = readFields(fields, {}))}>
-					Reset
-				</Button.Root>
-			{/if}
-			<Button.Root type="submit" form={uid}>Apply</Button.Root>
-		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

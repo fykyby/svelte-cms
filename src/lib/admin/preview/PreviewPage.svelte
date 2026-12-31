@@ -118,7 +118,7 @@
 		<!-- A sidebar, or a panel above the bar where there is no room for one. -->
 		<div
 			role="region"
-			aria-label="Text check"
+			aria-label="Text Check"
 			class="pointer-events-auto flex min-h-0 flex-col overflow-hidden text-subhead max-lg:max-h-[50svh] max-lg:rounded-chrome max-lg:glass-thick lg:fixed lg:inset-y-0 lg:right-0 lg:w-96 lg:border-l lg:border-glass-edge lg:glass lg:glass-docked"
 		>
 			<svelte:boundary>

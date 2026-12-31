@@ -24,14 +24,13 @@
 		type SeoResult
 	} from '../../core/seo.js';
 	import { findLanguage } from '../../core/text/language.js';
-	import { checkSeo, getLaunchChecks } from '../../remote/admin-seo.remote.js';
+	import { checkSeo } from '../../remote/admin-seo.remote.js';
 	import AltsDialog from '../media/AltsDialog.svelte';
 	import HeadsDialog from '../pages/HeadsDialog.svelte';
 	import { getConfig } from '../config-context.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FilterMenu from '../FilterMenu.svelte';
 	import ListPagination from '../ListPagination.svelte';
-	import LaunchDialog from './LaunchDialog.svelte';
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 
@@ -44,9 +43,6 @@
 	/** For links, which must not lead to the last filter while the results of the next one load. */
 	const latest = $derived(readSeoQuery($state.eager(page.url)));
 	const report = $derived(await checkSeo(query));
-	const checks = $derived(await getLaunchChecks());
-	const todo = $derived(checks.filter(({ done }) => !done).length);
-	let showsChecks = $state(false);
 	/** Those whose titles and descriptions editors type. Those of items come from their fields. */
 	const pageIds = $derived(
 		query.problem === 'title' || query.problem === 'description'
@@ -102,7 +98,7 @@
 	</span>
 {/snippet}
 
-<AdminPage title="SEO check" fill>
+<AdminPage title="SEO Check" fill>
 	<p class="max-w-prose text-subhead text-muted-foreground">
 		What could be better for search engines, in everything that is live. Drafts and links in the
 		site's code aren't checked. {canCheckTexts ? 'Headings, texts and phrases' : 'Headings'} are only
@@ -114,9 +110,6 @@
 		{:else if query.problem === 'alt' && report.total}
 			<Button.Root size="sm" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
 		{/if}
-		<Button.Root variant="outline" size="sm" onclick={() => (showsChecks = true)}>
-			Launch checklist{todo ? ` (${todo} to do)` : ''}
-		</Button.Root>
 	</Toolbar>
 	{#if report.unopened}
 		<p class="text-subhead text-warning-text">
@@ -209,4 +202,3 @@
 {#if addingAlts}
 	<AltsDialog usedOnly updates={[checkSeo]} onclose={() => (addingAlts = false)} />
 {/if}
-{#if showsChecks}<LaunchDialog {checks} onclose={() => (showsChecks = false)} />{/if}

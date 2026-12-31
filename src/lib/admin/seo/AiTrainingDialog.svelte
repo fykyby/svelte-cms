@@ -23,7 +23,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>AI training</Dialog.Title>
+			<Dialog.Title>AI Training</Dialog.Title>
 			<Dialog.Description>
 				Asks crawlers like GPTBot and ClaudeBot not to collect the site's texts to train AI models.
 				Search engines and AI assistants that look things up can still find the site. Not every

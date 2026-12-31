@@ -7,6 +7,6 @@ export const roles: Record<UserRole, { label: string; description: string }> = {
 	},
 	admin: {
 		label: 'Admin',
-		description: 'Can also manage users and the site settings.'
+		description: 'Can also manage users, the site settings and the SEO settings.'
 	}
 };

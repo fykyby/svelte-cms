@@ -90,6 +90,7 @@
 	preview={item.preview}
 	onunpublish={item.status === 'draft' ? undefined : () => (dialog = 'unpublish')}
 	livePath={item.status === 'draft' ? undefined : (item.path ?? undefined)}
+	seo={item.hasPage ? { kind: 'item', id: item.id } : undefined}
 	onduplicate={() => (dialog = 'duplicate')}
 	{save}
 	{deleted}

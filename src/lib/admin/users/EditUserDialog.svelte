@@ -25,7 +25,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Edit user</Dialog.Title>
+			<Dialog.Title>Edit User</Dialog.Title>
 			<Dialog.Description>Changes to {user.name} work at once.</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>

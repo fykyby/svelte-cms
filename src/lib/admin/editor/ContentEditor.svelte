@@ -6,6 +6,7 @@
 	import type { LayoutStatus } from '../../core/layout-draft.js';
 	import { mergeRecords, type Choices } from '../../core/merge.js';
 	import type { PreviewTarget } from '../../core/preview.js';
+	import type { FocusTarget } from '../../core/search-focus.js';
 	import type { DraftResult, NewerDraft } from '../../core/revisions.js';
 	import type { DraftTarget } from '../../core/presence.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -73,6 +74,8 @@
 		onunpublish?: () => void;
 		/** Where visitors find it. Left out if it has no address. */
 		livePath?: string;
+		/** What search engines can find here. Left out if there is no such page. */
+		seo?: FocusTarget;
 		/** Left out if there can't be another one. */
 		onduplicate?: () => void;
 		/** Buttons for what isn't part of the draft, such as Delete. */
@@ -101,6 +104,7 @@
 		deleted = false,
 		onunpublish,
 		livePath,
+		seo,
 		onduplicate,
 		actions: moreActions,
 		publishDialog
@@ -189,6 +193,7 @@
 		{onunpublish}
 		{preview}
 		{livePath}
+		{seo}
 		{onduplicate}
 		children={moreActions}
 	/>

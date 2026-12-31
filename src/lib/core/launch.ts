@@ -1,3 +1,4 @@
+import { ADMIN_PATH, SEO_SETTINGS_PATH } from './paths.js';
 import type { SiteSettings } from './site-settings.js';
 
 /** Something that should be right before visitors come. */
@@ -6,6 +7,8 @@ export interface LaunchCheck {
 	/** What it is now. */
 	text: string;
 	done: boolean;
+	/** Where to change it, if that isn't with the other settings of the site. */
+	elsewhere?: { href: string; label: string };
 }
 
 interface LaunchInput {
@@ -34,11 +37,15 @@ export function findOriginProblem(origin: string): string | undefined {
 export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): LaunchCheck[] {
 	const { maintenance, indexed, notFoundPage, favicon, shareImage, identity } = settings;
 	const problem = findOriginProblem(origin);
-	const check = (label: string, done: boolean, right: string, wrong: string): LaunchCheck => ({
-		label,
-		done,
-		text: done ? right : wrong
-	});
+	const check = (
+		label: string,
+		done: boolean,
+		right: string,
+		wrong: string,
+		elsewhere?: LaunchCheck['elsewhere']
+	): LaunchCheck => ({ label, done, text: done ? right : wrong, elsewhere });
+	const pages = { href: ADMIN_PATH, label: 'Pages' };
+	const seoSettings = { href: SEO_SETTINGS_PATH, label: 'SEO Settings' };
 
 	return [
 		check(
@@ -47,27 +54,29 @@ export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): Lau
 			`Search engines and shared links get ${origin}`,
 			`Search engines and shared links get ${origin}, which ${problem}. It is set in the app's code`
 		),
-		check('Home page', hasHomePage, 'It is live', 'No page is live at /'),
+		check('Home Page', hasHomePage, 'It is live', 'No page is live at /', pages),
 		check(
-			'Maintenance mode',
+			'Maintenance Mode',
 			!maintenance.enabled,
 			'Off: visitors see the site',
 			'On: visitors only get a message'
 		),
 		check(
-			'Search engines',
+			'Search Engines',
 			indexed,
 			'They can list the site',
-			'The whole site is hidden from them'
+			'The whole site is hidden from them',
+			seoSettings
 		),
 		check(
 			'Identity',
 			!!identity.name,
 			`The site is called ${identity.name}`,
-			'Search engines and shared links have no name for the site'
+			'Search engines and shared links have no name for the site',
+			seoSettings
 		),
 		check(
-			'Not found page',
+			'Not Found Page',
 			!!notFoundPage && notFoundPage.status !== 'draft',
 			`Visitors get ${notFoundPage?.path} for addresses that lead nowhere`,
 			notFoundPage
@@ -81,10 +90,11 @@ export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): Lau
 			'None is chosen: browsers show the icon of the app, if it has one'
 		),
 		check(
-			'Sharing image',
+			'Sharing Image',
 			!!shareImage,
 			'One is chosen',
-			'None is chosen: links to pages without an image are shown without one'
+			'None is chosen: links to pages without an image are shown without one',
+			seoSettings
 		)
 	];
 }

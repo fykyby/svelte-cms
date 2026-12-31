@@ -40,7 +40,7 @@
 				<DropdownMenu.Item onSelect={() => toggleTheme()}>
 					<SunIcon class="dark:hidden" />
 					<MoonIcon class="hidden dark:block" />
-					Toggle theme
+					Toggle Theme
 				</DropdownMenu.Item>
 				<DropdownMenu.Item>
 					{#snippet child({ props })}

@@ -22,7 +22,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Verification codes</Dialog.Title>
+			<Dialog.Title>Verification Codes</Dialog.Title>
 			<Dialog.Description>
 				These show that the site is yours. Choose the HTML tag as the way to verify it, and paste
 				the tag or only its code here.

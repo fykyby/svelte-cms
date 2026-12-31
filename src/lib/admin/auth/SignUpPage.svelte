@@ -11,7 +11,7 @@
 </script>
 
 <AuthCard
-	title="Create the admin account"
+	title="Create the Admin Account"
 	description="This site has no users yet. The account you create here will manage it."
 >
 	<form {...signUp.preflight(signUpSchema)} class="grid gap-6" novalidate>

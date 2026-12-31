@@ -52,7 +52,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{href ? 'Edit link' : 'Add link'}</Dialog.Title>
+			<Dialog.Title>{href ? 'Edit Link' : 'Add Link'}</Dialog.Title>
 			<Dialog.Description>
 				Choose a page of the site, or enter an address such as https://example.com.
 			</Dialog.Description>

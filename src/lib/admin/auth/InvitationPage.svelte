@@ -17,7 +17,7 @@
 </script>
 
 {#if invitation}
-	<AuthCard title="Create your account" description="You have been invited to manage this site.">
+	<AuthCard title="Create Your Account" description="You have been invited to manage this site.">
 		<form {...accept.preflight(acceptInvitationSchema)} class="grid gap-6" novalidate>
 			<FormAlerts issues={accept.fields.issues()} />
 			<input {..._token.as('hidden', token)} />

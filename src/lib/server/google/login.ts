@@ -97,7 +97,7 @@ export function createGoogleLogin({
 					const details = await report(response);
 					throw new SearchConsoleError(
 						details.includes('invalid_grant')
-							? `The login of ${account} at Google has ended. An admin can connect it again in the settings.`
+							? `The login of ${account} at Google has ended. An admin can connect it again under Search performance.`
 							: 'Google refused the client ID or secret of the app.'
 					);
 				}

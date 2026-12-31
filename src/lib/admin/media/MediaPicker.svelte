@@ -45,7 +45,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>Choose {imagesOnly ? 'an image' : 'a file'}</Dialog.Title>
+			<Dialog.Title>Choose {imagesOnly ? 'an Image' : 'a File'}</Dialog.Title>
 			<Dialog.Description>Upload a new one, or click one from the library.</Dialog.Description>
 		</Dialog.Header>
 		<MediaUploader {queue} {imagesOnly} />

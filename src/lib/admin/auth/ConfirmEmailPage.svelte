@@ -16,12 +16,12 @@
 </script>
 
 {#if confirm.result}
-	<AuthCard title="Email changed" description="From now on, log in with your new email.">
+	<AuthCard title="Email Changed" description="From now on, log in with your new email.">
 		<Button.Root href={ADMIN_PATH} class="w-full">Continue</Button.Root>
 	</AuthCard>
 {:else}
 	<!-- The link isn't enough: with a typo in the address, someone else gets it. -->
-	<AuthCard title="Confirm your new email" description="It then replaces the one you log in with.">
+	<AuthCard title="Confirm Your New Email" description="It then replaces the one you log in with.">
 		<form {...confirm.preflight(confirmEmailSchema)} class="grid gap-6" novalidate>
 			<FormAlerts issues={confirm.fields.issues()} />
 			<input {..._token.as('hidden', token)} />

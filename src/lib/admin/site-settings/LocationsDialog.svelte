@@ -40,7 +40,12 @@
 				see them is up to the site's code.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} bind:this={element} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+		<form
+			{...form}
+			bind:this={element}
+			class="flex flex-col gap-(--card-padding) cms-tall:min-h-0"
+			novalidate
+		>
 			<input {...save.fields.locations.as('hidden', JSON.stringify(values.locations))} />
 			<DialogScroll>
 				<FieldsForm fields={LOCATIONS_FIELDS} bind:values issues={tried ? issues : {}} />

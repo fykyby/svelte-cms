@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button, Link, Spinner } from '@fykyby/svelte-ui';
-	import { inspectPage } from '../../remote/admin-search.remote.js';
+	import { inspectPage } from '../../remote/admin-search-performance.remote.js';
 
 	let { path }: { path: string } = $props();
 

@@ -45,7 +45,7 @@
 				here is public. Only the name is needed.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<FormAlerts issues={save.fields.issues()} />
 			<DialogScroll>
 				<FormField

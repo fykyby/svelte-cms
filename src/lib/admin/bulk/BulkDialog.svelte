@@ -3,6 +3,7 @@
 	import type { RemoteForm, RemoteQueryUpdate } from '$app/server';
 	import { untrack, type Snippet } from 'svelte';
 	import type { BulkFailure, BulkResult } from '../../core/bulk.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
 	import { count, type BulkAction, type Noun, type SearchAction } from './bulk-action.js';
 	import type { Selection } from './selection.svelte.js';
@@ -89,17 +90,18 @@
 			{/if}
 		</AlertDialog.Header>
 		{#if failed.length}
-			<!-- The button of the dialog stays in view. -->
-			<div class="max-h-80 overflow-y-auto rounded-panel border" role="alert">
-				<ul class="divide-y">
-					{#each failed as { id, message } (id)}
-						<li class="grid gap-1 p-(--panel-padding) text-subhead wrap-anywhere">
-							<span class="font-medium">{names.get(id)}</span>
-							<span class="text-destructive-text">{message}</span>
-						</li>
-					{/each}
-				</ul>
-			</div>
+			<DialogScroll flush class="max-h-80 overflow-y-auto">
+				<div role="alert">
+					<ul class="divide-y">
+						{#each failed as { id, message } (id)}
+							<li class="grid gap-1 px-(--card-padding) py-4 text-subhead wrap-anywhere">
+								<span class="font-medium">{names.get(id)}</span>
+								<span class="text-destructive-text">{message}</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			</DialogScroll>
 		{/if}
 		<form {...form} class="grid gap-6">
 			<FormAlerts issues={change.fields.allIssues()} />

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { Alert, Button, Dialog } from '@fykyby/svelte-ui';
 	import type { GoogleLoginResult } from '../../core/search-performance.js';
-	import { connectGoogle, getSearchConnection } from '../../remote/admin-search.remote.js';
+	import {
+		connectGoogle,
+		getSearchConnection
+	} from '../../remote/admin-search-performance.remote.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
 	import GoogleAccount from './GoogleAccount.svelte';
@@ -51,7 +54,7 @@
 					The app uses the service account {connection.account}, and asks for {connection.property}.
 				{:else}
 					Shows here how people find the site in Google. The site has to be in Search Console
-					already: the verification codes in the settings help with that.
+					already: the verification codes in the SEO settings help with that.
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>

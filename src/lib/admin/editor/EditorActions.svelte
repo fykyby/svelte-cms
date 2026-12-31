@@ -1,15 +1,15 @@
 <script lang="ts">
-	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import SaveIcon from '@lucide/svelte/icons/save';
+	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import type { Snippet } from 'svelte';
 	import type { PreviewTarget } from '../../core/preview.js';
-	import { hasSearchConsole } from '../../remote/admin-search.remote.js';
+	import type { FocusTarget } from '../../core/search-focus.js';
 	import PreviewButton from '../preview/PreviewButton.svelte';
-	import PageSearchDialog from '../search/PageSearchDialog.svelte';
+	import PageSeoDialog from '../seo/PageSeoDialog.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 
 	interface Props {
@@ -25,6 +25,8 @@
 		preview: PreviewTarget;
 		/** Where visitors find it. Left out if it has no address. */
 		livePath?: string;
+		/** What search engines can find here. Left out if there is no such page. */
+		seo?: FocusTarget;
 		/** Left out if there can't be another one. */
 		onduplicate?: () => void;
 		/** Buttons for what isn't part of the draft, such as Settings and Delete. */
@@ -41,11 +43,12 @@
 		onunpublish,
 		preview,
 		livePath,
+		seo,
 		onduplicate,
 		children
 	}: Props = $props();
 
-	let showsSearch = $state(false);
+	let showsSeo = $state(false);
 </script>
 
 <ToolbarButton
@@ -70,12 +73,12 @@
 <PreviewButton target={preview} {unsaved} />
 {#if livePath}
 	<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
-	{#if await hasSearchConsole()}
-		<!-- Phones have no room for it, but the page for search performance has the same. -->
-		<span class="inline-flex max-sm:hidden">
-			<ToolbarButton label="In Google" Icon={ChartLineIcon} onclick={() => (showsSearch = true)} />
-		</span>
-	{/if}
+{/if}
+{#if seo}
+	<!-- Phones have no room for it, but the preview and the page for search performance have the same. -->
+	<span class="inline-flex max-sm:hidden">
+		<ToolbarButton label="SEO" Icon={SearchCheckIcon} onclick={() => (showsSeo = true)} />
+	</span>
 {/if}
 {#if onduplicate}
 	<!-- Copies what is saved. Phones have no room for it, but the menus in the lists have it too. -->
@@ -84,6 +87,6 @@
 	</span>
 {/if}
 {@render children?.()}
-{#if showsSearch && livePath}
-	<PageSearchDialog path={livePath} onclose={() => (showsSearch = false)} />
+{#if showsSeo && seo}
+	<PageSeoDialog target={seo} {preview} {livePath} onclose={() => (showsSeo = false)} />
 {/if}

@@ -46,10 +46,10 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>New page</Dialog.Title>
+			<Dialog.Title>New Page</Dialog.Title>
 			<Dialog.Description>Visitors can't see it until you publish it.</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<FormAlerts issues={create.fields.issues()} />
 			<DialogScroll>
 				{#if config.collections?.length}

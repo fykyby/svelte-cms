@@ -50,7 +50,7 @@
 				The new page gets a copy of the saved draft. Visitors can't see it until you publish it.
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<input {...duplicate.fields.id.as('hidden', page.id)} />
 			<FormAlerts issues={duplicate.fields.issues()} />
 			<DialogScroll>

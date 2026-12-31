@@ -563,16 +563,24 @@ it('names the places where something is used', () => {
 		layouts: ['Main'],
 		sharedBlocks: ['Offer'],
 		items: [],
-		siteSettings: false
+		siteSettings: false,
+		seoSettings: false
 	};
 	expect(describeUsage(usage)).toBe('the Main layout, the shared block “Offer”, /a, /b, /c');
-	expect(describeUsage({ ...usage, pages: [], siteSettings: true })).toBe(
-		'the site settings, the Main layout, the shared block “Offer”'
+	expect(describeUsage({ ...usage, pages: [], siteSettings: true, seoSettings: true })).toBe(
+		'the site settings, the SEO settings, the Main layout, the shared block “Offer”'
 	);
 	expect(describeUsage({ ...usage, items: ['Post “A”', 'Post “B”'] })).toBe(
 		'the Main layout, the shared block “Offer”, the Post “A”, the Post “B”, /a, and 2 more'
 	);
 	expect(
-		describeUsage({ pages: [], layouts: [], sharedBlocks: [], items: [], siteSettings: false })
+		describeUsage({
+			pages: [],
+			layouts: [],
+			sharedBlocks: [],
+			items: [],
+			siteSettings: false,
+			seoSettings: false
+		})
 	).toBe('');
 });

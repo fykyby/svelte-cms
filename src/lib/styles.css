@@ -32,3 +32,7 @@
 		@slot;
 	}
 }
+
+/* A part of a dialog or a page with nothing below it, so that it can go down to the edge. The kit puts
+   the button that closes a dialog last. */
+@custom-variant cms-last (&:not(:has(~ :not([data-slot='dialog-close']))));

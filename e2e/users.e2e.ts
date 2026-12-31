@@ -114,8 +114,12 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	await expect(invited.getByRole('button', { name: 'New page' })).toBeVisible();
 	await expect(invited.getByRole('link', { name: 'Redirects' })).toBeVisible();
 	await expect(invited.getByRole('link', { name: 'Users' })).toBeHidden();
-	await expect(invited.getByRole('link', { name: 'Settings', exact: true })).toBeHidden();
-	for (const path of ['/_/admin/users', '/_/admin/settings']) {
+	await expect(invited.getByRole('link', { name: 'Site Settings', exact: true })).toBeHidden();
+	await expect(invited.getByRole('link', { name: 'SEO Check' })).toBeVisible();
+	await expect(invited.getByRole('link', { name: 'SEO Settings' })).toBeHidden();
+	// Only admins can connect Google, and nobody has.
+	await expect(invited.getByRole('link', { name: 'Search Performance' })).toBeHidden();
+	for (const path of ['/_/admin/users', '/_/admin/settings', '/_/admin/seo/settings']) {
 		expect((await invited.goto(path))?.status()).toBe(403);
 	}
 
@@ -164,7 +168,7 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	await expect(row(page, renamed.email)).toContainText(renamed.name);
 	await expect(row(page, renamed.email)).toContainText('Admin');
 	expect((await invited.goto('/_/admin/users'))?.status()).toBe(200);
-	await expect(invited.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+	await expect(invited.getByRole('link', { name: 'Site Settings', exact: true })).toBeVisible();
 
 	await choose(page, renamed.email, 'Change password');
 	await dialog.getByLabel('New password').fill('short');

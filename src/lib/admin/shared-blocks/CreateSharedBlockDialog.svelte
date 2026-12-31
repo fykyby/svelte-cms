@@ -42,7 +42,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>New shared block</Dialog.Title>
+			<Dialog.Title>New Shared Block</Dialog.Title>
 			<Dialog.Description>
 				Its content is the same on every page you add it to. Visitors never see its name.
 			</Dialog.Description>

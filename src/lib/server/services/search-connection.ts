@@ -63,7 +63,7 @@ export function createSearchConnectionService(
 	}
 
 	return {
-		/** What the site settings show. Never has the login itself. */
+		/** What the admin panel shows. Never has the login itself. */
 		async get(): Promise<SearchConnection> {
 			if (google?.kind === 'key') {
 				const { account, property = site } = google;

@@ -18,11 +18,11 @@
 </script>
 
 {#if reset.result}
-	<AuthCard title="Password changed" description="You can now log in with your new password.">
+	<AuthCard title="Password Changed" description="You can now log in with your new password.">
 		<Button.Root href={LOGIN_PATH} class="w-full">Log in</Button.Root>
 	</AuthCard>
 {:else}
-	<AuthCard title="Choose a new password" description="This logs you out on all devices.">
+	<AuthCard title="Choose a New Password" description="This logs you out on all devices.">
 		<form {...reset.preflight(resetPasswordSchema)} class="grid gap-6" novalidate>
 			<FormAlerts issues={reset.fields.issues()} />
 			<input {..._token.as('hidden', token)} />

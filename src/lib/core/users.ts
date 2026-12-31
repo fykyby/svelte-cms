@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { newPassword } from './credentials.js';
 
-/** Admins also manage the users and the site settings. Everything else is open to both. */
+/** Admins also manage the users, the site settings and the SEO settings. Everything else is open to both. */
 export const USER_ROLES = ['editor', 'admin'] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];

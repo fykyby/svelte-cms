@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Field, Select, Switch, Textarea } from '@fykyby/svelte-ui';
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
@@ -51,95 +51,115 @@
 	let image = $state(untrack(() => page?.image ?? ''));
 </script>
 
-<!-- What it is on the left, and how others see it on the right. -->
-<div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
-	<div class="grid grid-cols-1 content-start gap-6">
-		<FormField
-			label="Path"
-			description={pathHelp}
-			{...fields.path.as('text', page?.path)}
-			issues={fields.path.issues()}
-		/>
-		<FormField
-			label="Title"
-			description={collection
-				? 'Only for items without a title of their own.'
-				: "Shown in the browser's tab and in search results."}
-			{...fields.title.as('text', page?.title)}
-			issues={fields.title.issues()}
-		/>
-		<Field.Root>
-			<Field.Label>Description</Field.Label>
-			<Textarea.Root {...fields.description.as('text', page?.description)} />
-			<Field.Description>
-				{#if collection}
-					Optional. Only for items without a description of their own.
-				{:else}
-					Optional. A sentence or two for search results, in at most about 160 characters.
-				{/if}
-			</Field.Description>
-			<Field.Error errors={fields.description.issues()?.map(({ message }) => message)} />
-		</Field.Root>
-		<Field.Root>
-			<Field.Label>Layout</Field.Label>
-			<Select.Root type="single" name={fields.layout.as('text').name} bind:value={layout}>
-				<Select.Trigger class="w-full">
-					{layouts.find(({ value }) => value === layout)?.label ?? 'Choose a layout'}
-				</Select.Trigger>
-				<Select.Content>
-					{#each layouts as { value, label } (value)}
-						<Select.Item {value} {label}>{label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<Field.Error errors={fields.layout.issues()?.map(({ message }) => message)} />
-		</Field.Root>
-		<Field.Root>
-			<div class="flex items-center gap-3">
-				<Switch.Root name={fields.index.as('checkbox').name} bind:checked={index} />
-				<Field.Label>Show in search engines</Field.Label>
-			</div>
-			<Field.Description>
-				{#if collection}
-					Turn it off to hide all items of the collection.
-				{:else}
-					Turn it off for pages that people shouldn't find in search results, such as a thank-you
-					page.
-				{/if}
-			</Field.Description>
-		</Field.Root>
-	</div>
-	<div class="grid grid-cols-1 content-start gap-6">
-		<div class="grid gap-2">
-			<input type="hidden" name={fields.image.as('text').name} value={image} />
-			<MediaControl
-				kind="image"
-				label="Image for shared links"
-				bind:value={image}
-				issues={fields.image.issues()?.map(({ message }) => message)}
-			/>
-			<p class="text-footnote text-muted-foreground">
-				{collection
-					? 'Optional. Only for items without an image of their own.'
-					: 'Optional. Shown when someone shares the page. Without it, that is the image of the site.'}
-			</p>
+{#snippet section(title: string, fields: Snippet, preview?: Snippet)}
+	<section class="grid grid-cols-1 gap-4 not-first:border-t not-first:pt-6">
+		<h3 class="text-headline">{title}</h3>
+		<!-- What is typed on the left, and how others see it on the right. -->
+		<div class={['grid grid-cols-1 gap-6', preview && 'md:grid-cols-2 md:gap-8']}>
+			<div class="grid grid-cols-1 content-start gap-6">{@render fields()}</div>
+			{#if preview}<div class="grid grid-cols-1 content-start">{@render preview()}</div>{/if}
 		</div>
-		<!-- The items of a collection each have their own. -->
-		{#if !collection}
-			<SharePreview
-				title={fields.title.value() ?? page?.title ?? ''}
-				description={fields.description.value() ?? page?.description ?? ''}
-				{image}
-			/>
-		{/if}
-		{#if !collection && index}
-			<SearchPreview
-				{config}
-				path={fields.path.value() ?? page?.path ?? ''}
-				title={fields.title.value() ?? page?.title ?? ''}
-				description={fields.description.value() ?? page?.description ?? ''}
-				{layout}
-			/>
-		{/if}
+	</section>
+{/snippet}
+
+{#snippet basics()}
+	<FormField
+		label="Path"
+		description={pathHelp}
+		{...fields.path.as('text', page?.path)}
+		issues={fields.path.issues()}
+	/>
+	<Field.Root>
+		<Field.Label>Layout</Field.Label>
+		<Select.Root type="single" name={fields.layout.as('text').name} bind:value={layout}>
+			<Select.Trigger class="w-full">
+				{layouts.find(({ value }) => value === layout)?.label ?? 'Choose a layout'}
+			</Select.Trigger>
+			<Select.Content>
+				{#each layouts as { value, label } (value)}
+					<Select.Item {value} {label}>{label}</Select.Item>
+				{/each}
+			</Select.Content>
+		</Select.Root>
+		<Field.Error errors={fields.layout.issues()?.map(({ message }) => message)} />
+	</Field.Root>
+{/snippet}
+
+{#snippet search()}
+	<FormField
+		label="Title"
+		description={collection
+			? 'Only for items without a title of their own.'
+			: "Shown in the browser's tab and in search results."}
+		{...fields.title.as('text', page?.title)}
+		issues={fields.title.issues()}
+	/>
+	<Field.Root>
+		<Field.Label>Description</Field.Label>
+		<Textarea.Root {...fields.description.as('text', page?.description)} />
+		<Field.Description>
+			{#if collection}
+				Optional. Only for items without a description of their own.
+			{:else}
+				Optional. A sentence or two for search results, in at most about 160 characters.
+			{/if}
+		</Field.Description>
+		<Field.Error errors={fields.description.issues()?.map(({ message }) => message)} />
+	</Field.Root>
+	<Field.Root>
+		<div class="flex items-center gap-3">
+			<Switch.Root name={fields.index.as('checkbox').name} bind:checked={index} />
+			<Field.Label>Show in search engines</Field.Label>
+		</div>
+		<Field.Description>
+			{#if collection}
+				Turn it off to hide all items of the collection.
+			{:else}
+				Turn it off for pages that people shouldn't find in search results, such as a thank-you
+				page.
+			{/if}
+		</Field.Description>
+	</Field.Root>
+{/snippet}
+
+{#snippet searchPreview()}
+	{#if index}
+		<SearchPreview
+			{config}
+			path={fields.path.value() ?? page?.path ?? ''}
+			title={fields.title.value() ?? page?.title ?? ''}
+			description={fields.description.value() ?? page?.description ?? ''}
+			{layout}
+		/>
+	{/if}
+{/snippet}
+
+{#snippet sharing()}
+	<div class="grid content-start gap-2">
+		<input type="hidden" name={fields.image.as('text').name} value={image} />
+		<MediaControl
+			kind="image"
+			label="Image for shared links"
+			bind:value={image}
+			issues={fields.image.issues()?.map(({ message }) => message)}
+		/>
+		<p class="text-footnote text-muted-foreground">
+			{collection
+				? 'Optional. Only for items without an image of their own.'
+				: 'Optional. Shown when someone shares the page. Without it, that is the image of the site.'}
+		</p>
 	</div>
-</div>
+{/snippet}
+
+{#snippet sharePreview()}
+	<SharePreview
+		title={fields.title.value() ?? page?.title ?? ''}
+		description={fields.description.value() ?? page?.description ?? ''}
+		{image}
+	/>
+{/snippet}
+
+<!-- The items of a collection each have their own previews. -->
+{@render section('Page', basics)}
+{@render section('Search Results', search, collection ? undefined : searchPreview)}
+{@render section('Shared Links', sharing, collection ? undefined : sharePreview)}

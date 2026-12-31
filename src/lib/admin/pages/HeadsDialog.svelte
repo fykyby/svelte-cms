@@ -5,6 +5,7 @@
 	import type { PageHead } from '../../core/page-settings.js';
 	import { DESCRIPTION_LENGTH, TITLE_LENGTH } from '../../core/seo.js';
 	import { getPageHeads, savePageHeads } from '../../remote/admin-pages.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
 
 	interface Props {
@@ -68,17 +69,16 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Titles and descriptions</Dialog.Title>
+			<Dialog.Title>Titles and Descriptions</Dialog.Title>
 			<Dialog.Description>
 				For browsers and search engines. Layouts can add something to the title, such as the name of
 				the site.
 			</Dialog.Description>
 		</Dialog.Header>
-		<!-- Only the pages scroll, so that the buttons stay in view. -->
-		<div class="min-h-40 flex-1 divide-y overflow-y-auto rounded-panel border">
+		<DialogScroll flush class="min-h-40 flex-1 divide-y overflow-y-auto">
 			{#each pages as page (page.id)}
 				{const values = $derived(changes.get(page.id) ?? page)}
-				<fieldset class="grid grid-cols-1 gap-4 p-4">
+				<fieldset class="grid grid-cols-1 gap-4 px-(--card-padding) py-6">
 					<legend class="contents">
 						<span class="font-medium break-words">{page.path}</span>
 					</legend>
@@ -105,7 +105,7 @@
 					</Field.Root>
 				</fieldset>
 			{/each}
-		</div>
+		</DialogScroll>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={save.fields.allIssues()} />
 			<input

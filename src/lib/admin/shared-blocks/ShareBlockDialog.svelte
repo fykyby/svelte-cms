@@ -32,7 +32,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Share block</Dialog.Title>
+			<Dialog.Title>Share Block</Dialog.Title>
 			<Dialog.Description>
 				You can then add it to other pages, and change its content in one place. Visitors never see
 				its name.

@@ -53,21 +53,22 @@ test('shows how a shared link looks', async ({ page }) => {
 });
 
 test('has a checklist for the launch', async ({ page }) => {
-	await page.goto('/_/admin/seo', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/settings', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /^Launch checklist \(\d+ to do\)$/ }).click();
-	const dialog = page.getByRole('dialog', { name: 'Launch checklist' });
+	const dialog = page.getByRole('dialog', { name: 'Launch Checklist' });
 	await expect(dialog).toContainText('http://localhost:4173, which only works on a computer');
 	await expect(dialog).toContainText('It is live');
-	await dialog.getByRole('link', { name: 'Open settings' }).click();
-	await expect(page).toHaveURL('/_/admin/settings');
+	// What isn't in the site settings has a link.
+	await dialog.getByRole('link', { name: 'SEO Settings' }).first().click();
+	await expect(page).toHaveURL('/_/admin/seo/settings');
 });
 
 test('lists what could be better, with links to the editors', async ({ page }) => {
 	await createPage(page, 'Unfinished', '/0-seo-check');
 	const row = page.getByRole('row').filter({ hasText: '/0-seo-check' });
 	const openCheck = async () => {
-		await page.getByRole('link', { name: 'SEO check' }).click();
-		await expect(page.getByRole('heading', { name: 'SEO check', level: 1 })).toBeVisible();
+		await page.getByRole('link', { name: 'SEO Check' }).click();
+		await expect(page.getByRole('heading', { name: 'SEO Check', level: 1 })).toBeVisible();
 		await expect(page.getByRole('table')).toBeVisible();
 	};
 	await openCheck();
@@ -129,7 +130,7 @@ test('finds pages that are hard to read, or lack their phrase', async ({ page })
 	const opened = page.waitForEvent('popup');
 	await row.getByRole('link', { name: 'Show in the preview' }).click();
 	const tab = await opened;
-	const panel = tab.getByRole('region', { name: 'Text check' });
+	const panel = tab.getByRole('region', { name: 'Text Check' });
 	await expect(panel).toContainText('1 sentence with more than 25 words');
 	await panel.getByRole('button', { name: 'Add', exact: true }).click();
 	await tab.getByRole('dialog').getByLabel('Main phrase').fill('rye bread');
@@ -138,6 +139,26 @@ test('finds pages that are hard to read, or lack their phrase', async ({ page })
 
 	await page.goto('/_/admin/seo?problem=phrases', { waitUntil: 'networkidle' });
 	await expect(row).toContainText("“rye bread” isn't in the title");
+});
+
+test('has the phrases and the text check of a page in its editor', async ({ page }) => {
+	await createPage(page, 'Our cakes', '/0-seo-editor');
+	await button(page, 'SEO').click();
+	const dialog = page.getByRole('dialog', { name: 'SEO', exact: true });
+	await expect(dialog).toContainText('Say what people should find this page for');
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	const phrases = page.getByRole('dialog', { name: 'Search Phrases' });
+	await phrases.getByLabel('Main phrase').fill('wedding cakes');
+	await phrases.getByRole('button', { name: 'Save' }).click();
+	await expect(phrases).toBeHidden();
+	await expect(dialog).toContainText('wedding cakes');
+	// Nobody can find a draft there.
+	await expect(dialog.getByRole('heading', { name: 'In Google' })).toBeHidden();
+
+	const opened = page.waitForEvent('popup');
+	await dialog.getByRole('link', { name: 'Check text' }).click();
+	const panel = (await opened).getByRole('region', { name: 'Text Check' });
+	await expect(panel).toContainText('wedding cakes');
 });
 
 test('lists redirects that lead nowhere, with a link to them', async ({ page }) => {

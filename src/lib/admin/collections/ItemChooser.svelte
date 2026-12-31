@@ -4,6 +4,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { ITEM_ORDERS, type ItemOrder } from '../../core/item-lists.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
+	import DialogScroll from '../DialogScroll.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import SearchInput from '../SearchInput.svelte';
 	import SortMenu from '../SortMenu.svelte';
@@ -29,7 +30,10 @@
 		onchoose: (items: ItemRow[], chosen: boolean) => void;
 	}
 
-	/** Searches the items of a collection, to choose some of them in a dialog. */
+	/**
+	 * Searches the items of a collection, to choose some of them in a dialog. Its parts go right into the
+	 * content of the dialog.
+	 */
 	let {
 		collection,
 		multiple = false,
@@ -99,92 +103,91 @@
 	{#if item.status === 'draft'}<StatusBadge status={item.status} />{/if}
 {/snippet}
 
-<!-- In low windows, the list gets shorter than usual. -->
-<div class="flex flex-col gap-4 cms-tall:min-h-0">
-	<div class="flex items-center gap-2">
-		<SearchInput
-			label="Search {collection.label}"
-			class="max-w-none min-w-0"
-			bind:text
-			onsearch={(next: string) => {
-				search = next;
-				page = 1;
-			}}
-		/>
-		<SortMenu
-			orders={ITEM_ORDERS}
-			value={order}
-			onchange={(value: ItemOrder) => sort(value, chosenFirst)}
-		>
-			{#if first}
-				<DropdownMenu.Separator />
-				<DropdownMenu.CheckboxItem
-					closeOnSelect
-					bind:checked={() => chosenFirst, (value) => sort(order, value)}
-				>
-					Chosen ones at the top
-				</DropdownMenu.CheckboxItem>
-			{/if}
-		</SortMenu>
-	</div>
-	{#if list.items.length}
-		<div class="flex flex-col overflow-hidden rounded-panel border cms-tall:min-h-0">
-			{#if multiple && selectAll}
-				<label class="flex items-center gap-3 border-b px-5 py-3 text-subhead">
-					<Checkbox.Root
-						disabled={!enabled.length}
-						bind:checked={
-							() => enabled.length > 0 && chosen.length === enabled.length,
-							(checked) => onchoose(enabled, checked)
-						}
-						indeterminate={chosen.length > 0 && chosen.length < enabled.length}
-					/>
-					All on this page
-				</label>
-			{/if}
-			<!-- The buttons of the dialog stay in view. -->
-			<div bind:this={rows} class="max-h-80 min-h-16 divide-y overflow-y-auto">
-				{#each groups as { label, items } (label)}
-					<div class="p-2">
-						{#if isGrouped}
-							<p class="px-3 py-2 text-footnote text-muted-foreground" aria-hidden="true">
-								{label}
-							</p>
-						{/if}
-						<ul aria-label={isGrouped ? label : collection.label}>
-							{#each items as item (item.id)}
-								<li>
-									{#if multiple}
-										<label class={rowClass(item)}>
-											<Checkbox.Root
-												aria-label={item.title}
-												disabled={isDisabled(item)}
-												bind:checked={() => isChosen(item), (checked) => onchoose([item], checked)}
-											/>
-											{@render content(item)}
-										</label>
-									{:else}
-										<button
-											type="button"
-											class={rowClass(item)}
-											disabled={isDisabled(item)}
-											aria-current={isChosen(item) ? 'true' : undefined}
-											onclick={() => onchoose([item], true)}
-										>
-											{@render content(item)}
-										</button>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/each}
-			</div>
-		</div>
-	{:else}
-		<p class="text-center text-subhead text-muted-foreground">
-			{search ? 'Nothing found.' : `Nothing in ${collection.label} yet.`}
-		</p>
-	{/if}
-	<ListPagination {list} onchange={open} />
+<div class="flex items-center gap-2">
+	<SearchInput
+		label="Search {collection.label}"
+		class="max-w-none min-w-0"
+		bind:text
+		onsearch={(next: string) => {
+			search = next;
+			page = 1;
+		}}
+	/>
+	<SortMenu
+		orders={ITEM_ORDERS}
+		value={order}
+		onchange={(value: ItemOrder) => sort(value, chosenFirst)}
+	>
+		{#if first}
+			<DropdownMenu.Separator />
+			<DropdownMenu.CheckboxItem
+				closeOnSelect
+				bind:checked={() => chosenFirst, (value) => sort(order, value)}
+			>
+				Chosen ones at the top
+			</DropdownMenu.CheckboxItem>
+		{/if}
+	</SortMenu>
 </div>
+{#if list.items.length}
+	<DialogScroll bind:ref={rows} flush class="max-h-80 shrink overflow-y-auto">
+		{#if multiple && selectAll}
+			<!-- Stays at the top, on the color of the dialog. -->
+			<label
+				class="sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-(--card-padding) py-3 text-subhead"
+			>
+				<Checkbox.Root
+					disabled={!enabled.length}
+					bind:checked={
+						() => enabled.length > 0 && chosen.length === enabled.length,
+						(checked) => onchoose(enabled, checked)
+					}
+					indeterminate={chosen.length > 0 && chosen.length < enabled.length}
+				/>
+				All on this page
+			</label>
+		{/if}
+		<div class="divide-y">
+			{#each groups as { label, items } (label)}
+				<div class="px-4 py-2">
+					{#if isGrouped}
+						<p class="px-3 py-2 text-footnote text-muted-foreground" aria-hidden="true">
+							{label}
+						</p>
+					{/if}
+					<ul aria-label={isGrouped ? label : collection.label}>
+						{#each items as item (item.id)}
+							<li>
+								{#if multiple}
+									<label class={rowClass(item)}>
+										<Checkbox.Root
+											aria-label={item.title}
+											disabled={isDisabled(item)}
+											bind:checked={() => isChosen(item), (checked) => onchoose([item], checked)}
+										/>
+										{@render content(item)}
+									</label>
+								{:else}
+									<button
+										type="button"
+										class={rowClass(item)}
+										disabled={isDisabled(item)}
+										aria-current={isChosen(item) ? 'true' : undefined}
+										onclick={() => onchoose([item], true)}
+									>
+										{@render content(item)}
+									</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
+		</div>
+	</DialogScroll>
+{:else}
+	<p class="text-center text-subhead text-muted-foreground">
+		{search ? 'Nothing found.' : `Nothing in ${collection.label} yet.`}
+	</p>
+{/if}
+<ListPagination {list} onchange={open} />

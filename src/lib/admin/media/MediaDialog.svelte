@@ -50,7 +50,7 @@
 				<MediaDetails {item} explain />
 			</Dialog.Description>
 		</Dialog.Header>
-		<form {...form} class="flex flex-col gap-6 cms-tall:min-h-0" novalidate>
+		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			{#each update.fields.issues() ?? [] as { message } (message)}
 				<Alert.Root variant="destructive" role="alert">
 					<Alert.Title>{message}</Alert.Title>

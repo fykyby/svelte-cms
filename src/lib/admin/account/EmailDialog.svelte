@@ -22,7 +22,7 @@
 	<Dialog.Content class="sm:max-w-md">
 		{#if change.result}
 			<Dialog.Header>
-				<Dialog.Title>Check your email</Dialog.Title>
+				<Dialog.Title>Check Your Email</Dialog.Title>
 				<Dialog.Description>
 					Open the link we sent to {change.result.email} within an hour. Until then, you log in with your
 					old email.
@@ -33,7 +33,7 @@
 			</Dialog.Footer>
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Change email</Dialog.Title>
+				<Dialog.Title>Change Email</Dialog.Title>
 				<Dialog.Description>
 					We'll send a link to the new address. Open it and enter your password to confirm.
 				</Dialog.Description>

@@ -73,7 +73,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Choose {field.unique ? `a ${noun}` : plural}</Dialog.Title>
+			<Dialog.Title>
+				Choose {field.unique ? `a ${collection.itemLabel}` : collection.label}
+			</Dialog.Title>
 			<Dialog.Description>
 				{#if field.unique}
 					Only one {noun} can have “{item.title}”.

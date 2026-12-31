@@ -240,6 +240,7 @@
 		onunpublish={page.status === 'draft' ? undefined : () => (dialog = { type: 'unpublish' })}
 		preview={page.preview}
 		livePath={page.status === 'draft' || page.collection ? undefined : page.path}
+		seo={page.collection ? undefined : { kind: 'page', id: page.id }}
 		onduplicate={page.collection ? undefined : () => (dialog = { type: 'duplicate' })}
 	>
 		<ToolbarButton

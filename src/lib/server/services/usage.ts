@@ -6,8 +6,10 @@ import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
 import { items, layouts, pages, sharedBlocks, siteSettings } from '../db/schema.js';
 
-/** The files that are chosen in the site settings. */
-const SITE_IMAGES = [siteSettings.favicon, siteSettings.logo, siteSettings.shareImage];
+/** The files that are chosen in the SEO settings. */
+const SEO_IMAGES = [siteSettings.logo, siteSettings.shareImage];
+/** Those of the whole site. */
+const SITE_IMAGES = [siteSettings.favicon, ...SEO_IMAGES];
 
 /**
  * Where files, items or pages are used, apart from links between them. Their ids are unique, so they
@@ -22,25 +24,27 @@ export async function findUsage(db: Database, config: CmsConfig, ids: string[]):
 			)
 		);
 
-	const [usedPages, usedLayouts, usedShared, usedItems, usedSettings] = await Promise.all([
-		db
-			.select({ path: pages.path })
-			.from(pages)
-			.where(and(uses(pages), notInArray(pages.id, ids)))
-			.orderBy(pages.path),
-		db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
-		db
-			.select({ name: sharedBlocks.name })
-			.from(sharedBlocks)
-			.where(uses(sharedBlocks))
-			.orderBy(sharedBlocks.name),
-		db
-			.select({ collection: items.collection, slug: items.slug, draft: items.draft })
-			.from(items)
-			.where(and(uses(items), notInArray(items.id, ids)))
-			.orderBy(items.collection, items.slug),
-		db.$count(siteSettings, or(...SITE_IMAGES.map((image) => inArray(image, ids))))
-	]);
+	const [usedPages, usedLayouts, usedShared, usedItems, usedSettings, usedSeoSettings] =
+		await Promise.all([
+			db
+				.select({ path: pages.path })
+				.from(pages)
+				.where(and(uses(pages), notInArray(pages.id, ids)))
+				.orderBy(pages.path),
+			db.select({ name: layouts.name }).from(layouts).where(uses(layouts)),
+			db
+				.select({ name: sharedBlocks.name })
+				.from(sharedBlocks)
+				.where(uses(sharedBlocks))
+				.orderBy(sharedBlocks.name),
+			db
+				.select({ collection: items.collection, slug: items.slug, draft: items.draft })
+				.from(items)
+				.where(and(uses(items), notInArray(items.id, ids)))
+				.orderBy(items.collection, items.slug),
+			db.$count(siteSettings, inArray(siteSettings.favicon, ids)),
+			db.$count(siteSettings, or(...SEO_IMAGES.map((image) => inArray(image, ids))))
+		]);
 	const names = new Set(usedLayouts.map(({ name }) => name));
 
 	return {
@@ -52,7 +56,8 @@ export async function findUsage(db: Database, config: CmsConfig, ids: string[]):
 		items: usedItems
 			.filter(({ collection }) => findCollection(config, collection))
 			.map((item) => describeItem(config, item)),
-		siteSettings: usedSettings > 0
+		siteSettings: usedSettings > 0,
+		seoSettings: usedSeoSettings > 0
 	};
 }
 

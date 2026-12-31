@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button, toast } from '@fykyby/svelte-ui';
 	import { SITEMAP_PATH } from '../../core/paths.js';
-	import { getSitemapStatus, submitSitemap } from '../../remote/admin-search.remote.js';
+	import { getSitemapStatus, submitSitemap } from '../../remote/admin-search-performance.remote.js';
 	import { getCurrentUser } from '../../remote/auth.remote.js';
 
 	/** Whether Google knows the sitemap. */

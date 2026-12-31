@@ -23,7 +23,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Change name</Dialog.Title>
+			<Dialog.Title>Change Name</Dialog.Title>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={change.fields.issues()} />

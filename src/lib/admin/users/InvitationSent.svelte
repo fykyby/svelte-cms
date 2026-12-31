@@ -7,7 +7,7 @@
 
 <!-- What a dialog shows once there is a link for someone. It can't be shown again later. -->
 <Dialog.Header>
-	<Dialog.Title>{sent.link ? 'Send them this link' : 'Invitation sent'}</Dialog.Title>
+	<Dialog.Title>{sent.link ? 'Send Them This Link' : 'Invitation Sent'}</Dialog.Title>
 	<Dialog.Description>
 		{#if sent.link}
 			We couldn't email {sent.email}, so send them the link yourself. It works once, for

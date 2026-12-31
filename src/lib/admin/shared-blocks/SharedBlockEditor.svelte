@@ -42,7 +42,7 @@
 	{config}
 	target={{ kind: 'sharedBlock', id: block.id }}
 	{reload}
-	title="Shared block: {block.name}"
+	title="Shared Block: {block.name}"
 	back={{ href: SHARED_BLOCKS_PATH, label: 'Back to shared blocks' }}
 	label={block.name}
 	fields={definition?.fields ?? {}}
