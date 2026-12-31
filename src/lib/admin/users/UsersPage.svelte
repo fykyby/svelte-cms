@@ -13,10 +13,11 @@
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import CancelInvitationDialog from './CancelInvitationDialog.svelte';
+	import EditUserDialog from './EditUserDialog.svelte';
 	import InviteDialog from './InviteDialog.svelte';
 	import RemoveUserDialog from './RemoveUserDialog.svelte';
 	import RenewInvitationDialog from './RenewInvitationDialog.svelte';
-	import RoleDialog from './RoleDialog.svelte';
+	import UserPasswordDialog from './UserPasswordDialog.svelte';
 	import UserRow from './UserRow.svelte';
 
 	const query = $derived(readListQuery(page.url));
@@ -27,7 +28,7 @@
 
 	let dialog = $state.raw<
 		| { type: 'invite' }
-		| { type: 'role' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
+		| { type: 'edit' | 'password' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -57,7 +58,8 @@
 					<UserRow
 						{user}
 						isSelf={user.id === current.id}
-						onchangerole={() => (dialog = { type: 'role', user })}
+						onedit={() => (dialog = { type: 'edit', user })}
+						onchangepassword={() => (dialog = { type: 'password', user })}
 						onremove={() => (dialog = { type: 'remove', user })}
 						onrenew={() => (dialog = { type: 'renew', user })}
 						oncancel={() => (dialog = { type: 'cancel', user })}
@@ -73,8 +75,10 @@
 
 {#if dialog?.type === 'invite'}
 	<InviteDialog onclose={close} />
-{:else if dialog?.type === 'role'}
-	<RoleDialog user={dialog.user} onclose={close} />
+{:else if dialog?.type === 'edit'}
+	<EditUserDialog user={dialog.user} onclose={close} />
+{:else if dialog?.type === 'password'}
+	<UserPasswordDialog user={dialog.user} onclose={close} />
 {:else if dialog?.type === 'remove'}
 	<RemoveUserDialog user={dialog.user} onclose={close} />
 {:else if dialog?.type === 'renew'}

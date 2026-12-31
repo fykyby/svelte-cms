@@ -1,0 +1,47 @@
+<script lang="ts">
+	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { MIN_PASSWORD_LENGTH } from '../../core/credentials.js';
+	import { setUserPasswordSchema, type UserSummary } from '../../core/users.js';
+	import { setUserPassword } from '../../remote/admin-users.remote.js';
+	import FormAlerts from '../FormAlerts.svelte';
+	import FormField from '../FormField.svelte';
+
+	let { user, onclose }: { user: UserSummary; onclose: () => void } = $props();
+
+	let open = $state(true);
+
+	const uid = $props.id();
+	const change = setUserPassword.for(uid);
+
+	const form = change.preflight(setUserPasswordSchema).enhance(async (form) => {
+		// The list doesn't show anything about passwords, so there is nothing to refresh.
+		if (!(await form.submit().updates()) || !change.result) return;
+		toast.success('Password changed');
+		open = false;
+	});
+</script>
+
+<Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Change password</Dialog.Title>
+			<Dialog.Description>
+				This logs {user.name} out everywhere. They aren't told, so give them the new password yourself.
+			</Dialog.Description>
+		</Dialog.Header>
+		<form {...form} class="grid gap-6" novalidate>
+			<FormAlerts issues={change.fields.issues()} />
+			<input {...change.fields.id.as('hidden', user.id)} />
+			<FormField
+				label="New password"
+				description="At least {MIN_PASSWORD_LENGTH} characters."
+				autocomplete="new-password"
+				{...change.fields._password.as('password')}
+				issues={change.fields._password.issues()}
+			/>
+			<Dialog.Footer>
+				<Button.Root type="submit" loading={!!change.pending}>Change password</Button.Root>
+			</Dialog.Footer>
+		</form>
+	</Dialog.Content>
+</Dialog.Root>

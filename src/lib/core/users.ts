@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { newPassword } from './credentials.js';
 
 /** Admins also manage the users and the site settings. Everything else is open to both. */
 export const USER_ROLES = ['editor', 'admin'] as const;
@@ -54,4 +55,11 @@ export const invitationIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) })
 
 export const userIdSchema = v.object({ id: v.string() });
 
-export const changeRoleSchema = v.object({ id: v.string(), role });
+export const updateUserSchema = v.object({
+	id: v.string(),
+	name: v.pipe(v.string('Enter a name'), v.trim(), v.nonEmpty('Enter a name')),
+	email,
+	role
+});
+
+export const setUserPasswordSchema = v.object({ id: v.string(), _password: newPassword });

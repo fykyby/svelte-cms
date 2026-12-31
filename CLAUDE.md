@@ -71,6 +71,7 @@
 - **The first visitor creates the admin account** when there are no users. After that, nobody can sign up: admins invite others.
 - **There are two roles, `editor` and `admin`, set in code** (`core/users.ts`). Editors can do everything with the content, publishing and deleting included, and with redirects. Only admins manage users and the site settings. There is no table of permissions.
 - **Being logged in isn't enough for the admin panel.** A user without one of these roles gets a 403, and the list of users leaves them out: there may be other kinds of users later. So the role has no default.
+- **Admins can edit other users**: their name, email and role, at once. A new email isn't confirmed by a link, as with an invitation, but links to reset the password that went to the old one stop working. They can also set a new password for someone, which logs them out everywhere and has to be passed on by the admin. Their own account is only on the account page.
 - **An invitation is a link** that works once, for 7 days, and only its hash is saved. It is emailed, or shown to the admin to pass on if the app can't send emails or that fails. A new link replaces the old one. Admins can't remove themselves or change their own role, and there is always at least one.
 
 ## Data loading

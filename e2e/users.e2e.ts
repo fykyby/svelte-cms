@@ -7,13 +7,18 @@ import { openMailbox } from './mailbox.js';
 test.use({ storageState: adminSession });
 
 const editor = { name: 'Linus', email: 'linus@example.test', password: 'a password for editors' };
+const renamed = {
+	name: 'Linus T.',
+	email: 'linus-new@example.test',
+	password: 'a password from an admin'
+};
 const other = 'canceled@example.test';
 
 const sql = postgres(testDatabaseUrl, { max: 1 });
 
 test.beforeAll(async () => {
-	await sql`delete from cms.user where email in (${editor.email}, ${other})`;
-	await sql`delete from cms.invitations where email in (${editor.email}, ${other})`;
+	await sql`delete from cms.user where email in (${editor.email}, ${renamed.email}, ${other})`;
+	await sql`delete from cms.invitations where email in (${editor.email}, ${renamed.email}, ${other})`;
 });
 
 test.afterAll(() => sql.end());
@@ -36,7 +41,7 @@ async function openUsers(page: Page) {
 }
 
 // One test, as there is a limit on login attempts, and creating the account counts as one.
-test('invites an editor, changes the role and removes the account', async ({ page, browser }) => {
+test('invites an editor, edits and removes the account', async ({ page, browser }) => {
 	const dialog = page.getByRole('dialog');
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Users' }).click();
@@ -139,20 +144,42 @@ test('invites an editor, changes the role and removes the account', async ({ pag
 	await sql`update cms.user set role = 'editor' where email = ${editor.email}`;
 
 	await openUsers(page);
-	await choose(page, editor.email, 'Change role');
+	// The row without a menu is as high as the others. The last one has half a border less.
+	const heights = await Promise.all(
+		[admin.email, editor.email].map(async (email) => (await row(page, email).boundingBox())?.height)
+	);
+	expect(Math.abs((heights[0] ?? 0) - (heights[1] ?? 0))).toBeLessThan(1);
+
+	await choose(page, editor.email, 'Edit');
+	await expect(dialog.getByLabel('Name')).toHaveValue(editor.name);
+	await dialog.getByLabel('Email').fill(admin.email);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog.getByText('Another user has this email')).toBeVisible();
+	await dialog.getByLabel('Name').fill(renamed.name);
+	await dialog.getByLabel('Email').fill(renamed.email);
 	await expect(dialog.getByRole('radio', { name: 'Editor' })).toBeChecked();
 	await dialog.getByRole('radio', { name: 'Admin' }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
-	await expect(row(page, editor.email)).toContainText('Admin');
+	await expect(row(page, renamed.email)).toContainText(renamed.name);
+	await expect(row(page, renamed.email)).toContainText('Admin');
 	expect((await invited.goto('/_/admin/users'))?.status()).toBe(200);
 	await expect(invited.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
 
-	await choose(page, editor.email, 'Remove');
-	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove user' }).click();
-	await expect(row(page, editor.email)).toBeHidden();
+	await choose(page, renamed.email, 'Change password');
+	await dialog.getByLabel('New password').fill('short');
+	await dialog.getByRole('button', { name: 'Change password' }).click();
+	await expect(dialog.getByText('Use at least 9 characters')).toBeVisible();
+	await dialog.getByLabel('New password').fill(renamed.password);
+	await dialog.getByRole('button', { name: 'Change password' }).click();
+	await expect(dialog).toBeHidden();
+	// The unit tests log in with the new one, as there is a limit on attempts.
 	await invited.goto('/_/admin');
 	await expect(invited).toHaveURL('/_/admin/login');
+
+	await choose(page, renamed.email, 'Remove');
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove user' }).click();
+	await expect(row(page, renamed.email)).toBeHidden();
 	await context.close();
 });
 

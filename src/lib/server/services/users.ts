@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, like, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { ContentError } from '../../core/content.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
@@ -14,12 +14,12 @@ import {
 } from '../../core/users.js';
 import { createAuth, type AuthOptions } from '../auth.js';
 import type { Database } from '../db/index.js';
-import { invitations, user } from '../db/schema.js';
+import { account, invitations, session, user, verification } from '../db/schema.js';
 import { invitationEmail } from '../email/messages.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy } from '../sorting.js';
-import { FieldError } from './errors.js';
+import { FieldError, isUniqueViolation } from './errors.js';
 
 export type UserService = ReturnType<typeof createUserService>;
 
@@ -169,17 +169,63 @@ export function createUserService(db: Database, options: AuthOptions) {
 			});
 		},
 
-		async changeRole(id: string, role: UserRole, by: CmsUser): Promise<void> {
-			if (id === by.id) throw new ContentError("You can't change your own role");
+		/**
+		 * Changes someone else's account at once. Nobody confirms a new email, as with an invitation: the
+		 * admin vouches for it, also when the user can no longer read the old one.
+		 */
+		async update(
+			id: string,
+			{ name, email, role }: { name: string; email: string; role: UserRole },
+			by: CmsUser
+		): Promise<void> {
+			if (id === by.id) throw new ContentError('Change your own account on the account page');
 
+			try {
+				await db.transaction(async (tx) => {
+					await keepAnAdmin(tx, id, role);
+					const [current] = await tx
+						.select({ email: user.email })
+						.from(user)
+						.where(and(eq(user.id, id), canUseAdmin))
+						.for('update');
+					if (!current) throw new ContentError('This user no longer exists');
+
+					const isNewEmail = email !== current.email;
+					await tx
+						.update(user)
+						.set({ name, email, role, ...(isNewEmail && { emailVerified: false }) })
+						.where(eq(user.id, id));
+					if (!isNewEmail) return;
+
+					// Links that went to the old address must not work any more.
+					await deleteResetLinks(tx, id);
+				});
+			} catch (error) {
+				if (isUniqueViolation(error)) throw new FieldError('Another user has this email');
+				throw error;
+			}
+		},
+
+		/** Sets a new password for someone else, and signs them out everywhere. */
+		async setPassword(id: string, password: string, by: CmsUser): Promise<void> {
+			if (id === by.id) throw new ContentError('Change your own password on the account page');
+
+			const context = await createAuth(db, options).$context;
+			const hashed = await context.password.hash(password);
 			await db.transaction(async (tx) => {
-				await keepAnAdmin(tx, id, role);
+				const allowed = tx
+					.select({ id: user.id })
+					.from(user)
+					.where(and(eq(user.id, id), canUseAdmin));
 				const saved = await tx
-					.update(user)
-					.set({ role })
-					.where(and(eq(user.id, id), canUseAdmin))
-					.returning({ id: user.id });
+					.update(account)
+					.set({ password: hashed })
+					.where(and(inArray(account.userId, allowed), eq(account.providerId, 'credential')))
+					.returning({ id: account.id });
 				if (!saved.length) throw new ContentError('This user no longer exists');
+
+				await tx.delete(session).where(eq(session.userId, id));
+				await deleteResetLinks(tx, id);
 			});
 		},
 
@@ -229,6 +275,13 @@ async function keepAnAdmin(
 	if (!admins.some((admin) => admin.id !== id)) {
 		throw new ContentError('There has to be at least one admin');
 	}
+}
+
+/** Makes the links to reset a password that a user already got stop working. */
+async function deleteResetLinks(tx: Pick<Database, 'delete'>, id: string): Promise<void> {
+	await tx
+		.delete(verification)
+		.where(and(eq(verification.value, id), like(verification.identifier, 'reset-password:%')));
 }
 
 function createToken() {

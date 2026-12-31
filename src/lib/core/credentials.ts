@@ -13,7 +13,7 @@ const email = v.pipe(
 
 const password = v.pipe(v.string('Enter your password'), v.nonEmpty('Enter your password'));
 
-const newPassword = v.pipe(
+export const newPassword = v.pipe(
 	v.string('Choose a password'),
 	v.minLength(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`),
 	v.maxLength(128, 'Use at most 128 characters')

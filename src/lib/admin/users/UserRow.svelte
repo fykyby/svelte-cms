@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { Badge, Button, DropdownMenu, Table } from '@fykyby/svelte-ui';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+	import KeyIcon from '@lucide/svelte/icons/key-round';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
-	import UserCogIcon from '@lucide/svelte/icons/user-cog';
 	import type { UserSummary } from '../../core/users.js';
 	import { roles } from './roles.js';
 
@@ -11,13 +12,14 @@
 		user: UserSummary;
 		/** Whether this is who is signed in. They can't lock themselves out. */
 		isSelf: boolean;
-		onchangerole: () => void;
+		onedit: () => void;
+		onchangepassword: () => void;
 		onremove: () => void;
 		onrenew: () => void;
 		oncancel: () => void;
 	}
 
-	let { user, isSelf, onchangerole, onremove, onrenew, oncancel }: Props = $props();
+	let { user, isSelf, onedit, onchangepassword, onremove, onrenew, oncancel }: Props = $props();
 </script>
 
 <Table.Row>
@@ -64,8 +66,11 @@
 							<TrashIcon /> Cancel invitation
 						</DropdownMenu.Item>
 					{:else}
-						<DropdownMenu.Item onSelect={onchangerole}>
-							<UserCogIcon /> Change role
+						<DropdownMenu.Item onSelect={onedit}>
+							<PencilIcon /> Edit
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={onchangepassword}>
+							<KeyIcon /> Change password
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item variant="destructive" onSelect={onremove}>
@@ -74,6 +79,9 @@
 					{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
+		{:else}
+			<!-- As high as the button, so that all rows have the same height. -->
+			<div class="h-10"></div>
 		{/if}
 	</Table.Cell>
 </Table.Row>
