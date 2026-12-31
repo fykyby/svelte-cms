@@ -7,7 +7,8 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'Someone else ch
 
 async function save(page: Page) {
 	await button(page, 'Save').click();
-	await expect(page.getByText('Draft saved')).toBeVisible();
+	// The one from the save before may still be there.
+	await expect(page.getByText('Draft saved').last()).toBeVisible();
 	await expect(button(page, 'Save')).toBeDisabled();
 	// It is also disabled while saving, and the message can be from the save before.
 	await expect(button(page, 'Save')).not.toHaveAttribute('aria-busy');
@@ -59,8 +60,7 @@ test('combines blocks that two editors changed', async ({ page }) => {
 	await expect(list).toContainText('First of the other');
 	await expect(list).toContainText('Second of mine');
 
-	await button(page, 'Save').click();
-	await expect(button(page, 'Save')).toBeDisabled();
+	await save(page);
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(list).toContainText('First of the other');
 	await expect(list).toContainText('Second of mine');
