@@ -137,6 +137,18 @@ export const updateMediaSchema = v.object({
 	decorative: v.optional(v.boolean(), false)
 });
 
+/** The alt texts of several images. */
+export const saveAltsSchema = v.object({
+	/** JSON, as a form field is text. */
+	changes: v.pipe(
+		v.string(),
+		v.parseJson(),
+		v.array(v.omit(updateMediaSchema, ['name'])),
+		v.minLength(1, 'Change something first'),
+		v.maxLength(1000, 'Change fewer at once')
+	)
+});
+
 export function describeUploadLimit(bytes: number): string {
 	return `Use a file of up to ${formatBytes(bytes)}`;
 }

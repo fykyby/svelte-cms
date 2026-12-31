@@ -3,6 +3,7 @@
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import AdminPage from '../AdminPage.svelte';
+	import AltsDialog from './AltsDialog.svelte';
 	import DeleteMediaDialog from './DeleteMediaDialog.svelte';
 	import MediaActions from './MediaActions.svelte';
 	import MediaDialog from './MediaDialog.svelte';
@@ -14,6 +15,7 @@
 	let dialog = $state.raw<{ type: 'edit' | 'delete'; item: MediaItem }>();
 	const close = () => (dialog = undefined);
 	let uploading = $state(false);
+	let addingAlts = $state(false);
 	let listPage = $state(1);
 	let view = $state.raw(DEFAULT_MEDIA_VIEW);
 
@@ -46,6 +48,7 @@
 			<UploadIcon data-icon="inline-start" /> Upload files
 		{/if}
 	</Button.Root>
+	<Button.Root variant="outline" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
 {/snippet}
 
 <AdminPage title="Media" fill>
@@ -67,6 +70,7 @@
 <UploadTasks {queue} onfinish={finishUpload} onfailure={reportFailure} />
 
 <UploadDialog {queue} bind:open={uploading} onclose={() => queue.clearFailed()} />
+{#if addingAlts}<AltsDialog onclose={() => (addingAlts = false)} />{/if}
 {#if dialog?.type === 'edit'}
 	<MediaDialog item={dialog.item} onclose={close} ondelete={askToDelete} />
 {:else if dialog?.type === 'delete'}

@@ -3,6 +3,7 @@ import { form, query, requested } from '$app/server';
 import {
 	listMediaSchema,
 	mediaIdSchema,
+	saveAltsSchema,
 	updateMediaSchema,
 	uploadMediaSchema
 } from '../core/media.js';
@@ -10,6 +11,7 @@ import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
+import { checkSeo } from './admin-seo.remote.js';
 import { getSiteIcons } from './pages.remote.js';
 
 export const listMedia = query(listMediaSchema, async (options) => {
@@ -51,6 +53,19 @@ export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) =>
 		...(replaces ? [getSiteIcons().refresh()] : [])
 	]);
 	return { id };
+});
+
+/** Changes the alt texts of several images. Those that were deleted in the meantime are left out. */
+export const saveAlts = form(saveAltsSchema, async ({ changes }) => {
+	await requireEditor();
+	const { media } = await getServices();
+	for (const { id, alt, decorative } of changes) await media.setAlt(id, alt, decorative);
+	await Promise.all([
+		requested(listMedia, MAX_REFRESHES).refreshAll(),
+		requested(checkSeo, MAX_REFRESHES).refreshAll(),
+		...changes.map(({ id }) => getMedia(id).refresh())
+	]);
+	return { count: changes.length };
 });
 
 export const updateMedia = form(updateMediaSchema, async ({ id, ...values }) => {

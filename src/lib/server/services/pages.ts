@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
 import { findBlock, findCollection, findLayout, type CmsConfig } from '../../core/config.js';
 import {
 	checkItemBlocks,
@@ -36,7 +36,7 @@ import type { CollectionDefinition } from '../../core/definitions.js';
 import { showItem } from '../../core/items.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { ListPagesQuery } from '../../core/page-lists.js';
-import type { PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
+import type { PageHead, PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
 import type { Paginated } from '../../core/pagination.js';
 import type { PagePreview } from '../../core/preview.js';
 import { normalizePath } from '../../core/paths.js';
@@ -333,6 +333,35 @@ export function createPageService(
 			}
 		},
 
+		/** What search results show for the drafts, in the order of their paths. */
+		async getHeads(ids: string[]): Promise<PageHead[]> {
+			const { id, path, title, description, status } = summary;
+			return db
+				.select({ id, path, title, description, status })
+				.from(pages)
+				.where(inArray(pages.id, ids))
+				.orderBy(asc(pages.path));
+		},
+
+		/** Changes that in the draft, and with `live` in what visitors see too, if it is live. */
+		async setHead(
+			id: string,
+			{ title, description }: Pick<PageHead, 'title' | 'description'>,
+			live = false
+		): Promise<void> {
+			const head = sql`${JSON.stringify({ title, description })}::jsonb`;
+			await updatePage(id, {
+				draft: sql`${pages.draft} || ${head}`,
+				...(live
+					? {
+							// Stays null for a page that isn't live.
+							published: sql`${pages.published} || ${head}`,
+							publishedAt: sql`case when ${pages.published} is not null then now() end`
+						}
+					: {})
+			});
+		},
+
 		/** Whether search engines can list the page, once its draft is published. */
 		async setIndex(id: string, index: boolean): Promise<void> {
 			await updatePage(id, { draft: sql`${pages.draft} || ${JSON.stringify({ index })}::jsonb` });
@@ -591,7 +620,7 @@ export function createPageService(
 
 	async function updatePage(
 		id: string,
-		values: { path?: string; draft?: SQL; published?: null; publishedAt?: null }
+		values: { path?: string; draft?: SQL; published?: SQL | null; publishedAt?: SQL | null }
 	): Promise<void> {
 		const updated = await db
 			.update(pages)

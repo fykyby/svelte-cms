@@ -1,0 +1,148 @@
+<script lang="ts">
+	import { Button, Dialog, Field, Switch, Textarea, toast } from '@fykyby/svelte-ui';
+	import type { RemoteQueryUpdate } from '$app/server';
+	import { SvelteMap } from 'svelte/reactivity';
+	import type { MediaItem } from '../../core/media.js';
+	import { listMedia, saveAlts } from '../../remote/admin-media.remote.js';
+	import FormAlerts from '../FormAlerts.svelte';
+	import ListPagination from '../ListPagination.svelte';
+	import MediaPreview from './MediaPreview.svelte';
+	import MediaThumbnail from './MediaThumbnail.svelte';
+
+	interface Props {
+		/** Leaves out images that aren't used anywhere. */
+		usedOnly?: boolean;
+		/** What else to load again, besides the library. */
+		updates?: RemoteQueryUpdate[];
+		onclose: () => void;
+	}
+
+	/** Goes through the images without an alt text. */
+	let { usedOnly = false, updates = [], onclose }: Props = $props();
+
+	let open = $state(true);
+	let page = $state(1);
+	let panel = $state<HTMLElement>();
+	let previewed = $state.raw<MediaItem>();
+	/** What was typed, also on other pages of the list. */
+	const changes = new SvelteMap<string, { alt: string; decorative: boolean }>();
+	const filled = $derived(
+		[...changes].filter(([, { alt, decorative }]) => decorative || alt.trim())
+	);
+
+	const list = $derived(
+		await listMedia({
+			search: '',
+			imagesOnly: true,
+			page,
+			order: 'newest',
+			alt: 'empty',
+			...(usedOnly ? { usage: 'used' as const } : {})
+		})
+	);
+
+	const uid = $props.id();
+	const save = saveAlts.for(uid);
+
+	const form = save.enhance(async (form) => {
+		const saved = filled.map(([id]) => id);
+		if (!(await form.submit().updates(listMedia, ...updates)) || !save.result) return;
+		toast.success(`${saved.length} ${saved.length === 1 ? 'image' : 'images'} saved`);
+		for (const id of saved) changes.delete(id);
+		// The next ones have taken their place.
+		if (list.total) panel?.scrollTo(0, 0);
+		else open = false;
+	});
+
+	const change = (id: string, values: Partial<{ alt: string; decorative: boolean }>) =>
+		changes.set(id, { ...{ alt: '', decorative: false }, ...changes.get(id), ...values });
+</script>
+
+<Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
+	<Dialog.Content class="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl">
+		<Dialog.Header>
+			<Dialog.Title>Images without alt text</Dialog.Title>
+			<Dialog.Description>
+				Alt text describes an image to people who can't see it, and to search engines. It changes on
+				the site at once.
+			</Dialog.Description>
+		</Dialog.Header>
+		{#if list.total}
+			<!-- Only the images scroll, so that the buttons stay in view. -->
+			<ul bind:this={panel} class="min-h-40 flex-1 divide-y overflow-y-auto rounded-panel border">
+				{#each list.items as item (item.id)}
+					{const values = $derived(changes.get(item.id))}
+					<li class="flex gap-4 p-4 max-sm:flex-col">
+						<button
+							type="button"
+							class="size-24 shrink-0 self-start rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
+							title="Preview"
+							aria-label="Preview {item.name}"
+							onclick={() => (previewed = item)}
+						>
+							<MediaThumbnail {item} sizes="96px" class="size-24 rounded-card" />
+						</button>
+						<div class="grid min-w-0 flex-1 grid-cols-1 gap-3" role="group" aria-label={item.name}>
+							<p class="truncate text-subhead font-medium">{item.name}</p>
+							{#if !values?.decorative}
+								<Field.Root>
+									<Field.Label class="sr-only">Alt text</Field.Label>
+									<Textarea.Root
+										placeholder="Alt text"
+										maxlength={500}
+										bind:value={
+											() => values?.alt ?? '', (alt) => change(item.id, { alt: String(alt ?? '') })
+										}
+									/>
+								</Field.Root>
+							{/if}
+							<Field.Root>
+								<div class="flex items-center gap-3">
+									<Switch.Root
+										bind:checked={
+											() => values?.decorative ?? false,
+											(decorative) => change(item.id, { decorative })
+										}
+									/>
+									<Field.Label>Only decoration</Field.Label>
+								</div>
+							</Field.Root>
+						</div>
+					</li>
+				{/each}
+			</ul>
+			<ListPagination
+				{list}
+				onchange={(number: number) => {
+					page = number;
+					panel?.scrollTo(0, 0);
+				}}
+			/>
+			<form {...form} class="grid gap-6" novalidate>
+				<FormAlerts issues={save.fields.allIssues()} />
+				<input
+					{...save.fields.changes.as(
+						'hidden',
+						JSON.stringify(filled.map(([id, values]) => ({ id, ...values })))
+					)}
+				/>
+				<Dialog.Footer>
+					<p class="mr-auto self-center text-subhead text-muted-foreground" role="status">
+						{filled.length} of {list.total} filled in
+					</p>
+					<Button.Root type="submit" disabled={!filled.length} loading={!!save.pending}>
+						Save
+					</Button.Root>
+				</Dialog.Footer>
+			</form>
+		{:else}
+			<p class="py-6 text-center text-subhead text-muted-foreground">
+				Every image that needs an alt text has one.
+			</p>
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>
+
+{#if previewed?.image}
+	<MediaPreview item={previewed} image={previewed.image} onclose={() => (previewed = undefined)} />
+{/if}

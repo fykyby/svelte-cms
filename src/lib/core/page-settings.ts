@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { MAX_ROWS } from './bulk.js';
 import { findTemplatePathProblem } from './item-paths.js';
 import { findPathProblem, normalizePath } from './paths.js';
 
@@ -47,6 +48,28 @@ export const editPageSchema = v.object({ ...pageIdSchema.entries, ...pageSetting
 
 /** The `id` is that of the page to copy. The settings are those of the new one. */
 export const duplicatePageSchema = editPageSchema;
+
+/** What search results show for a page, to change that of several at once. */
+export type PageHead = Pick<PageSummary, 'id' | 'path' | 'title' | 'description' | 'status'>;
+
+export const savePageHeadsSchema = v.object({
+	/** JSON, as a form field is text. */
+	changes: v.pipe(
+		v.string(),
+		v.parseJson(),
+		v.array(
+			v.object({
+				...pageIdSchema.entries,
+				title: pageSettingsSchema.entries.title,
+				description: pageSettingsSchema.entries.description
+			})
+		),
+		v.minLength(1, 'Change something first'),
+		v.maxLength(MAX_ROWS, 'Change fewer at once')
+	),
+	/** Whether to change what visitors see now, too. */
+	live: v.optional(v.boolean(), false)
+});
 
 export type PageSettings = v.InferOutput<typeof pageSettingsSchema>;
 

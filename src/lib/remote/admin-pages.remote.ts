@@ -8,13 +8,15 @@ import {
 	createPageSchema,
 	duplicatePageSchema,
 	editPageSchema,
-	pageIdSchema
+	pageIdSchema,
+	savePageHeadsSchema
 } from '../core/page-settings.js';
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
+import { checkSeo } from './admin-seo.remote.js';
 
 /** Pages, drafts included. */
 export const listPages = query(listPagesSchema, async (options) => {
@@ -30,6 +32,12 @@ export const getPageDraft = query(v.string(), async (id) => {
 
 	if (!page) error(404, 'Page not found');
 	return page;
+});
+
+/** The titles and descriptions of some drafts, to change them together. */
+export const getPageHeads = query(idsSchema, async (ids) => {
+	await requireEditor();
+	return (await getServices()).pages.getHeads(ids);
 });
 
 /** What links to these pages. */
@@ -137,6 +145,19 @@ export const showPages = form(bulkSchema, async ({ ids }) => setIndex(ids, true)
 
 /** Hides the pages from search engines, once their drafts are published. */
 export const hidePages = form(bulkSchema, async ({ ids }) => setIndex(ids, false));
+
+/** Changes titles and descriptions. */
+export const savePageHeads = form(savePageHeadsSchema, async ({ changes, live }) => {
+	await requireEditor();
+	const { pages } = await getServices();
+	const heads = new Map(changes.map((change) => [change.id, change]));
+	const result = await changeEach([...heads.keys()], async (id) => {
+		const head = heads.get(id);
+		if (head) await pages.setHead(id, head, live);
+	});
+	await Promise.all([refreshPage(...result.done), requested(checkSeo, MAX_REFRESHES).refreshAll()]);
+	return result;
+});
 
 export const deletePages = form(bulkSchema, async ({ ids }) => {
 	await requireEditor();

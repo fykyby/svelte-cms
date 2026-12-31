@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { typeLink } from './link.js';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -209,4 +210,67 @@ test('offers a redirect when a live page goes away', async ({ page, request }) =
 	await offer(page).getByRole('button', { name: 'Create redirect' }).click();
 	await expect(page).toHaveURL('/_/admin');
 	expect(await open('/seo-leaving-too')).toEqual([301, '/about']);
+});
+
+test('edits titles and descriptions of several pages', async ({ page, request }) => {
+	await createPage(page, 'Many one', '/many-one');
+	await publish(page);
+	await createPage(page, 'Many two', '/many-two');
+	await page.goto('/_/admin?search=/many-', { waitUntil: 'networkidle' });
+	await page.getByRole('checkbox', { name: 'Select /many-one' }).click();
+	await page.getByRole('checkbox', { name: 'Select /many-two' }).click();
+	await button(page, 'Edit titles').click();
+	const dialog = page.getByRole('dialog');
+	const one = dialog.getByRole('group', { name: '/many-one' });
+	const save = dialog.getByRole('button', { name: 'Save' });
+	await expect(save).toBeDisabled();
+	await one.getByLabel('Title').fill('');
+	await save.click();
+	await expect(one).toContainText('Enter a title');
+	await one.getByLabel('Title').fill('First of many');
+	await one.getByLabel('Description').fill('Says what it is.');
+	await dialog.getByRole('group', { name: '/many-two' }).getByLabel('Title').fill('Second');
+	await expect(dialog.getByRole('status')).toHaveText('2 changed');
+	await dialog.getByRole('switch', { name: 'Also change what visitors see now' }).click();
+	await save.click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('row').filter({ hasText: '/many-one' })).toContainText('Published');
+	await expect(page.getByRole('row').filter({ hasText: '/many-two' })).toContainText('Second');
+	const html = await (await request.get('/many-one')).text();
+	expect(html).toContain('<title>First of many');
+	expect(html).toContain('content="Says what it is."');
+
+	// The check offers it for the pages that it lists.
+	await page.goto('/_/admin/seo?problem=description', { waitUntil: 'networkidle' });
+	await button(page, 'Edit titles').click();
+	await expect(dialog.getByRole('group').first()).toBeVisible();
+});
+
+test('adds the alt texts that are missing', async ({ page }) => {
+	const buffer = await sharp({
+		create: { width: 40, height: 40, channels: 3, background: '#336699' }
+	})
+		.png()
+		.toBuffer();
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	await button(page, 'Upload files').click();
+	await page
+		.getByLabel(/Drop files here/)
+		.setInputFiles(
+			['needs-alt.png', 'needs-none.png'].map((name) => ({ name, mimeType: 'image/png', buffer }))
+		);
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await button(page, 'Add alt texts').click();
+	const dialog = page.getByRole('dialog', { name: 'Images without alt text' });
+	const first = dialog.getByRole('group', { name: 'needs-alt' });
+	const second = dialog.getByRole('group', { name: 'needs-none' });
+	await first.getByLabel('Alt text').fill('A blue square');
+	await second.getByRole('switch', { name: 'Only decoration' }).click();
+	await expect(dialog.getByRole('status')).toContainText('2 of');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(first).toBeHidden();
+	await expect(second).toBeHidden();
+	await page.goto('/_/admin/media', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'needs-alt', exact: true }).click();
+	await expect(page.getByRole('dialog').getByLabel('Alt text')).toHaveValue('A blue square');
 });

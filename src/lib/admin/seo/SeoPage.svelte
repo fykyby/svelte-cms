@@ -21,6 +21,8 @@
 		type SeoResult
 	} from '../../core/seo.js';
 	import { checkSeo, getLaunchChecks } from '../../remote/admin-seo.remote.js';
+	import AltsDialog from '../media/AltsDialog.svelte';
+	import HeadsDialog from '../pages/HeadsDialog.svelte';
 	import AdminPage from '../AdminPage.svelte';
 	import FilterMenu from '../FilterMenu.svelte';
 	import ListPagination from '../ListPagination.svelte';
@@ -35,6 +37,15 @@
 	const checks = $derived(await getLaunchChecks());
 	const todo = $derived(checks.filter(({ done }) => !done).length);
 	let showsChecks = $state(false);
+	/** Those whose titles and descriptions editors type. Those of items come from their fields. */
+	const pageIds = $derived(
+		query.problem === 'title' || query.problem === 'description'
+			? report.items.filter(({ type }) => type === 'page').map(({ id }) => id)
+			: []
+	);
+	/** The pages when the dialog was opened, as they leave the list once they are saved. */
+	let editedPages = $state.raw<string[]>();
+	let addingAlts = $state(false);
 	const isOpeningPages = $derived(latest.problem === 'headings' && query.problem !== 'headings');
 	const options = $derived(
 		(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]).map((value) => ({
@@ -77,6 +88,11 @@
 		every page has to be opened for that.
 	</p>
 	<Toolbar actions={filters}>
+		{#if pageIds.length}
+			<Button.Root size="sm" onclick={() => (editedPages = pageIds)}>Edit titles</Button.Root>
+		{:else if query.problem === 'alt' && report.total}
+			<Button.Root size="sm" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
+		{/if}
 		<Button.Root variant="outline" size="sm" onclick={() => (showsChecks = true)}>
 			Launch checklist{todo ? ` (${todo} to do)` : ''}
 		</Button.Root>
@@ -150,4 +166,10 @@
 	{/if}
 </AdminPage>
 
+{#if editedPages}
+	<HeadsDialog ids={editedPages} list={checkSeo} onclose={() => (editedPages = undefined)} />
+{/if}
+{#if addingAlts}
+	<AltsDialog usedOnly updates={[checkSeo]} onclose={() => (addingAlts = false)} />
+{/if}
 {#if showsChecks}<LaunchDialog {checks} onclose={() => (showsChecks = false)} />{/if}

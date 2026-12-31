@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 
 /** Well above the number of rows that a table shows at once. */
-const MAX_ROWS = 100;
+export const MAX_ROWS = 100;
 
 export const idsSchema = v.pipe(
 	v.array(v.pipe(v.string(), v.uuid())),

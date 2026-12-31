@@ -206,6 +206,26 @@ describe('check', () => {
 		]);
 	});
 
+	it('changes titles and descriptions of the draft, and of what is live if asked', async () => {
+		const { pages } = services;
+		const id = await publishPage('/heads');
+		const read = async () => {
+			const live = await pages.getPublished('/heads');
+			const [draft] = await pages.getHeads([id]);
+			return [draft?.title, live?.title, draft?.status];
+		};
+		await pages.setHead(id, { title: 'Draft', description: 'New' });
+		expect(await read()).toEqual(['Draft', '/heads', 'changed']);
+		await pages.setHead(id, { title: 'Both', description: 'New' }, true);
+		expect(await read()).toEqual(['Both', 'Both', 'published']);
+
+		// It doesn't put a draft live.
+		await pages.unpublish(id);
+		await pages.setHead(id, { title: 'Offline', description: '' }, true);
+		expect(await read()).toEqual(['Offline', undefined, 'draft']);
+		await pages.delete(id);
+	});
+
 	it('checks where redirects lead', async () => {
 		await publishPage('/end');
 		await publishPage('/news/[slug]', { collection: 'jobs' });

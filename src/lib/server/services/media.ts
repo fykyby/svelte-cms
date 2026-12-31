@@ -206,6 +206,14 @@ export function createMediaService(
 			if (!updated.length) throw new ContentError('This file no longer exists');
 		},
 
+		/** Changes only the alt text. An image that is only decoration has none. */
+		async setAlt(id: string, alt: string, decorative: boolean): Promise<void> {
+			await db
+				.update(media)
+				.set({ alt: decorative ? '' : alt, decorative })
+				.where(eq(media.id, id));
+		},
+
 		/** Where a file is used. */
 		findUsage: (id: string): Promise<Usage> => findUsage(db, config, [id]),
 

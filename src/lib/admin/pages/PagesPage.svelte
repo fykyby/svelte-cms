@@ -2,6 +2,7 @@
 	import { Button, EmptyState, Table } from '@fykyby/svelte-ui';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import PencilLineIcon from '@lucide/svelte/icons/pencil-line';
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import { goto } from '$app/navigation';
@@ -31,6 +32,7 @@
 	import DeletePageDialog from './DeletePageDialog.svelte';
 	import DuplicatePageDialog from './DuplicatePageDialog.svelte';
 	import EditPageDialog from './EditPageDialog.svelte';
+	import HeadsDialog from './HeadsDialog.svelte';
 	import PageFilters from './PageFilters.svelte';
 	import PageRow from './PageRow.svelte';
 	import PublishDialog from './PublishDialog.svelte';
@@ -56,6 +58,7 @@
 
 	let dialog = $state.raw<
 		| { type: 'create' }
+		| { type: 'heads'; ids: string[] }
 		| { type: 'bulk'; action: BulkAction | SearchAction; pages: PageSummary[] }
 		| { type: 'duplicate' | 'edit' | 'publish' | 'unpublish' | 'delete'; page: PageSummary }
 		| undefined
@@ -77,6 +80,11 @@
 				(dialog = { type: 'bulk', action: 'unpublish', pages })}
 			ondelete={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'delete', pages })}
 		>
+			<ToolbarButton
+				label="Edit titles"
+				Icon={PencilLineIcon}
+				onclick={() => (dialog = { type: 'heads', ids: selection.rows.map(({ id }) => id) })}
+			/>
 			<!-- Only those that change something, as there are many buttons already. -->
 			{#if hidden.length}
 				<ToolbarButton
@@ -185,6 +193,8 @@
 	<UnpublishDialog page={dialog.page} onclose={close} />
 {:else if dialog?.type === 'delete'}
 	<DeletePageDialog page={dialog.page} onclose={close} />
+{:else if dialog?.type === 'heads'}
+	<HeadsDialog ids={dialog.ids} list={listPages} onclose={close} />
 {:else if dialog?.type === 'bulk'}
 	<BulkPagesDialog action={dialog.action} pages={dialog.pages} {selection} onclose={close} />
 {/if}
