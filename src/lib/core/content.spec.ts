@@ -210,6 +210,7 @@ describe('readPage', () => {
 		expect(result).toEqual({
 			title: 'Home',
 			description: '',
+			index: true,
 			layout: { name: 'main', data: { siteName: '' } },
 			blocks: [{ id: 'hero', type: 'hero', data: { title: 'Hi', note: '', href: '' } }]
 		});
@@ -234,11 +235,14 @@ describe('normalizePath', () => {
 });
 
 describe('isReservedPath', () => {
-	it.each(['/_', '_/admin', '/_app/x', '//_/admin'])('reserves "%s"', (path) => {
-		expect(isReservedPath(path)).toBe(true);
-	});
+	it.each(['/_', '_/admin', '/_app/x', '//_/admin', '/robots.txt', 'sitemap.xml/'])(
+		'reserves "%s"',
+		(path) => {
+			expect(isReservedPath(path)).toBe(true);
+		}
+	);
 
-	it.each(['/', '/about', '/about/_team'])('leaves "%s" to pages', (path) => {
+	it.each(['/', '/about', '/about/_team', '/about/robots.txt'])('leaves "%s" to pages', (path) => {
 		expect(isReservedPath(path)).toBe(false);
 	});
 });

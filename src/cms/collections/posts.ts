@@ -24,8 +24,9 @@ export const posts = defineCollection({
 		featured: bool(),
 		date: date({ required: true }),
 		cover: image(),
-		body: richText({ required: true, images: true })
+		body: richText({ required: true, images: true }),
+		hidden: bool({ label: 'Hide from search engines' })
 	},
 	columns: ['category', 'tags', 'date'],
-	page: ({ title, excerpt }) => ({ title, description: excerpt })
+	page: ({ title, excerpt, hidden }) => ({ title, description: excerpt, index: !hidden })
 });

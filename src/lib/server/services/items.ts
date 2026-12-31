@@ -371,7 +371,13 @@ export function createItemService(db: Database, config: CmsConfig) {
 					await checkUnique(tx, { collection, ids, except: [id] }, relation, 'published');
 				}
 				// Lists show the newest first, and correcting an old item doesn't make it new.
-				return { draft, published: draft, publishedAt: publishedAt ?? new Date() };
+				const now = new Date();
+				return {
+					draft,
+					published: draft,
+					publishedAt: publishedAt ?? now,
+					publishedChangedAt: now
+				};
 			});
 		},
 
@@ -430,7 +436,9 @@ export function createItemService(db: Database, config: CmsConfig) {
 						.set({
 							draft: relateContent(draft, chosen),
 							...revise(by),
-							...(live && published ? { published: relateContent(published, chosen) } : {})
+							...(live && published
+								? { published: relateContent(published, chosen), publishedChangedAt: new Date() }
+								: {})
 						})
 						.where(eq(items.id, id));
 				}
@@ -439,7 +447,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 
 		/** Takes the item offline. What was live is gone, but the draft stays. */
 		async unpublish(id: string): Promise<void> {
-			await update(id, { published: null, publishedAt: null });
+			await update(id, { published: null, publishedAt: null, publishedChangedAt: null });
 		},
 
 		/** Removes an item for good, live version included. */

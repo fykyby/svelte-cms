@@ -6,13 +6,17 @@ import { normalizePath } from '../core/paths.js';
 import type { MaintenanceMessage } from '../core/site-settings.js';
 import { getServices, markMaintenance, markNotFound, markRedirected } from '../server/context.js';
 
-type PageResult = PageContent | { redirectTo: string } | { maintenance: MaintenanceMessage };
+/** `canonical` is the full address that search engines should list. Missing on the page for addresses that lead nowhere. */
+type PageResult =
+	| (PageContent & { canonical?: string })
+	| { redirectTo: string }
+	| { maintenance: MaintenanceMessage };
 
 /** The live page at a path, a redirect, the page for addresses that lead nowhere, or only a message during maintenance. Public: it must never return drafts. */
 export const getPage = query(
 	addressSchema,
 	async ({ path, page: number, params }): Promise<PageResult> => {
-		const { pages, redirects, siteSettings } = await getServices();
+		const { pages, redirects, searchEngines, siteSettings } = await getServices();
 
 		// Before anything else, so that no content of the site is sent.
 		const maintenance = await siteSettings.getMaintenanceMessage();
@@ -22,7 +26,10 @@ export const getPage = query(
 		}
 
 		const page = await pages.getPublished(path, number, params);
-		if (page) return page;
+		if (page) {
+			const { address, ...content } = page;
+			return { ...content, canonical: searchEngines.toUrl(address) };
+		}
 
 		const target = await redirects.resolve(normalizePath(path));
 		if (!target) {

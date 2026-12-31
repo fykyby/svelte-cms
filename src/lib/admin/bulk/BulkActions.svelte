@@ -4,6 +4,7 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import XIcon from '@lucide/svelte/icons/x';
+	import type { Snippet } from 'svelte';
 	import type { PageStatus } from '../../core/page-settings.js';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import type { Selection } from './selection.svelte.js';
@@ -15,10 +16,12 @@
 		/** Gets those that are live. */
 		onunpublish?: (rows: Row[]) => void;
 		ondelete: (rows: Row[]) => void;
+		/** More buttons, before the one to delete. */
+		children?: Snippet;
 	}
 
 	/** Takes the place of the other buttons in a `Toolbar` while rows are selected. */
-	let { selection, onpublish, onunpublish, ondelete }: Props = $props();
+	let { selection, onpublish, onunpublish, ondelete, children }: Props = $props();
 
 	const publishable = $derived(selection.rows.filter(({ status }) => status !== 'published'));
 	const live = $derived(selection.rows.filter(({ status }) => status !== 'draft'));
@@ -40,6 +43,7 @@
 		onclick={() => onunpublish(live)}
 	/>
 {/if}
+{@render children?.()}
 <ToolbarButton
 	label="Delete"
 	Icon={TrashIcon}

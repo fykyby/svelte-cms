@@ -53,7 +53,9 @@ export const siteSettings = cmsSchema.table(
 		maintenance: boolean('maintenance').notNull().default(false),
 		/** The message. Null until one is saved. */
 		maintenanceTitle: text('maintenance_title'),
-		maintenanceText: text('maintenance_text')
+		maintenanceText: text('maintenance_text'),
+		/** Whether search engines can list the site. While it is off, no page can turn it on for itself. */
+		indexed: boolean('indexed').notNull().default(true)
 	},
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
 );
@@ -124,6 +126,11 @@ export const items = cmsSchema.table(
 		published: jsonb('published').$type<StoredItem>(),
 		/** When it first went live. Publishing it again doesn't change it. */
 		publishedAt: timestamp('published_at', { withTimezone: true }),
+		/**
+		 * When what visitors see last changed, for the sitemap. Null for items that were last published
+		 * before it was added.
+		 */
+		publishedChangedAt: timestamp('published_changed_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 		updatedAt: timestamp('updated_at', { withTimezone: true })
 			.defaultNow()

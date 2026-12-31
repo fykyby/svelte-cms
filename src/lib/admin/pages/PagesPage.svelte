@@ -2,6 +2,8 @@
 	import { Button, EmptyState, Table } from '@fykyby/svelte-ui';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
+	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../../core/config.js';
@@ -14,7 +16,7 @@
 	import { pageListPath } from '../../core/paths.js';
 	import { listPages } from '../../remote/admin-pages.remote.js';
 	import AdminPage from '../AdminPage.svelte';
-	import type { BulkAction } from '../bulk/bulk-action.js';
+	import type { BulkAction, SearchAction } from '../bulk/bulk-action.js';
 	import BulkActions from '../bulk/BulkActions.svelte';
 	import SelectAll from '../bulk/SelectAll.svelte';
 	import { Selection } from '../bulk/selection.svelte.js';
@@ -23,6 +25,7 @@
 	import SortHead from '../table/SortHead.svelte';
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import ToolbarButton from '../ToolbarButton.svelte';
 	import BulkPagesDialog from './BulkPagesDialog.svelte';
 	import CreatePageDialog from './CreatePageDialog.svelte';
 	import DeletePageDialog from './DeletePageDialog.svelte';
@@ -39,16 +42,21 @@
 	/** For links, which must not lead to the last search while the results of the next one load. */
 	const latest = $derived(readPageListQuery($state.eager(page.url)));
 	const list = $derived(await listPages(query));
-	const isNarrowed = $derived(!!(query.search || query.status || query.layout || query.block));
+	const isNarrowed = $derived(
+		!!(query.search || query.status || query.layout || query.block || query.index)
+	);
 
 	const selection = new Selection(
 		() => list.items,
 		() => query
 	);
 
+	const shown = $derived(selection.rows.filter(({ index }) => index));
+	const hidden = $derived(selection.rows.filter(({ index }) => !index));
+
 	let dialog = $state.raw<
 		| { type: 'create' }
-		| { type: 'bulk'; action: BulkAction; pages: PageSummary[] }
+		| { type: 'bulk'; action: BulkAction | SearchAction; pages: PageSummary[] }
 		| { type: 'duplicate' | 'edit' | 'publish' | 'unpublish' | 'delete'; page: PageSummary }
 		| undefined
 	>();
@@ -68,7 +76,23 @@
 			onunpublish={(pages: PageSummary[]) =>
 				(dialog = { type: 'bulk', action: 'unpublish', pages })}
 			ondelete={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'delete', pages })}
-		/>
+		>
+			<!-- Only those that change something, as there are many buttons already. -->
+			{#if hidden.length}
+				<ToolbarButton
+					label="Show in search"
+					Icon={SearchCheckIcon}
+					onclick={() => (dialog = { type: 'bulk', action: 'show', pages: hidden })}
+				/>
+			{/if}
+			{#if shown.length}
+				<ToolbarButton
+					label="Hide from search"
+					Icon={SearchXIcon}
+					onclick={() => (dialog = { type: 'bulk', action: 'hide', pages: shown })}
+				/>
+			{/if}
+		</BulkActions>
 	{:else}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
 			<PlusIcon data-icon="inline-start" /> New page

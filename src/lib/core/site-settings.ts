@@ -8,6 +8,15 @@ export interface SiteSettings {
 	/** The id of an image. Null for the icon of the app. */
 	favicon: string | null;
 	maintenance: MaintenanceSettings;
+	/** Whether search engines can list the site. */
+	indexed: boolean;
+}
+
+/** What the admin panel shows on every page. */
+export interface SiteStatus {
+	/** Whether visitors get the maintenance message. */
+	maintenance: boolean;
+	indexed: boolean;
 }
 
 /** What visitors get instead of the site while it is in maintenance. */
@@ -40,6 +49,8 @@ export const saveMaintenanceSchema = v.object({
 		''
 	)
 });
+
+export const saveIndexedSchema = v.object({ indexed: v.optional(v.boolean(), false) });
 
 export const saveFaviconSchema = v.object({
 	/** The id of an image. Empty for none. */

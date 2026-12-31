@@ -361,7 +361,9 @@ test('lets visitors filter, sort and search a list', async ({ page, request }) =
 	expect(found).toContain('Old links keep working');
 	expect(found).not.toContain('Drafts stay private');
 	expect(found).toMatch(/<link rel="canonical" href="[^"?]*\/posts"/);
-	expect(await (await request.get('/posts')).text()).not.toContain('rel="canonical"');
+	expect(await (await request.get('/posts?page=2')).text()).toMatch(
+		/<link rel="canonical" href="[^"?]*\/posts\?page=2"/
+	);
 	// The other pages keep what was chosen, and end earlier.
 	const sorted = await (await request.get('/posts?sort=title')).text();
 	expect(sorted).toContain('/posts?sort=title&amp;page=2');

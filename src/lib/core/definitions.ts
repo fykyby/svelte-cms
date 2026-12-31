@@ -15,6 +15,17 @@ interface DefinitionOptions<F extends Fields> {
 	fields: F;
 }
 
+/** What browsers and search engines get for the page of an item. */
+export interface ItemPage {
+	title: string;
+	description?: string;
+	/**
+	 * `false` keeps search engines from listing it. It can't undo it for a page or site that is hidden
+	 * from them.
+	 */
+	index?: boolean;
+}
+
 interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	/** What one item is called in the admin panel, such as `Post`. Defaults to `Item`. */
 	itemLabel?: string;
@@ -27,7 +38,7 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	 * What browsers and search engines get for an item's page. Without it, the title is the item's
 	 * first text.
 	 */
-	page?(item: ItemValues<F>): { title: string; description?: string };
+	page?(item: ItemValues<F>): ItemPage;
 }
 
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {

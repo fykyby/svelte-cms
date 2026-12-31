@@ -12,6 +12,7 @@ import { createLinkService, type LinkService } from './services/links.js';
 import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
+import { createSearchEngineService, type SearchEngineService } from './services/search-engines.js';
 import { createSiteSettingsService, type SiteSettingsService } from './services/site-settings.js';
 import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
 import { createUserService, type UserService } from './services/users.js';
@@ -38,6 +39,7 @@ export interface Services {
 	links: LinkService;
 	media: MediaService;
 	redirects: RedirectService;
+	searchEngines: SearchEngineService;
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
 	users: UserService;
@@ -93,6 +95,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		links: createLinkService(db, options.config),
 		media,
 		redirects: createRedirectService(db, options.config),
+		searchEngines: createSearchEngineService(db, options.config, media, options.origin),
 		sharedBlocks: createSharedBlockService(db, options.config),
 		siteSettings: createSiteSettingsService(db),
 		users: createUserService(db, options)

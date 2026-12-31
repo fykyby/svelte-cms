@@ -16,10 +16,11 @@
 </script>
 
 <svelte:head>
-	<!-- Search engines would otherwise list every way to filter and sort as a page of its own. -->
-	{#if Object.keys(params).length}
-		<link rel="canonical" href={page.url.origin + page.url.pathname} />
+	{#if 'canonical' in result && result.canonical}
+		<!-- Search engines would otherwise list every way to filter and sort as a page of its own. -->
+		<link rel="canonical" href={result.canonical} />
 	{/if}
+	{#if 'index' in result && !result.index}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
 {#if 'maintenance' in result}

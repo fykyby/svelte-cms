@@ -1,8 +1,10 @@
 import { form, query } from '$app/server';
 import {
 	saveFaviconSchema,
+	saveIndexedSchema,
 	saveMaintenanceSchema,
-	saveNotFoundPageSchema
+	saveNotFoundPageSchema,
+	type SiteStatus
 } from '../core/site-settings.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
@@ -14,18 +16,27 @@ export const getSiteSettings = query(async () => {
 	return (await getServices()).siteSettings.get();
 });
 
-/** Whether visitors get the maintenance message. For editors too, as their admin panel says so. */
-export const isInMaintenance = query(async () => {
+/** What is unusual about the whole site. For editors too, as their admin panel says so. */
+export const getSiteStatus = query(async (): Promise<SiteStatus> => {
 	await requireEditor();
-	return !!(await (await getServices()).siteSettings.getMaintenanceMessage());
+	const { maintenance, indexed } = await (await getServices()).siteSettings.get();
+	return { maintenance: maintenance.enabled, indexed };
 });
 
 /** Changes the maintenance message, and turns it on or off. Works at once. */
 export const saveMaintenance = form(saveMaintenanceSchema, async (maintenance) => {
 	await requireAdmin();
 	await (await getServices()).siteSettings.setMaintenance(maintenance);
-	await Promise.all([getSiteSettings().refresh(), isInMaintenance().refresh()]);
+	await Promise.all([getSiteSettings().refresh(), getSiteStatus().refresh()]);
 	return maintenance;
+});
+
+/** Lets search engines list the site, or hides all of it from them. Works at once. */
+export const saveIndexed = form(saveIndexedSchema, async ({ indexed }) => {
+	await requireAdmin();
+	await (await getServices()).siteSettings.setIndexed(indexed);
+	await Promise.all([getSiteSettings().refresh(), getSiteStatus().refresh()]);
+	return { indexed };
 });
 
 /** Chooses the image that the icons of the site are made from. */

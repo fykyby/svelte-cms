@@ -55,5 +55,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0013_draft-activity',
 		sql: 'CREATE TABLE "cms"."draft_tabs" (\n\t"tab" text PRIMARY KEY NOT NULL,\n\t"kind" text NOT NULL,\n\t"draft" text NOT NULL,\n\t"user_id" text NOT NULL,\n\t"seen_at" timestamp with time zone DEFAULT now() NOT NULL\n);\n\nALTER TABLE "cms"."items" ADD COLUMN "revised_by" text;\nALTER TABLE "cms"."layouts" ADD COLUMN "revised_by" text;\nALTER TABLE "cms"."pages" ADD COLUMN "revised_by" text;\nALTER TABLE "cms"."shared_blocks" ADD COLUMN "revised_by" text;\nALTER TABLE "cms"."draft_tabs" ADD CONSTRAINT "draft_tabs_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "cms"."user"("id") ON DELETE cascade ON UPDATE no action;\nALTER TABLE "cms"."items" ADD CONSTRAINT "items_revised_by_user_id_fk" FOREIGN KEY ("revised_by") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;\nALTER TABLE "cms"."layouts" ADD CONSTRAINT "layouts_revised_by_user_id_fk" FOREIGN KEY ("revised_by") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;\nALTER TABLE "cms"."pages" ADD CONSTRAINT "pages_revised_by_user_id_fk" FOREIGN KEY ("revised_by") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;\nALTER TABLE "cms"."shared_blocks" ADD CONSTRAINT "shared_blocks_revised_by_user_id_fk" FOREIGN KEY ("revised_by") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;'
+	},
+	{
+		name: '0014_search-engines',
+		sql: 'ALTER TABLE "cms"."items" ADD COLUMN "published_changed_at" timestamp with time zone;\nALTER TABLE "cms"."site_settings" ADD COLUMN "indexed" boolean DEFAULT true NOT NULL;'
 	}
 ];

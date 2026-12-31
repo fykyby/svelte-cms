@@ -6,11 +6,12 @@
 	import FaviconDialog from './FaviconDialog.svelte';
 	import MaintenanceDialog from './MaintenanceDialog.svelte';
 	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
+	import SearchEnginesDialog from './SearchEnginesDialog.svelte';
 
-	const { notFoundPage, favicon, maintenance } = $derived(await getSiteSettings());
+	const { notFoundPage, favicon, maintenance, indexed } = $derived(await getSiteSettings());
 	const icon = $derived(favicon && (await getMedia(favicon)));
 
-	let dialog = $state.raw<'favicon' | 'not-found' | 'maintenance'>();
+	let dialog = $state.raw<'favicon' | 'not-found' | 'search-engines' | 'maintenance'>();
 	const close = () => (dialog = undefined);
 </script>
 
@@ -58,6 +59,25 @@
 		</ItemList.Item>
 		<ItemList.Item>
 			<ItemList.Content class="min-w-0">
+				<ItemList.Title>Search engines</ItemList.Title>
+				<ItemList.Description>
+					{indexed
+						? 'On: they can list every page that is not hidden in its own settings'
+						: 'Off: the whole site is hidden from them'}
+				</ItemList.Description>
+			</ItemList.Content>
+			<ItemList.Actions>
+				<Button.Root
+					variant="outline"
+					aria-label="Change search engines"
+					onclick={() => (dialog = 'search-engines')}
+				>
+					Change
+				</Button.Root>
+			</ItemList.Actions>
+		</ItemList.Item>
+		<ItemList.Item>
+			<ItemList.Content class="min-w-0">
 				<ItemList.Title>Maintenance mode</ItemList.Title>
 				<ItemList.Description>
 					{maintenance.enabled
@@ -82,6 +102,8 @@
 	<FaviconDialog current={favicon} onclose={close} />
 {:else if dialog === 'not-found'}
 	<NotFoundPageDialog current={notFoundPage?.id} onclose={close} />
+{:else if dialog === 'search-engines'}
+	<SearchEnginesDialog current={indexed} onclose={close} />
 {:else if dialog === 'maintenance'}
 	<MaintenanceDialog current={maintenance} onclose={close} />
 {/if}

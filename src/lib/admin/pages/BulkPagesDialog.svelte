@@ -4,16 +4,18 @@
 	import {
 		deletePages,
 		getPageUsage,
+		hidePages,
 		listPages,
 		publishPages,
+		showPages,
 		unpublishPages
 	} from '../../remote/admin-pages.remote.js';
-	import type { BulkAction } from '../bulk/bulk-action.js';
+	import type { BulkAction, SearchAction } from '../bulk/bulk-action.js';
 	import BulkDialog from '../bulk/BulkDialog.svelte';
 	import type { Selection } from '../bulk/selection.svelte.js';
 
 	interface Props {
-		action: BulkAction;
+		action: BulkAction | SearchAction;
 		pages: PageSummary[];
 		selection: Selection<PageSummary>;
 		onclose: () => void;
@@ -21,7 +23,13 @@
 
 	let { action, pages, selection, onclose }: Props = $props();
 
-	const REMOTES = { publish: publishPages, unpublish: unpublishPages, delete: deletePages };
+	const REMOTES = {
+		publish: publishPages,
+		unpublish: unpublishPages,
+		show: showPages,
+		hide: hidePages,
+		delete: deletePages
+	};
 
 	const places = $derived(
 		action === 'delete' ? describeUsage(await getPageUsage(pages.map(({ id }) => id))) : ''
@@ -45,6 +53,11 @@
 		Visitors can't open them until you publish them again{hasCollection
 			? ', nor the items of a collection that one of them shows'
 			: ''}. Your saved drafts stay.
+	{:else if action === 'show' || action === 'hide'}
+		Like the title, this changes the drafts, and works once you publish them.
+		{#if hasCollection}
+			The page of a collection stands for all of its items.
+		{/if}
 	{:else}
 		The pages and their content are removed. You can't undo this.
 		{#if hasCollection}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Field, Select, Textarea } from '@fykyby/svelte-ui';
+	import { Alert, Field, Select, Switch, Textarea } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { getPathRelations } from '../../core/item-paths.js';
@@ -10,7 +10,7 @@
 	interface Props {
 		fields: Pick<
 			(typeof createPage)['fields'],
-			'path' | 'title' | 'description' | 'layout' | 'issues'
+			'path' | 'title' | 'description' | 'layout' | 'index' | 'issues'
 		>;
 		config: CmsConfig;
 		/** The collection whose items the page shows. */
@@ -44,6 +44,7 @@
 			.join(' ')
 	);
 	let layout = $state(untrack(() => page?.layout ?? layouts[0]?.value ?? ''));
+	let index = $state(untrack(() => page?.index ?? true));
 </script>
 
 {#each fields.issues() ?? [] as { message } (message)}
@@ -89,4 +90,17 @@
 		</Select.Content>
 	</Select.Root>
 	<Field.Error errors={fields.layout.issues()?.map(({ message }) => message)} />
+</Field.Root>
+<Field.Root>
+	<div class="flex items-center gap-3">
+		<Switch.Root name={fields.index.as('checkbox').name} bind:checked={index} />
+		<Field.Label>Show in search engines</Field.Label>
+	</div>
+	<Field.Description>
+		{#if collection}
+			Turn it off to hide all items of the collection.
+		{:else}
+			Turn it off for pages that people shouldn't find in search results, such as a thank-you page.
+		{/if}
+	</Field.Description>
 </Field.Root>

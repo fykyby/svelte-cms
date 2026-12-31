@@ -2,6 +2,7 @@
 import '$app/server';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH, readPreviewPath } from '../core/paths.js';
+import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import { isMaintenance, isNotFound, isRedirected, provideServices } from './context.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
@@ -16,8 +17,12 @@ export { s3, type S3Options } from './media/s3.js';
 export type { MediaStorage } from './media/storage.js';
 export type { CmsOptions, Services };
 
-/** How long search engines wait before they come back during maintenance, in seconds. */
-const MAINTENANCE_RETRY_AFTER = 60 * 60;
+const MAINTENANCE_HEADERS = {
+	/** How long search engines wait before they come back, in seconds. */
+	'retry-after': String(60 * 60),
+	// It would otherwise still show after the maintenance.
+	'cache-control': 'no-store'
+};
 
 export interface Cms {
 	/** Goes in `src/hooks.server.ts`. The CMS's remote functions need it. */
@@ -40,6 +45,17 @@ export function createCms(options: CmsOptions): Cms {
 		return opened;
 	};
 
+	/** Whether search engines can list the site. */
+	const isIndexed = async () => {
+		try {
+			return await (await services()).siteSettings.isIndexed();
+		} catch (error) {
+			// The app's own pages have to work without the database.
+			console.error("The CMS couldn't check if search engines can list the site", error);
+			return true;
+		}
+	};
+
 	return {
 		handle: async ({ event, resolve }) => {
 			if (isMediaRequest(event.url)) {
@@ -49,19 +65,25 @@ export function createCms(options: CmsOptions): Cms {
 
 			if (isLeaveRequest(event.url)) return serveLeave(event.request, await services());
 
+			if (isCrawlerFileRequest(event)) {
+				return serveCrawlerFile(event.url, await services(), MAINTENANCE_HEADERS);
+			}
+
 			provideServices(event.locals, services);
 
 			// The route of a preview is the app's own, for all of its pages.
 			const isPreview = readPreviewPath(event.url.pathname) !== undefined;
-			if (isPreview || event.route.id?.startsWith(ADMIN_PATH)) {
+			const isAdmin = !!event.route.id?.startsWith(ADMIN_PATH);
+			if (isPreview || isAdmin) {
 				await (await services()).auth.renewSession(event);
 			}
 
 			const response = await resolve(event);
 
 			// Drafts must not stay in a cache, where someone else could get them.
-			if (isPreview) {
-				response.headers.set('cache-control', 'private, no-store');
+			if (isPreview) response.headers.set('cache-control', 'private, no-store');
+
+			if (isPreview || isAdmin || (isPage(response) && !(await isIndexed()))) {
 				response.headers.set('x-robots-tag', 'noindex');
 			}
 
@@ -73,11 +95,7 @@ export function createCms(options: CmsOptions): Cms {
 			// A remote function can't set the status of the page that calls it.
 			if (response.status === 200) {
 				if (isMaintenance(event.locals)) {
-					return withStatus(response, 503, {
-						'retry-after': String(MAINTENANCE_RETRY_AFTER),
-						// It would otherwise still show after the maintenance.
-						'cache-control': 'no-store'
-					});
+					return withStatus(response, 503, MAINTENANCE_HEADERS);
 				}
 				if (isNotFound(event.locals)) return withStatus(response, 404);
 			}
@@ -91,6 +109,10 @@ export function createCms(options: CmsOptions): Cms {
 		}
 	};
 }
+
+/** Whether a response is one that search engines could list. */
+const isPage = (response: Response) =>
+	response.status === 200 && !!response.headers.get('content-type')?.startsWith('text/html');
 
 function withStatus(
 	response: Response,

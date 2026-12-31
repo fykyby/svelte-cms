@@ -129,6 +129,12 @@ export const unpublishPages = form(bulkSchema, async ({ ids }) => {
 	return result;
 });
 
+/** Lets search engines list the pages, once their drafts are published. */
+export const showPages = form(bulkSchema, async ({ ids }) => setIndex(ids, true));
+
+/** Hides the pages from search engines, once their drafts are published. */
+export const hidePages = form(bulkSchema, async ({ ids }) => setIndex(ids, false));
+
 export const deletePages = form(bulkSchema, async ({ ids }) => {
 	await requireEditor();
 	const { pages } = await getServices();
@@ -136,6 +142,14 @@ export const deletePages = form(bulkSchema, async ({ ids }) => {
 	await requested(listPages, MAX_REFRESHES).refreshAll();
 	return result;
 });
+
+async function setIndex(ids: string[], index: boolean) {
+	await requireEditor();
+	const { pages } = await getServices();
+	const result = await changeEach(ids, (id) => pages.setIndex(id, index));
+	await refreshPage(...result.done);
+	return result;
+}
 
 async function refreshPage(...ids: string[]): Promise<void> {
 	await Promise.all([

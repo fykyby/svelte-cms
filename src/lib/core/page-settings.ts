@@ -30,7 +30,9 @@ export const pageSettingsSchema = v.object({
 		v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')),
 		''
 	),
-	layout: v.pipe(v.string('Choose a layout'), v.nonEmpty('Choose a layout'))
+	layout: v.pipe(v.string('Choose a layout'), v.nonEmpty('Choose a layout')),
+	/** Whether search engines can list it. Missing in a form while its switch is off. */
+	index: v.optional(v.boolean(), false)
 });
 
 export const createPageSchema = v.object({

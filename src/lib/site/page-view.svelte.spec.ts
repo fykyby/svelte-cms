@@ -24,6 +24,7 @@ const configure = (Layout: typeof works) =>
 const page = {
 	title: 'Page',
 	description: '',
+	index: true,
 	layout: { name: 'main', data: {} },
 	blocks: [
 		{ id: '1', type: 'bad', data: {} },

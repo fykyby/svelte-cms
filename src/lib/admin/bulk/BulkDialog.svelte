@@ -4,11 +4,11 @@
 	import { untrack, type Snippet } from 'svelte';
 	import type { BulkFailure, BulkResult } from '../../core/bulk.js';
 	import FormAlerts from '../FormAlerts.svelte';
-	import { count, type BulkAction, type Noun } from './bulk-action.js';
+	import { count, type BulkAction, type Noun, type SearchAction } from './bulk-action.js';
 	import type { Selection } from './selection.svelte.js';
 
 	interface Props {
-		action: BulkAction;
+		action: BulkAction | SearchAction;
 		/** The rows to change. */
 		rows: { id: string; name: string }[];
 		noun: Noun;
@@ -25,13 +25,28 @@
 	/** Asks before several rows are changed at once, and says what is wrong with those that weren't. */
 	let { action, rows, noun, remote, list, selection, children, onclose }: Props = $props();
 
-	const LABELS = { publish: 'Publish', unpublish: 'Unpublish', delete: 'Delete' };
-	const DONE = { publish: 'published', unpublish: 'unpublished', delete: 'deleted' };
+	const LABELS = {
+		publish: 'Publish',
+		unpublish: 'Unpublish',
+		show: 'Show',
+		hide: 'Hide',
+		delete: 'Delete'
+	};
+	const DONE = {
+		publish: 'published',
+		unpublish: 'unpublished',
+		show: 'shown in search engines',
+		hide: 'hidden from search engines',
+		delete: 'deleted'
+	};
+	/** What goes after the rows in the title. */
+	const WHERE = { show: ' in search engines', hide: ' from search engines' };
 
 	let open = $state(true);
 	let cancel = $state<HTMLElement | null>(null);
 	let failed = $state.raw<BulkFailure[]>([]);
 
+	const where = $derived(action === 'show' || action === 'hide' ? WHERE[action] : '');
 	const names = $derived(new Map(rows.map(({ id, name }) => [id, name])));
 
 	const uid = $props.id();
@@ -69,7 +84,7 @@
 					{failed.length === 1 ? 'It is' : 'They are'} still selected.
 				</AlertDialog.Description>
 			{:else}
-				<AlertDialog.Title>{LABELS[action]} {count(rows.length, noun)}?</AlertDialog.Title>
+				<AlertDialog.Title>{LABELS[action]} {count(rows.length, noun)}{where}?</AlertDialog.Title>
 				<AlertDialog.Description>{@render children()}</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>

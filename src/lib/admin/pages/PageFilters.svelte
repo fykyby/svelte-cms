@@ -15,6 +15,11 @@
 	/** One menu for each thing that pages can be filtered by. */
 	let { config, filters, onchange }: Props = $props();
 
+	const SEARCH_OPTIONS = [
+		{ value: 'yes' as const, label: 'Shown' },
+		{ value: 'no' as const, label: 'Hidden' }
+	];
+
 	const toOptions = (parts: { definition: { name: string; label: string } }[]) =>
 		parts.map(({ definition: { name, label } }) => ({ value: name, label }));
 	const statuses = (Object.keys(STATUS_LABELS) as PageStatus[]).map((value) => ({
@@ -44,11 +49,18 @@
 	options={toOptions(config.blocks)}
 	onchange={(block: string | undefined) => onchange({ block })}
 />
-{#if filters.status || filters.layout || filters.block}
+<FilterMenu
+	label="Search engines"
+	value={filters.index}
+	options={SEARCH_OPTIONS}
+	onchange={(index: PageFilters['index']) => onchange({ index })}
+/>
+{#if filters.status || filters.layout || filters.block || filters.index}
 	<Button.Root
 		variant="ghost"
 		size="sm"
-		onclick={() => onchange({ status: undefined, layout: undefined, block: undefined })}
+		onclick={() =>
+			onchange({ status: undefined, layout: undefined, block: undefined, index: undefined })}
 	>
 		Clear filters
 	</Button.Root>

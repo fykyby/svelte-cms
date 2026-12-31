@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import { Badge, Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
+	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { PageListQuery } from '../../core/page-lists.js';
@@ -41,6 +42,18 @@
 	}: Props = $props();
 </script>
 
+{#snippet status()}
+	<div class="flex items-center gap-2">
+		<StatusBadge status={page.status} />
+		{#if !page.index}
+			<Badge.Root variant="outline" title="Hidden from search engines">
+				<SearchXIcon />
+				<span class="sr-only">Hidden from search engines</span>
+			</Badge.Root>
+		{/if}
+	</div>
+{/snippet}
+
 <Table.Row data-state={selected && 'selected'}>
 	<SelectRow name={page.path} {selected} {onselect} />
 	<!-- `max-w-0` lets a long path or title be cut off instead of widening the table. -->
@@ -50,14 +63,14 @@
 		</Link.Root>
 		<!-- Small screens have no room for the other columns. -->
 		<div class="mt-2 flex items-center gap-2 sm:hidden">
-			<StatusBadge status={page.status} />
+			{@render status()}
 			<span class="truncate text-footnote text-muted-foreground">{page.title}</span>
 		</div>
 	</Table.Cell>
 	<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
 		<div class="truncate text-muted-foreground" title={page.title}>{page.title}</div>
 	</Table.Cell>
-	<Table.Cell class="max-sm:hidden"><StatusBadge status={page.status} /></Table.Cell>
+	<Table.Cell class="max-sm:hidden">{@render status()}</Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>

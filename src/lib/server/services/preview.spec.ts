@@ -163,7 +163,8 @@ beforeAll(async () => {
 		path: '/about',
 		title: 'Draft about',
 		description: '',
-		layout: 'main'
+		layout: 'main',
+		index: true
 	});
 	await pages.saveBlocks(ids.about, [
 		{ shared: ids.shared },
@@ -200,7 +201,7 @@ const live = (...args: Parameters<typeof services.pages.getPublished>) =>
 const preview = async (...args: Parameters<typeof services.pages.getPreview>) =>
 	(await services.pages.getPreview(...args))?.content;
 
-type Page = Awaited<ReturnType<typeof live>>;
+type Page = Awaited<ReturnType<typeof preview>>;
 type Cards = { items: Record<string, unknown>[]; total: number };
 
 const dataOf = (page: Page) => page?.blocks.map(({ data }) => data);

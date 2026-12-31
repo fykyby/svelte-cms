@@ -4,13 +4,17 @@ import { listSchema, readListQuery, writeListQuery, type ListQuery } from './pag
 
 const nameSchema = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200));
 
+const indexSchema = v.picklist(['yes', 'no']);
+
 /** What the admin's list of pages can be filtered by. All of it looks at the drafts. */
 const filterSchemas = {
 	status: v.optional(statusSchema),
 	/** The name of a layout. One that isn't in the config has no effect. */
 	layout: v.optional(nameSchema),
 	/** The name of a block that is on the page, also as a shared one. Unknown ones have no effect. */
-	block: v.optional(nameSchema)
+	block: v.optional(nameSchema),
+	/** Whether search engines can list the page. */
+	index: v.optional(indexSchema)
 };
 
 export const listPagesSchema = v.object({
@@ -32,11 +36,13 @@ export function readPageListQuery(url: {
 	const status = url.searchParams.get('status');
 	const layout = url.searchParams.get('layout');
 	const block = url.searchParams.get('block');
+	const index = url.searchParams.get('index');
 	return {
 		...readListQuery(url),
 		...(v.is(statusSchema, status) ? { status } : {}),
 		...(v.is(nameSchema, layout) ? { layout } : {}),
-		...(v.is(nameSchema, block) ? { block } : {})
+		...(v.is(nameSchema, block) ? { block } : {}),
+		...(v.is(indexSchema, index) ? { index } : {})
 	};
 }
 
@@ -45,13 +51,15 @@ export function writePageListQuery({
 	status,
 	layout,
 	block,
+	index,
 	...list
 }: ListQuery & PageFilters): string {
 	const params = [
 		writeListQuery(list).slice(1),
 		status ? `status=${status}` : '',
 		layout ? `layout=${encodeURIComponent(layout)}` : '',
-		block ? `block=${encodeURIComponent(block)}` : ''
+		block ? `block=${encodeURIComponent(block)}` : '',
+		index ? `index=${index}` : ''
 	].filter(Boolean);
 	return params.length ? `?${params.join('&')}` : '';
 }

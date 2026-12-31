@@ -2,8 +2,9 @@
 	import { Badge, Button, Heading, Sidebar } from '@fykyby/svelte-ui';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ConstructionIcon from '@lucide/svelte/icons/construction';
+	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import type { Snippet } from 'svelte';
-	import { isInMaintenance } from '../remote/admin-site-settings.remote.js';
+	import { getSiteStatus } from '../remote/admin-site-settings.remote.js';
 
 	interface Props {
 		title: string;
@@ -19,6 +20,8 @@
 	}
 
 	let { title, back, status, fill = false, children }: Props = $props();
+
+	const site = $derived(await getSiteStatus());
 </script>
 
 <svelte:head>
@@ -49,8 +52,14 @@
 		<Heading.Root level={1} class="min-w-0 flex-1 truncate text-title-3" {title}>
 			{title}
 		</Heading.Root>
-		{#if await isInMaintenance()}
-			<!-- Only the icon on phones, to leave room for the title. -->
+		<!-- Only the icons on phones, to leave room for the title. -->
+		{#if !site.indexed}
+			<Badge.Root variant="warning" class="shrink-0">
+				<SearchXIcon />
+				<span class="max-sm:sr-only">Hidden from search</span>
+			</Badge.Root>
+		{/if}
+		{#if site.maintenance}
 			<Badge.Root variant="warning" class="shrink-0">
 				<ConstructionIcon />
 				<span class="max-sm:sr-only">Maintenance mode</span>

@@ -11,7 +11,12 @@ import {
 	type Connections
 } from './connections.js';
 import { findBlock, findCollection, findLayout, type CmsConfig } from './config.js';
-import type { BlockDefinition, CollectionDefinition, LayoutDefinition } from './definitions.js';
+import type {
+	BlockDefinition,
+	CollectionDefinition,
+	ItemPage,
+	LayoutDefinition
+} from './definitions.js';
 import {
 	fieldsSchema,
 	readFields,
@@ -63,6 +68,8 @@ export interface StoredPage {
 	title: string;
 	/** For search engines. Pages saved before it was added don't have it. */
 	description?: string;
+	/** Whether search engines can list it. Pages saved before it was added don't have it, and can be. */
+	index?: boolean;
 	layout: string;
 	blocks: PageBlock[];
 }
@@ -87,6 +94,8 @@ export interface StoredItem {
 export interface PageInput {
 	title: string;
 	description?: string;
+	/** Whether search engines can list it. Defaults to true. */
+	index?: boolean;
 	layout: string;
 	blocks: BlockInput[];
 }
@@ -119,6 +128,8 @@ interface PageItems extends LoadedItems {
 export interface PageContent {
 	title: string;
 	description: string;
+	/** Whether search engines can list it, as far as the page and its item say. */
+	index: boolean;
 	layout: { name: string; data: Record<string, unknown> };
 	blocks: { id: string; type: string; data: Record<string, unknown> }[];
 }
@@ -189,7 +200,7 @@ export function validatePage(
 ): StoredPage {
 	validatePageSettings(config, input);
 
-	const { title, description = '', layout } = input;
+	const { title, description = '', index = true, layout } = input;
 	const blocks = storeBlocks(
 		config,
 		input.blocks,
@@ -221,7 +232,7 @@ export function validatePage(
 		const { settings: fields, label } = definition;
 		validateFields(fields, readFields(fields, block.settings), `Block ${index + 1} (${label})`);
 	}
-	return { title, description, layout, blocks };
+	return { title, description, index, layout, blocks };
 }
 
 /**
@@ -490,20 +501,29 @@ export function readPage(
 	};
 }
 
-/** The title and description: the item's, if the page shows one. */
+/** What the app's code says about the page of an item. `shown` is the item as components get it. */
+export function describeItemPage(
+	collection: CollectionDefinition,
+	shown: Record<string, unknown>
+): ItemPage | undefined {
+	// The collection's own type for its items is no longer known here.
+	return collection.page?.(shown as Parameters<NonNullable<typeof collection.page>>[0]);
+}
+
+/** What is for browsers and search engines: the item's, if the page shows one. */
 function readHead(
-	{ title, description = '' }: StoredPage,
+	{ title, description = '', index = true }: StoredPage,
 	item: PageItem | undefined,
 	shown: Record<string, unknown> | undefined
-): Pick<PageContent, 'title' | 'description'> {
-	if (!item || !shown) return { title, description };
+): Pick<PageContent, 'title' | 'description' | 'index'> {
+	if (!item || !shown) return { title, description, index };
 
 	const { collection, data } = item;
-	// The collection's own type for its items is no longer known here.
-	const head = collection.page?.(shown as Parameters<NonNullable<typeof collection.page>>[0]);
+	const head = describeItemPage(collection, shown);
 	return {
 		title: head?.title || summarize(collection.fields, data) || title,
-		description: head?.description || description
+		description: head?.description || description,
+		index: index && head?.index !== false
 	};
 }
 
