@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 import { testDatabaseUrl } from './e2e/database.js';
+import { createGoogleKey, googleEndpoint } from './e2e/google.js';
 import { adminSession } from './e2e/login.js';
 import { SMTP_PORT } from './e2e/mailbox.js';
 
@@ -72,7 +73,7 @@ export default defineConfig({
 		{
 			// It hides the whole site from search engines, which the header of every admin page shows.
 			name: 'search engines',
-			testMatch: ['search-engines.e2e.ts', 'seo.e2e.ts'],
+			testMatch: ['search-engines.e2e.ts', 'search-performance.e2e.ts', 'seo.e2e.ts'],
 			dependencies: ['maintenance'],
 			use: { storageState: adminSession }
 		}
@@ -92,6 +93,9 @@ export default defineConfig({
 			SMTP_HOST: '127.0.0.1',
 			SMTP_PORT: String(SMTP_PORT),
 			SMTP_USER: '',
+			GOOGLE_SERVICE_ACCOUNT: createGoogleKey(),
+			SEARCH_CONSOLE_PROPERTY: '',
+			SEARCH_CONSOLE_ENDPOINT: googleEndpoint,
 			EMAIL_FROM: 'CMS <cms@example.test>',
 			BODY_SIZE_LIMIT: '8M',
 			BETTER_AUTH_SECRET: 'only-for-tests-and-long-enough-to-be-accepted'

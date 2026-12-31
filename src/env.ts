@@ -33,6 +33,17 @@ export const variables = defineEnvVars({
 		description: 'Sends emails through Resend, if there is no `SMTP_HOST`.',
 		schema: optional
 	},
+	GOOGLE_SERVICE_ACCOUNT: {
+		description:
+			'The JSON key of a Google service account that is a user of the site in Search Console. Shows how people find the site in Google.',
+		schema: optional
+	},
+	SEARCH_CONSOLE_PROPERTY: {
+		description:
+			'What the site is called in Search Console, like `sc-domain:example.com`. Defaults to its address.',
+		schema: optional
+	},
+	SEARCH_CONSOLE_ENDPOINT: { description: 'Stands in for Google in tests.', schema: optional },
 	S3_BUCKET: {
 		description: 'Keeps uploaded files in this S3 bucket instead of a folder.',
 		schema: optional

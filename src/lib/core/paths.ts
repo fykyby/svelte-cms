@@ -17,6 +17,8 @@ export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 export const SEO_PATH = `${ADMIN_PATH}/seo`;
+/** How people find the site in Google. */
+export const SEARCH_PATH = `${ADMIN_PATH}/search`;
 /** Confirms a new email. The link in the email adds `?token=…`. */
 export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
 /** The signed-in user's own account. */

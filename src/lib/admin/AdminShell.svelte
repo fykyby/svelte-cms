@@ -5,6 +5,7 @@
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
+	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
@@ -18,11 +19,13 @@
 		COLLECTIONS_PATH,
 		LAYOUTS_PATH,
 		REDIRECTS_PATH,
+		SEARCH_PATH,
 		SEO_PATH,
 		SHARED_BLOCKS_PATH,
 		SITE_SETTINGS_PATH,
 		USERS_PATH
 	} from '../core/paths.js';
+	import { hasSearchConsole } from '../remote/admin-search.remote.js';
 	import { getCurrentUser } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
@@ -77,7 +80,17 @@
 			href: SEO_PATH,
 			icon: SearchCheckIcon,
 			isActive: path === SEO_PATH
-		}
+		},
+		...((await hasSearchConsole())
+			? [
+					{
+						label: 'Search performance',
+						href: SEARCH_PATH,
+						icon: ChartLineIcon,
+						isActive: path === SEARCH_PATH
+					}
+				]
+			: [])
 	]);
 	// Only hides them: the server refuses what editors can't do.
 	const siteLinks = $derived([

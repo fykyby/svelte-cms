@@ -5,6 +5,7 @@ import { createAuthService, type AuthService } from './services/auth.js';
 import { localFiles } from './media/local-files.js';
 import type { MediaStorage } from './media/storage.js';
 import { readUploadLimit } from './media/upload-limit.js';
+import type { SearchConsole } from './search-console.js';
 import { createActivityService, type ActivityService } from './services/activity.js';
 import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
@@ -13,6 +14,10 @@ import { createMediaService, type MediaService } from './services/media.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
 import { createSearchEngineService, type SearchEngineService } from './services/search-engines.js';
+import {
+	createSearchPerformanceService,
+	type SearchPerformanceService
+} from './services/search-performance.js';
 import { createSeoService, type SeoService } from './services/seo.js';
 import { createSiteSettingsService, type SiteSettingsService } from './services/site-settings.js';
 import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
@@ -29,6 +34,8 @@ export interface CmsOptions extends AuthOptions {
 	 * Node server has a limit of its own, `BODY_SIZE_LIMIT`: set it, and pass the same value here.
 	 */
 	maxUploadSize?: string | number;
+	/** Shows how people find the site in Google: `searchConsole(…)`. Left out, the admin has none of it. */
+	searchConsole?: SearchConsole;
 }
 
 export interface Services {
@@ -41,6 +48,7 @@ export interface Services {
 	media: MediaService;
 	redirects: RedirectService;
 	searchEngines: SearchEngineService;
+	searchPerformance: SearchPerformanceService;
 	seo: SeoService;
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
@@ -107,6 +115,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 			siteSettings,
 			options.origin
 		),
+		searchPerformance: createSearchPerformanceService(options.searchConsole, options.origin),
 		seo: createSeoService(db, options.config, media, redirects, options.origin),
 		sharedBlocks: createSharedBlockService(db, options.config),
 		siteSettings,

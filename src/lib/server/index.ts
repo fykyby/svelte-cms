@@ -22,6 +22,7 @@ export { smtp, type SmtpOptions } from './email/smtp.js';
 export { localFiles } from './media/local-files.js';
 export { s3, type S3Options } from './media/s3.js';
 export type { MediaStorage } from './media/storage.js';
+export { searchConsole, type SearchConsole, type SearchConsoleOptions } from './search-console.js';
 export type { CmsOptions, Services };
 
 const MAINTENANCE_HEADERS = {

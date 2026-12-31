@@ -1,0 +1,59 @@
+<script lang="ts">
+	import { Link, Table } from '@fykyby/svelte-ui';
+	import type { SearchRow } from '../../core/search-performance.js';
+	import { formatPosition, formatRate } from './format-numbers.js';
+
+	interface Props {
+		/** What the rows are, such as `Page`. */
+		label: string;
+		rows: SearchRow[];
+		/** Where a row leads. */
+		toHref?: (row: SearchRow) => string | undefined;
+	}
+
+	/** The pages or phrases with the most clicks. */
+	let { label, rows, toHref }: Props = $props();
+</script>
+
+{#if rows.length}
+	<div class="overflow-hidden rounded-panel border">
+		<Table.Root>
+			<Table.Header>
+				<Table.Row>
+					<Table.Head>{label}</Table.Head>
+					<Table.Head class="text-right">Clicks</Table.Head>
+					<Table.Head class="text-right">Impressions</Table.Head>
+					<Table.Head class="text-right max-sm:hidden">Click rate</Table.Head>
+					<Table.Head class="text-right max-sm:hidden">Position</Table.Head>
+				</Table.Row>
+			</Table.Header>
+			<Table.Body>
+				{#each rows as row (row.label)}
+					{const href = $derived(toHref?.(row))}
+					<Table.Row>
+						<!-- `max-w-0` lets a long text be cut off instead of widening the table. -->
+						<Table.Cell class="w-full max-w-0">
+							{#if href}
+								<Link.Root {href} variant="subtle" class="block truncate" title={row.label}>
+									{row.label}
+								</Link.Root>
+							{:else}
+								<div class="truncate" title={row.label}>{row.label}</div>
+							{/if}
+						</Table.Cell>
+						<Table.Cell class="text-right tabular-nums">{row.clicks.toLocaleString()}</Table.Cell>
+						<Table.Cell class="text-right tabular-nums">
+							{row.impressions.toLocaleString()}
+						</Table.Cell>
+						<Table.Cell class="text-right tabular-nums max-sm:hidden">{formatRate(row)}</Table.Cell>
+						<Table.Cell class="text-right tabular-nums max-sm:hidden">
+							{formatPosition(row)}
+						</Table.Cell>
+					</Table.Row>
+				{/each}
+			</Table.Body>
+		</Table.Root>
+	</div>
+{:else}
+	<p class="text-subhead text-muted-foreground">None in this time.</p>
+{/if}

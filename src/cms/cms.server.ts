@@ -4,6 +4,7 @@ import {
 	BODY_SIZE_LIMIT,
 	DATABASE_URL,
 	EMAIL_FROM,
+	GOOGLE_SERVICE_ACCOUNT,
 	MEDIA_DIRECTORY,
 	ORIGIN,
 	RESEND_API_KEY,
@@ -13,12 +14,22 @@ import {
 	S3_PUBLIC_URL,
 	S3_REGION,
 	S3_SECRET_ACCESS_KEY,
+	SEARCH_CONSOLE_ENDPOINT,
+	SEARCH_CONSOLE_PROPERTY,
 	SMTP_HOST,
 	SMTP_PASSWORD,
 	SMTP_PORT,
 	SMTP_USER
 } from '$app/env/private';
-import { createCms, localFiles, logEmails, resend, s3, smtp } from '#lib/server/index.ts';
+import {
+	createCms,
+	localFiles,
+	logEmails,
+	resend,
+	s3,
+	searchConsole,
+	smtp
+} from '#lib/server/index.ts';
 import config from './config.ts';
 
 /** Without any of them, users can't reset a password or change their email. */
@@ -45,6 +56,13 @@ export const { handle } = createCms({
 	origin: ORIGIN,
 	maxUploadSize: BODY_SIZE_LIMIT,
 	email: chooseEmailSender(),
+	searchConsole: GOOGLE_SERVICE_ACCOUNT
+		? searchConsole({
+				key: GOOGLE_SERVICE_ACCOUNT,
+				property: SEARCH_CONSOLE_PROPERTY,
+				endpoint: SEARCH_CONSOLE_ENDPOINT
+			})
+		: undefined,
 	storage: S3_BUCKET
 		? s3({
 				bucket: S3_BUCKET,

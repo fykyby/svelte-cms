@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
@@ -6,7 +7,9 @@
 	import SaveIcon from '@lucide/svelte/icons/save';
 	import type { Snippet } from 'svelte';
 	import type { PreviewTarget } from '../../core/preview.js';
+	import { hasSearchConsole } from '../../remote/admin-search.remote.js';
 	import PreviewButton from '../preview/PreviewButton.svelte';
+	import PageSearchDialog from '../search/PageSearchDialog.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 
 	interface Props {
@@ -41,6 +44,8 @@
 		onduplicate,
 		children
 	}: Props = $props();
+
+	let showsSearch = $state(false);
 </script>
 
 <ToolbarButton
@@ -65,6 +70,12 @@
 <PreviewButton target={preview} {unsaved} />
 {#if livePath}
 	<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
+	{#if await hasSearchConsole()}
+		<!-- Phones have no room for it, but the page for search performance has the same. -->
+		<span class="inline-flex max-sm:hidden">
+			<ToolbarButton label="In Google" Icon={ChartLineIcon} onclick={() => (showsSearch = true)} />
+		</span>
+	{/if}
 {/if}
 {#if onduplicate}
 	<!-- Copies what is saved. Phones have no room for it, but the menus in the lists have it too. -->
@@ -73,3 +84,6 @@
 	</span>
 {/if}
 {@render children?.()}
+{#if showsSearch && livePath}
+	<PageSearchDialog path={livePath} onclose={() => (showsSearch = false)} />
+{/if}
