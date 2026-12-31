@@ -16,6 +16,11 @@ import { isGoogleCallback, serveGoogleCallback } from './google/callback.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 
+export { cms, type CmsApi, type ItemsApi } from './api.js';
+export { ContentError } from '../core/content.js';
+export type { AppEmail } from './email/app-email.js';
+export type { AppItem, ItemInput } from './services/app-items.js';
+export type { AppPage } from './services/pages.js';
 export { logEmails } from './email/log-emails.js';
 export { resend, type ResendOptions } from './email/resend.js';
 export type { EmailMessage, EmailSender } from './email/sender.js';

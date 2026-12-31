@@ -119,6 +119,26 @@ interface FoundPage {
 	item?: PageItem;
 }
 
+/** What the app's own code can know about a live page. */
+export interface AppPage {
+	id: string;
+	path: string;
+	title: string;
+	description: string;
+	/** Whether search engines can list it, as far as its own settings say. */
+	index: boolean;
+	publishedAt: Date;
+}
+
+const live = {
+	id: pages.id,
+	path: pages.path,
+	title: sql<string>`${pages.published} ->> 'title'`,
+	description: sql<string>`coalesce(${pages.published} ->> 'description', '')`,
+	index: sql<boolean>`coalesce((${pages.published} ->> 'index')::boolean, true)`,
+	publishedAt: sql`${pages.publishedAt}`.mapWith(pages.publishedAt)
+};
+
 export function createPageService(
 	db: Database,
 	config: CmsConfig,
@@ -171,6 +191,25 @@ export function createPageService(
 				page,
 				...(item ? { item: { id: item.id, collection: item.collection.name } } : {})
 			};
+		},
+
+		/**
+		 * The live pages by their path, without those that show the items of a collection and the one for
+		 * addresses that lead nowhere. With a `path`, only the page there.
+		 */
+		async listLive(path?: string): Promise<AppPage[]> {
+			return db
+				.select(live)
+				.from(pages)
+				.where(
+					and(
+						isNotNull(pages.published),
+						isNull(pages.collection),
+						not(isNotFoundPage),
+						path === undefined ? undefined : eq(pages.path, normalizePath(path))
+					)
+				)
+				.orderBy(asc(pages.path));
 		},
 
 		/** Whether visitors find a page of its own at a path, not an item. */

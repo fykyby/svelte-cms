@@ -1,16 +1,14 @@
 import { and, asc, eq, gt, isNotNull } from 'drizzle-orm';
-import { findCollection, type CmsConfig } from '../../core/config.js';
+import type { CmsConfig } from '../../core/config.js';
 import { describeItemPage } from '../../core/content.js';
 import type { CollectionDefinition, ItemPage } from '../../core/definitions.js';
-import { findMediaIds, findTargetLinks, type FindInFields } from '../../core/fields.js';
-import { showItem, type LiveItem } from '../../core/items.js';
-import { findReferences } from '../../core/relations.js';
+import type { LiveItem } from '../../core/items.js';
 import type { Database } from '../db/index.js';
 import { items } from '../db/schema.js';
 import { getItemPaths } from './item-paths.js';
-import { getLinkPaths } from './links.js';
-import { loadRelated, toLiveItem } from './live-items.js';
+import { toLiveItem } from './live-items.js';
 import type { MediaService } from './media.js';
+import { createItemReader } from './shown-items.js';
 
 /** How many items are loaded at once. */
 const BATCH_SIZE = 500;
@@ -84,31 +82,11 @@ async function createDescriber(
 ): Promise<(item: LiveItem) => Pick<ItemPageInfo, 'head' | 'failed'>> {
 	if (!collection.page) return () => ({ failed: false });
 
-	const { fields } = collection;
-	const related = await loadRelated(
-		db,
-		config,
-		live.flatMap(({ data }) => findReferences(fields, data)),
-		'published'
-	);
-	const shown = [
-		...live.map(({ data }) => ({ fields, data })),
-		...[...related.values()].map(({ collection, data }) => ({
-			fields: findCollection(config, collection)?.fields ?? {},
-			data
-		}))
-	];
-	const findAll = (find: FindInFields) => [
-		...new Set(shown.flatMap(({ fields, data }) => find(fields, data)))
-	];
-	const [files, links] = await Promise.all([
-		media.getFiles(findAll(findMediaIds)),
-		getLinkPaths(db, config, findAll(findTargetLinks), 'published')
-	]);
+	const show = await createItemReader(db, config, media, collection, live, 'published');
 
 	return (item) => {
 		try {
-			const head = describeItemPage(collection, showItem(fields, item, files, { related, links }));
+			const head = describeItemPage(collection, show(item));
 			return { head, failed: false };
 		} catch {
 			// The other items still work.

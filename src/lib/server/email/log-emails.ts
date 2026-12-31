@@ -6,8 +6,9 @@ import type { EmailSender } from './sender.js';
  */
 export function logEmails(): EmailSender {
 	return {
-		send({ to, subject, text }) {
-			console.log(`\nEmail to ${to}\nSubject: ${subject}\n\n${text}\n`);
+		send({ to, replyTo, subject, text }) {
+			const answers = replyTo ? `\nReply to ${replyTo}` : '';
+			console.log(`\nEmail to ${to}${answers}\nSubject: ${subject}\n\n${text}\n`);
 			return Promise.resolve();
 		}
 	};

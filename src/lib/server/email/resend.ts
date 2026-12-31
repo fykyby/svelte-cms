@@ -17,7 +17,7 @@ export function resend(options: ResendOptions): EmailSender {
 	const { apiKey, from } = options;
 
 	return {
-		async send(message) {
+		async send({ replyTo, ...message }) {
 			const response = await fetch('https://api.resend.com/emails', {
 				method: 'POST',
 				headers: {
@@ -26,7 +26,7 @@ export function resend(options: ResendOptions): EmailSender {
 					// Resend refuses requests without one.
 					'user-agent': 'svelte-cms'
 				},
-				body: JSON.stringify({ from, ...message }),
+				body: JSON.stringify({ from, ...message, reply_to: replyTo }),
 				signal: AbortSignal.timeout(TIMEOUT_MS)
 			});
 

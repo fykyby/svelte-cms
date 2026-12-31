@@ -12,7 +12,6 @@ import {
 	ContentError,
 	readDraftItem,
 	requireCollection,
-	validateItem,
 	type StoredItem
 } from '../../core/content.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
@@ -33,11 +32,9 @@ import {
 	changeRelation,
 	findReferences,
 	findRelations,
-	getRelationLabel,
 	isRelation,
 	omitUnique,
-	readIds,
-	type FoundRelation
+	readIds
 } from '../../core/relations.js';
 import type { DraftResult } from '../../core/revisions.js';
 import { findSlugProblem } from '../../core/slugs.js';
@@ -50,15 +47,16 @@ import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, SlugError } from './errors.js';
 import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getItemPaths, getTemplates } from './item-paths.js';
+import { checkUnique, pointsToItself, preparePublished } from './item-relations.js';
 import { findItemPreview } from './preview-targets.js';
 import { getLinkTargets } from './links.js';
-import { describeItem, findUsage } from './usage.js';
+import { findUsage } from './usage.js';
 
 export type ItemService = ReturnType<typeof createItemService>;
 
 type Reader = Pick<Database, 'select'>;
 
-const status = sql<PageStatus>`case
+export const itemStatus = sql<PageStatus>`case
 	when ${items.published} is null then 'draft'
 	when ${items.published} = ${items.draft} then 'published'
 	else 'changed'
@@ -71,7 +69,7 @@ const columnsOf = {
 	draft: items.draft,
 	/** What its address comes from: the live version, if there is one. */
 	current: sql`coalesce(${items.published}, ${items.draft})`.mapWith(items.draft),
-	status
+	status: itemStatus
 };
 
 type ItemChanges = Omit<Partial<typeof items.$inferInsert>, 'revision'> & { revision?: SQL };
@@ -87,11 +85,6 @@ interface Row {
 	current: StoredItem;
 	status: PageStatus;
 }
-
-const pointsToItself = ({ path, field }: FoundRelation) =>
-	new ContentError(
-		`${getRelationLabel(path, field)}: a ${field.collection.itemLabel.toLowerCase()} can't point to itself`
-	);
 
 /** Whether an item goes before the others in a list. */
 function matchFirst(
@@ -149,7 +142,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 			const filter = and(
 				eq(items.collection, name),
 				contains(search, items.slug, ...(titleField ? [savedText(titleField, items.draft)] : [])),
-				only && eq(status, only),
+				only && eq(itemStatus, only),
 				exclude === undefined ? undefined : ne(items.id, exclude),
 				...(collection ? resolveListFilters(collection, filters) : []).map((filter) =>
 					'empty' in filter
@@ -182,7 +175,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 							...columnKeys,
 							title,
 							slug: items.slug,
-							status: statusRank(status)
+							status: statusRank(itemStatus)
 						}),
 						...{
 							newest: [desc(items.createdAt)],
@@ -359,26 +352,7 @@ export function createItemService(db: Database, config: CmsConfig) {
 		 * since.
 		 */
 		async publish(id: string, revision?: number): Promise<DraftResult<Record<string, unknown>>> {
-			return change(id, revision, async ({ collection, draft: saved, publishedAt }, tx) => {
-				const draft = validateItem(config, collection, saved);
-				const { fields } = requireCollection(config, collection);
-				const references = findReferences(fields, draft.data);
-				for (const relation of findRelations(fields)) {
-					const ids = references
-						.filter(({ path }) => path === relation.path)
-						.map((reference) => reference.id);
-					if (ids.includes(id)) throw pointsToItself(relation);
-					await checkUnique(tx, { collection, ids, except: [id] }, relation, 'published');
-				}
-				// Lists show the newest first, and correcting an old item doesn't make it new.
-				const now = new Date();
-				return {
-					draft,
-					published: draft,
-					publishedAt: publishedAt ?? now,
-					publishedChangedAt: now
-				};
-			});
+			return change(id, revision, (item, tx) => preparePublished(tx, config, { id, ...item }));
 		},
 
 		/**
@@ -416,8 +390,8 @@ export function createItemService(db: Database, config: CmsConfig) {
 
 				if (add.size) {
 					const own = { collection, ids: [id], except: ids };
-					await checkUnique(tx, own, { path, field }, 'draft');
-					if (live) await checkUnique(tx, own, { path, field }, 'published');
+					await checkUnique(tx, config, own, { path, field }, 'draft');
+					if (live) await checkUnique(tx, config, own, { path, field }, 'published');
 				}
 
 				const relateContent = (content: StoredItem, chosen: boolean): StoredItem => {
@@ -511,45 +485,6 @@ export function createItemService(db: Database, config: CmsConfig) {
 					.filter(({ path }) => path === found.path)
 					.map((reference) => [reference.id, { id, title }] as const);
 			})
-		);
-	}
-
-	/**
-	 * Refuses to let two items point to the same one with a `unique` relation. The items that they
-	 * point to are locked, so that nobody else can do so at the same time.
-	 */
-	async function checkUnique(
-		tx: Reader,
-		{ collection, ids, except }: { collection: string; ids: string[]; except: string[] },
-		{ path, field }: FoundRelation,
-		version: 'draft' | 'published'
-	): Promise<void> {
-		if (!field.unique || !ids.length) return;
-		await tx
-			.select({ id: items.id })
-			.from(items)
-			.where(inArray(items.id, ids))
-			.orderBy(items.id)
-			.for('update');
-
-		const [other] = await tx
-			.select({ collection: items.collection, slug: items.slug, draft: items.draft })
-			.from(items)
-			.where(
-				and(
-					eq(items.collection, collection),
-					except.length ? sql`${items.id} not in ${except}` : undefined,
-					version === 'published' ? isNotNull(items.published) : undefined,
-					pointsTo(path, field, ids, items[version])
-				)
-			)
-			.limit(1);
-		if (!other) return;
-
-		const label = getRelationLabel(path, field);
-		const live = version === 'published' ? 'The live version of the' : 'The';
-		throw new ContentError(
-			`${label}: ${live} ${describeItem(config, other)} already has this ${field.collection.itemLabel.toLowerCase()}`
 		);
 	}
 

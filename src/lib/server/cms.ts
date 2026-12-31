@@ -4,9 +4,12 @@ import { connect } from './db/index.js';
 import { createAuthService, type AuthService } from './services/auth.js';
 import { localFiles } from './media/local-files.js';
 import type { MediaStorage } from './media/storage.js';
+import { sendAppEmail, type AppEmail } from './email/app-email.js';
+import { createLimiter, type Limiter } from './limiter.js';
 import { readUploadLimit } from './media/upload-limit.js';
 import type { SearchConsole } from './google/search-console.js';
 import { createActivityService, type ActivityService } from './services/activity.js';
+import { createAppItemService, type AppItemService } from './services/app-items.js';
 import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createLinkService, type LinkService } from './services/links.js';
@@ -45,10 +48,13 @@ export interface CmsOptions extends AuthOptions {
 
 export interface Services {
 	activity: ActivityService;
+	/** Items for the app's own code. */
+	appItems: AppItemService;
 	auth: AuthService;
 	pages: PageService;
 	layouts: LayoutService;
 	items: ItemService;
+	limiter: Limiter;
 	links: LinkService;
 	media: MediaService;
 	redirects: RedirectService;
@@ -56,6 +62,7 @@ export interface Services {
 	searchEngines: SearchEngineService;
 	searchFocus: SearchFocusService;
 	searchPerformance: SearchPerformanceService;
+	sendEmail: (email: AppEmail) => Promise<void>;
 	seo: SeoService;
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
@@ -103,6 +110,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		maxUploadBytes
 	);
 
+	const items = createItemService(db, options.config);
 	const siteSettings = createSiteSettingsService(db);
 	const redirects = createRedirectService(db, options.config);
 
@@ -110,10 +118,12 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 
 	return {
 		activity: createActivityService(db),
+		appItems: createAppItemService(db, options.config, media, items),
 		auth: createAuthService(db, options),
 		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),
-		items: createItemService(db, options.config),
+		items,
+		limiter: createLimiter(),
 		links: createLinkService(db, options.config),
 		media,
 		redirects,
@@ -127,6 +137,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		searchConnection,
 		searchFocus: createSearchFocusService(db),
 		searchPerformance: createSearchPerformanceService(searchConnection, options.origin),
+		sendEmail: (email) => sendAppEmail(options.email, email),
 		seo: createSeoService(db, options.config, media, redirects, options.origin),
 		sharedBlocks: createSharedBlockService(db, options.config),
 		siteSettings,

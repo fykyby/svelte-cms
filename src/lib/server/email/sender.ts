@@ -3,6 +3,8 @@ export interface EmailMessage {
 	subject: string;
 	text: string;
 	html: string;
+	/** Who gets the answer, if that isn't the sender. */
+	replyTo?: string;
 }
 
 /** Sends the CMS's emails: `smtp(…)`, `resend(…)`, `logEmails()`, or one the app writes itself. */

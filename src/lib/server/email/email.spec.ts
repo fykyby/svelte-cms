@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { prepareEmail, sendAppEmail } from './app-email.js';
 import { logEmails } from './log-emails.js';
 import { confirmEmailEmail, passwordResetEmail } from './messages.js';
 import { resend } from './resend.js';
@@ -20,18 +21,47 @@ describe('messages', () => {
 	});
 });
 
+describe('emails of the app', () => {
+	const email = { to: 'ada@example.test', subject: 'Hello', text: 'Hi' };
+
+	it('makes the HTML from the text, without letting it add any', () => {
+		const text = '<b>Hi</b> & welcome\nAda\n\nBye';
+		expect(prepareEmail({ ...email, text }).html).toBe(
+			'<p>&lt;b&gt;Hi&lt;/b&gt; &amp; welcome<br>Ada</p><p>Bye</p>'
+		);
+		expect(prepareEmail({ ...email, html: '<b>Hi</b>' }).html).toBe('<b>Hi</b>');
+	});
+
+	it('refuses more than one address, and other headers in the subject', () => {
+		for (const wrong of ['a@example.test, b@example.test', 'a@example.test\nBcc: b@example.test']) {
+			expect(() => prepareEmail({ ...email, to: wrong })).toThrow('`to` has to be one');
+			expect(() => prepareEmail({ ...email, replyTo: wrong })).toThrow('`replyTo` has to be one');
+		}
+		const subject = 'Hi\r\nBcc: b@example.test';
+		expect(prepareEmail({ ...email, subject }).subject).toBe('Hi Bcc: b@example.test');
+	});
+
+	it('says so if the app has no way to send them', async () => {
+		await expect(sendAppEmail(undefined, email)).rejects.toThrow('pass `email` to `createCms`');
+	});
+});
+
 describe('resend', () => {
 	const options = { apiKey: 're_test', from: 'CMS <cms@example.test>' };
 
 	it('sends the email', async () => {
 		const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response('{}')));
 		vi.stubGlobal('fetch', fetch);
-		await resend(options).send(message);
+		await resend(options).send({ ...message, replyTo: 'eve@example.test' });
 
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('https://api.resend.com/emails');
 		expect(init?.headers).toMatchObject({ authorization: 'Bearer re_test' });
-		expect(JSON.parse(init?.body as string)).toEqual({ from: options.from, ...message });
+		expect(JSON.parse(init?.body as string)).toEqual({
+			from: options.from,
+			...message,
+			reply_to: 'eve@example.test'
+		});
 	});
 
 	it('says why something failed', async () => {
