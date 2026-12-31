@@ -4,10 +4,12 @@ import { verifyJWT } from 'better-auth/crypto';
 import { betterAuth } from 'better-auth/minimal';
 import { MIN_PASSWORD_LENGTH } from '../core/credentials.js';
 import { CONFIRM_EMAIL_PATH, RESET_PASSWORD_PATH } from '../core/paths.js';
+import { VISITOR_ROLE } from '../core/users.js';
 import type { Database } from './db/index.js';
 import * as schema from './db/schema.js';
 import { confirmEmailEmail, passwordResetEmail } from './email/messages.js';
 import type { EmailMessage, EmailSender } from './email/sender.js';
+import { writeVisitorEmail, type VisitorOptions } from './visitors.js';
 
 export interface AuthOptions {
 	/** Signs the session cookies. Use at least 32 random characters. */
@@ -20,6 +22,11 @@ export interface AuthOptions {
 	 * pass on the links of invitations themselves.
 	 */
 	email?: EmailSender;
+	/**
+	 * Lets visitors have an account on the site, with the pages that the app makes for it. Needs `email`.
+	 * Without it, only those who can use the admin panel have one, and `cms.auth` doesn't work.
+	 */
+	visitors?: VisitorOptions;
 }
 
 /** Tells Better Auth who is signing in, for its rate limit. Set by the CMS, never by the visitor. */
@@ -48,7 +55,7 @@ const checkPasswordForNewEmail = createAuthMiddleware(async (ctx) => {
 
 export function createAuth(
 	db: Database,
-	{ secret, origin, email }: AuthOptions,
+	{ secret, origin, email, visitors }: AuthOptions,
 	{ allowSignUp = false } = {}
 ) {
 	/** Doesn't wait: when resetting a password, a slower answer would reveal who has an account. */
@@ -66,6 +73,10 @@ export function createAuth(
 		return Promise.resolve();
 	};
 
+	/** Visitors get links to pages of the app, instead of the admin panel. */
+	const findVisitorOptions = (user: object) =>
+		'role' in user && user.role === VISITOR_ROLE ? visitors : undefined;
+
 	return betterAuth({
 		baseURL: origin,
 		secret,
@@ -79,15 +90,27 @@ export function createAuth(
 			revokeSessionsOnPasswordReset: true,
 			sendResetPassword:
 				email &&
-				(({ user, token }) =>
-					sendLink(email, passwordResetEmail, { to: user.email, path: RESET_PASSWORD_PATH, token }))
+				(({ user, token }) => {
+					const site = findVisitorOptions(user);
+					return sendLink(
+						email,
+						site ? writeVisitorEmail(site, 'resetPassword') : passwordResetEmail,
+						{ to: user.email, path: site?.resetPasswordPath ?? RESET_PASSWORD_PATH, token }
+					);
+				})
 		},
 		emailVerification: {
 			// Only used for a new email, which is the one in `user` here. Signing up doesn't send it.
 			sendVerificationEmail:
 				email &&
-				(({ user, token }) =>
-					sendLink(email, confirmEmailEmail, { to: user.email, path: CONFIRM_EMAIL_PATH, token }))
+				(({ user, token }) => {
+					const site = findVisitorOptions(user);
+					return sendLink(
+						email,
+						site ? writeVisitorEmail(site, 'confirmEmail') : confirmEmailEmail,
+						{ to: user.email, path: site?.confirmEmailPath ?? CONFIRM_EMAIL_PATH, token }
+					);
+				})
 		},
 		user: {
 			changeEmail: { enabled: !!email },

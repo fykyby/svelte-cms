@@ -15,7 +15,8 @@ test('moves between pages without a reload', async ({ page }) => {
 	const errors: Error[] = [];
 	page.on('pageerror', (error) => errors.push(error));
 
-	await page.goto('/');
+	// A click before the page's script has started is an ordinary link.
+	await page.goto('/', { waitUntil: 'networkidle' });
 	await page.evaluate(() => document.body.setAttribute('data-same-document', ''));
 	await page.getByRole('link', { name: 'About this page' }).click();
 

@@ -27,6 +27,8 @@ export const CONFIRM_EMAIL_PATH = `${ADMIN_PATH}/confirm-email`;
 /** The signed-in user's own account. */
 export const ACCOUNT_PATH = `${ADMIN_PATH}/account`;
 export const USERS_PATH = `${ADMIN_PATH}/users`;
+/** The accounts of visitors. */
+export const VISITORS_PATH = `${ADMIN_PATH}/visitors`;
 export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/settings`;
 /** Where Google sends an admin back to, after they logged in there. */
 export const GOOGLE_CALLBACK_PATH = '/_/google/callback';

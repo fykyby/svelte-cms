@@ -54,6 +54,21 @@ const lessons = [
 	body: paragraph('The address of a lesson has its topic, and the section of that topic.')
 }));
 
+/** The pages of the forms for an account. `createCms` says where some of them are. */
+const accountPages = [
+	['/login', 'log in', 'Log in', 'With the account that you have on this site.'],
+	['/sign-up', 'sign up', 'Create an account', 'We send you a link to choose a password.'],
+	['/create-account', 'create account', 'Almost done', 'Choose a name and a password.'],
+	['/forgot-password', 'forgot password', 'Forgot your password?', 'Choose a new one by email.'],
+	['/new-password', 'new password', 'Choose a new password', ''],
+	['/confirm-email', 'confirm email', 'Confirm your new email', 'It then replaces the old one.'],
+	['/account', 'settings', 'Your account', '']
+].map(([path = '', form = '', title = '', description = '']) => ({
+	path,
+	title,
+	data: { form, title, description }
+}));
+
 /** Saves and publishes the example content. Replaces these pages if they already exist. */
 export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 	const cms = createCms({ config, ...options });
@@ -78,7 +93,10 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 				},
 				{
 					title: 'Actions',
-					links: [{ label: 'Contact form', href: '/get-in-touch' }]
+					links: [
+						{ label: 'Contact form', href: '/get-in-touch' },
+						{ label: 'Your account', href: '/account' }
+					]
 				}
 			],
 			copyright: 'Svelte CMS showcase'
@@ -144,6 +162,16 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 			]
 		});
 		await pages.publish(contact);
+
+		for (const { path, title, data } of accountPages) {
+			const id = await pages.saveDraft(path, {
+				title,
+				index: false,
+				layout: 'main',
+				blocks: [{ type: 'account', data }]
+			});
+			await pages.publish(id);
+		}
 
 		const notFound = await pages.saveDraft('/404', {
 			title: 'Page not found',

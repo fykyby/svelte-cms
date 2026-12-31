@@ -1,5 +1,5 @@
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
-import { count, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import {
 	CLIENT_IP_HEADER,
@@ -8,9 +8,15 @@ import {
 	type AuthOptions
 } from '../auth.js';
 import type { Database } from '../db/index.js';
-import { readRole, type CmsUser, type UserRole } from '../../core/users.js';
+import {
+	readRole,
+	VISITOR_ROLE,
+	type CmsUser,
+	type SiteUser,
+	type UserRole
+} from '../../core/users.js';
 import { user } from '../db/schema.js';
-import { createAccount } from './users.js';
+import { canUseAdmin, createAccount } from './users.js';
 
 /** Any fixed number works, as long as nothing else uses it. */
 const FIRST_ADMIN_LOCK_ID = 7_283_646;
@@ -28,15 +34,19 @@ export type AuthService = ReturnType<typeof createAuthService>;
 export function createAuthService(db: Database, options: AuthOptions) {
 	const auth = createAuth(db, options);
 
+	/** Visitors with an account don't count: the first admin can come after them. */
 	async function hasUsers(from: Pick<Database, 'select'> = db): Promise<boolean> {
-		const [row] = await from.select({ users: count() }).from(user);
-		return (row?.users ?? 0) > 0;
+		return (await from.select({ id: user.id }).from(user).where(canUseAdmin).limit(1)).length > 0;
+	}
+
+	async function findUser(headers: Headers) {
+		return (await auth.api.getSession({ headers, query: { disableRefresh: true } }))?.user;
 	}
 
 	async function getUser(headers: Headers): Promise<SignedInUser | undefined> {
-		const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
-		if (!session) return;
-		const { id, name, email, role } = session.user;
+		const user = await findUser(headers);
+		if (!user) return;
+		const { id, name, email, role } = user;
 		return { id, name, email, role: readRole(role) };
 	}
 
@@ -75,6 +85,23 @@ export function createAuthService(db: Database, options: AuthOptions) {
 
 		/** Who is signed in. Doesn't renew the session, as that sets cookies and queries can't. */
 		getUser,
+
+		/**
+		 * Who is logged in on the site, visitors included. Reads the cookies instead of the headers, which
+		 * don't have those of someone who logged in during this request.
+		 */
+		async getSiteUser(cookies: Cookies): Promise<SiteUser | undefined> {
+			if (!hasSession(cookies)) return;
+			const cookie = cookies
+				.getAll()
+				.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+				.join('; ');
+			const user = await findUser(new Headers({ cookie }));
+			if (!user) return;
+			const { id, name, email } = user;
+			const role = user.role === VISITOR_ROLE ? VISITOR_ROLE : readRole(user.role);
+			return role && { id, name, email, role };
+		},
 
 		/** Extends the session of someone who is using the admin panel. */
 		async renewSession({ request, cookies }: RequestEvent): Promise<void> {
@@ -204,6 +231,10 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		}
 	};
 }
+
+/** Whether a request may come from someone who is logged in, without asking the database. */
+export const hasSession = (cookies: Cookies): boolean =>
+	cookies.getAll().some(({ name }) => name.endsWith('cms.session_token'));
 
 async function readConfirmedChange(
 	action: string,

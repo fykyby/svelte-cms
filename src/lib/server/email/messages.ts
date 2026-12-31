@@ -30,6 +30,36 @@ export function passwordResetEmail(to: string, link: string): EmailMessage {
 	};
 }
 
+/** Goes to someone who wants an account on the site. */
+export function signUpEmail(to: string, link: string): EmailMessage {
+	const { host } = new URL(link);
+	const intro = `Someone wants to create an account on ${host} with this email address.`;
+	const outro =
+		"The link works once, for one day. If this wasn't you, ignore this email: nothing happens.";
+
+	return {
+		to,
+		subject: `Your account on ${host}`,
+		text: `${intro}\n\nCreate your account:\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">Create your account</a></p><p>${outro}</p>`
+	};
+}
+
+/** Goes to someone who wants an account, but has one. The site itself doesn't say so to anyone. */
+export function existingAccountEmail(to: string, link: string): EmailMessage {
+	const { host } = new URL(link);
+	const intro = `Someone wants to create an account on ${host} with this email address, but there already is one.`;
+	const outro =
+		"If you forgot your password, you can choose a new one there. If this wasn't you, ignore this email.";
+
+	return {
+		to,
+		subject: `Your account on ${host}`,
+		text: `${intro}\n\nLog in:\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">Log in</a></p><p>${outro}</p>`
+	};
+}
+
 export function invitationEmail(to: string, link: string): EmailMessage {
 	const { host } = new URL(link);
 	const intro = `You have been invited to manage the content of ${host}.`;

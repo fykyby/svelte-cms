@@ -71,13 +71,22 @@ function chooseSearchConsole() {
 	}
 }
 
+const email = chooseEmailSender();
+
 export const { handle } = createCms({
 	config,
 	databaseUrl: DATABASE_URL,
 	secret: BETTER_AUTH_SECRET,
 	origin: ORIGIN,
 	maxUploadSize: BODY_SIZE_LIMIT,
-	email: chooseEmailSender(),
+	email,
+	// Visitors get links by email, so they can't have accounts without it.
+	visitors: email && {
+		signInPath: '/login',
+		createAccountPath: '/create-account',
+		resetPasswordPath: '/new-password',
+		confirmEmailPath: '/confirm-email'
+	},
 	searchConsole: chooseSearchConsole(),
 	storage: S3_BUCKET
 		? s3({

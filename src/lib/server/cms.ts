@@ -30,6 +30,8 @@ import { createSeoService, type SeoService } from './services/seo.js';
 import { createSiteSettingsService, type SiteSettingsService } from './services/site-settings.js';
 import { createSharedBlockService, type SharedBlockService } from './services/shared-blocks.js';
 import { createUserService, type UserService } from './services/users.js';
+import { createVisitorService, type VisitorService } from './services/visitors.js';
+import { checkVisitorOptions } from './visitors.js';
 
 export interface CmsOptions extends AuthOptions {
 	config: CmsConfig;
@@ -67,6 +69,7 @@ export interface Services {
 	sharedBlocks: SharedBlockService;
 	siteSettings: SiteSettingsService;
 	users: UserService;
+	visitors: VisitorService;
 }
 
 type Connection = ReturnType<typeof connect>;
@@ -98,6 +101,8 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	for (const name of ['databaseUrl', 'secret', 'origin'] as const) {
 		if (!options[name]) throw new Error(`createCms: \`${name}\` is empty`);
 	}
+
+	checkVisitorOptions(options);
 
 	const maxUploadBytes = readUploadLimit(options.maxUploadSize);
 
@@ -141,7 +146,8 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		seo: createSeoService(db, options.config, media, redirects, options.origin),
 		sharedBlocks: createSharedBlockService(db, options.config),
 		siteSettings,
-		users: createUserService(db, options)
+		users: createUserService(db, options),
+		visitors: createVisitorService(db, options)
 	};
 }
 

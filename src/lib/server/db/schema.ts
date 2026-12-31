@@ -23,6 +23,14 @@ export const invitations = cmsSchema.table('invitations', {
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
+/** Visitors who want an account. They have to open the link in the email first. */
+export const signUps = cmsSchema.table('sign_ups', {
+	email: text('email').primaryKey(),
+	/** As above. */
+	tokenHash: text('token_hash').notNull().unique(),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+});
+
 export const pages = cmsSchema.table('pages', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	path: text('path').notNull().unique(),

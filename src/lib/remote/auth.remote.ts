@@ -52,7 +52,8 @@ export const checkResetPage = query(async () => {
 export const signUp = form(signUpSchema, async ({ name, email, _password: password }) => {
 	const { auth } = await getServices();
 
-	if (!(await auth.createFirstAdmin({ name, email, password }))) redirect(303, LOGIN_PATH);
+	const created = await orInvalid(auth.createFirstAdmin({ name, email, password }));
+	if (!created) redirect(303, LOGIN_PATH);
 
 	const result = await auth.signIn(getRequestEvent(), { email, password });
 	redirect(303, result === 'ok' ? ADMIN_PATH : LOGIN_PATH);

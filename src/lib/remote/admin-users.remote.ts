@@ -1,3 +1,4 @@
+import { error } from '@sveltejs/kit';
 import { form, query, requested } from '$app/server';
 import { listSchema } from '../core/pagination.js';
 import {
@@ -59,5 +60,26 @@ export const removeUser = form(userIdSchema, async ({ id }) => {
 	const admin = await requireAdmin();
 	await orInvalid((await getServices()).users.remove(id, admin));
 	await requested(listUsers, MAX_REFRESHES).refreshAll();
+	return { id };
+});
+
+/** Whether visitors can have an account. */
+export const hasVisitors = query(async () => {
+	await requireAdmin();
+	return !!(await getServices()).visitors.options;
+});
+
+/** The visitors with an account. */
+export const listVisitors = query(listSchema, async (options) => {
+	await requireAdmin();
+	const { visitors } = await getServices();
+	if (!visitors.options) error(404, 'Page not found');
+	return visitors.list(options);
+});
+
+export const removeVisitor = form(userIdSchema, async ({ id }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).visitors.remove(id));
+	await requested(listVisitors, MAX_REFRESHES).refreshAll();
 	return { id };
 });

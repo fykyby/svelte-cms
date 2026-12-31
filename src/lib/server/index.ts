@@ -15,8 +15,12 @@ import {
 import { isGoogleCallback, serveGoogleCallback } from './google/callback.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
+import { hasSession } from './services/auth.js';
 
 export { cms, type CmsApi, type ItemsApi } from './api.js';
+export type { VisitorAuthApi } from './auth-api.js';
+export type { VisitorOptions } from './visitors.js';
+export type { SiteUser } from '../core/users.js';
 export { ContentError } from '../core/content.js';
 export type { AppEmail } from './email/app-email.js';
 export type { AppItem, ItemInput } from './services/app-items.js';
@@ -120,7 +124,8 @@ export function createCms(options: CmsOptions): Cms {
 			// The route of a preview is the app's own, for all of its pages.
 			const isPreview = readPreviewPath(event.url.pathname) !== undefined;
 			const isAdmin = !!event.route.id?.startsWith(ADMIN_PATH);
-			if (isPreview || isAdmin) {
+			const isVisitor = !!options.visitors && hasSession(event.cookies);
+			if (isPreview || isAdmin || isVisitor) {
 				await (await services()).auth.renewSession(event);
 			}
 
@@ -128,6 +133,11 @@ export function createCms(options: CmsOptions): Cms {
 
 			// Drafts must not stay in a cache, where someone else could get them.
 			if (isPreview) response.headers.set('cache-control', 'private, no-store');
+
+			// Nor what only this visitor sees.
+			else if (isVisitor && !response.headers.has('cache-control')) {
+				response.headers.set('cache-control', 'private, no-cache');
+			}
 
 			if (isPreview || isAdmin || (isPage(response) && !(await isIndexed()))) {
 				response.headers.set('x-robots-tag', 'noindex');

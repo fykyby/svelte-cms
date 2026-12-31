@@ -1,4 +1,6 @@
 import { block, defineConfig, layout } from '#lib/index.ts';
+import { account } from './blocks/account.ts';
+import Account from './blocks/Account.svelte';
 import { article } from './blocks/article.ts';
 import Article from './blocks/Article.svelte';
 import { cards } from './blocks/cards.ts';
@@ -32,7 +34,8 @@ export default defineConfig({
 		block(article, Article),
 		block(cards, Cards),
 		block(readNext, ReadNext),
-		block(contact, Contact)
+		block(contact, Contact),
+		block(account, Account)
 	],
 	layouts: [layout(main, Main)],
 	collections: [posts, categories, tags, series, lessons, topics, sections, messages]

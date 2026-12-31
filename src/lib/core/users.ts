@@ -10,6 +10,28 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const readRole = (role: unknown): UserRole | undefined =>
 	USER_ROLES.find((known) => known === role);
 
+/**
+ * The role of people with an account on the site. It isn't one of the above, so that they can never
+ * use the admin panel.
+ */
+export const VISITOR_ROLE = 'visitor';
+
+/** Someone who is logged in on the site: a visitor, or someone who can use the admin panel. */
+export interface SiteUser {
+	id: string;
+	name: string;
+	email: string;
+	role: UserRole | typeof VISITOR_ROLE;
+}
+
+/** A row in the list of visitors. */
+export interface VisitorSummary {
+	id: string;
+	name: string;
+	email: string;
+	createdAt: Date;
+}
+
 /** Someone who can use the admin panel. */
 export interface CmsUser {
 	id: string;
@@ -37,6 +59,8 @@ export interface SentInvitation {
 	email: string;
 	/** For the admin to pass on. Only there if it wasn't emailed. */
 	link?: string;
+	/** They already had an account on the site, which can use the admin panel now. */
+	upgraded?: true;
 }
 
 const email = v.pipe(

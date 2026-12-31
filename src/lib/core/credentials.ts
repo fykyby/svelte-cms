@@ -4,7 +4,7 @@ export const MIN_PASSWORD_LENGTH = 9;
 
 const name = v.pipe(v.string('Enter your name'), v.trim(), v.nonEmpty('Enter your name'));
 
-const email = v.pipe(
+export const emailSchema = v.pipe(
 	v.string('Enter your email address'),
 	v.trim(),
 	v.nonEmpty('Enter your email address'),
@@ -21,11 +21,15 @@ export const newPassword = v.pipe(
 
 // The underscore tells SvelteKit not to send the password back with a form that has errors.
 
-export const signInSchema = v.object({ email, _password: password });
+export const signInSchema = v.object({ email: emailSchema, _password: password });
 
-export const signUpSchema = v.object({ name, email, _password: newPassword });
+export const signUpSchema = v.object({
+	name,
+	email: emailSchema,
+	_password: newPassword
+});
 
-export const forgotPasswordSchema = v.object({ email });
+export const forgotPasswordSchema = v.object({ email: emailSchema });
 
 export const resetPasswordSchema = v.object({ _token: v.string(), _password: newPassword });
 
@@ -37,7 +41,7 @@ export const acceptInvitationSchema = v.object({
 
 export const changeNameSchema = v.object({ name });
 
-export const changeEmailSchema = v.object({ email });
+export const changeEmailSchema = v.object({ email: emailSchema });
 
 export const confirmEmailSchema = v.object({ _token: v.string(), _password: password });
 

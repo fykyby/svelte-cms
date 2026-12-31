@@ -11,6 +11,7 @@
 	import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import UsersIcon from '@lucide/svelte/icons/users';
+	import VisitorsIcon from '@lucide/svelte/icons/contact';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../core/config.js';
@@ -25,9 +26,11 @@
 		SEO_SETTINGS_PATH,
 		SHARED_BLOCKS_PATH,
 		SITE_SETTINGS_PATH,
-		USERS_PATH
+		USERS_PATH,
+		VISITORS_PATH
 	} from '../core/paths.js';
 	import { hasSearchConsole } from '../remote/admin-search-performance.remote.js';
+	import { hasVisitors } from '../remote/admin-users.remote.js';
 	import { getCurrentUser } from '../remote/auth.remote.js';
 	import AccountMenu from './AccountMenu.svelte';
 
@@ -116,6 +119,16 @@
 			icon: UsersIcon,
 			isActive: path === USERS_PATH
 		},
+		...(isAdmin && (await hasVisitors())
+			? [
+					{
+						label: 'Visitors',
+						href: VISITORS_PATH,
+						icon: VisitorsIcon,
+						isActive: path === VISITORS_PATH
+					}
+				]
+			: []),
 		{
 			label: 'Site Settings',
 			href: SITE_SETTINGS_PATH,

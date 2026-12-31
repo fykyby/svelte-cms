@@ -7,14 +7,16 @@ import { INVITATION_PATH } from '../../core/paths.js';
 import {
 	INVITATION_DAYS,
 	USER_ROLES,
+	VISITOR_ROLE,
 	type CmsUser,
+	type SiteUser,
 	type SentInvitation,
 	type UserRole,
 	type UserSummary
 } from '../../core/users.js';
 import { createAuth, type AuthOptions } from '../auth.js';
 import type { Database } from '../db/index.js';
-import { account, invitations, session, user, verification } from '../db/schema.js';
+import { account, invitations, session, signUps, user, verification } from '../db/schema.js';
 import { invitationEmail } from '../email/messages.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
@@ -24,14 +26,14 @@ import { FieldError, isUniqueViolation } from './errors.js';
 export type UserService = ReturnType<typeof createUserService>;
 
 /** Other users have nothing to do with the admin panel, so it doesn't show or change them. */
-const canUseAdmin = inArray(user.role, [...USER_ROLES]);
+export const canUseAdmin = inArray(user.role, [...USER_ROLES]);
 
 /** Only call this in a transaction. */
 export async function createAccount(
 	tx: Database,
 	options: AuthOptions,
 	input: { name: string; email: string; password: string },
-	role: UserRole
+	role: SiteUser['role']
 ): Promise<void> {
 	const auth = createAuth(tx, options, { allowSignUp: true });
 	const created = await auth.api.signUpEmail({ body: input });
@@ -103,9 +105,21 @@ export function createUserService(db: Database, options: AuthOptions) {
 			};
 		},
 
-		/** Lets someone create an account. Emails them the link, or returns it if that isn't possible. */
+		/**
+		 * Lets someone create an account. Emails them the link, or returns it if that isn't possible. A
+		 * visitor who has one can use the admin panel with it at once.
+		 */
 		async invite({ email, role }: { email: string; role: UserRole }): Promise<SentInvitation> {
-			const [taken] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+			const [taken] = await db
+				.select({ id: user.id, role: user.role })
+				.from(user)
+				.where(eq(user.email, email));
+			// They already proved that they read these emails, and have a password.
+			if (taken?.role === VISITOR_ROLE) {
+				await db.update(user).set({ role }).where(eq(user.id, taken.id));
+				await db.delete(invitations).where(eq(invitations.email, email));
+				return { email, upgraded: true };
+			}
 			if (taken) throw new FieldError('There is already a user with this email');
 
 			const { token, values } = createToken();
@@ -284,14 +298,14 @@ async function deleteResetLinks(tx: Pick<Database, 'delete'>, id: string): Promi
 		.where(and(eq(verification.value, id), like(verification.identifier, 'reset-password:%')));
 }
 
-function createToken() {
+export function createToken(days = INVITATION_DAYS) {
 	const token = randomBytes(32).toString('base64url');
-	const expiresAt = new Date(Date.now() + INVITATION_DAYS * 24 * 60 * 60 * 1000);
+	const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 	return { token, values: { tokenHash: hash(token), expiresAt } };
 }
 
 /** Random tokens are too long to guess, so they need no slow hash like passwords do. */
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
-const isOpen = (token: string) =>
-	and(eq(invitations.tokenHash, hash(token)), gt(invitations.expiresAt, new Date()));
+export const isOpen = (token: string, table: typeof invitations | typeof signUps = invitations) =>
+	and(eq(table.tokenHash, hash(token)), gt(table.expiresAt, new Date()));

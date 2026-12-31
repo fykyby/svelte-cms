@@ -24,5 +24,6 @@
 	{#if description}
 		<Field.Description>{description}</Field.Description>
 	{/if}
-	<Field.Error errors={issues.map(({ message }) => message)} />
+	<!-- One is enough: an empty email isn't a valid one either. -->
+	<Field.Error errors={issues.slice(0, 1).map(({ message }) => message)} />
 </Field.Root>

@@ -87,5 +87,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0021_item-owner',
 		sql: 'ALTER TABLE "cms"."items" ADD COLUMN "owner" text;\nALTER TABLE "cms"."items" ADD CONSTRAINT "items_owner_user_id_fk" FOREIGN KEY ("owner") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;'
+	},
+	{
+		name: '0022_visitor-sign-ups',
+		sql: 'CREATE TABLE "cms"."sign_ups" (\n\t"email" text PRIMARY KEY NOT NULL,\n\t"token_hash" text NOT NULL,\n\t"expires_at" timestamp with time zone NOT NULL,\n\tCONSTRAINT "sign_ups_token_hash_unique" UNIQUE("token_hash")\n);\n'
 	}
 ];

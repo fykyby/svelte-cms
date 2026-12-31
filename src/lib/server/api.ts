@@ -3,6 +3,7 @@ import { getRequestEvent } from '$app/server';
 import type { CollectionDefinition } from '../core/definitions.js';
 import type { Fields } from '../core/fields.js';
 import type { ItemList } from '../core/items.js';
+import { visitorAuth, type VisitorAuthApi } from './auth-api.js';
 import { getServices } from './context.js';
 import type { AppEmail } from './email/app-email.js';
 import type {
@@ -50,6 +51,8 @@ interface LimitOptions {
 }
 
 export interface CmsApi {
+	/** The accounts of visitors. Only works with `visitors` in `createCms`. */
+	auth: VisitorAuthApi;
 	/** Reads and changes the items of a collection, like `cms.items(posts).get(id)`. */
 	items<F extends Fields>(collection: CollectionDefinition<F>): ItemsApi<F>;
 	/** The live pages. Only editors can change them. */
@@ -73,6 +76,8 @@ export interface CmsApi {
  * `handle` of `createCms` in `src/hooks.server.ts`.
  */
 export const cms: CmsApi = {
+	auth: visitorAuth,
+
 	items: (collection) => ({
 		list: async (options) => (await getServices()).appItems.list(collection, options),
 		get: async (by, options) => (await getServices()).appItems.get(collection, by, options),

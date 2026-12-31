@@ -7,9 +7,13 @@
 
 <!-- What a dialog shows once there is a link for someone. It can't be shown again later. -->
 <Dialog.Header>
-	<Dialog.Title>{sent.link ? 'Send Them This Link' : 'Invitation Sent'}</Dialog.Title>
+	<Dialog.Title>
+		{sent.upgraded ? 'User Added' : sent.link ? 'Send Them This Link' : 'Invitation Sent'}
+	</Dialog.Title>
 	<Dialog.Description>
-		{#if sent.link}
+		{#if sent.upgraded}
+			{sent.email} already has an account on the site, and can use the admin panel with it now.
+		{:else if sent.link}
 			We couldn't email {sent.email}, so send them the link yourself. It works once, for
 			{INVITATION_DAYS} days, and isn't shown again.
 		{:else}
