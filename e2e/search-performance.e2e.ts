@@ -57,6 +57,34 @@ test('connects the Google account of an admin', async ({ page, request }) => {
 	expect(visitor.headers().location).toBe('/_/admin/settings');
 });
 
+// Before the others, as the CMS remembers the numbers that it got.
+test('opens at once while Google is slow', async ({ page }) => {
+	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	const main = page.getByRole('main');
+	const loading = main.getByText('Loading the numbers…');
+
+	let release = google.holdNumbers();
+	await page.getByRole('link', { name: 'Search performance' }).click();
+	await expect(main).toContainText('How people find the site in Google');
+	await expect(loading).toBeAttached();
+	release();
+	await expect(main).toContainText('1,234');
+	await expect(loading).not.toBeAttached();
+
+	release = google.holdNumbers();
+	const period = page.getByRole('radio', { name: '3 months' });
+	await period.click();
+	await expect(period).toBeChecked();
+	await expect(loading).toBeAttached();
+	await expect(main).not.toContainText('1,234');
+	release();
+	await expect(main).toContainText('1,234');
+
+	await page.route('**/getSearchPerformance*', (route) => route.abort());
+	await page.getByRole('radio', { name: '1 year' }).click();
+	await expect(main.getByRole('alert')).toContainText("The numbers couldn't be loaded");
+});
+
 test('shows how people find the site in Google', async ({ page }) => {
 	const errors: Error[] = [];
 	page.on('pageerror', (error) => errors.push(error));

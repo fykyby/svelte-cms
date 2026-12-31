@@ -14,6 +14,8 @@ export async function openGoogle(site: string) {
 	/** What the app has to prove when it uses the code. */
 	let challenge = '';
 	let revoked = 0;
+	/** What the numbers wait for. */
+	let held: Promise<void> | undefined;
 
 	const giveToken = (body: string) => {
 		const sent = new URLSearchParams(body);
@@ -101,9 +103,13 @@ export async function openGoogle(site: string) {
 				response.writeHead(302, { location: back.href }).end();
 				return;
 			}
-			const result = answer(request.method ?? 'GET', request.url ?? '', body);
-			response.writeHead(result ? 200 : 404, { 'content-type': 'application/json' });
-			response.end(JSON.stringify(result ?? {}));
+			const send = () => {
+				const result = answer(request.method ?? 'GET', request.url ?? '', body);
+				response.writeHead(result ? 200 : 404, { 'content-type': 'application/json' });
+				response.end(JSON.stringify(result ?? {}));
+			};
+			if (held && url.pathname.endsWith('/searchAnalytics/query')) void held.then(send);
+			else send();
 		});
 	});
 	await new Promise<void>((done, fail) => {
@@ -113,6 +119,12 @@ export async function openGoogle(site: string) {
 	return {
 		/** How many logins the app has ended. */
 		countRevoked: () => revoked,
+		/** Keeps the numbers back, like a slow connection, until the returned function is called. */
+		holdNumbers: () => {
+			const { promise, resolve } = Promise.withResolvers<void>();
+			held = promise;
+			return resolve;
+		},
 		close: () =>
 			new Promise<void>((done) => {
 				server.close(() => done());

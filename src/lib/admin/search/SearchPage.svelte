@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Button, Card, Chart, ToggleGroup } from '@fykyby/svelte-ui';
+	import { Alert, Button, Card, Chart, Skeleton, ToggleGroup } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SEARCH_PATH } from '../../core/paths.js';
@@ -16,6 +16,7 @@
 	import AdminPage from '../AdminPage.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import { formatDay } from './format-numbers.js';
+	import FadeWhileLoading from './FadeWhileLoading.svelte';
 	import IndexStatus from './IndexStatus.svelte';
 	import SearchNumbers from './SearchNumbers.svelte';
 	import SearchConnectionDialog from './SearchConnectionDialog.svelte';
@@ -25,8 +26,10 @@
 	let showsConnection = $state(false);
 	const user = $derived(await getCurrentUser());
 	const query = $derived(readSearchQuery(page.url));
-	const result = $derived(await getSearchPerformance(query));
-	const report = $derived(result.data);
+	// Not awaited, as Google can be slow: the page and the chosen period show at once.
+	const numbers = $derived(getSearchPerformance(query));
+	const report = $derived(numbers.current?.data);
+	const problem = $derived(numbers.current?.problem);
 	/** How many days a bar of the charts stands for, and what that is called. */
 	const BARS: Record<SearchPeriod, { size: number; label: string }> = {
 		'7': { size: 1, label: 'per day' },
@@ -57,7 +60,7 @@
 	function closeConnection() {
 		showsConnection = false;
 		// Another account or site may be connected now.
-		void getSearchPerformance(query).refresh();
+		void numbers.refresh();
 	}
 
 	const toPage = ({ path }: SearchRow) =>
@@ -83,13 +86,21 @@
 {/snippet}
 
 <AdminPage title="Search performance">
-	<p class="max-w-prose text-subhead text-muted-foreground">
+	<!-- Leaves room for the dates, which only come with the numbers. -->
+	<p class="min-h-10 max-w-prose text-subhead text-muted-foreground">
 		How people find {query.path ?? 'the site'} in Google{#if report}, from {toDay(report.from)} to {toDay(
 				report.to
 			)}{/if}. Google needs a few days to count.
 	</p>
 	<Toolbar {actions} />
-	{#if report}
+	<p class="sr-only" role="status">
+		{report || problem || numbers.error ? '' : 'Loading the numbers…'}
+	</p>
+	{#if numbers.error}
+		<Alert.Root variant="destructive" role="alert">
+			<Alert.Title>The numbers couldn't be loaded</Alert.Title>
+		</Alert.Root>
+	{:else if problem === undefined}
 		<div class="@container grid grid-cols-1 gap-6">
 			<SearchNumbers {report} period={query.period} />
 			<div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
@@ -97,16 +108,21 @@
 					<Card.Root>
 						<Card.Header><Card.Title>{series.label} {bars.label}</Card.Title></Card.Header>
 						<Card.Content>
-							<Chart.Root
-								type="bar"
-								data={days}
-								x="date"
-								series={[series]}
-								yAxis
-								formatX={(date: string) => (labelled.has(date) ? formatDay(date) : '')}
-								formatLabel={formatDay}
-								formatValue={(value: number) => value.toLocaleString()}
-							/>
+							<FadeWhileLoading value={report}>
+								<Chart.Root
+									type="bar"
+									data={days}
+									x="date"
+									series={[series]}
+									yAxis
+									formatX={(date: string) => (labelled.has(date) ? formatDay(date) : '')}
+									formatLabel={formatDay}
+									formatValue={(value: number) => value.toLocaleString()}
+								/>
+								{#snippet placeholder()}
+									<Skeleton.Root class="h-64 w-full" />
+								{/snippet}
+							</FadeWhileLoading>
 						</Card.Content>
 					</Card.Root>
 				{/each}
@@ -116,7 +132,7 @@
 			{:else}
 				<section class="grid grid-cols-1 gap-3">
 					<h2 class="text-headline">Pages with the most clicks</h2>
-					<SearchTable label="Page" rows={report.pages} toHref={toPage} />
+					<SearchTable label="Page" rows={report?.pages} toHref={toPage} />
 				</section>
 			{/if}
 			<section class="grid grid-cols-1 gap-3">
@@ -124,14 +140,14 @@
 				<p class="text-subhead text-muted-foreground">
 					Google leaves out phrases that few people search for, so these add up to less.
 				</p>
-				<SearchTable label="Phrase" rows={report.phrases} />
+				<SearchTable label="Phrase" rows={report?.phrases} />
 			</section>
 			{#if !query.path}<SitemapStatus />{/if}
 		</div>
 	{:else}
 		<Alert.Root variant="destructive" role="alert">
 			<Alert.Title>Google sent no numbers</Alert.Title>
-			<Alert.Description>{result.problem}</Alert.Description>
+			<Alert.Description>{problem}</Alert.Description>
 		</Alert.Root>
 		{#if user.role === 'admin'}
 			<div>
