@@ -183,10 +183,14 @@
 	     view. On the page, there is always room for a row of them: a window that is too low for that
 	     scrolls as well. -->
 	{#if inDialog}
+		<!-- Cards are darker than dialogs in dark mode, so here they get the color of the dialog. -->
 		<DialogScroll
 			bind:ref={panel}
 			flush
-			class={['flex-1 overflow-y-auto p-(--card-padding)', centered]}
+			class={[
+				'flex-1 overflow-y-auto p-(--card-padding) [--glass-bg:var(--glass-bg-thick)]',
+				centered
+			]}
 		>
 			{@render files()}
 		</DialogScroll>
