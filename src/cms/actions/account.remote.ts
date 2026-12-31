@@ -83,7 +83,7 @@ export const resetPassword = form(
 
 export const changeName = form(v.object({ name }), async ({ name }) => {
 	await cms.auth.changeName({ name });
-	await getAccount().refresh();
+	await Promise.all([getAccount().refresh(), getVisitor().refresh()]);
 	return { changed: true };
 });
 

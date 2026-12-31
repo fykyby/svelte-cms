@@ -7,7 +7,7 @@ test('renders a page in its layout, on the server', async ({ request }) => {
 	expect(response.status()).toBe(200);
 	expect(html).toContain('<title>Svelte CMS</title>');
 	expect(html).toContain('Pages built from blocks');
-	expect(html).toContain('Define your own blocks');
+	expect(html).toContain('Try it as a visitor');
 	expect(html).toContain('Svelte CMS showcase');
 });
 

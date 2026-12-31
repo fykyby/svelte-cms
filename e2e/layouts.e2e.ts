@@ -94,15 +94,15 @@ test('reorders links inside a footer column', async ({ page }) => {
 	const columns = page.getByRole('group', { name: 'Footer columns', exact: true });
 	await columns.getByRole('button', { name: 'Pages', exact: true }).click();
 	const links = columns.getByRole('group', { name: 'Links', exact: true });
-	await expect(links.getByRole('listitem')).toContainText(['Home', 'About']);
+	await expect(links.getByRole('listitem')).toContainText(['Home', 'Posts', 'Contact', 'About']);
 
 	await drag(page, links.getByRole('listitem').nth(1), links.getByRole('listitem').nth(0));
-	await expect(links.getByRole('listitem')).toContainText(['About', 'Home']);
+	await expect(links.getByRole('listitem')).toContainText(['Posts', 'Home', 'Contact', 'About']);
 
 	// A mistake deep inside can be saved. It is shown and gets the focus before publishing.
 	await links.getByRole('button', { name: 'Add to Links' }).click();
-	const added = links.getByRole('listitem').nth(2);
-	await added.getByLabel('Label').fill('Contact');
+	const added = links.getByRole('listitem').nth(4);
+	await added.getByLabel('Label').fill('Write us');
 	await save(page).click();
 	await expect(page.getByText('Draft saved')).toBeVisible();
 	await expect(page.getByText('This field is required')).toBeHidden();
@@ -118,15 +118,23 @@ test('reorders links inside a footer column', async ({ page }) => {
 	await page.reload();
 	await page.waitForLoadState('networkidle');
 	await columns.getByRole('button', { name: 'Pages', exact: true }).click();
-	await expect(links.getByRole('listitem')).toContainText(['About', 'Home', 'Contact']);
+	await expect(links.getByRole('listitem')).toContainText([
+		'Posts',
+		'Home',
+		'Contact',
+		'About',
+		'Write us'
+	]);
 
 	await publishLayout(page);
 	await expect(status(page, 'Published')).toBeVisible();
 	await page.goto('/about');
 	await expect(page.getByRole('contentinfo').getByRole('link')).toContainText([
-		'About',
+		'Posts',
 		'Home',
-		'Contact'
+		'Contact',
+		'About',
+		'Write us'
 	]);
 });
 

@@ -38,7 +38,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 	// The account page sends them to log in, and leads to creating an account.
 	await open(page, '/account');
 	await expect(page).toHaveURL('/login?next=%2Faccount');
-	await page.getByRole('link', { name: 'Create an account' }).click();
+	await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click();
 	// The login page has a field with the same name.
 	await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
 	await page.getByLabel('Email').fill(visitor.email);
@@ -56,6 +56,8 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page).toHaveURL('/account');
 	await expect(page.getByLabel('Name')).toHaveValue(visitor.name);
+	const header = page.getByRole('banner');
+	await expect(header.getByRole('link', { name: visitor.name })).toBeVisible();
 
 	// The link only works once, and signing up again says nothing on the page.
 	const other = await browser.newContext();
@@ -105,6 +107,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByLabel('Name').fill('Joan Clarke');
 	await page.getByRole('button', { name: 'Save name' }).click();
 	await expect(page.getByText('Your name was saved.')).toBeVisible();
+	await expect(header.getByRole('link', { name: 'Joan Clarke' })).toBeVisible();
 
 	await page.getByLabel('New email').fill(visitor.email);
 	await page.getByRole('button', { name: 'Change email' }).click();
@@ -119,8 +122,9 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByRole('link', { name: 'Continue' }).click();
 	await expect(page.getByText(`Now it is ${newEmail}.`)).toBeVisible();
 
-	await page.getByRole('button', { name: 'Log out' }).click();
+	await header.getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL('/');
+	await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
 	await open(page, '/account');
 	await expect(page).toHaveURL('/login?next=%2Faccount');
 
@@ -146,9 +150,9 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await expect(page).toHaveURL('/account');
 
 	// A page for members leads there and back, also from a link inside the site.
-	await page.getByRole('button', { name: 'Log out' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL('/');
-	await page.getByRole('link', { name: 'Members' }).click();
+	await header.getByRole('link', { name: 'Members' }).click();
 	await expect(page).toHaveURL('/login?next=%2Fmembers');
 	await logIn(page, newEmail, changed);
 	await expect(page).toHaveURL('/members');
@@ -158,12 +162,12 @@ test('visitors create an account, change it, and never get into the admin panel'
 
 	// Nothing of it stays in the browser after logging out.
 	await open(page, '/account');
-	await page.getByRole('link', { name: 'Members' }).click();
+	await header.getByRole('link', { name: 'Members' }).click();
 	await expect(page.getByRole('heading', { name: 'Only for members' })).toBeVisible();
 	await page.getByRole('contentinfo').getByRole('link', { name: 'Your account' }).click();
-	await page.getByRole('button', { name: 'Log out' }).click();
+	await page.getByRole('main').getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL('/');
-	await page.getByRole('link', { name: 'Members' }).click();
+	await header.getByRole('link', { name: 'Members' }).click();
 	await expect(page).toHaveURL('/login?next=%2Fmembers');
 
 	// Nobody else gets anything of it.

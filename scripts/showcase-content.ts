@@ -74,6 +74,8 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 			menu: [
 				{ label: 'Home', href: '/' },
 				{ label: 'Posts', href: '/posts' },
+				{ label: 'Contact', href: '/get-in-touch' },
+				{ label: 'Members', href: '/members' },
 				{ label: 'About', href: '/about' }
 			],
 			footerColumns: [
@@ -81,15 +83,27 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 					title: 'Pages',
 					links: [
 						{ label: 'Home', href: '/' },
+						{ label: 'Posts', href: '/posts' },
+						{ label: 'Contact', href: '/get-in-touch' },
 						{ label: 'About', href: '/about' }
 					]
 				},
 				{
-					title: 'Actions',
+					title: 'Collections',
 					links: [
-						{ label: 'Contact form', href: '/get-in-touch' },
+						{ label: 'A post', href: '/posts/blocks' },
+						{ label: 'A category', href: '/categories/guides' },
+						{ label: 'A lesson', href: '/lessons/basics/writing/first-page' }
+					]
+				},
+				{
+					title: 'Account',
+					links: [
+						{ label: 'Log in', href: '/login' },
+						{ label: 'Create an account', href: '/sign-up' },
+						{ label: 'Reset your password', href: '/reset-password' },
 						{ label: 'Your account', href: '/account' },
-						{ label: 'Members', href: '/members' }
+						{ label: 'Members only', href: '/members' }
 					]
 				}
 			],
@@ -108,15 +122,22 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 						eyebrow: 'Showcase',
 						title: 'Pages built from blocks',
 						description: 'This page is stored in the database and rendered by the catch-all route.',
-						buttons: [{ label: 'About this page', href: '/about' }]
+						buttons: [
+							{ label: 'Read the posts', href: '/posts' },
+							{ label: 'About this page', href: '/about' }
+						]
 					}
 				},
 				{
 					type: 'cta',
 					data: {
-						title: 'Define your own blocks',
-						description: 'A block is a list of typed fields and a Svelte component.',
-						buttons: [{ label: 'Read more', href: '/about' }]
+						title: 'Try it as a visitor',
+						description: 'Send a message, create an account and open the page for members.',
+						buttons: [
+							{ label: 'Send a message', href: '/get-in-touch' },
+							{ label: 'Create your account', href: '/sign-up' },
+							{ label: 'Open the members page', href: '/members' }
+						]
 					}
 				}
 			]

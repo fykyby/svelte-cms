@@ -2,6 +2,7 @@
 	import { Breadcrumb, Footer, Header, ThemeToggle } from '@fykyby/svelte-ui';
 	import { getLocations, type LayoutProps } from '#lib/index.ts';
 	import { page } from '$app/state';
+	import AccountLinks from '../components/account/AccountLinks.svelte';
 	import type { main } from './main.ts';
 
 	let {
@@ -34,6 +35,7 @@
 		</Header.Nav>
 		<Header.Actions>
 			<ThemeToggle.Root />
+			<AccountLinks />
 		</Header.Actions>
 		<Header.MenuToggle />
 	</Header.Root>
