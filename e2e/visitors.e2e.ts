@@ -253,3 +253,35 @@ test('a login that ends while the site is open is noticed without a reload', asy
 		await context.close();
 	}
 });
+
+test('the page before a redirect stays until the next one is there', async ({ page }) => {
+	await sql`delete from cms.redirects where "from" = '/visitors-moved'`;
+	await sql`insert into cms.redirects ${sql({ from: '/visitors-moved', to: '/posts' })}`;
+	// Slow enough to see what is on the screen in between.
+	await page.route('**/remote/**', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		await route.continue();
+	});
+
+	for (const [path, end] of [
+		['/members', '/login?next=%2Fmembers'],
+		['/visitors-moved', '/posts']
+	] as const) {
+		await open(page, '/about');
+		await page.evaluate((path) => {
+			const observer = new MutationObserver(() => {
+				if (!document.querySelector('header') || !document.querySelector('main h1, main h2'))
+					Object.assign(window, { wasBlank: true });
+			});
+			observer.observe(document.body, { childList: true, subtree: true });
+			// A link in the page, so that it is followed like any other.
+			document.querySelector('header nav a')?.setAttribute('href', path);
+		}, path);
+		await page.getByRole('banner').getByRole('link', { name: 'Home', exact: true }).click();
+		await expect(page).toHaveURL(end);
+		await expect(page.getByRole('heading', { name: 'About the showcase' })).toBeHidden();
+		await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
+		expect(await page.evaluate(() => 'wasBlank' in window)).toBe(false);
+	}
+	await sql`delete from cms.redirects where "from" = '/visitors-moved'`;
+});
