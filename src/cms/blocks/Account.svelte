@@ -3,7 +3,7 @@
 	import LogInForm from '../components/account/LogInForm.svelte';
 	import ResetPasswordForm from '../components/account/ResetPasswordForm.svelte';
 	import SignUpForm from '../components/account/SignUpForm.svelte';
-	import YourAccount from '../components/account/YourAccount.svelte';
+	import AccountSettings from '../components/account/AccountSettings.svelte';
 	import FormSection from '../components/FormSection.svelte';
 	import { sectionProps } from '../section.ts';
 	import type { account } from './account.ts';
@@ -14,7 +14,7 @@
 		'log in': LogInForm,
 		'sign up': SignUpForm,
 		'reset password': ResetPasswordForm,
-		'your account': YourAccount
+		'your account': AccountSettings
 	};
 	const Form = $derived(forms[form]);
 </script>

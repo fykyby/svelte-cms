@@ -24,7 +24,9 @@ export interface VisitorAuthApi {
 	/**
 	 * Who is logged in. Sends everyone else to the `signInPath`, which gets the path to go to after that
 	 * as `?next=…`. Start each remote function with it that is only for them: hiding a page doesn't
-	 * protect its functions.
+	 * protect its functions. A page whose queries need it should also be `loginRequired` in its
+	 * settings, which leads to the login before they run: SvelteKit keeps a page that a query sent someone
+	 * away from in the browser's history, where it fails.
 	 */
 	requireUser(next?: string): Promise<SiteUser>;
 	/**
@@ -41,11 +43,15 @@ export interface VisitorAuthApi {
 		password: string;
 	}): Promise<'ok' | 'invalid-token' | WeakPassword>;
 	/**
-	 * Doesn't say whether the email or the password is wrong. Browsers keep what queries answered before,
-	 * so load the next page anew: leave out SvelteKit's script, with `<form method={logIn.method}
-	 * action={logIn.action}>` instead of `<form {...logIn}>`. The same goes for `signOut`.
+	 * Doesn't say whether the email or the password is wrong. Browsers keep what queries answered before.
+	 * SvelteKit asks for all of it again after a form that redirects, unless it is sent with `.updates()`
+	 * or refreshes queries itself, so do neither here.
 	 */
 	signIn(input: { email: string; password: string }): Promise<'ok' | 'wrong-credentials' | TooMany>;
+	/**
+	 * Load the next page anew, so that nothing of the account stays in the browser: leave out SvelteKit's
+	 * script, with `<form method={logOut.method} action={logOut.action}>` instead of `<form {...logOut}>`.
+	 */
 	signOut(): Promise<void>;
 	/** Emails a link to choose a new password. The answer is the same if there is no such account. */
 	requestPasswordReset(input: { email: string }): Promise<'ok' | TooMany>;

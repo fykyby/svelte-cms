@@ -70,7 +70,7 @@
 		{#if changePassword.result}<p role="status">Your password was changed.</p>{/if}
 	</form>
 
-	<!-- Sent by the browser itself, like in `LogInForm`, so that nothing of this account stays in it. -->
+	<!-- Sent by the browser itself, which loads the next page anew, so that nothing of this account stays in it. -->
 	<form method={logOut.method} action={logOut.action} class="grid border-t pt-8">
 		<Button.Root type="submit" variant="ghost">Log out</Button.Root>
 	</form>

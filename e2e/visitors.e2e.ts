@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import { testDatabaseUrl } from './database.js';
-import { adminSession, alert, logIn } from './login.js';
+import { admin, adminSession, alert, logIn } from './login.js';
 import { openMailbox, type Mailbox } from './mailbox.js';
 
 const sql = postgres(testDatabaseUrl, { max: 1 });
@@ -26,6 +26,10 @@ async function nextLink(path: string, count: number): Promise<string> {
 	);
 }
 const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'networkidle' });
+
+/** Loading a page anew forgets the mark. */
+const mark = (page: Page) => page.evaluate(() => void Object.assign(window, { isMarked: true }));
+const isMarked = (page: Page) => page.evaluate(() => 'isMarked' in window);
 
 // One test, as there is a limit on login attempts, shared with the tests for logging in.
 test('visitors create an account, change it, and never get into the admin panel', async ({
@@ -52,12 +56,14 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByLabel('Password').fill('short');
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page.getByText('Use 9 to 128 characters')).toBeVisible();
+	await mark(page);
 	await page.getByLabel('Password').fill(visitor.password);
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page).toHaveURL('/account');
 	await expect(page.getByLabel('Name')).toHaveValue(visitor.name);
 	const header = page.getByRole('banner');
 	await expect(header.getByRole('link', { name: visitor.name })).toBeVisible();
+	expect(await isMarked(page)).toBe(true);
 
 	// The link only works once, and signing up again says nothing on the page.
 	const other = await browser.newContext();
@@ -115,7 +121,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByLabel('New email').fill(newEmail);
 	await page.getByRole('button', { name: 'Change email' }).click();
 	await expect(page.getByText('Open the link that we sent')).toBeVisible();
-	await open(page, await nextLink('/account', 3));
+	await open(page, await nextLink('/login', 3));
 	await page.getByLabel('Current password').fill(visitor.password);
 	await page.getByRole('button', { name: 'Confirm email' }).click();
 	await expect(page.getByText('Your email was changed.')).toBeVisible();
@@ -149,14 +155,24 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await logIn(page, newEmail, changed);
 	await expect(page).toHaveURL('/account');
 
-	// A page for members leads there and back, also from a link inside the site.
+	// A page for members leads there and back, also from a link inside the site, without a reload.
 	await page.getByRole('main').getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL('/');
+	await page.waitForLoadState('networkidle');
+	await mark(page);
+	await header.getByRole('link', { name: 'Members' }).click();
+	await expect(page).toHaveURL('/login?next=%2Fmembers');
+	await expect(page.getByLabel('Password')).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL('/');
+	await expect(page.getByRole('heading', { name: 'Pages built from blocks' })).toBeVisible();
 	await header.getByRole('link', { name: 'Members' }).click();
 	await expect(page).toHaveURL('/login?next=%2Fmembers');
 	await logIn(page, newEmail, changed);
 	await expect(page).toHaveURL('/members');
 	await expect(page.getByRole('heading', { name: 'Only for members' })).toBeVisible();
+	await expect(header.getByRole('link', { name: 'Joan Clarke' })).toBeVisible();
+	expect(await isMarked(page)).toBe(true);
 	const members = await page.goto('/members');
 	expect(members?.headers()['cache-control']).toBe('private, no-store');
 
@@ -180,27 +196,60 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await other.close();
 
 	const context = await browser.newContext({ storageState: adminSession });
-	const admin = await context.newPage();
-	await open(admin, '/_/admin?search=%2Fmembers');
+	const adminPage = await context.newPage();
+	await open(adminPage, '/_/admin?search=%2Fmembers');
 	// There is another one for small screens.
 	await expect(
-		admin.getByTitle('Only for logged-in visitors').filter({ visible: true })
+		adminPage.getByTitle('Only for logged-in visitors').filter({ visible: true })
 	).toHaveCount(1);
-	await admin.getByRole('button', { name: 'Actions for /members' }).click();
-	await admin.getByRole('menuitem', { name: 'Settings' }).click();
-	await expect(admin.getByRole('switch', { name: 'Only for logged-in visitors' })).toBeChecked();
+	await adminPage.getByRole('button', { name: 'Actions for /members' }).click();
+	await adminPage.getByRole('menuitem', { name: 'Settings' }).click();
+	await expect(
+		adminPage.getByRole('switch', { name: 'Only for logged-in visitors' })
+	).toBeChecked();
 	// Editors can see the page, too.
-	await open(admin, '/members');
-	await expect(admin.getByRole('heading', { name: 'Only for members' })).toBeVisible();
-	await open(admin, '/_/admin/users');
-	await expect(admin.getByRole('cell', { name: newEmail })).toBeHidden();
-	await admin.getByRole('link', { name: 'Visitors' }).click();
-	await expect(admin.getByRole('row').filter({ hasText: newEmail })).toContainText('Joan Clarke');
-	await admin.getByRole('button', { name: `Delete ${newEmail}` }).click();
-	await admin.getByRole('button', { name: 'Delete account' }).click();
-	await expect(admin.getByText('No visitors yet')).toBeVisible();
+	await open(adminPage, '/members');
+	await expect(adminPage.getByRole('heading', { name: 'Only for members' })).toBeVisible();
+	await open(adminPage, '/_/admin/users');
+	await expect(adminPage.getByRole('cell', { name: newEmail })).toBeHidden();
+	await adminPage.getByRole('link', { name: 'Visitors' }).click();
+	await expect(adminPage.getByRole('row').filter({ hasText: newEmail })).toContainText(
+		'Joan Clarke'
+	);
+	await adminPage.getByRole('button', { name: `Delete ${newEmail}` }).click();
+	await adminPage.getByRole('button', { name: 'Delete account' }).click();
+	await expect(adminPage.getByText('No visitors yet')).toBeVisible();
 	await context.close();
 
 	await open(page, '/account');
 	await expect(page).toHaveURL('/login?next=%2Faccount');
+});
+
+test('a login that ends while the site is open is noticed without a reload', async ({
+	browser
+}) => {
+	for (const [name, path] of [
+		['Members only', '/members'],
+		['Your account', '/account']
+	] as const) {
+		const context = await browser.newContext({ storageState: adminSession });
+		const page = await context.newPage();
+		const header = page.getByRole('banner');
+		await open(page, '/about');
+		await expect(page.getByRole('heading', { name: 'About the showcase' })).toBeVisible();
+		await expect(header.getByRole('link', { name: admin.name })).toBeVisible();
+		await mark(page);
+
+		await context.clearCookies();
+		await page.getByRole('contentinfo').getByRole('link', { name }).click();
+		await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
+		await expect(header.getByRole('link', { name: 'Log in' })).toBeVisible();
+		await expect(page.getByLabel('Password')).toBeVisible();
+		await expect(page.getByText('You are logged in')).toBeHidden();
+		await page.goBack();
+		await expect(page).toHaveURL('/about');
+		await expect(page.getByRole('heading', { name: 'About the showcase' })).toBeVisible();
+		expect(await isMarked(page)).toBe(true);
+		await context.close();
+	}
 });

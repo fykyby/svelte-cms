@@ -33,7 +33,10 @@ export interface VisitorOptions {
 	signUpPath: string;
 	/** Where the email to reset a password leads, with `?token=…`, to choose a new one. */
 	resetPasswordPath: string;
-	/** Where the email to a new address leads, with `?token=…`, to confirm it. */
+	/**
+	 * Where the email to a new address leads, with `?token=…`, to confirm it. Not a page that is only for
+	 * visitors who are logged in, as they may open it on another device.
+	 */
 	confirmEmailPath: string;
 	/** Texts of your own for the emails, such as in another language. The others stay in English. */
 	emails?: {

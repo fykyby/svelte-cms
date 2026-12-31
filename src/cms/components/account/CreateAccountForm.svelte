@@ -10,8 +10,7 @@
 	const { _token, name, _password } = createAccount.fields;
 </script>
 
-<!-- Sent by the browser itself, like in `LogInForm`, as this logs in too. -->
-<form method={createAccount.method} action={createAccount.action} class="grid gap-6" novalidate>
+<form {...createAccount} class="grid gap-6" novalidate>
 	<FormErrors issues={createAccount.fields.issues()} />
 	<input {..._token.as('hidden', token)} />
 	<!-- Has no name, so it isn't sent. Password managers save it with the password. -->
@@ -27,5 +26,5 @@
 		{..._password.as('password')}
 		issues={_password.issues()}
 	/>
-	<Button.Root type="submit">Create account</Button.Root>
+	<Button.Root type="submit" loading={!!createAccount.pending}>Create account</Button.Root>
 </form>

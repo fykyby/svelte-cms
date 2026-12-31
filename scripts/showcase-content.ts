@@ -60,7 +60,12 @@ const accountPages = [
 	['/sign-up', 'sign up', 'Create an account'],
 	['/reset-password', 'reset password', 'Reset your password'],
 	['/account', 'your account', 'Your account']
-].map(([path = '', form = '', title = '']) => ({ path, title, data: { form, title } }));
+].map(([path = '', form = '', title = '']) => ({
+	path,
+	title,
+	loginRequired: path === '/account',
+	data: { form, title }
+}));
 
 /** Saves and publishes the example content. Replaces these pages if they already exist. */
 export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
@@ -178,10 +183,11 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 		});
 		await pages.publish(contact);
 
-		for (const { path, title, data } of accountPages) {
+		for (const { path, title, loginRequired, data } of accountPages) {
 			const id = await pages.saveDraft(path, {
 				title,
 				index: false,
+				loginRequired,
 				layout: 'main',
 				blocks: [{ type: 'account', data }]
 			});

@@ -19,8 +19,9 @@ import { findLogin } from '../server/guard.js';
 /** The page for addresses that lead nowhere has no `metadata`. */
 type PageResult =
 	| (PageContent & { metadata?: PageMetadata })
-	/** With `reload`, what the browser knows so far is no longer right after that. */
-	| { redirectTo: string; reload?: true }
+	| { redirectTo: string }
+	/** Only for visitors who are logged in. */
+	| { loginAt: string }
 	| { maintenance: MaintenanceMessage };
 
 /** The live page at a path, a redirect, the page for addresses that lead nowhere, or only a message during maintenance. Public: it must never return drafts. */
@@ -48,7 +49,7 @@ export const getPage = query(
 			const next = query.size ? `${normalized}?${query}` : normalized;
 			const login = await findLogin(normalized, next);
 			if (login) {
-				if (isRemoteRequest) return { redirectTo: login, reload: true };
+				if (isRemoteRequest) return { loginAt: login };
 				redirect(302, login);
 			}
 		}

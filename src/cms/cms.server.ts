@@ -85,7 +85,7 @@ export const { handle } = createCms({
 		signInPath: '/login',
 		signUpPath: '/sign-up',
 		resetPasswordPath: '/reset-password',
-		confirmEmailPath: '/account'
+		confirmEmailPath: '/login'
 	},
 	searchConsole: chooseSearchConsole(),
 	storage: S3_BUCKET
