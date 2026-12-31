@@ -1,0 +1,58 @@
+import { dev } from '$app/env';
+import {
+	BETTER_AUTH_SECRET,
+	BODY_SIZE_LIMIT,
+	DATABASE_URL,
+	EMAIL_FROM,
+	MEDIA_DIRECTORY,
+	ORIGIN,
+	RESEND_API_KEY,
+	S3_ACCESS_KEY_ID,
+	S3_BUCKET,
+	S3_ENDPOINT,
+	S3_PUBLIC_URL,
+	S3_REGION,
+	S3_SECRET_ACCESS_KEY,
+	SMTP_HOST,
+	SMTP_PASSWORD,
+	SMTP_PORT,
+	SMTP_USER
+} from '$app/env/private';
+import { createCms, localFiles, logEmails, resend, s3, smtp } from '#lib/server/index.ts';
+import config from './config.ts';
+
+/** Without any of them, users can't reset a password or change their email. */
+function chooseEmailSender() {
+	const from = EMAIL_FROM ?? '';
+
+	if (SMTP_HOST) {
+		return smtp({
+			host: SMTP_HOST,
+			port: SMTP_PORT ? Number(SMTP_PORT) : undefined,
+			user: SMTP_USER,
+			password: SMTP_PASSWORD,
+			from
+		});
+	}
+	if (RESEND_API_KEY) return resend({ apiKey: RESEND_API_KEY, from });
+	if (dev) return logEmails();
+}
+
+export const { handle } = createCms({
+	config,
+	databaseUrl: DATABASE_URL,
+	secret: BETTER_AUTH_SECRET,
+	origin: ORIGIN,
+	maxUploadSize: BODY_SIZE_LIMIT,
+	email: chooseEmailSender(),
+	storage: S3_BUCKET
+		? s3({
+				bucket: S3_BUCKET,
+				accessKeyId: S3_ACCESS_KEY_ID ?? '',
+				secretAccessKey: S3_SECRET_ACCESS_KEY ?? '',
+				region: S3_REGION,
+				endpoint: S3_ENDPOINT,
+				publicUrl: S3_PUBLIC_URL
+			})
+		: localFiles(MEDIA_DIRECTORY ?? 'media')
+});
