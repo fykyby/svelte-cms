@@ -218,5 +218,7 @@ export const draftTabs = cmsSchema.table('draft_tabs', {
 	userId: text('user_id')
 		.notNull()
 		.references(() => user.id, { onDelete: 'cascade' }),
+	/** It said that it closes. Kept for as long, as what it sent before can arrive after that. */
+	closed: boolean('closed').notNull().default(false),
 	seenAt: timestamp('seen_at', { withTimezone: true }).defaultNow().notNull()
 });

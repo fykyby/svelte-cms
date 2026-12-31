@@ -5,7 +5,7 @@ import { pollWhileActive } from './poll-while-active.svelte.js';
 
 const INTERVAL = 5000;
 
-/** Only filled while a page is loaded again, so that a copy of a browser tab gets an id of its own. */
+/** Only filled while a page is loaded again, so that a copy of a browser tab doesn't close the first. */
 const STORAGE_KEY = 'cms-draft-tab';
 
 /** Follows what others do with a draft while its editor is open. Create it in a component. */
@@ -15,30 +15,37 @@ export class DraftWatch {
 
 	constructor(target: DraftTarget) {
 		let tab = '';
-		let request: Promise<unknown> = Promise.resolve();
+		/** What this tab was before, if it was loaded again. */
+		let replaces: string | undefined;
 
 		$effect(() => {
-			// After a refresh it is still the same tab, not another one.
-			tab = takeStoredTab() ?? createId();
-			const leave = () => navigator.sendBeacon(LEAVE_PATH, tab);
+			replaces = takeStoredTab();
+			tab = createId();
+			const leave = () => navigator.sendBeacon(LEAVE_PATH, JSON.stringify({ ...target, tab }));
 
 			function hide() {
 				storeTab(tab);
 				leave();
 			}
 
+			/** The browser can keep the page for its Back button. One that has closed can't open again. */
+			function show({ persisted }: PageTransitionEvent) {
+				if (!persisted) return;
+				replaces = takeStoredTab();
+				tab = createId();
+			}
+
 			window.addEventListener('pagehide', hide);
+			window.addEventListener('pageshow', show);
 			return () => {
 				window.removeEventListener('pagehide', hide);
-				// One that is still on its way would sign it in again.
-				void request.then(leave, leave);
+				window.removeEventListener('pageshow', show);
+				leave();
 			};
 		});
 
 		pollWhileActive(async () => {
-			const watching = watchDraft({ ...target, tab });
-			request = watching;
-			this.activity = await watching;
+			this.activity = await watchDraft({ ...target, tab, replaces });
 			return false;
 		}, INTERVAL);
 	}

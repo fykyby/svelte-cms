@@ -1,0 +1,1 @@
+ALTER TABLE "cms"."draft_tabs" ADD COLUMN "closed" boolean DEFAULT false NOT NULL;

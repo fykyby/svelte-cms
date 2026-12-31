@@ -82,16 +82,33 @@ it("doesn't let anyone use the tab of someone else", async () => {
 
 it('forgets a tab once its own user leaves', async () => {
 	const activity = createActivityService(connection.db);
-	const watch = (tab: string, user: string) =>
-		activity.watch({ kind: 'layout', id: 'main', tab }, user);
+	const layout = { kind: 'layout', id: 'main' } as const;
+	const watch = (tab: string, user: string, replaces?: string) =>
+		activity.watch({ ...layout, tab, replaces }, user);
+	const leave = (tab: string, user: string) => activity.leave({ ...layout, tab }, user);
 	const seesAda = async () =>
 		(await watch('e2', 'ben'))?.others.some(({ name, self }) => name === 'Ada' && !self);
-	await activity.leave('c1', 'ada');
+	await leave('c1', 'ada');
 	await watch('e1', 'ada');
 
-	await activity.leave('e1', 'ben');
+	await leave('e1', 'ben');
 	expect(await seesAda()).toBe(true);
-	await activity.leave('e1', 'ada');
+	await leave('e1', 'ada');
+	expect(await seesAda()).toBe(false);
+
+	// What it sent before can arrive after that, even if it is the first that the server hears of it.
+	await watch('e1', 'ada');
+	expect(await seesAda()).toBe(false);
+	await leave('e3', 'ada');
+	await watch('e3', 'ada');
+	expect(await seesAda()).toBe(false);
+
+	// After a refresh, the message of the old page can still be on its way.
+	await watch('e4', 'ada');
+	expect(await seesAda()).toBe(true);
+	await watch('e5', 'ada', 'e4');
+	expect(await seesAda()).toBe(true);
+	await leave('e5', 'ada');
 	expect(await seesAda()).toBe(false);
 });
 

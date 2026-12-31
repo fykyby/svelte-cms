@@ -95,5 +95,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0023_private-files',
 		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "private" boolean DEFAULT false NOT NULL;\nALTER TABLE "cms"."media" ADD COLUMN "owner" text;\nALTER TABLE "cms"."media" ADD CONSTRAINT "media_owner_user_id_fk" FOREIGN KEY ("owner") REFERENCES "cms"."user"("id") ON DELETE set null ON UPDATE no action;'
+	},
+	{
+		name: '0024_closed-tabs',
+		sql: 'ALTER TABLE "cms"."draft_tabs" ADD COLUMN "closed" boolean DEFAULT false NOT NULL;'
 	}
 ];

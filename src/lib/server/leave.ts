@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { LEAVE_PATH, tabSchema } from '../core/presence.js';
+import { LEAVE_PATH, leaveDraftSchema } from '../core/presence.js';
 import type { Services } from './cms.js';
 
 export const isLeaveRequest = (url: URL): boolean => url.pathname === LEAVE_PATH;
@@ -15,9 +15,9 @@ export async function serveLeave(
 
 	const user = await auth.getUser(request.headers);
 	if (!user) return new Response('Log in first', { status: 401 });
-	const tab = await request.text();
-	if (!v.is(tabSchema, tab)) return new Response('Unknown tab', { status: 400 });
+	const tab = v.safeParse(leaveDraftSchema, await request.text());
+	if (!tab.success) return new Response('Unknown tab', { status: 400 });
 
-	await activity.leave(tab, user.id);
+	await activity.leave(tab.output, user.id);
 	return new Response(null, { status: 204 });
 }
