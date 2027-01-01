@@ -1,6 +1,7 @@
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import * as v from 'valibot';
 import {
 	CLIENT_IP_HEADER,
 	CONFIRM_PASSWORD_HEADER,
@@ -15,7 +16,7 @@ import {
 	type SiteUser,
 	type UserRole
 } from '../../core/users.js';
-import { user } from '../db/schema.js';
+import { session, user } from '../db/schema.js';
 import { canUseAdmin, createAccount } from './users.js';
 
 /** Any fixed number works, as long as nothing else uses it. */
@@ -24,10 +25,17 @@ const FIRST_ADMIN_LOCK_ID = 7_283_646;
 /** Without a role, they can't use the admin panel. */
 export type SignedInUser = Omit<CmsUser, 'role'> & { role?: UserRole };
 
+export interface Credentials {
+	email: string;
+	password: string;
+}
+
 export type SignInResult = 'ok' | 'wrong-credentials' | 'too-many-attempts';
 
 /** The result of a change that needs the current password. */
 export type ConfirmedChangeResult = 'ok' | 'wrong-password' | 'too-many-attempts';
+
+const signedIn = v.object({ token: v.string() });
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
@@ -51,13 +59,13 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	}
 
 	/** Better Auth only limits the number of attempts for requests to its own endpoints. */
-	async function request(
-		{ request, cookies, getClientAddress }: RequestEvent,
+	async function send(
+		{ request, getClientAddress }: RequestEvent,
 		method: 'GET' | 'POST',
 		path: string,
 		{ body, headers }: { body?: object; headers?: Record<string, string> }
 	): Promise<Response> {
-		const response = await auth.handler(
+		return auth.handler(
 			new Request(new URL(`/api/auth${path}`, options.origin), {
 				method,
 				headers: {
@@ -71,8 +79,17 @@ export function createAuthService(db: Database, options: AuthOptions) {
 				body: body && JSON.stringify(body)
 			})
 		);
+	}
 
-		if (response.ok) setCookies(cookies, response.headers);
+	/** Like `send`, and passes on the cookies of the answer. */
+	async function request(
+		event: RequestEvent,
+		method: 'GET' | 'POST',
+		path: string,
+		options: { body?: object; headers?: Record<string, string> }
+	): Promise<Response> {
+		const response = await send(event, method, path, options);
+		if (response.ok) setCookies(event.cookies, response.headers);
 		return response;
 	}
 
@@ -124,15 +141,32 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			});
 		},
 
-		async signIn(
-			event: RequestEvent,
-			credentials: { email: string; password: string }
-		): Promise<SignInResult> {
+		async signIn(event: RequestEvent, credentials: Credentials): Promise<SignInResult> {
 			const response = await post(event, '/sign-in/email', credentials);
-			if (response.ok) return 'ok';
-			if (response.status === 429) return 'too-many-attempts';
-			if (response.status === 401) return 'wrong-credentials';
-			throw await failure('Sign-in', response);
+			return response.ok ? 'ok' : readFailedSignIn(response);
+		},
+
+		/**
+		 * Only for those who can use the admin panel. For everyone else, it is as if they had no account.
+		 * If they are logged in on the site, they stay so.
+		 */
+		async signInEditor(event: RequestEvent, credentials: Credentials): Promise<SignInResult> {
+			const response = await send(event, 'POST', '/sign-in/email', { body: credentials });
+			if (!response.ok) return readFailedSignIn(response);
+
+			const { token } = v.parse(signedIn, await response.json());
+			const [editor] = await db
+				.select({ id: user.id })
+				.from(session)
+				.innerJoin(user, eq(user.id, session.userId))
+				.where(and(eq(session.token, token), canUseAdmin));
+			if (!editor) {
+				await db.delete(session).where(eq(session.token, token));
+				return 'wrong-credentials';
+			}
+
+			setCookies(event.cookies, response.headers);
+			return 'ok';
 		},
 
 		/** Whether the app can send emails, which resetting a password and changing an email need. */
@@ -235,6 +269,12 @@ export function createAuthService(db: Database, options: AuthOptions) {
 /** Whether a request may come from someone who is logged in, without asking the database. */
 export const hasSession = (cookies: Cookies): boolean =>
 	cookies.getAll().some(({ name }) => name.endsWith('cms.session_token'));
+
+async function readFailedSignIn(response: Response): Promise<SignInResult> {
+	if (response.status === 429) return 'too-many-attempts';
+	if (response.status === 401) return 'wrong-credentials';
+	throw await failure('Sign-in', response);
+}
 
 async function readConfirmedChange(
 	action: string,

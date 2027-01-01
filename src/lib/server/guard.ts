@@ -7,16 +7,15 @@ import { getServices } from './context.js';
 
 /**
  * Call this or `requireAdmin` first in every admin query and form. Lets in editors and admins, as being
- * logged in isn't enough. Sends anyone who isn't to log in, or to sign up if there are no users yet.
+ * logged in isn't enough. Sends everyone else to log in, or to sign up if there are no users yet.
+ * Visitors with an account too, as if they weren't logged in.
  */
 export async function requireEditor(): Promise<CmsUser> {
 	const { auth } = await getServices();
 	const user = await auth.getUser(getRequestEvent().request.headers);
 
-	if (!user) redirect(303, (await auth.hasUsers()) ? LOGIN_PATH : SIGN_UP_PATH);
-	const { role } = user;
-	if (!role) error(403, "Your account can't use the admin panel");
-	return { ...user, role };
+	if (!user?.role) redirect(303, (await auth.hasUsers()) ? LOGIN_PATH : SIGN_UP_PATH);
+	return { ...user, role: user.role };
 }
 
 /** For what the browser does by itself in the background: anyone else gets an error, not another page. */

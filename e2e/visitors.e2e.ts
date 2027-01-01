@@ -36,8 +36,8 @@ test('visitors create an account, change it, and never get into the admin panel'
 	page,
 	browser
 }) => {
-	// It may have to wait for a limit, see below.
-	test.setTimeout(150_000);
+	// It may have to wait for two limits, see below.
+	test.setTimeout(240_000);
 
 	// The account page sends them to log in, and leads to creating an account.
 	await open(page, '/account');
@@ -98,9 +98,21 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByRole('link', { name: 'Go to your account' }).click();
 	await expect(page.getByLabel('Name')).toHaveValue(visitor.name);
 
-	// Being logged in is not enough for the admin panel, nor are its functions open.
-	expect((await page.goto('/_/admin'))?.status()).toBe(403);
-	expect((await page.goto('/_/preview/about'))?.status()).toBe(403);
+	// For the admin panel, they aren't logged in and have no account. Its functions aren't open either.
+	for (const path of ['/_/preview/about', '/_/admin']) {
+		await open(page, path);
+		await expect(page).toHaveURL('/_/admin/login');
+	}
+	const countSessions = async () =>
+		(
+			await sql`select 1 from cms.session join cms.user on cms.user.id = user_id
+				where email = ${visitor.email}`
+		).length;
+	const sessions = await countSessions();
+	await logIn(page, visitor.email, visitor.password);
+	await expect(alert(page)).toHaveText('Wrong email or password');
+	await expect(page).toHaveURL('/_/admin/login');
+	expect(await countSessions()).toBe(sessions);
 	for (const path of ['/api/auth/get-session', '/api/auth/sign-up/email']) {
 		expect((await page.request.get(path)).status()).toBe(404);
 	}
@@ -168,8 +180,11 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await expect(page.getByRole('heading', { name: 'Pages built from blocks' })).toBeVisible();
 	await header.getByRole('link', { name: 'Members' }).click();
 	await expect(page).toHaveURL('/login?next=%2Fmembers');
-	await logIn(page, newEmail, changed);
-	await expect(page).toHaveURL('/members');
+	// The limit on login attempts may be used up by now. Those that are refused don't count.
+	await expect(async () => {
+		await logIn(page, newEmail, changed);
+		await expect(page).toHaveURL('/members', { timeout: 4000 });
+	}).toPass({ timeout: 80_000, intervals: [5000] });
 	await expect(page.getByRole('heading', { name: 'Only for members' })).toBeVisible();
 	await expect(header.getByRole('link', { name: 'Joan Clarke' })).toBeVisible();
 	expect(await isMarked(page)).toBe(true);

@@ -80,9 +80,9 @@ export const acceptInvitation = form(
 
 export const signIn = form(signInSchema, async ({ email, _password: password }) => {
 	const { auth } = await getServices();
-	const result = await auth.signIn(getRequestEvent(), { email, password });
+	const result = await auth.signInEditor(getRequestEvent(), { email, password });
 
-	// Doesn't say which one is wrong, as that would reveal who has an account.
+	// Doesn't say which one is wrong, or that a visitor can't log in here: that would reveal who has an account.
 	if (result === 'wrong-credentials') invalid('Wrong email or password');
 	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
 

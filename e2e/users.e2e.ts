@@ -136,11 +136,10 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	// Someone who is logged in, but has no role in the admin panel.
 	for (const role of [null, 'customer']) {
 		await sql`update cms.user set role = ${role} where email = ${editor.email}`;
-		expect((await invited.goto('/_/admin'))?.status()).toBe(403);
-		expect((await invited.goto('/_/admin/account'))?.status()).toBe(403);
-		// They can still log in as someone else.
-		await invited.goto('/_/admin/login');
-		await expect(invited).toHaveURL('/_/admin/login');
+		for (const path of ['/_/admin', '/_/admin/account', '/_/admin/login']) {
+			await invited.goto(path);
+			await expect(invited).toHaveURL('/_/admin/login');
+		}
 		await openUsers(page);
 		await expect(row(page, admin.email)).toBeVisible();
 		await expect(row(page, editor.email)).toBeHidden();
