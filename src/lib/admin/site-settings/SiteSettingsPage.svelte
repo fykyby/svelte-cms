@@ -40,7 +40,7 @@
 </script>
 
 {#snippet actions()}
-	<Button.Root variant="outline" size="sm" onclick={() => (dialog = 'launch')}>
+	<Button.Root variant="outline" onclick={() => (dialog = 'launch')}>
 		Launch checklist{todo ? ` (${todo} to do)` : ''}
 	</Button.Root>
 {/snippet}
