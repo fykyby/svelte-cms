@@ -1,12 +1,11 @@
 <script lang="ts">
-	import { Alert, EmptyState, Spinner } from '@fykyby/svelte-ui';
+	import { EmptyState } from '@fykyby/svelte-ui';
 	import FileXIcon from '@lucide/svelte/icons/file-x';
-	import { onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../../core/config.js';
 	import { readListQuery } from '../../core/pagination.js';
-	import { isReservedPath, previewPath, TEXT_CHECK_HASH } from '../../core/paths.js';
+	import { isReservedPath, previewPath } from '../../core/paths.js';
 	import { readListParams } from '../../core/visitors.js';
 	import { getSiteVersion } from '../../remote/activity.remote.js';
 	import { getPreview } from '../../remote/preview.remote.js';
@@ -14,7 +13,6 @@
 	import { pollWhileActive } from '../presence/poll-while-active.svelte.js';
 	import BrokenPart from './BrokenPart.svelte';
 	import PreviewBar from './PreviewBar.svelte';
-	import TextPanel from './TextPanel.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -31,14 +29,6 @@
 		params: readListParams(config, page.url)
 	});
 	const preview = $derived(await getPreview(address));
-
-	let checking = $state(false);
-	/** What the page is in. */
-	let root = $state<HTMLElement>();
-	onMount(() => {
-		// The server doesn't know this part of an address.
-		if (location.hash === TEXT_CHECK_HASH) checking = true;
-	});
 
 	/** Of what is shown. Unknown at first, as something may have been saved while the page loaded. */
 	let version: string | undefined;
@@ -86,13 +76,9 @@
 </svelte:head>
 
 {#if preview}
-	<!-- Makes room for the check: beside the page, or below it on phones, so that even the end of a
-	     page can be scrolled above it. -->
-	<div bind:this={root} class={checking ? 'max-lg:pb-[75svh] lg:pr-96' : 'contents'}>
-		<PageView {config} page={preview.content}>
-			{#snippet broken(label)}<BrokenPart {label} />{/snippet}
-		</PageView>
-	</div>
+	<PageView {config} page={preview.content}>
+		{#snippet broken(label)}<BrokenPart {label} />{/snippet}
+	</PageView>
 {:else}
 	<main>
 		<EmptyState.Root class="py-16">
@@ -107,30 +93,11 @@
 	</main>
 {/if}
 
-<!-- Above whatever the site has at the edges of the window. -->
+<!-- Above whatever the site has at the edges of the window. Not a text of the page, so the checks leave
+     it out. -->
 <div
-	class={[
-		'pointer-events-none fixed inset-3 z-50 flex flex-col justify-end gap-3 print:hidden',
-		checking && preview && 'lg:right-99'
-	]}
+	data-cms-ignore
+	class="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col print:hidden"
 >
-	{#if checking && preview && root}
-		<!-- A sidebar, or a panel above the bar where there is no room for one. -->
-		<div
-			role="region"
-			aria-label="Text Check"
-			class="pointer-events-auto flex min-h-0 flex-col overflow-hidden text-subhead max-lg:max-h-[50svh] max-lg:rounded-chrome max-lg:glass-thick lg:fixed lg:inset-y-0 lg:right-0 lg:w-96 lg:border-l lg:border-glass-edge lg:glass lg:glass-docked"
-		>
-			<svelte:boundary>
-				<TextPanel {config} {preview} {path} {root} onclose={() => (checking = false)} />
-				{#snippet pending()}<Spinner.Root class="m-(--card-padding)" />{/snippet}
-				{#snippet failed()}
-					<Alert.Root variant="destructive" role="alert" class="m-(--card-padding) w-auto">
-						<Alert.Title>The text couldn't be checked</Alert.Title>
-					</Alert.Root>
-				{/snippet}
-			</svelte:boundary>
-		</div>
-	{/if}
-	<PreviewBar {config} {preview} bind:checking />
+	<PreviewBar {config} {preview} />
 </div>

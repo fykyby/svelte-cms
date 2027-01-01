@@ -9,6 +9,7 @@ import { getItemPaths } from './item-paths.js';
 import { toLiveItem } from './live-items.js';
 import type { MediaService } from './media.js';
 import { createItemReader } from './shown-items.js';
+import type { ContentVersion } from './version.js';
 
 /** How many items are loaded at once. */
 const BATCH_SIZE = 500;
@@ -23,13 +24,17 @@ export interface ItemPageInfo {
 	failed: boolean;
 }
 
-/** Goes through all live items of a collection. `templates` has the paths of the live pages for items. */
+/**
+ * Goes through all items of a collection that have the `version`. `templates` has the paths of the pages
+ * for items, in the same version.
+ */
 export async function* findItemPages(
 	db: Database,
 	config: CmsConfig,
 	media: Pick<MediaService, 'getFiles'>,
 	collection: CollectionDefinition,
-	templates: ReadonlyMap<string, string>
+	templates: ReadonlyMap<string, string>,
+	version: ContentVersion = 'published'
 ): AsyncGenerator<ItemPageInfo> {
 	let last: string | undefined;
 	for (;;) {
@@ -38,14 +43,14 @@ export async function* findItemPages(
 				id: items.id,
 				slug: items.slug,
 				publishedAt: items.publishedAt,
-				content: items.published,
+				content: items[version],
 				changedAt: items.publishedChangedAt
 			})
 			.from(items)
 			.where(
 				and(
 					eq(items.collection, collection.name),
-					isNotNull(items.published),
+					isNotNull(items[version]),
 					last === undefined ? undefined : gt(items.id, last)
 				)
 			)
@@ -59,10 +64,11 @@ export async function* findItemPages(
 				slug,
 				data: content?.data
 			})),
-			templates
+			templates,
+			version
 		);
 		const live = rows.map((row, index) => toLiveItem(row, paths[index]));
-		const describe = await createDescriber(db, config, media, collection, live);
+		const describe = await createDescriber(db, config, media, collection, live, version);
 		for (const [index, item] of live.entries()) {
 			yield { item, changedAt: rows[index]?.changedAt ?? null, ...describe(item) };
 		}
@@ -78,11 +84,12 @@ async function createDescriber(
 	config: CmsConfig,
 	media: Pick<MediaService, 'getFiles'>,
 	collection: CollectionDefinition,
-	live: LiveItem[]
+	live: LiveItem[],
+	version: ContentVersion
 ): Promise<(item: LiveItem) => Pick<ItemPageInfo, 'head' | 'failed'>> {
 	if (!collection.page) return () => ({ failed: false });
 
-	const show = await createItemReader(db, config, media, collection, live, 'published');
+	const show = await createItemReader(db, config, media, collection, live, version);
 
 	return (item) => {
 		try {

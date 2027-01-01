@@ -101,14 +101,17 @@ test('opens the pages to check their headings', async ({ page }) => {
 	await createPage(page, 'No headings', '/0-seo-headings');
 	await publish(page);
 	await page.goto('/_/admin/seo', { waitUntil: 'networkidle' });
-	await button(page, 'Problem').click();
-	await page.getByRole('menuitemradio', { name: 'Headings', exact: true }).click();
-	await expect(page).toHaveURL('/_/admin/seo?problem=headings');
-
+	// Nobody has to ask for it.
 	const row = page.getByRole('row').filter({ hasText: '/0-seo-headings' });
-	await expect(row).toContainText('No main heading (H1)');
+	await expect(row).toContainText('No main heading (H1)', { timeout: 20_000 });
+	await expect(page.getByText('Reading the pages')).toBeHidden({ timeout: 20_000 });
 	await expect(page.getByText("doesn't open")).toHaveCount(0);
-	await expect(page.getByText("weren't checked. At most")).toBeHidden();
+	await expect(page.getByText("aren't checked. At most")).toBeHidden();
+
+	await button(page, 'Problem').click();
+	await page.getByRole('menuitemradio', { name: /^Headings/ }).click();
+	await expect(page).toHaveURL('/_/admin/seo?problem=headings');
+	await expect(row).toBeVisible();
 	// The home page has a hero with an H1.
 	await expect(page.getByRole('link', { name: '/', exact: true })).toBeHidden();
 });
@@ -126,39 +129,17 @@ test('finds pages that are hard to read, or lack their phrase', async ({ page })
 
 	await page.goto('/_/admin/seo?problem=readability', { waitUntil: 'networkidle' });
 	const row = page.getByRole('row').filter({ hasText: '/0-seo-text' });
-	await expect(row).toContainText('1 sentence with more than 25 words');
-	const opened = page.waitForEvent('popup');
-	await row.getByRole('link', { name: 'Show in the preview' }).click();
-	const tab = await opened;
-	const panel = tab.getByRole('region', { name: 'Text Check' });
+	await expect(row).toContainText('1 sentence with more than 25 words', { timeout: 20_000 });
+	await row.getByRole('link', { name: 'Show in the editor' }).click();
+	const panel = page.getByRole('region', { name: 'SEO', exact: true });
 	await expect(panel).toContainText('1 sentence with more than 25 words');
 	await panel.getByRole('button', { name: 'Add', exact: true }).click();
-	await tab.getByRole('dialog').getByLabel('Main phrase').fill('rye bread');
-	await tab.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('dialog').getByLabel('Main phrase').fill('rye bread');
+	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await expect(panel).toContainText('Not in the title');
 
 	await page.goto('/_/admin/seo?problem=phrases', { waitUntil: 'networkidle' });
-	await expect(row).toContainText("“rye bread” isn't in the title");
-});
-
-test('has the phrases and the text check of a page in its editor', async ({ page }) => {
-	await createPage(page, 'Our cakes', '/0-seo-editor');
-	await button(page, 'SEO').click();
-	const dialog = page.getByRole('dialog', { name: 'SEO', exact: true });
-	await expect(dialog).toContainText('Say what people should find this page for');
-	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-	const phrases = page.getByRole('dialog', { name: 'Search Phrases' });
-	await phrases.getByLabel('Main phrase').fill('wedding cakes');
-	await phrases.getByRole('button', { name: 'Save' }).click();
-	await expect(phrases).toBeHidden();
-	await expect(dialog).toContainText('wedding cakes');
-	// Nobody can find a draft there.
-	await expect(dialog.getByRole('heading', { name: 'In Google' })).toBeHidden();
-
-	const opened = page.waitForEvent('popup');
-	await dialog.getByRole('link', { name: 'Check text' }).click();
-	const panel = (await opened).getByRole('region', { name: 'Text Check' });
-	await expect(panel).toContainText('wedding cakes');
+	await expect(row).toContainText("“rye bread” isn't in the title", { timeout: 20_000 });
 });
 
 test('lists redirects that lead nowhere, with a link to them', async ({ page }) => {
@@ -268,7 +249,7 @@ test('edits titles and descriptions of several pages', async ({ page, request })
 	await page.goto('/_/admin?search=/many-', { waitUntil: 'networkidle' });
 	await page.getByRole('checkbox', { name: 'Select /many-one' }).click();
 	await page.getByRole('checkbox', { name: 'Select /many-two' }).click();
-	await button(page, 'Edit titles').click();
+	await button(page, 'Edit titles and descriptions').click();
 	const dialog = page.getByRole('dialog');
 	const one = dialog.getByRole('group', { name: '/many-one' });
 	const save = dialog.getByRole('button', { name: 'Save' });
@@ -291,8 +272,67 @@ test('edits titles and descriptions of several pages', async ({ page, request })
 
 	// The check offers it for the pages that it lists.
 	await page.goto('/_/admin/seo?problem=description', { waitUntil: 'networkidle' });
-	await button(page, 'Edit titles').click();
+	await button(page, 'Edit titles and descriptions').click();
 	await expect(dialog.getByRole('group').first()).toBeVisible();
+});
+
+test('puts a description live that was only saved in the draft', async ({ page }) => {
+	await createPage(page, 'Waiting', '/0-seo-waiting');
+	await publish(page);
+	await button(page, 'Settings').click();
+	await page.getByLabel('Description').fill('Only in the draft.');
+	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+
+	await page.goto('/_/admin/seo?problem=description', { waitUntil: 'networkidle' });
+	const row = page.getByRole('row').filter({ hasText: '/0-seo-waiting' });
+	await expect(row).toContainText('No description');
+	await expect(row).toContainText('Has unpublished changes');
+	await button(page, 'Edit titles and descriptions').click();
+	const dialog = page.getByRole('dialog');
+	// Live pages are checked, so they are what it changes.
+	await expect(dialog).toContainText('Visitors see them at once');
+	await expect(dialog.getByRole('switch')).toBeHidden();
+	const group = dialog.getByRole('group', { name: '/0-seo-waiting' });
+	await expect(group).toContainText('not published');
+	await group.getByRole('button', { name: 'Put live' }).click();
+	await expect(group).toContainText('Goes live once you save');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(row).toBeHidden();
+});
+
+test('checks the drafts, and changes only these', async ({ page, request }) => {
+	await createPage(page, 'In the drafts', '/0-seo-drafts');
+	await publish(page);
+	await createPage(page, 'Never live', '/0-seo-never-live');
+
+	await page.goto('/_/admin/seo?problem=description', { waitUntil: 'networkidle' });
+	const row = page.getByRole('row').filter({ hasText: '/0-seo-drafts' });
+	const unpublished = page.getByRole('row').filter({ hasText: '/0-seo-never-live' });
+	await expect(row).toBeVisible();
+	await expect(unpublished).toBeHidden();
+	await page.getByRole('radio', { name: 'Drafts' }).click();
+	await expect(page).toHaveURL('/_/admin/seo?version=drafts&problem=description');
+	await expect(unpublished).toContainText('No description');
+	// Their previews are opened.
+	await expect(unpublished).toContainText('No main heading (H1)', { timeout: 30_000 });
+
+	await button(page, 'Edit titles and descriptions').click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText('Only the drafts change');
+	await expect(dialog.getByRole('switch')).toBeHidden();
+	await dialog
+		.getByRole('group', { name: '/0-seo-drafts' })
+		.getByLabel('Description')
+		.fill('Waits in the draft.');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(row).toBeHidden();
+	expect(await (await request.get('/0-seo-drafts')).text()).not.toContain('Waits in the draft.');
+
+	await page.getByRole('radio', { name: 'Live' }).click();
+	await expect(row).toContainText('Has unpublished changes');
 });
 
 test('adds the alt texts that are missing', async ({ page }) => {

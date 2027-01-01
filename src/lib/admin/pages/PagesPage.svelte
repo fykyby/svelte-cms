@@ -81,7 +81,7 @@
 			ondelete={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'delete', pages })}
 		>
 			<ToolbarButton
-				label="Edit titles"
+				label="Edit titles and descriptions"
 				Icon={PencilLineIcon}
 				onclick={() => (dialog = { type: 'heads', ids: selection.rows.map(({ id }) => id) })}
 			/>

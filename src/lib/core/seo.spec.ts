@@ -33,6 +33,8 @@ describe('readSeoQuery', () => {
 			'?page=2'
 		]) {
 			expect(writeSeoQuery(read(query))).toBe(query);
+			const drafts = writeSeoQuery({ ...read(query), drafts: true });
+			expect(read(drafts)).toEqual({ ...read(query), drafts: true });
 		}
 	});
 

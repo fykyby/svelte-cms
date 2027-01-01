@@ -6,6 +6,8 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { hasPassage } from '../../core/text/passages.js';
+	import { getShownPassage } from '../seo/seo-view.svelte.js';
 	import CollapsibleSection from './CollapsibleSection.svelte';
 
 	interface Props {
@@ -60,6 +62,19 @@
 		const wrong = items.filter((_, index) => isWrong(index));
 		untrack(() => {
 			for (const item of wrong) unfolded.add(item);
+		});
+	});
+
+	// Neither must a passage that the panel for SEO leads to.
+	const getPassage = getShownPassage();
+	$effect(() => {
+		const passage = getPassage?.();
+		if (!passage) return;
+		untrack(() => {
+			for (const item of items.filter((item) => hasPassage(item, passage.text))) {
+				unfolded.add(item);
+				open = true;
+			}
 		});
 	});
 

@@ -9,11 +9,8 @@
  */
 @source './';
 
-/* The passages of a page that the checks in its preview are about. */
+/* The passage of a rich text that an editor chose in the check of the text. */
 ::highlight(cms-passage) {
-	background-color: color-mix(in oklab, var(--warning) 20%, transparent);
-}
-::highlight(cms-chosen-passage) {
 	background-color: color-mix(in oklab, var(--warning) 50%, transparent);
 	color: var(--foreground);
 }

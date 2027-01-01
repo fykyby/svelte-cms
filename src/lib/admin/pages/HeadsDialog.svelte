@@ -12,14 +12,18 @@
 		ids: string[];
 		/** The query of the table that this was opened from. */
 		list: RemoteQueryUpdate;
+		/** What to change: also what is live, only the drafts, or what the editor chooses here. */
+		mode?: 'live' | 'drafts' | 'ask';
 		onclose: () => void;
 	}
 
 	/** Changes the titles and descriptions of several pages at once. */
-	let { ids, list, onclose }: Props = $props();
+	let { ids, list, mode = 'ask', onclose }: Props = $props();
 
 	let open = $state(true);
-	let live = $state(false);
+	/** The switch, if there is one. */
+	let chosen = $state(false);
+	const live = $derived(mode === 'live' || (mode === 'ask' && chosen));
 	/** Mistakes show after the first try, not while someone is still typing. */
 	let tried = $state(false);
 	/** Only those that were changed, so that the others aren't saved. */
@@ -58,6 +62,12 @@
 		if (title === page.title && description === page.description) changes.delete(page.id);
 		else changes.set(page.id, { title, description });
 	}
+
+	/** Sends what the draft already has, as only that isn't live yet. */
+	function putLive({ id, title, description }: PageHead) {
+		changes.set(id, { title, description });
+		chosen = true;
+	}
 </script>
 
 {#snippet length(count: number, limit: number)}
@@ -73,6 +83,11 @@
 			<Dialog.Description>
 				For browsers and search engines. Layouts can add something to the title, such as the name of
 				the site.
+				{#if mode === 'live'}
+					Visitors see them at once. Other unpublished changes stay in the drafts.
+				{:else if mode === 'drafts'}
+					Only the drafts change, until they are published.
+				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
 		<DialogScroll flush class="min-h-40 flex-1 divide-y overflow-y-auto">
@@ -82,6 +97,20 @@
 					<legend class="contents">
 						<span class="font-medium break-words">{page.path}</span>
 					</legend>
+					{#if page.waits && mode !== 'drafts'}
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							{#if live && changes.has(page.id)}
+								<p class="text-subhead text-muted-foreground">Goes live once you save.</p>
+							{:else}
+								<p class="text-subhead text-warning-text">
+									Saved, but not published: visitors still get the old ones.
+								</p>
+								<Button.Root variant="outline" size="sm" onclick={() => putLive(page)}>
+									Put live
+								</Button.Root>
+							{/if}
+						</div>
+					{/if}
 					<Field.Root>
 						<Field.Label>Title</Field.Label>
 						<Input.Root
@@ -114,10 +143,12 @@
 					JSON.stringify([...changes].map(([id, values]) => ({ id, ...values })))
 				)}
 			/>
-			{#if isLive}
+			{#if mode === 'live'}
+				<input type="hidden" name={save.fields.live.as('checkbox').name} value="on" />
+			{:else if mode === 'ask' && isLive}
 				<Field.Root>
 					<div class="flex items-center gap-3">
-						<Switch.Root name={save.fields.live.as('checkbox').name} bind:checked={live} />
+						<Switch.Root name={save.fields.live.as('checkbox').name} bind:checked={chosen} />
 						<Field.Label>Also change what visitors see now</Field.Label>
 					</div>
 					<Field.Description>

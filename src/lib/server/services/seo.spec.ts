@@ -123,11 +123,18 @@ const opened = new Map<string, { status: number; html: string }>();
 const open = vi.fn((path: string) =>
 	Promise.resolve(opened.get(path) ?? { status: 200, html: '<h1>Title</h1>' })
 );
-const findContested = vi.fn<SeoSite['findContested']>(() => Promise.resolve(undefined));
+const findContested = vi.fn<SeoSite['findContested']>(() => Promise.resolve({ data: [] }));
+const isConnected = vi.fn(() => Promise.resolve(false));
 const site: SeoSite = {
 	findContested,
+	isConnected,
 	isAppPath: (path) => Promise.resolve(path === '/app-route'),
 	open
+};
+
+/** Opens all pages. Until then, only what is quick to find out is in the report. */
+const finish = async () => {
+	while ((await services.seo.check({ page: 1 }, site)).progress) await services.seo.checkMore(site);
 };
 
 /** The problems of what has a label. */
@@ -220,17 +227,17 @@ describe('check', () => {
 		const read = async () => {
 			const live = await pages.getPublished('/heads');
 			const [draft] = await pages.getHeads([id]);
-			return [draft?.title, live?.title, draft?.status];
+			return [draft?.title, live?.title, draft?.status, draft?.waits];
 		};
 		await pages.setHead(id, { title: 'Draft', description: 'New' });
-		expect(await read()).toEqual(['Draft', '/heads', 'changed']);
+		expect(await read()).toEqual(['Draft', '/heads', 'changed', true]);
 		await pages.setHead(id, { title: 'Both', description: 'New' }, true);
-		expect(await read()).toEqual(['Both', 'Both', 'published']);
+		expect(await read()).toEqual(['Both', 'Both', 'published', false]);
 
 		// It doesn't put a draft live.
 		await pages.unpublish(id);
 		await pages.setHead(id, { title: 'Offline', description: '' }, true);
-		expect(await read()).toEqual(['Offline', undefined, 'draft']);
+		expect(await read()).toEqual(['Offline', undefined, 'draft', false]);
 		await pages.delete(id);
 	});
 
@@ -295,7 +302,7 @@ describe('check', () => {
 		await services.pages.delete(await publishPage('/news/[slug]', { collection: 'jobs' }));
 	});
 
-	it('opens pages to check their headings, but only if they are asked for', async () => {
+	it('opens pages to check their headings, and remembers them until something changes', async () => {
 		await publishPage('/headings/none');
 		await publishPage('/headings/fails');
 		await publishPage('/headings/closed');
@@ -307,15 +314,73 @@ describe('check', () => {
 		opened.set('/headings/closed', { status: 503, html: '<h1>Maintenance</h1>' });
 
 		open.mockClear();
-		expect((await services.seo.check({ page: 1 }, site)).counts.headings).toBeUndefined();
+		const before = await services.seo.check({ page: 1 }, site);
+		expect(before.progress).toMatchObject({ opened: 0 });
+		expect(before.counts).toMatchObject({ headings: 0, errors: 0 });
 		expect(open).not.toHaveBeenCalled();
 
+		await finish();
 		const report = await services.seo.check({ page: 1, problem: 'headings' }, site);
-		expect(report.counts.headings).toBe(2);
+		expect(report.counts).toMatchObject({ headings: 1, errors: 1 });
+		expect(report.progress).toBeUndefined();
 		expect(report.unopened).toBe(1);
-		expect(await find('/headings/none', 'headings')).toContain('No main heading (H1)');
-		expect(await find('/headings/fails', 'headings')).toContain("The page doesn't open: error 500");
+		// They are there without a filter, too.
+		expect(await find('/headings/none')).toContain('No main heading (H1)');
+		expect(await find('/headings/fails')).toContain("The page doesn't open: error 500");
 		expect(open).not.toHaveBeenCalledWith('/headings/hidden');
+		expect(open).toHaveBeenCalledTimes(before.progress?.pages ?? 0);
+
+		// Drafts don't change what visitors see.
+		await services.pages.saveDraft('/headings/draft', { title: 'A', layout: 'main', blocks: [] });
+		expect((await services.seo.check({ page: 1 }, site)).progress).toBeUndefined();
+		await publishPage('/headings/new');
+		expect((await services.seo.check({ page: 1 }, site)).progress).toMatchObject({ opened: 0 });
+	});
+
+	it('checks the drafts as if they were published', async () => {
+		const draft = (path: string, description: string, blocks: Blocks = []) =>
+			services.pages.saveDraft(path, { title: path, description, layout: 'main', blocks });
+		const changed = await publishPage('/drafts/changed', { description: '' });
+		await draft('/drafts/changed', 'What it says now');
+		const fresh = await draft('/drafts/new', '', [toHero('/drafts/changed')]);
+		await draft('/drafts/linking', 'Leads to a draft', [toHero(`page:${fresh}`)]);
+		await services.items.putDraft('jobs', 'draft-job', { title: 'Draft job' });
+
+		const read = async (drafts: boolean) => {
+			const all = [];
+			for (let page = 1; ; page++) {
+				const report = await services.seo.check({ page, drafts }, site);
+				all.push(...report.items);
+				if (page * PER_PAGE >= report.total) break;
+			}
+			return new Map(
+				all.map(({ label, hasChanges, problems }) => [
+					label,
+					{ hasChanges, problems: problems.map(({ text }) => text) }
+				])
+			);
+		};
+		const live = await read(false);
+		expect(live.get('/drafts/changed')?.problems).toContain('No description');
+		expect(live.get('/drafts/changed')?.hasChanges).toBe(true);
+		expect(live.has('/drafts/new')).toBe(false);
+
+		const drafts = await read(true);
+		// It is linked and has a description in the drafts.
+		expect(drafts.has('/drafts/changed')).toBe(false);
+		// The link to it works, as it has an address.
+		expect(drafts.get('/drafts/new')).toEqual({ hasChanges: true, problems: ['No description'] });
+		expect(drafts.get('/drafts/linking')?.problems).toEqual(['Nothing on the site links to it']);
+
+		// Both are remembered, and saving a draft only starts one of them again.
+		await finish();
+		await services.seo.checkMore(site, true);
+		const getOpened = async (drafts: boolean) =>
+			(await services.seo.check({ page: 1, drafts }, site)).progress?.opened;
+		expect(await getOpened(true)).toBeUndefined();
+		await services.pages.setHead(changed, { title: 'Changed', description: 'Again' });
+		expect(await getOpened(true)).toBe(0);
+		expect(await getOpened(false)).toBeUndefined();
 	});
 
 	it('opens pages to check their texts', async () => {
@@ -330,15 +395,20 @@ describe('check', () => {
 			{ ...NO_FOCUS, phrase: 'rye bread', intent: 'find' }
 		);
 
+		await finish();
 		expect(await find('/texts/page', 'readability')).toContainEqual(
 			expect.stringMatching(/^1 sentence with more than 25 words: “We really/)
 		);
+		const missing = "“rye bread” isn't in the title, description, headings or start of the text";
+		expect(await find('/texts/page')).toContain(missing);
+		expect((await find('/texts/no-focus', 'phrases')).join()).toBe('');
+
+		// Other phrases don't need the pages to be opened again.
 		open.mockClear();
-		expect(await find('/texts/page', 'phrases')).toContain(
-			"“rye bread” isn't in the title, description, headings or start of the text"
-		);
-		expect(open).not.toHaveBeenCalledWith('/texts/no-focus');
-		expect((await services.seo.check({ page: 1 }, site)).counts).not.toHaveProperty('phrases');
+		await services.focus.save({ kind: 'page', id: page }, { ...NO_FOCUS, phrase: 'bakery' });
+		expect(await find('/texts/page')).not.toContain(missing);
+		await finish();
+		expect(open).not.toHaveBeenCalled();
 	});
 
 	it('finds pages that compete for a phrase', async () => {
@@ -358,16 +428,21 @@ describe('check', () => {
 		expect(findContested).not.toHaveBeenCalled();
 		expect(await find('/compete/hidden')).toEqual(['Hidden in its settings']);
 
+		isConnected.mockResolvedValue(true);
 		findContested.mockResolvedValue({
 			data: [{ phrase: 'party cake', paths: ['/compete/three', '/compete/one'] }]
 		});
-		expect(await find('/compete/three', 'overlap')).toContain(
+		await finish();
+		expect(await find('/compete/three')).toContain(
 			'For “party cake”, Google also shows /compete/one'
 		);
 
 		findContested.mockResolvedValue({ problem: 'Too many requests' });
+		await publishPage('/compete/later');
+		await finish();
 		const report = await services.seo.check({ page: 1, problem: 'overlap' }, site);
 		expect(report).toMatchObject({ googleProblem: 'Too many requests', counts: { overlap: 2 } });
+		isConnected.mockResolvedValue(false);
 	});
 
 	it('checks layouts and shared blocks once, for themselves', async () => {

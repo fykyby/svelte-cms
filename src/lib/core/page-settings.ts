@@ -52,7 +52,13 @@ export const editPageSchema = v.object({ ...pageIdSchema.entries, ...pageSetting
 export const duplicatePageSchema = editPageSchema;
 
 /** What search results show for a page, to change that of several at once. */
-export type PageHead = Pick<PageSummary, 'id' | 'path' | 'title' | 'description' | 'status'>;
+export interface PageHead extends Pick<
+	PageSummary,
+	'id' | 'path' | 'title' | 'description' | 'status'
+> {
+	/** Whether visitors still get another title or description, as these aren't published yet. */
+	waits: boolean;
+}
 
 export const savePageHeadsSchema = v.object({
 	/** JSON, as a form field is text. */

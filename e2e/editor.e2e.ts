@@ -547,18 +547,20 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 		const box = await page.getByRole('button', { name, exact: true }).boundingBox();
 		return { x: box?.x ?? NaN, y: box?.y ?? NaN };
 	};
-	const order = ['Save', 'Publish', 'Unpublish', 'Settings', 'Delete'];
+	const order = ['Save', 'Publish', 'Unpublish', 'SEO', 'Settings', 'Delete'];
 	// Those that don't fit go to the next row.
-	const positions = await Promise.all(order.toSpliced(3, 0, 'Duplicate').map(locate));
+	const positions = await Promise.all(order.toSpliced(4, 0, 'Duplicate').map(locate));
 	expect(positions).toEqual(positions.toSorted((a, b) => a.y - b.y || a.x - b.x));
 
 	// Every button is still there on a small phone, next to each other.
 	await page.setViewportSize({ width: 360, height: 800 });
-	expect((await visit.boundingBox())?.y).toBe((await publish(page).boundingBox())?.y);
+	// The menu of the list has this one, too.
+	await expect(visit).toBeHidden();
+	const remove = page.getByRole('button', { name: 'Delete', exact: true });
+	expect((await remove.boundingBox())?.y).toBe((await publish(page).boundingBox())?.y);
 	for (const name of order) {
 		await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
 	}
-	await expect(visit).toBeInViewport({ ratio: 1 });
 });
 
 test('the header keeps its height, and cuts off a long title', async ({ page }) => {

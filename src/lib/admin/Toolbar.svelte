@@ -24,7 +24,9 @@
 	]}
 >
 	{#if actions}
-		<div class={['flex flex-wrap gap-3', docked && 'max-sm:gap-1']}>{@render actions()}</div>
+		<div class={['flex flex-wrap items-center gap-3', docked && 'max-sm:gap-1']}>
+			{@render actions()}
+		</div>
 	{/if}
 	{#if children}
 		<div class={['flex min-w-40 flex-1', actions && 'justify-end']}>{@render children()}</div>

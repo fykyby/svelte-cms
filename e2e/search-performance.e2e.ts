@@ -117,11 +117,11 @@ test('shows the same in the editor of a page', async ({ page }) => {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/about', exact: true }).click();
 	await page.getByRole('button', { name: 'SEO', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'SEO', exact: true });
-	await expect(dialog).toContainText('1,234');
-	await expect(dialog).toContainText('svelte cms');
-	await dialog.getByRole('button', { name: 'Check in Google' }).click();
-	await expect(dialog).toContainText('Submitted and indexed');
+	const panel = page.getByRole('region', { name: 'SEO', exact: true });
+	await expect(panel).toContainText('1,234');
+	await expect(panel).toContainText('svelte cms');
+	await panel.getByRole('button', { name: 'Check in Google' }).click();
+	await expect(panel).toContainText('Submitted and indexed');
 });
 
 test('disconnects the account', async ({ page }) => {

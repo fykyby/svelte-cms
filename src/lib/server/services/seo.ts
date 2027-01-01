@@ -1,4 +1,4 @@
-import { and, inArray, isNotNull, sql } from 'drizzle-orm';
+import { inArray, isNotNull, sql } from 'drizzle-orm';
 import { findBlock, findLayout, getPublicCollections, type CmsConfig } from '../../core/config.js';
 import { findInPage, findPageLists, findSharedIds, insertShared } from '../../core/content.js';
 import {
@@ -15,6 +15,7 @@ import type { ContestedPhrase, FromGoogle } from '../../core/search-performance.
 import { checkText } from '../../core/text/check.js';
 import { describeFinding } from '../../core/text/findings.js';
 import { findLanguage } from '../../core/text/language.js';
+import { readPageText, type PageText } from '../../core/text/page-text.js';
 import { describeMissing, getPhraseKey } from '../../core/text/phrases.js';
 import { isPattern, matchPattern } from '../../core/redirect-paths.js';
 import { isReservedPath, normalizePath } from '../../core/paths.js';
@@ -22,13 +23,10 @@ import { parseTarget, type RedirectType } from '../../core/redirects.js';
 import { findReferences } from '../../core/relations.js';
 import {
 	DESCRIPTION_LENGTH,
-	isOpenedProblem,
-	isSlowProblem,
 	MAX_OPENED_PAGES,
 	nameSome,
 	SEO_PROBLEMS,
 	TITLE_LENGTH,
-	type OpenedProblemKind,
 	type SeoProblem,
 	type SeoProblemKind,
 	type SeoQuery,
@@ -36,7 +34,15 @@ import {
 	type SeoResult
 } from '../../core/seo.js';
 import type { Database } from '../db/index.js';
-import { items, layouts, pages, redirects as redirectsTable, sharedBlocks } from '../db/schema.js';
+import {
+	items,
+	layouts,
+	media as mediaTable,
+	pages,
+	redirects as redirectsTable,
+	sharedBlocks,
+	siteSettings
+} from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { findItemPages } from './item-pages.js';
 import { getTemplates } from './item-paths.js';
@@ -44,6 +50,7 @@ import { getLinkPaths, getLinkTargets } from './links.js';
 import type { MediaService } from './media.js';
 import { selectsErrorPage } from './pages.js';
 import type { RedirectService } from './redirects.js';
+import type { ContentVersion } from './version.js';
 
 export type SeoService = ReturnType<typeof createSeoService>;
 
@@ -51,10 +58,12 @@ export type SeoService = ReturnType<typeof createSeoService>;
 export interface SeoSite {
 	/** Whether the app has a route of its own at a path, which the CMS doesn't know. */
 	isAppPath: (path: string) => Promise<boolean>;
-	/** Opens a page like a visitor. */
+	/** Opens a page like a visitor, or its preview when drafts are checked. */
 	open: (path: string) => Promise<OpenedPage>;
-	/** The phrases that Google shows several pages for. Undefined if it isn't connected. */
-	findContested: () => Promise<FromGoogle<ContestedPhrase[]> | undefined>;
+	/** Whether Google can be asked. It knows nothing about drafts. */
+	isConnected: () => Promise<boolean>;
+	/** The phrases that Google shows several pages for. */
+	findContested: () => Promise<FromGoogle<ContestedPhrase[]>>;
 }
 
 export interface OpenedPage {
@@ -66,11 +75,28 @@ export interface OpenedPage {
 /** How many pages are opened at the same time. */
 const OPENED_AT_ONCE = 4;
 
+/** How long to open pages before saying how far it is. */
+const OPEN_FOR_MS = 2000;
+
+/** Pages can change without the CMS, such as with the date, so they are opened again after this. */
+const REMEMBER_MS = 15 * 60 * 1000;
+
 /** How many of the phrases from Google are named for each page. */
 const MAX_CONTESTED = 5;
 
 /** More redirects than this, one after the other, never lead anywhere: browsers give up as well. */
 const MAX_REDIRECTS = 20;
+
+/** What takes long to find out. It is kept until something changes that the pages show. */
+interface Memory {
+	/** What the site had when it was found out. */
+	state: string;
+	startedAt: number;
+	/** What the pages had when they were opened, by their path. */
+	pages: Map<string, { status: number; headings: string[]; text?: PageText }>;
+	/** What Google said, once it was asked. */
+	contested?: FromGoogle<ContestedPhrase[]>;
+}
 
 /** Where visitors of a path end up. */
 interface Destination {
@@ -82,7 +108,7 @@ interface Destination {
 	types: RedirectType[];
 }
 
-/** Something live that is checked. */
+/** Something that is checked: what is live, or its draft. */
 interface Source {
 	result: Omit<SeoResult, 'problems'>;
 	/** The ids of its images. */
@@ -116,39 +142,121 @@ export function createSeoService(
 	redirects: Pick<RedirectService, 'resolve'>,
 	origin: string
 ) {
+	const language = findLanguage(config.locale);
+	const memories = new Map<ContentVersion, Memory>();
+	const toVersion = (drafts = false): ContentVersion => (drafts ? 'draft' : 'published');
+
 	return {
-		/** Looks for problems in everything that is live. Those that take long only if they are asked for. */
-		async check({ page, problem }: SeoQuery, site: SeoSite): Promise<SeoReport> {
-			const { results, unopened, googleProblem } = await findProblems(site, problem);
+		/**
+		 * Looks for problems in everything that is live, or in all drafts. What takes long is only in it as far as
+		 * `checkMore` found it out: the `progress` of the report says if there is more.
+		 */
+		async check({ page, problem, drafts }: SeoQuery, site: SeoSite): Promise<SeoReport> {
+			const { results, ...state } = await findProblems(site, toVersion(drafts));
 			const has = ({ problems }: SeoResult, kind: SeoProblemKind) =>
 				problems.some((problem) => problem.kind === kind);
 			const counts = Object.fromEntries(
-				Object.keys(SEO_PROBLEMS)
-					.map((kind) => kind as SeoProblemKind)
-					.filter((kind) => kind === problem || !isSlowProblem(kind))
-					.map((kind) => [kind, results.filter((result) => has(result, kind)).length])
+				(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]).map((kind) => [
+					kind,
+					results.filter((result) => has(result, kind)).length
+				])
 			) as SeoReport['counts'];
 
 			const found = problem ? results.filter((result) => has(result, problem)) : results;
 			const list = await paginate(page, Promise.resolve(found.length), ({ limit, offset }) =>
 				Promise.resolve(found.slice(offset, offset + limit))
 			);
-			return { ...list, counts, unopened, googleProblem };
+			return { ...list, counts, ...state };
+		},
+
+		/** Opens more of the pages for a short time, and asks Google once all of them were opened. */
+		async checkMore(
+			{ open, isConnected, findContested }: Pick<SeoSite, 'open' | 'isConnected' | 'findContested'>,
+			drafts?: boolean
+		): Promise<void> {
+			const version = toVersion(drafts);
+			// Before anything is read, so that what changes meanwhile is checked again.
+			const current = await recall(version);
+			const queue = findOpened(await findSources(version)).filter(
+				({ path }) => !current.pages.has(path)
+			);
+			const end = Date.now() + OPEN_FOR_MS;
+			const work = async () => {
+				while (Date.now() < end) {
+					const source = queue.shift();
+					if (!source) return;
+					const { status, html } = await open(source.path);
+					const isRead = status < 400 && !!html;
+					current.pages.set(source.path, {
+						status,
+						headings: isRead ? findHeadingProblems(html) : [],
+						text: isRead && language ? readPageText(html) : undefined
+					});
+				}
+			};
+			await Promise.all(Array.from({ length: OPENED_AT_ONCE }, work));
+			if (!queue.length && !current.contested && (await isConnected())) {
+				current.contested = await findContested();
+			}
 		}
 	};
 
+	/** What is known about the site as it is now. */
+	async function recall(version: ContentVersion): Promise<Memory> {
+		const state = await getState(version);
+		const known = memories.get(version);
+		if (known?.state === state && Date.now() - known.startedAt <= REMEMBER_MS) return known;
+		const memory: Memory = { state, startedAt: Date.now(), pages: new Map() };
+		memories.set(version, memory);
+		return memory;
+	}
+
+	/** Changes with everything in the CMS that pages can show. For what is live, drafts don't count. */
+	async function getState(version: ContentVersion): Promise<string> {
+		const digest = (...values: unknown[]) =>
+			sql`md5(concat_ws(' ', ${sql.join(
+				values.map((value) => sql`${value}`),
+				sql`, `
+			)}))`;
+		const states = [
+			sql`(select string_agg(${digest(pages.path, pages[version])}, '' order by ${pages.id})
+				from ${pages} where ${pages[version]} is not null)`,
+			sql`(select string_agg(${digest(items.slug, items[version])}, '' order by ${items.id})
+				from ${items} where ${items[version]} is not null)`,
+			sql`(select string_agg(${digest(sharedBlocks[version])}, '' order by ${sharedBlocks.id})
+				from ${sharedBlocks})`,
+			sql`(select string_agg(${digest(layouts.name, layouts[version])}, '' order by ${layouts.name})
+				from ${layouts})`,
+			sql`(select string_agg(${digest(mediaTable.folder, mediaTable.alt, mediaTable.decorative)}, ''
+				order by ${mediaTable.id}) from ${mediaTable} where not ${mediaTable.upload})`,
+			sql`(select ${siteSettings.maintenance}::text from ${siteSettings})`
+		];
+		// An empty one must not look like the one after it.
+		const all = states.map((state) => sql`coalesce(${state}, '')`);
+		const [row] = await db.execute<{ state: string }>(
+			sql`select md5(concat_ws('/', ${sql.join(all, sql`, `)})) as state`
+		);
+		return row?.state ?? '';
+	}
+
 	async function findProblems(
 		site: SeoSite,
-		asked: SeoProblemKind | undefined
-	): Promise<{ results: SeoResult[]; unopened: number; googleProblem?: string }> {
-		const sources = await findSources();
+		version: ContentVersion
+	): Promise<
+		Pick<SeoReport, 'progress' | 'unopened' | 'googleProblem'> & { results: SeoResult[] }
+	> {
+		const [{ pages: opened, contested }, isConnected] = await Promise.all([
+			recall(version),
+			site.isConnected()
+		]);
+		const sources = await findSources(version);
 		const follow = createFollower(sources, site);
-		const [findAltProblem, links, redirectResults, texts, overlap] = await Promise.all([
+		const findTextProblems = checkTexts(opened);
+		const findOverlap = checkOverlap(sources, (isConnected && contested?.data) || []);
+		const [findAltProblem, links, redirectResults] = await Promise.all([
 			checkImages(sources),
-			checkLinks(sources, follow),
-			checkRedirects(sources, follow, site),
-			checkTexts(sources, isOpenedProblem(asked) ? asked : undefined, site),
-			checkOverlap(sources, asked === 'overlap' ? site : undefined)
+			checkLinks(sources, follow, version),
+			checkRedirects(sources, follow, site, version)
 		]);
 		const searched = sources.filter(isSearched);
 		const byTitle = groupPaths(searched, ({ head }) => head.title);
@@ -163,8 +271,8 @@ export function createSeoService(
 					problems: [
 						...(isSearched(source) ? checkHead(source, byTitle, byDescription) : []),
 						...links.findProblems(source),
-						...texts.findProblems(source),
-						...overlap.findProblems(source),
+						...findTextProblems(source),
+						...findOverlap(source),
 						...findAltProblem(source),
 						...(isSearched(source) &&
 						source.path !== '/' &&
@@ -178,27 +286,48 @@ export function createSeoService(
 			})
 			.concat(redirectResults)
 			.filter(({ problems }) => problems.length)
-			.sort(
-				(a, b) => Number(isOnlyHidden(a)) - Number(isOnlyHidden(b)) || compare(a.label, b.label)
-			);
-		return { results, unopened: texts.unopened, googleProblem: overlap.googleProblem };
+			.sort((a, b) => getRank(a) - getRank(b) || compare(a.label, b.label));
+
+		const wanted = findOpened(sources);
+		const done = wanted.filter(({ path }) => opened.has(path));
+		// During maintenance, every page only has a message.
+		const refused = done.filter(({ path }) => opened.get(path)?.status === 503);
+		const isDone = done.length === wanted.length && (!isConnected || !!contested);
+		return {
+			results,
+			progress: isDone ? undefined : { opened: done.length, pages: wanted.length },
+			unopened: searched.filter(({ failed }) => !failed).length - wanted.length + refused.length,
+			googleProblem: isConnected ? contested?.problem : undefined
+		};
 	}
 
-	/** Everything that is live, and what is in it. */
-	async function findSources(): Promise<Source[]> {
+	/**
+	 * The pages to open: those that search engines can list, as their texts come from the app's
+	 * components. Those that fail are reported anyway.
+	 */
+	function findOpened(sources: Source[]): Searched[] {
+		return sources
+			.filter(isSearched)
+			.filter(({ failed }) => !failed)
+			.slice(0, MAX_OPENED_PAGES);
+	}
+
+	/** Everything that has the version, and what is in it. */
+	async function findSources(version: ContentVersion): Promise<Source[]> {
 		const [rows, templates] = await Promise.all([
 			db
 				.select({
 					id: pages.id,
 					path: pages.path,
 					collection: pages.collection,
-					page: sql`${pages.published}`.mapWith(pages.draft),
+					page: sql`${pages[version]}`.mapWith(pages.draft),
 					focus: pages.focus,
+					hasChanges: sql<boolean>`${pages.draft} is distinct from ${pages.published}`,
 					isErrorPage: sql<boolean>`${selectsErrorPage(db)}`
 				})
 				.from(pages)
-				.where(isNotNull(pages.published)),
-			getTemplates(db)
+				.where(isNotNull(pages[version])),
+			getTemplates(db, undefined, version)
 		]);
 		const sharedIds = [...new Set(rows.flatMap(({ page }) => findSharedIds(page.blocks)))];
 		const layoutNames = [...new Set(rows.map(({ page }) => page.layout))];
@@ -208,14 +337,19 @@ export function createSeoService(
 						.select({
 							id: sharedBlocks.id,
 							name: sharedBlocks.name,
-							content: sharedBlocks.published
+							content: sharedBlocks[version],
+							hasChanges: sql<boolean>`${sharedBlocks.draft} is distinct from ${sharedBlocks.published}`
 						})
 						.from(sharedBlocks)
 						.where(inArray(sharedBlocks.id, sharedIds))
 				: [],
 			layoutNames.length
 				? db
-						.select({ name: layouts.name, content: layouts.published })
+						.select({
+							name: layouts.name,
+							content: layouts[version],
+							hasChanges: sql<boolean>`${layouts.draft} is distinct from ${layouts.published}`
+						})
 						.from(layouts)
 						.where(inArray(layouts.name, layoutNames))
 				: []
@@ -224,39 +358,41 @@ export function createSeoService(
 			sharedRows.flatMap(({ id, content }) => (content ? [[id, content] as const] : []))
 		);
 
-		const own = rows.map(({ id, path, collection, page, focus, isErrorPage }): Source => {
-			const { title, description = '', index = true, loginRequired = false } = page;
-			// What is in shared blocks and layouts is reported once, for themselves.
-			const content = insertShared(page, new Map());
-			return {
-				result: { type: 'page', id, label: path, title },
-				images: findInPage(config, content, undefined, findMediaIds),
-				links: findInPage(config, content, undefined, findLinksIn),
-				...(collection || isErrorPage ? {} : { path, head: { title, description } }),
-				focus: focus ?? undefined,
-				...((index && !loginRequired) || isErrorPage
-					? {}
-					: { hidden: sayHidden(!!collection, loginRequired) })
-			};
-		});
+		const own = rows.map(
+			({ id, path, collection, page, focus, hasChanges, isErrorPage }): Source => {
+				const { title, description = '', index = true, loginRequired = false } = page;
+				// What is in shared blocks and layouts is reported once, for themselves.
+				const content = insertShared(page, new Map());
+				return {
+					result: { type: 'page', id, label: path, title, hasChanges },
+					images: findInPage(config, content, undefined, findMediaIds),
+					links: findInPage(config, content, undefined, findLinksIn),
+					...(collection || isErrorPage ? {} : { path, head: { title, description } }),
+					focus: focus ?? undefined,
+					...((index && !loginRequired) || isErrorPage
+						? {}
+						: { hidden: sayHidden(!!collection, loginRequired) })
+				};
+			}
+		);
 		const parts = [
-			...layoutRows.flatMap(({ name, content }): Source[] => {
+			...layoutRows.flatMap(({ name, content, hasChanges }): Source[] => {
 				const definition = content && findLayout(config, name)?.definition;
 				if (!definition) return [];
 				const { label, fields } = definition;
 				return [
 					{
-						result: { type: 'layout', id: name, label, title: 'Layout' },
+						result: { type: 'layout', id: name, label, title: 'Layout', hasChanges },
 						...findContent(fields, content.data)
 					}
 				];
 			}),
-			...sharedRows.flatMap(({ id, name, content }): Source[] => {
+			...sharedRows.flatMap(({ id, name, content, hasChanges }): Source[] => {
 				const definition = content && findBlock(config, content.type)?.definition;
 				if (!definition) return [];
 				return [
 					{
-						result: { type: 'shared-block', id, label: name, title: 'Shared block' },
+						result: { type: 'shared-block', id, label: name, title: 'Shared block', hasChanges },
 						...findContent(definition.fields, content.data)
 					}
 				];
@@ -276,13 +412,17 @@ export function createSeoService(
 		const found: Source[] = [];
 		/** The items that others point to, as these often show them with a link. */
 		const related = new Set<string>();
-		const focuses = new Map(
+		const states = new Map(
 			(
 				await db
-					.select({ id: items.id, focus: items.focus })
+					.select({
+						id: items.id,
+						focus: items.focus,
+						hasChanges: sql<boolean>`${items.draft} is distinct from ${items.published}`
+					})
 					.from(items)
-					.where(and(isNotNull(items.published), isNotNull(items.focus)))
-			).map(({ id, focus }) => [id, focus ?? undefined])
+					.where(isNotNull(items[version]))
+			).map(({ id, ...state }) => [id, state])
 		);
 
 		for (const collection of getPublicCollections(config)) {
@@ -293,7 +433,8 @@ export function createSeoService(
 				config,
 				media,
 				collection,
-				templates
+				templates,
+				version
 			)) {
 				const { id, slug, url, data } = item;
 				for (const reference of findReferences(fields, data)) related.add(reference.id);
@@ -301,11 +442,18 @@ export function createSeoService(
 				const title = head?.title || summary || template?.title || slug;
 				const hasPage = url !== undefined && !taken.has(url);
 				found.push({
-					result: { type: 'item', id, collection: name, label: url ?? summary ?? slug, title },
+					result: {
+						type: 'item',
+						id,
+						collection: name,
+						label: url ?? summary ?? slug,
+						title,
+						hasChanges: states.get(id)?.hasChanges
+					},
 					...findContent(fields, data),
 					path: hasPage ? url : undefined,
 					failed: hasPage && failed,
-					focus: focuses.get(id),
+					focus: states.get(id)?.focus ?? undefined,
 					...(hasPage && template?.index !== false && !template?.loginRequired
 						? {
 								head: {
@@ -361,7 +509,8 @@ export function createSeoService(
 	async function checkRedirects(
 		sources: Source[],
 		follow: (path: string) => Promise<Destination>,
-		{ isAppPath }: SeoSite
+		{ isAppPath }: SeoSite,
+		version: ContentVersion
 	): Promise<SeoResult[]> {
 		const [rows, templates] = await Promise.all([
 			db
@@ -372,7 +521,7 @@ export function createSeoService(
 					permanent: redirectsTable.permanent
 				})
 				.from(redirectsTable),
-			getTemplates(db)
+			getTemplates(db, undefined, version)
 		]);
 		const paths = sources.flatMap(({ path }) => path ?? []);
 
@@ -416,52 +565,35 @@ export function createSeoService(
 		);
 	}
 
-	/** Opens the pages that search engines can list, as their texts come from the app's components. */
-	async function checkTexts(
-		sources: Source[],
-		kind: OpenedProblemKind | undefined,
-		{ open }: SeoSite
-	) {
-		const language = findLanguage(config.locale);
-		const isChecked = kind === 'headings' || (kind && language);
-		// Those that fail are reported anyway.
-		const wanted = (isChecked ? sources : [])
-			.filter(isSearched)
-			.filter(({ failed, focus }) => !failed && (kind !== 'phrases' || focus));
-		const queue = wanted.slice(0, MAX_OPENED_PAGES);
-		const problems = new Map<Source, string[]>();
-		let unopened = wanted.length - queue.length;
+	/** Checks the pages that were opened. */
+	function checkTexts(opened: Memory['pages']) {
+		return (source: Source): SeoProblem[] => {
+			const page = isSearched(source) && opened.get(source.path);
+			if (!page) return [];
+			const { path, head, focus = NO_FOCUS } = source;
+			const { status, headings, text } = page;
+			if (status === 503) return [];
+			if (status >= 400)
+				return [{ kind: 'errors', text: `The page doesn't open: error ${status}` }];
 
-		const check = ({ path, head, focus = NO_FOCUS }: Searched, html: string): string[] => {
-			if (kind === 'headings') return findHeadingProblems(html);
-			if (!language) return [];
-			const text = checkText(html, { ...head, path }, focus, language);
-			if (kind === 'readability') return text.readability.map(describeFinding);
-			const missing = describeMissing(focus.phrase, text.placements);
-			return [...(missing ? [missing] : []), ...text.phrases.map(describeFinding)];
-		};
-		const work = async () => {
-			for (let source = queue.shift(); source; source = queue.shift()) {
-				const { status, html } = await open(source.path);
-				// During maintenance, every page only has a message.
-				if (status === 503) unopened++;
-				else if (status >= 400) problems.set(source, [`The page doesn't open: error ${status}`]);
-				else if (html) problems.set(source, check(source, html));
-			}
-		};
-		await Promise.all(Array.from({ length: OPENED_AT_ONCE }, work));
-
-		return {
-			unopened,
-			findProblems: (source: Source): SeoProblem[] =>
-				kind ? (problems.get(source) ?? []).map((text) => ({ kind, text })) : []
+			const problems: SeoProblem[] = headings.map((text) => ({ kind: 'headings', text }));
+			if (!text || !language) return problems;
+			const check = checkText(text, { ...head, path }, focus, language);
+			const missing = describeMissing(focus.phrase, check.placements);
+			const phrases = [...(missing ? [missing] : []), ...check.phrases.map(describeFinding)];
+			return [
+				...problems,
+				...phrases.map((text) => ({ kind: 'phrases' as const, text })),
+				...check.readability.map((finding) => ({
+					kind: 'readability' as const,
+					text: describeFinding(finding)
+				}))
+			];
 		};
 	}
 
 	/** Looks for pages that compete for the same phrase: those that editors chose, and what Google says. */
-	async function checkOverlap(sources: Source[], site: SeoSite | undefined) {
-		const contested = await site?.findContested();
-		const language = findLanguage(config.locale);
+	function checkOverlap(sources: Source[], contested: ContestedPhrase[]) {
 		const toPhraseKey = (phrase: string) => getPhraseKey(phrase, language);
 		const searched = sources.filter(isSearched);
 		/** The paths that have each phrase as their main one. */
@@ -471,11 +603,11 @@ export function createSeoService(
 			if (key) byPhrase.set(key, [...(byPhrase.get(key) ?? []), path]);
 		}
 		const shown = new Map<string, ContestedPhrase[]>();
-		for (const phrase of contested?.data ?? []) {
+		for (const phrase of contested) {
 			for (const path of phrase.paths) shown.set(path, [...(shown.get(path) ?? []), phrase]);
 		}
 
-		const findProblems = (source: Source): SeoProblem[] => {
+		return (source: Source): SeoProblem[] => {
 			if (!isSearched(source)) return [];
 			const { path, focus = NO_FOCUS } = source;
 			const findOthers = (phrase: string) =>
@@ -496,14 +628,17 @@ export function createSeoService(
 			];
 			return texts.map((text) => ({ kind: 'overlap', text }));
 		};
-		return { findProblems, googleProblem: contested?.problem };
 	}
 
 	/** Follows every link on the site. Those to other sites aren't checked. */
-	async function checkLinks(sources: Source[], followPath: (path: string) => Promise<Destination>) {
+	async function checkLinks(
+		sources: Source[],
+		followPath: (path: string) => Promise<Destination>,
+		version: ContentVersion
+	) {
 		const all = [...new Set(sources.flatMap(({ links }) => links))];
 		const chosen = [...new Set(all.flatMap((link) => toChosen(link) ?? []))];
-		const livePaths = await getLinkPaths(db, config, chosen, 'published');
+		const livePaths = await getLinkPaths(db, config, chosen, version);
 		const targets = await getLinkTargets(
 			db,
 			config,
@@ -560,7 +695,10 @@ export function createSeoService(
 				const path = livePaths.get(target);
 				if (path !== undefined) return { path };
 				const title = targets.get(target)?.title;
-				return { broken: title === undefined ? 'one that was deleted' : `“${title}” (not live)` };
+				if (title === undefined) return { broken: 'one that was deleted' };
+				return {
+					broken: `“${title}” (${version === 'draft' ? 'without an address' : 'not live'})`
+				};
 			}
 
 			const path = toOwnPath(link);
@@ -606,7 +744,7 @@ function checkHead(
 	const findOthers = (paths: ReadonlyMap<string, string[]>, text: string) =>
 		(paths.get(toKey(text)) ?? []).filter((other) => other !== path);
 
-	if (failed) report('title', "The site's code for this page fails, so it can't be opened");
+	if (failed) report('errors', "The site's code for this page fails, so it can't be opened");
 	if (title.length > TITLE_LENGTH) {
 		report('title', `Title may be cut off: ${title.length} characters`);
 	}
@@ -641,13 +779,19 @@ function groupPaths(
 	return groups;
 }
 
-/** That is often on purpose, so these go last. */
 /** Why search engines can't list a page. */
 function sayHidden(isTemplate: boolean, loginRequired: boolean): string {
 	if (loginRequired) return 'Only for visitors who are logged in';
 	return isTemplate ? 'All of its items are hidden' : 'Hidden in its settings';
 }
 
-const isOnlyHidden = ({ problems }: SeoResult) => problems.every(({ kind }) => kind === 'hidden');
+/**
+ * Where a result goes in the list. What only has sentences that are hard to read goes below the rest,
+ * as that matters less. Being hidden is often on purpose, so that goes last.
+ */
+function getRank({ problems }: SeoResult): number {
+	if (problems.every(({ kind }) => kind === 'hidden')) return 2;
+	return problems.every(({ kind }) => kind === 'readability') ? 1 : 0;
+}
 
 const compare = (a: string, b: string) => a.localeCompare(b, 'en');

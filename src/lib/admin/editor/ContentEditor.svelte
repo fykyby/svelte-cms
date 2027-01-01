@@ -8,6 +8,7 @@
 	import type { PreviewTarget } from '../../core/preview.js';
 	import type { FocusTarget } from '../../core/search-focus.js';
 	import type { DraftResult, NewerDraft } from '../../core/revisions.js';
+	import { hasPassage } from '../../core/text/passages.js';
 	import type { DraftTarget } from '../../core/presence.js';
 	import AdminPage from '../AdminPage.svelte';
 	import { announceMerge } from '../conflicts/announce-merge.js';
@@ -16,6 +17,8 @@
 	import { DraftWatch } from '../presence/draft-watch.svelte.js';
 	import NewerAlert from '../presence/NewerAlert.svelte';
 	import PresenceBadge from '../presence/PresenceBadge.svelte';
+	import { SeoView } from '../seo/seo-view.svelte.js';
+	import SeoPanel from '../seo/SeoPanel.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import EditorActions from './EditorActions.svelte';
@@ -75,7 +78,7 @@
 		onunpublish?: () => void;
 		/** Where visitors find it. Left out if it has no address. */
 		livePath?: string;
-		/** What search engines can find here. Left out if there is no such page. */
+		/** What search engines can find here. Left out if there is no such page, or no preview of it. */
 		seo?: FocusTarget;
 		/** Left out if there can't be another one. */
 		onduplicate?: () => void;
@@ -106,7 +109,7 @@
 		deleted = false,
 		onunpublish,
 		livePath,
-		seo,
+		seo: seoTarget,
 		onduplicate,
 		actions: moreActions,
 		publishDialog
@@ -131,6 +134,8 @@
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
 	let publishing = $state(false);
+	const seo = new SeoView();
+	const seoOpen = $derived(seo.open && !!seoTarget && !!preview);
 
 	const saveForm = untrack(() => save).enhance(async (form) => {
 		if (!publishDialog && (await findMistakes())) return;
@@ -173,7 +178,10 @@
 	/** Shows the mistakes, if there are any. */
 	async function findMistakes(): Promise<boolean> {
 		showIssues = Object.keys(issues).length > 0;
-		if (showIssues) await showMistakes(() => formPane);
+		if (showIssues) {
+			seo.uncoverForm();
+			await showMistakes(() => formPane);
+		}
 		return showIssues;
 	}
 
@@ -201,7 +209,8 @@
 		{onunpublish}
 		{preview}
 		{livePath}
-		{seo}
+		onseo={seoTarget && preview && seo.toggle}
+		{seoOpen}
 		{onduplicate}
 		children={moreActions}
 	/>
@@ -230,10 +239,13 @@
 		class={[
 			'grid grid-cols-1 gap-6',
 			'cms-fill:min-h-0 cms-fill:flex-1 cms-fill:basis-0 cms-fill:grid-rows-[minmax(0,1fr)]',
-			aside && 'lg:grid-cols-[minmax(0,1fr)_22rem]'
+			(aside || seoOpen) && 'lg:grid-cols-[minmax(0,1fr)_22rem]'
 		]}
 	>
-		<div bind:this={formPane} class="flex flex-col cms-fill:min-h-0">
+		<div
+			bind:this={formPane}
+			class={['flex flex-col cms-fill:min-h-0', seoOpen && 'max-lg:hidden']}
+		>
 			<FormPanel {label}>
 				{#if intro}<div class="mb-6 grid grid-cols-1 gap-6">{@render intro()}</div>{/if}
 				{#if Object.keys(fields).length}
@@ -245,7 +257,22 @@
 				{/if}
 			</FormPanel>
 		</div>
-		{#if aside}
+		{#if seoOpen && seoTarget && preview}
+			<div class="flex flex-col cms-fill:min-h-0">
+				<SeoPanel
+					{config}
+					target={seoTarget}
+					{preview}
+					{livePath}
+					draft={savedData}
+					{unsaved}
+					passage={seo.passage?.text}
+					onchoose={(passage: string) =>
+						seo.show(passage, hasPassage(data, passage), () => formPane)}
+					onclose={seo.close}
+				/>
+			</div>
+		{:else if aside}
 			<div class="flex flex-col cms-fill:min-h-0">{@render aside()}</div>
 		{/if}
 	</div>

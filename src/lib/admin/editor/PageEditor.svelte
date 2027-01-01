@@ -8,12 +8,14 @@
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
+	import { omitConnected } from '../../core/connections.js';
 	import { isShared, type PageBlock } from '../../core/content.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import type { PageDraft } from '../../core/page-draft.js';
 	import { readPageListQuery } from '../../core/page-lists.js';
 	import { pageListPath } from '../../core/paths.js';
 	import type { Choices } from '../../core/merge.js';
+	import { hasPassage } from '../../core/text/passages.js';
 	import type { NewerDraft } from '../../core/revisions.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { getPageDraft, savePage } from '../../remote/admin-pages.remote.js';
@@ -27,6 +29,8 @@
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
 	import PublishDialog from '../pages/PublishDialog.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
+	import { SeoView } from '../seo/seo-view.svelte.js';
+	import SeoPanel from '../seo/SeoPanel.svelte';
 	import ShareBlockDialog from '../shared-blocks/ShareBlockDialog.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import AddBlock from './AddBlock.svelte';
@@ -88,6 +92,9 @@
 	/** Mistakes show after the first try to publish, not while someone is still typing. */
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
+	const seo = new SeoView();
+	// The items of a collection have panels of their own.
+	const seoOpen = $derived(seo.open && !page.collection);
 
 	const form = save.enhance(async (form) => {
 		const { content } = editor;
@@ -140,6 +147,7 @@
 		showIssues = editor.revealIssues();
 		if (showIssues) {
 			formOpen = true;
+			seo.uncoverForm();
 			await showMistakes(() => formPane);
 		} else dialog = { type: 'publish' };
 	}
@@ -147,6 +155,20 @@
 	function openForm() {
 		formOpen = true;
 		window.scrollTo({ top: 0 });
+	}
+
+	/** Opens the block that has a passage of the text. */
+	function showPassage(passage: string) {
+		const isIn = (block: EditorBlock | undefined) =>
+			!!block &&
+			!isShared(block) &&
+			hasPassage(omitConnected(block.data, block.connections), passage);
+		const block = isIn(current) ? current : editor.blocks.find(isIn);
+		if (block) {
+			editor.select(block.id);
+			formOpen = true;
+		}
+		void seo.show(passage, !!block, () => formPane);
 	}
 
 	function add(block: BlockDefinition) {
@@ -240,7 +262,8 @@
 		onunpublish={page.status === 'draft' ? undefined : () => (dialog = { type: 'unpublish' })}
 		preview={page.preview}
 		livePath={page.status === 'draft' || page.collection ? undefined : page.path}
-		seo={page.collection ? undefined : { kind: 'page', id: page.id }}
+		onseo={page.collection ? undefined : seo.toggle}
+		{seoOpen}
 		onduplicate={page.collection ? undefined : () => (dialog = { type: 'duplicate' })}
 	>
 		<ToolbarButton
@@ -267,6 +290,17 @@
 	/>
 {/snippet}
 
+{#snippet emptyPage()}
+	<EmptyState.Root>
+		<EmptyState.Icon><LayersIcon /></EmptyState.Icon>
+		<EmptyState.Header>
+			<EmptyState.Title level={2}>This page is empty</EmptyState.Title>
+			<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
+		</EmptyState.Header>
+		<EmptyState.Actions>{@render addButton()}</EmptyState.Actions>
+	</EmptyState.Root>
+{/snippet}
+
 <AdminPage
 	title="Page: {page.path}"
 	back={{ href: listPath, label: 'Back to pages' }}
@@ -282,76 +316,101 @@
 		onload={loadNewer}
 	/>
 
-	{#if current}
+	{#if current || seoOpen}
 		<div
 			class={[
-				'grid grid-cols-1 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]',
+				'grid grid-cols-1 gap-6',
+				// The panel for SEO takes the place of the list, unless there is room for both. On small
+				// screens, it takes the place of everything.
+				seoOpen
+					? 'lg:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[18rem_minmax(0,1fr)_22rem]'
+					: 'lg:grid-cols-[18rem_minmax(0,1fr)]',
 				// Gets the height that is left, for the list and the form to scroll in.
 				'cms-fill:min-h-0 cms-fill:flex-1 cms-fill:basis-0 cms-fill:grid-rows-[minmax(0,1fr)]',
 				// So does the list when it is on its own. In a very low window it keeps room for a few blocks.
-				!formOpen && 'max-lg:min-h-64 max-lg:flex-1 max-lg:basis-0 max-lg:grid-rows-[minmax(0,1fr)]'
+				!formOpen &&
+					!seoOpen &&
+					'max-lg:min-h-64 max-lg:flex-1 max-lg:basis-0 max-lg:grid-rows-[minmax(0,1fr)]'
 			]}
 		>
-			<div class={['flex min-h-0 flex-col', formOpen && 'max-lg:hidden']}>
-				<BlockList
-					{config}
-					{editor}
-					{collection}
-					{shared}
-					{showIssues}
-					{addButton}
-					onopen={openForm}
-					onremove={askToRemove}
-				/>
-			</div>
-			<div
-				bind:this={formPane}
-				class={['flex min-h-0 flex-col gap-6', !formOpen && 'max-lg:hidden']}
-			>
-				<Button.Root
-					variant="outline"
-					class="self-start lg:hidden"
-					onclick={() => (formOpen = false)}
+			{#if current}
+				<div
+					class={[
+						'flex min-h-0 flex-col',
+						formOpen && 'max-lg:hidden',
+						seoOpen && 'max-2xl:hidden'
+					]}
 				>
-					<ArrowLeftIcon data-icon="inline-start" /> All blocks
-				</Button.Root>
-				{#key `${current.id} ${editor.merges}`}
-					{#if isShared(current)}
-						<SharedBlockPanel
-							shared={currentShared}
-							definition={currentShared && editor.definition(currentShared.type)}
-							settings={current.settings}
-							{detaching}
-							onsettings={() => openSettings(current)}
-							ondetach={() => detach(current.id, current.shared)}
-							onduplicate={duplicateCurrent}
-							onremove={askToRemoveCurrent}
-						/>
-					{:else}
-						<BlockForm
-							{config}
-							bind:block={() => current, (block) => (editor.blocks[editor.index] = block)}
-							definition={editor.definition(current.type)}
-							{collection}
-							issues={(showIssues && editor.issues[current.id]) || {}}
-							onsettings={() => openSettings(current)}
-							onshare={() => (dialog = { type: 'share', block: current })}
-							onduplicate={duplicateCurrent}
-							onremove={askToRemoveCurrent}
-						/>
-					{/if}
-				{/key}
-			</div>
+					<BlockList
+						{config}
+						{editor}
+						{collection}
+						{shared}
+						{showIssues}
+						{addButton}
+						onopen={openForm}
+						onremove={askToRemove}
+					/>
+				</div>
+				<div
+					bind:this={formPane}
+					class={['flex min-h-0 flex-col gap-6', (!formOpen || seoOpen) && 'max-lg:hidden']}
+				>
+					<Button.Root
+						variant="outline"
+						class="self-start lg:hidden"
+						onclick={() => (formOpen = false)}
+					>
+						<ArrowLeftIcon data-icon="inline-start" /> All blocks
+					</Button.Root>
+					{#key `${current.id} ${editor.merges}`}
+						{#if isShared(current)}
+							<SharedBlockPanel
+								shared={currentShared}
+								definition={currentShared && editor.definition(currentShared.type)}
+								settings={current.settings}
+								{detaching}
+								onsettings={() => openSettings(current)}
+								ondetach={() => detach(current.id, current.shared)}
+								onduplicate={duplicateCurrent}
+								onremove={askToRemoveCurrent}
+							/>
+						{:else}
+							<BlockForm
+								{config}
+								bind:block={() => current, (block) => (editor.blocks[editor.index] = block)}
+								definition={editor.definition(current.type)}
+								{collection}
+								issues={(showIssues && editor.issues[current.id]) || {}}
+								onsettings={() => openSettings(current)}
+								onshare={() => (dialog = { type: 'share', block: current })}
+								onduplicate={duplicateCurrent}
+								onremove={askToRemoveCurrent}
+							/>
+						{/if}
+					{/key}
+				</div>
+			{:else}
+				<div class="max-lg:hidden 2xl:col-span-2">{@render emptyPage()}</div>
+			{/if}
+			{#if seoOpen}
+				<div class="flex flex-col cms-fill:min-h-0">
+					<SeoPanel
+						{config}
+						target={{ kind: 'page', id: page.id }}
+						preview={page.preview}
+						livePath={page.status === 'draft' ? undefined : page.path}
+						draft={page}
+						unsaved={editor.unsaved}
+						passage={seo.passage?.text}
+						onchoose={showPassage}
+						onclose={seo.close}
+					/>
+				</div>
+			{/if}
 		</div>
 	{:else}
-		<EmptyState.Root>
-			<EmptyState.Icon><LayersIcon /></EmptyState.Icon>
-			<EmptyState.Header>
-				<EmptyState.Title level={2}>This page is empty</EmptyState.Title>
-				<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
-			</EmptyState.Header>
-			<EmptyState.Actions>{@render addButton()}</EmptyState.Actions>
-		</EmptyState.Root>
+		{@render emptyPage()}
 	{/if}
 </AdminPage>
 

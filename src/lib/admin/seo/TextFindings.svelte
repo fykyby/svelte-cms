@@ -6,7 +6,7 @@
 		findings: TextFinding[];
 		/** What it says if there are none. */
 		none: string;
-		/** The passage that is marked on the page. */
+		/** The passage that the form shows. */
 		chosen?: string;
 		onchoose: (passage: string) => void;
 	}
@@ -15,7 +15,7 @@
 </script>
 
 <section class="grid grid-cols-1 gap-3">
-	<h3 class="text-headline">{title}</h3>
+	<h4 class="font-medium">{title}</h4>
 	{#if findings.length}
 		<ul class="grid grid-cols-1 gap-4">
 			{#each findings as { text, excerpts } (text)}

@@ -1,7 +1,7 @@
 import type { SearchFocus } from '../search-focus.js';
 import type { TextFinding } from './findings.js';
 import type { Language } from './language.js';
-import { readPageText } from './page-text.js';
+import type { PageText } from './page-text.js';
 import {
 	findPhraseProblems,
 	findPlacements,
@@ -11,6 +11,15 @@ import {
 import { findReadabilityProblems } from './readability.js';
 import { countWords } from './words.js';
 
+/** What is checked for an editor: the text of a page as it is saved. */
+export interface DraftText {
+	title: string;
+	description: string;
+	text: PageText;
+	/** What is wrong with its headings. */
+	headings: string[];
+}
+
 export interface TextCheck {
 	words: number;
 	readability: TextFinding[];
@@ -19,14 +28,13 @@ export interface TextCheck {
 	placements: Placement[];
 }
 
-/** Checks the text of a page, from its HTML. There is no score: these are only hints. */
+/** Checks the text of a page. There is no score: these are only hints. */
 export function checkText(
-	html: string,
+	text: PageText,
 	head: PageHeadText,
 	focus: SearchFocus,
 	language: Language
 ): TextCheck {
-	const text = readPageText(html);
 	return {
 		words: text.parts.reduce(
 			(sum, part) => sum + (part.kind === 'media' ? 0 : countWords(part.text)),

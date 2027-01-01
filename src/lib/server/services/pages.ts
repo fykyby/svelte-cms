@@ -430,7 +430,17 @@ export function createPageService(
 		async getHeads(ids: string[]): Promise<PageHead[]> {
 			const { id, path, title, description, status } = summary;
 			return db
-				.select({ id, path, title, description, status })
+				.select({
+					id,
+					path,
+					title,
+					description,
+					status,
+					waits: sql<boolean>`${pages.published} is not null and (
+						${pages.published} ->> 'title' is distinct from ${title}
+						or coalesce(${pages.published} ->> 'description', '') <> ${description}
+					)`
+				})
 				.from(pages)
 				.where(inArray(pages.id, ids))
 				.orderBy(asc(pages.path));

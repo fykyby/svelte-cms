@@ -1,31 +1,56 @@
 import { match } from '$app/paths';
-import { getRequestEvent, query } from '$app/server';
-import { listSeoSchema } from '../core/seo.js';
+import { command, query } from '$app/server';
+import { findHeadingProblems } from '../core/headings.js';
+import { addressSchema } from '../core/pagination.js';
+import { previewPath } from '../core/paths.js';
+import { checkMoreSeoSchema, listSeoSchema } from '../core/seo.js';
+import type { DraftText } from '../core/text/check.js';
+import { readPageText } from '../core/text/page-text.js';
 import { getServices } from '../server/context.js';
-import { requireEditor } from '../server/guard.js';
-import type { OpenedPage } from '../server/services/seo.js';
+import { findEditor, requireEditor } from '../server/guard.js';
+import { openPage } from '../server/open-page.js';
+import type { SeoSite } from '../server/services/seo.js';
 
-/** What could be better for search engines, in everything that is live. */
+/**
+ * What could be better for search engines, in everything that is live or in all drafts. If it has a `progress`, there is
+ * more to find out with `checkMoreSeo`.
+ */
 export const checkSeo = query(listSeoSchema, async (options) => {
 	await requireEditor();
-	const { seo, searchEngines, searchPerformance } = await getServices();
-	return seo.check(options, {
-		isAppPath: (path) => isAppUrl(new URL(searchEngines.toUrl(path))),
-		open: openPage,
-		findContested: async () =>
-			(await searchPerformance.isConnected()) ? searchPerformance.getContested() : undefined
-	});
+	return (await getServices()).seo.check(options, await getSite(options.drafts));
 });
 
-/** Opens a page of the site without the editor's session. This doesn't leave the server. */
-async function openPage(path: string): Promise<OpenedPage> {
-	const response = await getRequestEvent().fetch(encodeURI(path), {
-		credentials: 'omit',
-		headers: { accept: 'text/html' },
-		redirect: 'manual'
-	});
-	const isPage = !!response.headers.get('content-type')?.startsWith('text/html');
-	return { status: response.status, html: isPage ? await response.text() : '' };
+/** Opens more of the pages, for a few seconds. The browser calls it until all of them are checked. */
+export const checkMoreSeo = command(checkMoreSeoSchema, async ({ drafts }) => {
+	await findEditor();
+	await (await getServices()).seo.checkMore(await getSite(drafts), drafts);
+});
+
+/**
+ * What visitors would read at a path if every draft on the site were published. Null if the page can't
+ * be opened.
+ */
+export const getDraftText = query(
+	addressSchema.entries.path,
+	async (path): Promise<DraftText | null> => {
+		await requireEditor();
+		const preview = await (await getServices()).pages.getPreview(path);
+		// The texts come from the app's components, so the page has to be rendered.
+		const { status, html } = await openPage(previewPath(path), 'editor');
+		if (!preview || status !== 200 || !html) return null;
+		const { title, description = '' } = preview.content;
+		return { title, description, text: readPageText(html), headings: findHeadingProblems(html) };
+	}
+);
+
+async function getSite(drafts = false): Promise<SeoSite> {
+	const { searchEngines, searchPerformance } = await getServices();
+	return {
+		isAppPath: (path) => isAppUrl(new URL(searchEngines.toUrl(path))),
+		open: (path) => (drafts ? openPage(previewPath(path), 'editor') : openPage(path, 'visitor')),
+		isConnected: async () => !drafts && (await searchPerformance.isConnected()),
+		findContested: () => searchPerformance.getContested()
+	};
 }
 
 /**

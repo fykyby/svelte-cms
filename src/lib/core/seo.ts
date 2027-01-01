@@ -9,6 +9,7 @@ export const DESCRIPTION_LENGTH = 160;
 
 /** What the SEO check looks for, in the order of its filter. */
 export const SEO_PROBLEMS = {
+	errors: 'Pages that fail',
 	title: 'Titles',
 	description: 'Descriptions',
 	links: 'Broken links',
@@ -23,19 +24,6 @@ export const SEO_PROBLEMS = {
 };
 
 export type SeoProblemKind = keyof typeof SEO_PROBLEMS;
-
-/** Those that the pages have to be opened for, as their texts come from the app's components. */
-export const OPENED_PROBLEMS = ['headings', 'readability', 'phrases'] as const;
-export type OpenedProblemKind = (typeof OPENED_PROBLEMS)[number];
-
-export const isOpenedProblem = (kind: SeoProblemKind | undefined): kind is OpenedProblemKind =>
-	OPENED_PROBLEMS.some((opened) => opened === kind);
-
-/** Those that are only checked in full if they are asked for: Google has to be asked for the last one. */
-type SlowProblemKind = OpenedProblemKind | 'overlap';
-
-export const isSlowProblem = (kind: SeoProblemKind): kind is SlowProblemKind =>
-	kind === 'overlap' || isOpenedProblem(kind);
 
 /** How many pages are opened to check their texts, as that takes much longer than the rest. */
 export const MAX_OPENED_PAGES = 500;
@@ -56,17 +44,20 @@ export interface SeoResult {
 	label: string;
 	/** Its title in search results, or what it is if it has none. */
 	title: string;
+	/** Whether its draft has something else than what is live, or isn't live at all. */
+	hasChanges?: boolean;
 	problems: SeoProblem[];
 }
 
 export interface SeoReport extends Paginated<SeoResult> {
+	/** How many have each kind of problem, whichever one is asked for. */
+	counts: Record<SeoProblemKind, number>;
 	/**
-	 * How many have each kind of problem, whichever one is asked for. Those that take long are missing
-	 * unless they are asked for.
+	 * How many of the pages were opened so far, while there is more to find out. Once all of them were,
+	 * only Google is still missing. Undefined when everything is checked.
 	 */
-	counts: Record<Exclude<SeoProblemKind, SlowProblemKind>, number> &
-		Partial<Record<SlowProblemKind, number>>;
-	/** How many pages weren't opened to check their texts, though they should have been. */
+	progress?: { opened: number; pages: number };
+	/** How many pages can't be opened to check their texts, though they should be. */
 	unopened: number;
 	/** Why Google couldn't be asked which pages compete, if it should have been. */
 	googleProblem?: string;
@@ -75,24 +66,33 @@ export interface SeoReport extends Paginated<SeoResult> {
 export const listSeoSchema = v.object({
 	page: listSchema.entries.page,
 	/** Leaves out what doesn't have this problem. */
-	problem: v.optional(v.picklist(Object.keys(SEO_PROBLEMS) as SeoProblemKind[]))
+	problem: v.optional(v.picklist(Object.keys(SEO_PROBLEMS) as SeoProblemKind[])),
+	/** Checks the site as if every saved draft were published, instead of what is live. */
+	drafts: v.optional(v.boolean())
 });
+
+export const checkMoreSeoSchema = v.pick(listSeoSchema, ['drafts']);
 
 export type SeoQuery = v.InferOutput<typeof listSeoSchema>;
 
-/** Reads an address like `?problem=links&page=2`. */
+/** Reads an address like `?version=drafts&problem=links&page=2`. */
 export function readSeoQuery(url: { searchParams: Pick<URLSearchParams, 'get'> }): SeoQuery {
 	const page = Number(url.searchParams.get('page'));
 	const problem = url.searchParams.get('problem');
 	return {
 		page: v.is(listSeoSchema.entries.page, page) ? page : 1,
-		...(v.is(listSeoSchema.entries.problem, problem) ? { problem } : {})
+		...(v.is(listSeoSchema.entries.problem, problem) ? { problem } : {}),
+		...(url.searchParams.get('version') === 'drafts' ? { drafts: true } : {})
 	};
 }
 
 /** The opposite: what goes after the path in an address. */
-export function writeSeoQuery({ page, problem }: SeoQuery): string {
-	const params = [problem ? `problem=${problem}` : '', page > 1 ? `page=${page}` : ''];
+export function writeSeoQuery({ page, problem, drafts }: SeoQuery): string {
+	const params = [
+		drafts ? 'version=drafts' : '',
+		problem ? `problem=${problem}` : '',
+		page > 1 ? `page=${page}` : ''
+	];
 	const query = params.filter(Boolean).join('&');
 	return query && `?${query}`;
 }
