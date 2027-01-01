@@ -24,6 +24,7 @@ import { findReferences } from '../../core/relations.js';
 import {
 	DESCRIPTION_LENGTH,
 	MAX_OPENED_PAGES,
+	nameOthers,
 	nameSome,
 	SEO_PROBLEMS,
 	TITLE_LENGTH,
@@ -259,8 +260,8 @@ export function createSeoService(
 			checkRedirects(sources, follow, site, version)
 		]);
 		const searched = sources.filter(isSearched);
-		const byTitle = groupPaths(searched, ({ head }) => head.title);
-		const byDescription = groupPaths(searched, ({ head }) => head.description);
+		const byTitle = groupPaths(searched, ({ head }) => toKey(head.title));
+		const byDescription = groupPaths(searched, ({ head }) => toKey(head.description));
 
 		const results = sources
 			.map((source): SeoResult => {
@@ -595,13 +596,10 @@ export function createSeoService(
 	/** Looks for pages that compete for the same phrase: those that editors chose, and what Google says. */
 	function checkOverlap(sources: Source[], contested: ContestedPhrase[]) {
 		const toPhraseKey = (phrase: string) => getPhraseKey(phrase, language);
-		const searched = sources.filter(isSearched);
 		/** The paths that have each phrase as their main one. */
-		const byPhrase = new Map<string, string[]>();
-		for (const { path, focus } of searched) {
-			const key = toPhraseKey(focus?.phrase ?? '');
-			if (key) byPhrase.set(key, [...(byPhrase.get(key) ?? []), path]);
-		}
+		const byPhrase = groupPaths(sources.filter(isSearched), ({ focus }) =>
+			toPhraseKey(focus?.phrase ?? '')
+		);
 		const shown = new Map<string, ContestedPhrase[]>();
 		for (const phrase of contested) {
 			for (const path of phrase.paths) shown.set(path, [...(shown.get(path) ?? []), phrase]);
@@ -610,14 +608,17 @@ export function createSeoService(
 		return (source: Source): SeoProblem[] => {
 			if (!isSearched(source)) return [];
 			const { path, focus = NO_FOCUS } = source;
-			const findOthers = (phrase: string) =>
-				(byPhrase.get(toPhraseKey(phrase)) ?? []).filter((other) => other !== path);
+			const findOthers = (phrase: string) => {
+				const key = toPhraseKey(phrase);
+				// Those without a phrase don't compete.
+				return key ? nameOthers(byPhrase.get(key) ?? new Set(), path) : '';
+			};
 			const same = findOthers(focus.phrase);
 			const texts = [
-				...(same.length ? [`Same main phrase as ${nameSome(same)}: “${focus.phrase}”`] : []),
+				...(same ? [`Same main phrase as ${same}: “${focus.phrase}”`] : []),
 				...focus.more.flatMap((phrase) => {
 					const others = findOthers(phrase);
-					return others.length ? [`“${phrase}” is the main phrase of ${nameSome(others)}`] : [];
+					return others ? [`“${phrase}” is the main phrase of ${others}`] : [];
 				}),
 				...(shown.get(normalizePath(path)) ?? [])
 					.slice(0, MAX_CONTESTED)
@@ -736,20 +737,20 @@ function toChosen(link: string): string | undefined {
 
 function checkHead(
 	{ path, head: { title, description }, failed }: Searched,
-	byTitle: ReadonlyMap<string, string[]>,
-	byDescription: ReadonlyMap<string, string[]>
+	byTitle: ReadonlyMap<string, ReadonlySet<string>>,
+	byDescription: ReadonlyMap<string, ReadonlySet<string>>
 ): SeoProblem[] {
 	const problems: SeoProblem[] = [];
 	const report = (kind: SeoProblemKind, text: string) => problems.push({ kind, text });
-	const findOthers = (paths: ReadonlyMap<string, string[]>, text: string) =>
-		(paths.get(toKey(text)) ?? []).filter((other) => other !== path);
+	const findOthers = (paths: ReadonlyMap<string, ReadonlySet<string>>, text: string) =>
+		nameOthers(paths.get(toKey(text)) ?? new Set(), path);
 
 	if (failed) report('errors', "The site's code for this page fails, so it can't be opened");
 	if (title.length > TITLE_LENGTH) {
 		report('title', `Title may be cut off: ${title.length} characters`);
 	}
 	const sameTitle = findOthers(byTitle, title);
-	if (sameTitle.length) report('title', `Same title as ${nameSome(sameTitle)}`);
+	if (sameTitle) report('title', `Same title as ${sameTitle}`);
 
 	if (!description) report('description', 'No description');
 	else {
@@ -757,24 +758,24 @@ function checkHead(
 			report('description', `Description may be cut off: ${description.length} characters`);
 		}
 		const same = findOthers(byDescription, description);
-		if (same.length) report('description', `Same description as ${nameSome(same)}`);
+		if (same) report('description', `Same description as ${same}`);
 	}
 	return problems;
 }
 
 const toKey = (text: string) => text.trim().toLowerCase();
 
-/** The paths that have the same text. */
+/** The paths that have the same key. */
 function groupPaths(
 	sources: Searched[],
-	pick: (source: Searched) => string
-): Map<string, string[]> {
-	const groups = new Map<string, string[]>();
+	getKey: (source: Searched) => string
+): Map<string, Set<string>> {
+	const groups = new Map<string, Set<string>>();
 	for (const source of sources) {
-		const key = toKey(pick(source));
+		const key = getKey(source);
 		const group = groups.get(key);
-		if (group) group.push(source.path);
-		else groups.set(key, [source.path]);
+		if (group) group.add(source.path);
+		else groups.set(key, new Set([source.path]));
 	}
 	return groups;
 }

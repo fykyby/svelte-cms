@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { defineConfig, layout } from './config.js';
 import { defineLayout } from './definitions.js';
 import { text } from './fields.js';
-import { getFullTitle, nameSome, readSeoQuery, shorten, writeSeoQuery } from './seo.js';
+import { getFullTitle, nameOthers, nameSome, readSeoQuery, shorten, writeSeoQuery } from './seo.js';
 
 describe('shorten', () => {
 	it('cuts between words, and only what is too long', () => {
@@ -11,6 +11,37 @@ describe('shorten', () => {
 		expect(shorten('Cut between two words', 14)).toBe('Cut between …');
 		expect(shorten('Cut between two words', 11)).toBe('Cut between …');
 		expect(shorten('Unbreakable', 5)).toBe('Unbre …');
+	});
+});
+
+describe('nameOthers', () => {
+	it('names the first ones without the one that asks', () => {
+		const names = new Set(['/a', '/b', '/c', '/d', '/e']);
+		expect(nameOthers(names, '/b')).toBe('/a, /c, /d and 1 more');
+		expect(nameOthers(names, '/e')).toBe('/a, /b, /c and 1 more');
+		expect(nameOthers(names, '/other')).toBe('/a, /b, /c and 2 more');
+		expect(nameOthers(new Set(['/a', '/b']), '/a')).toBe('/b');
+		expect(nameOthers(new Set(['/a']), '/a')).toBe('');
+		expect(nameOthers(new Set(), '/a')).toBe('');
+	});
+
+	it('only looks at the first ones', () => {
+		const names = new Set(Array.from({ length: 1000 }, (_, index) => `/${index}`));
+		let seen = 0;
+		const counted = new Proxy(names, {
+			get(target, key) {
+				if (key === 'size') return target.size;
+				if (key !== Symbol.iterator) return target.has.bind(target);
+				return function* () {
+					for (const name of target) {
+						seen++;
+						yield name;
+					}
+				};
+			}
+		});
+		expect(nameOthers(counted, '/0')).toBe('/1, /2, /3 and 996 more');
+		expect(seen).toBeLessThan(10);
 	});
 });
 

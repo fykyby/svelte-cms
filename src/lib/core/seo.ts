@@ -123,6 +123,23 @@ export function shorten(text: string, length: number): string {
 
 /** Names the first ones of a longer list, such as `/a, /b and 3 more`. */
 export function nameSome(names: string[], most = 3): string {
-	const more = names.length - most;
-	return names.slice(0, most).join(', ') + (more > 0 ? ` and ${more} more` : '');
+	return nameFirst(names.slice(0, most), names.length);
+}
+
+/**
+ * The same for all but one of them. Empty if there are no others. It only looks at the first ones, as
+ * thousands of pages can have the same text, and each of them asks for the others.
+ */
+export function nameOthers(names: ReadonlySet<string>, own: string, most = 3): string {
+	const first: string[] = [];
+	for (const name of names) {
+		if (first.length === most) break;
+		if (name !== own) first.push(name);
+	}
+	return nameFirst(first, names.size - (names.has(own) ? 1 : 0));
+}
+
+function nameFirst(first: string[], total: number): string {
+	const more = total - first.length;
+	return first.join(', ') + (more > 0 ? ` and ${more} more` : '');
 }
