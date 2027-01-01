@@ -169,7 +169,8 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	expect((await invited.goto('/_/admin/users'))?.status()).toBe(200);
 	await expect(invited.getByRole('link', { name: 'Site Settings', exact: true })).toBeVisible();
 
-	await choose(page, renamed.email, 'Edit password');
+	await choose(page, renamed.email, 'Change password');
+	await expect(dialog.getByRole('heading', { name: 'Change Password', exact: true })).toBeVisible();
 	await dialog.getByLabel('New password').fill('short');
 	await dialog.getByRole('button', { name: 'Change password' }).click();
 	await expect(dialog.getByText('Use at least 9 characters')).toBeVisible();
