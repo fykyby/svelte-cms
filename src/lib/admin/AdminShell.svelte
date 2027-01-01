@@ -154,7 +154,14 @@
 <!-- Always open on desktop. On small screens it slides in over the page. -->
 <Sidebar.Provider shortcut={false}>
 	<Sidebar.Root collapsible="none">
-		<!-- On small screens, the kit puts a header with the button to close it above this. -->
+		<!-- As high as the header of `AdminPage`, so that their lines meet. On small screens, the kit puts
+		     a row with the button to close the sidebar above this, and the title goes next to the button. -->
+		<Sidebar.Header
+			class="h-16 shrink-0 justify-center border-b border-glass-edge px-5 py-0 in-data-[mobile=true]:absolute in-data-[mobile=true]:top-2 in-data-[mobile=true]:left-14 in-data-[mobile=true]:h-10 in-data-[mobile=true]:border-b-0 in-data-[mobile=true]:px-0"
+		>
+			<span class="text-headline">CMS</span>
+		</Sidebar.Header>
+
 		<Sidebar.Content
 			class="border-sidebar-border in-data-[mobile=true]:mt-2 in-data-[mobile=true]:border-t"
 		>
