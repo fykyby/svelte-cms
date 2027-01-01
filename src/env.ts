@@ -18,7 +18,7 @@ export const variables = defineEnvVars({
 	},
 	BODY_SIZE_LIMIT: {
 		description:
-			'The largest request that the Node server accepts, like `20M`, and so the largest file for the media library. Without it, the server refuses requests over 512 KB.',
+			'The largest request that the server accepts, like `20M`, and so the largest file for the media library. Without it, the server refuses requests over 512 KB.',
 		schema: optional
 	},
 	PAGE_CACHE_MAX_MEMORY: {

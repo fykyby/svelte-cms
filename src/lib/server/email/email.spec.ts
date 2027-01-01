@@ -50,7 +50,9 @@ describe('resend', () => {
 	const options = { apiKey: 're_test', from: 'CMS <cms@example.test>' };
 
 	it('sends the email', async () => {
-		const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response('{}')));
+		const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+			Promise.resolve(new Response('{}'))
+		);
 		vi.stubGlobal('fetch', fetch);
 		await resend(options).send({ ...message, replyTo: 'eve@example.test' });
 

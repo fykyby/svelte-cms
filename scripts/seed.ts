@@ -1,5 +1,5 @@
-// Adds the showcase's example content: `npm run db:seed`.
-// Vite loads the modules, as plain Node can't resolve all of them.
+// Adds the showcase's example content: `bun run db:seed`.
+// Vite loads the modules, as plain Bun can't resolve all of them.
 import { createServer, type Plugin } from 'vite';
 
 /** Seeding shows no components, and compiling them with everything they import takes long. */

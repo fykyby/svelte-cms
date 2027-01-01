@@ -114,6 +114,27 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	await context.close();
 });
 
+test('refuses a file that is too large before sending it', async ({ page }) => {
+	await page.goto('/get-in-touch', { waitUntil: 'networkidle' });
+	await page.getByLabel('Name').fill('Ida');
+	await page.getByLabel('Email').fill('ida@example.test');
+	await page.getByLabel('Message').fill('Hello');
+	// More than the server accepts, which would leave the browser waiting.
+	await page.getByLabel('Attachment').setInputFiles({
+		name: 'large.pdf',
+		mimeType: 'application/pdf',
+		buffer: Buffer.alloc(20 * 1024 * 1024)
+	});
+	const sent: string[] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'POST') sent.push(request.url());
+	});
+	await page.getByRole('button', { name: 'Send message' }).click();
+	await expect(page.getByText('Use a file of up to 5 MB')).toBeVisible();
+	await expect(page.getByLabel('Name')).toHaveValue('Ida');
+	expect(sent).toEqual([]);
+});
+
 test('works without JavaScript', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();

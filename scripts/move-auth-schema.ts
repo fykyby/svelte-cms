@@ -12,7 +12,11 @@ const result = source
 		"$1import { cmsSchema } from './cms-schema.js';\n"
 	);
 
-if (result.includes('pgTable') || !result.includes('./cms-schema.js')) {
+if (
+	result.includes('pgTable') ||
+	!result.includes('./cms-schema.js') ||
+	!result.includes('.defaultNow()')
+) {
 	throw new Error('The generated auth schema has changed shape: update this script');
 }
 

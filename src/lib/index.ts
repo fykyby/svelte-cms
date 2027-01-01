@@ -28,6 +28,7 @@ export { relation } from './core/relations.js';
 export type { CmsFile, CmsImage } from './core/media.js';
 export type { StructuredData, StructuredDataContext } from './core/structured-data.js';
 export type { Location, OpeningHours, Weekday } from './core/locations.js';
+export { uploadedFile } from './core/uploaded-file.js';
 export type { VisitorControls } from './core/visitors.js';
 export type { RichTextContent } from './core/rich-text.js';
 export { default as CmsAdmin } from './admin/CmsAdmin.svelte';

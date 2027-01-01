@@ -93,6 +93,7 @@
 - **`cms.auth.requireUser(next)` protects a remote function**, and sends everyone else to log in. `next` is where to go after that: SvelteKit doesn't let queries read the address of the page, so the app has to say it. Read it with `cms.auth.readNext`, which never leads to another site.
 - **A page can be only for visitors who are logged in** (`loginRequired`), one of its settings, so it waits until the page is published. On the page of a collection it is for all of its items. `getPage` checks it before it sends anything, and leads to the `signInPath` and back. Those answers are never cached, and search engines, the sitemap and the SEO check treat the page as hidden. Lists on other pages and `cms.items()` still show what is in the items, so what is really secret belongs in a private collection. Editors can see these pages. If the app no longer has `visitors`, nobody else can.
 - **What visitors upload isn't in the media library** (`cms.files.upload`, `upload` in the table `media`). It has a list of its own in the admin, `Uploads`, a section of the Media page, with who sent each file and the items that have it. The library and its dialogs never show it. It is always kept as it is: no sizes are made of images, so it belongs in `file()` fields, not `image()`. An upload can't be renamed or replaced, is deleted with the last item that has it, and can't be deleted before that, so that what someone sent stays whole. `cms.files` finds no files of the library, as ids can come from visitors.
+- **Forms with a file use `uploadedFile()` in their schema**, which the package exports, not Valibot's `file()`: that refuses every upload on Bun (`core/uploaded-file.ts`). They also have to check its size in the browser, with `preflight` and the same schema, as the contact form of the showcase does: above `BODY_SIZE_LIMIT`, Bun stops reading, and the browser may wait forever.
 - **Uploads are private**, unless the app says `public`. Only the `owner` and editors can download them, always through the app and never cached, and everyone else gets a 404. A storage with a public address has them too, under a random folder that is never sent to anyone.
 - **`accept` looks at the extension of an upload**, as browsers don't know the type of many files and a script can send any. That is safe, as files are always sent as downloads.
 - **Languages are for the admin panel only.** Site content has one language: don't add locales to pages, paths or blocks.
@@ -181,16 +182,19 @@ src/lib/
 
 ## Commands
 
-- `npm run check`, `npm run lint`, `npm run format`
-- `npm run test:unit -- --run` (needs Postgres too, for databases of its own: the one in `DATABASE_URL` with `_unit_test` added. Each file that uses one gives `connectUnitDatabase` another name, as they run at the same time), `npm run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added). Tests of the admin run at the same time, also those in one file, so each needs its own paths and file names. Animations are off, except in tests that turn them on
-- `npm run prepack` builds and checks the package, which the end-to-end tests don't do. `npm test` runs everything
-- `npm run db:seed` saves the showcase's example pages, replacing them if they exist
-- `npm run db:generate -- --name <what-changed>` after changing the database schema. It writes the migration and embeds it in the package; databases update when the CMS next connects. Never edit a migration that has been released.
-- `npm run auth:schema` after changing the Better Auth options, then `db:generate`
+The project runs on Bun: its packages, scripts, tests and the showcase's server (`@sveltejs/adapter-bun`). `bunfig.toml` makes tools run in Bun instead of Node, which the build needs. The package itself only uses `node:` modules, never `Bun`, so that apps can also run on Node.
+
+- `bun run build:app` builds the showcase, and `bun run start` runs it. There is no `vite preview`
+- `bun run check`, `bun run lint`, `bun run format`
+- `bun run test:unit --run` (needs Postgres too, for databases of its own: the one in `DATABASE_URL` with `_unit_test` added. Each file that uses one gives `connectUnitDatabase` another name, as they run at the same time), `bun run test:e2e` (builds the app first, and uses its own database: the one in `DATABASE_URL` with `_test` added). Tests of the admin run at the same time, also those in one file, so each needs its own paths and file names. Animations are off, except in tests that turn them on
+- `bun run prepack` builds and checks the package, which the end-to-end tests don't do. `bun run test` runs everything
+- `bun run db:seed` saves the showcase's example pages, replacing them if they exist
+- `bun run db:generate --name <what-changed>` after changing the database schema. It writes the migration and embeds it in the package; databases update when the CMS next connects. Never edit a migration that has been released.
+- `bun run auth:schema` after changing the Better Auth options, then `db:generate`
 
 ## Uploads
 
-SvelteKit's Node server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default). Apps should pass it the value of `BODY_SIZE_LIMIT`, as the showcase does, so that one variable sets both. A request is about a kilobyte larger than its file, so the server refuses a file of exactly the limit, which is fine. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded, or an icon is made.
+SvelteKit's server refuses requests over 512 KB, so apps have to set `BODY_SIZE_LIMIT` in production. The largest file for the media library is `createCms`'s `maxUploadSize` (100 MB by default). Apps should pass it the value of `BODY_SIZE_LIMIT`, as the showcase does, so that one variable sets both. A request is about a kilobyte larger than its file, so the server refuses a file of exactly the limit, which is fine. The dev server has no limit. `sharp` is a native module: it is only imported when an image is uploaded, or an icon is made.
 
 ## UI
 

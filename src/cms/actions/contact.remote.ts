@@ -1,26 +1,13 @@
 import { invalid } from '@sveltejs/kit';
-import * as v from 'valibot';
 import { form } from '$app/server';
 import { CONTACT_EMAIL } from '$app/env/private';
 import { cms, ContentError } from '#lib/server/index.ts';
 import { messages } from '../collections/messages.ts';
-
-const line = (missing: string) =>
-	v.pipe(v.string(missing), v.trim(), v.nonEmpty(missing), v.maxLength(200, 'This is too long'));
+import { contactSchema } from './contact-schema.ts';
 
 /** Saves a message, and sends it to whoever answers them. */
 export const sendMessage = form(
-	v.object({
-		name: line('Enter your name'),
-		email: v.pipe(line('Enter your email address'), v.email('Enter a valid email address')),
-		message: v.pipe(
-			v.string('Enter a message'),
-			v.trim(),
-			v.nonEmpty('Enter a message'),
-			v.maxLength(5000, 'Use at most 5000 characters')
-		),
-		attachment: v.optional(v.file())
-	}),
+	contactSchema,
 	async ({ name, email, message, attachment }, issue) => {
 		await cms.limit('contact', { max: 5, minutes: 10 });
 
@@ -32,7 +19,6 @@ export const sendMessage = form(
 			if (attachment?.size) {
 				file = await cms.files.upload(attachment, {
 					accept: ['pdf', 'jpg', 'jpeg', 'png'],
-					maxSize: 5 * 1024 * 1024,
 					owner
 				});
 			}

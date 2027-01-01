@@ -105,12 +105,13 @@ export default defineConfig({
 	use: { baseURL: origin, contextOptions: { reducedMotion: 'reduce' } },
 	webServer: {
 		command:
-			'npm run build:app && node scripts/reset-test-database.ts && npm run db:seed && npm run preview',
+			'bun run build:app && bun scripts/reset-test-database.ts && bun run db:seed && bun run start',
 		port: 4173,
 		timeout: 120_000,
 		env: {
 			DATABASE_URL: testDatabaseUrl,
 			ORIGIN: origin,
+			PORT: '4173',
 			MEDIA_DIRECTORY: join(tmpdir(), 'svelte-cms-media-test'),
 			S3_BUCKET: '',
 			SMTP_HOST: '127.0.0.1',

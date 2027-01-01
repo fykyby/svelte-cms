@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
 	import type { BlockProps } from '#lib/index.ts';
+	import { contactSchema } from '../actions/contact-schema.ts';
 	import { sendMessage } from '../actions/contact.remote.ts';
 	import FormErrors from '../components/FormErrors.svelte';
 	import FormField from '../components/FormField.svelte';
@@ -17,7 +18,12 @@
 	{#if sendMessage.result?.sent}
 		<p role="status">{thanks}</p>
 	{:else}
-		<form {...sendMessage} enctype="multipart/form-data" class="grid gap-6" novalidate>
+		<form
+			{...sendMessage.preflight(contactSchema)}
+			enctype="multipart/form-data"
+			class="grid gap-6"
+			novalidate
+		>
 			<FormErrors issues={sendMessage.fields.issues()} />
 			<FormField label="Name" autocomplete="name" {...name.as('text')} issues={name.issues()} />
 			<FormField

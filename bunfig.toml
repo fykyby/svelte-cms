@@ -1,0 +1,3 @@
+[run]
+# Tools start with Node otherwise, as their files ask for it. The build needs Bun.
+bun = true

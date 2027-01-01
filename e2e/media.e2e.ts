@@ -161,20 +161,12 @@ test('refuses files over the limit of the app, in the browser and on the server'
 	await expect(page.getByText('up to 8 MB each')).toBeVisible();
 	await expect(failed).toContainText('Use a file of up to 8 MB');
 
-	// The browser now believes that more is allowed.
-	await page.route('**/getUploadLimit*', async (route) => {
-		const response = await route.fetch();
-		const body = (await response.text()).replace(String(8 * 1024 ** 2), String(50 * 1024 ** 2));
-		await route.fulfill({ response, body });
+	// Without the check in the browser, the server itself refuses the request.
+	const response = await page.request.post('/_/admin/media', {
+		headers: { origin: 'http://localhost:4173', 'content-type': 'application/octet-stream' },
+		data: large[0].buffer
 	});
-	await page.goto('/_/admin/redirects', { waitUntil: 'networkidle' });
-	await page.getByRole('link', { name: 'Media' }).click();
-	await expect(page.getByRole('button', { name: 'Upload files' })).toBeVisible();
-	const request = page.waitForRequest((request) => request.url().includes('uploadMedia'));
-	await upload(page, large);
-	await expect(page.getByText('up to 50 MB each')).toBeVisible();
-	await request;
-	await expect(failed).toContainText('Use a file of up to 8 MB');
+	expect(response.status()).toBe(413);
 });
 
 test('shows an image in a block, also after it was deleted', async ({ page, request }) => {

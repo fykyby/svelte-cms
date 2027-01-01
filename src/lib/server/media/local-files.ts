@@ -20,7 +20,7 @@ export function localFiles(directory: string): MediaStorage {
 			try {
 				// Opened first, so that a missing file is noticed before the response starts.
 				const file = await open(join(root, key));
-				return Readable.toWeb(file.createReadStream()) as ReadableStream;
+				return Readable.toWeb(file.createReadStream()) as unknown as ReadableStream;
 			} catch (error) {
 				if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
 				throw error;

@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { listSchema } from './pagination.js';
 import { ADMIN_PATH } from './paths.js';
+import { uploadedFile } from './uploaded-file.js';
 
 /** Where the CMS serves files. Images can also have a public address of their storage. */
 export const MEDIA_FILES_PATH = '/_/media';
@@ -122,7 +123,7 @@ export const uploadMediaSchema = v.object({
 	/** The id of the file that this one takes the place of. */
 	replaces: v.optional(mediaIdSchema.entries.id),
 	/** How large it can be depends on the app, so the media service checks that. */
-	file: v.pipe(v.file('Choose a file'), v.minSize(1, 'This file is empty'))
+	file: v.pipe(uploadedFile(), v.minSize(1, 'This file is empty'))
 });
 
 export const updateMediaSchema = v.object({
