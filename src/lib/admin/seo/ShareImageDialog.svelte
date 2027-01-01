@@ -30,7 +30,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Change Sharing Image</Dialog.Title>
+			<Dialog.Title>Edit Sharing Image</Dialog.Title>
 			<Dialog.Description>
 				Apps like WhatsApp, Slack and Facebook show it next to links to the site, for pages and
 				items without an image of their own. 1200 × 630 pixels works best: other shapes are cut off.

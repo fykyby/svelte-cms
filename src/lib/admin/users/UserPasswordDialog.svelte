@@ -24,7 +24,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Change Password</Dialog.Title>
+			<Dialog.Title>Edit Password</Dialog.Title>
 			<Dialog.Description>
 				This logs {user.name} out everywhere. They aren't told, so give them the new password yourself.
 			</Dialog.Description>

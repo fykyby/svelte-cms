@@ -70,7 +70,7 @@
 							<PencilIcon /> Edit
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={onchangepassword}>
-							<KeyIcon /> Change password
+							<KeyIcon /> Edit password
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item variant="destructive" onSelect={onremove}>

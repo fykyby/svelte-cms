@@ -27,7 +27,7 @@ const row = (page: Page, email: string) => page.getByRole('row').filter({ hasTex
 
 async function choose(page: Page, email: string, item: string) {
 	await page.getByRole('button', { name: `Actions for ${email}`, exact: true }).click();
-	await page.getByRole('menuitem', { name: item }).click();
+	await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
 async function invite(page: Page, email: string) {
@@ -169,7 +169,7 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	expect((await invited.goto('/_/admin/users'))?.status()).toBe(200);
 	await expect(invited.getByRole('link', { name: 'Site Settings', exact: true })).toBeVisible();
 
-	await choose(page, renamed.email, 'Change password');
+	await choose(page, renamed.email, 'Edit password');
 	await dialog.getByLabel('New password').fill('short');
 	await dialog.getByRole('button', { name: 'Change password' }).click();
 	await expect(dialog.getByText('Use at least 9 characters')).toBeVisible();

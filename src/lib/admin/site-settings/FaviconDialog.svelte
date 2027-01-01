@@ -30,7 +30,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Change Favicon</Dialog.Title>
+			<Dialog.Title>Edit Favicon</Dialog.Title>
 			<Dialog.Description>
 				The icon in browser tabs, bookmarks and search results. A square image of at least 192 × 192
 				pixels works best.

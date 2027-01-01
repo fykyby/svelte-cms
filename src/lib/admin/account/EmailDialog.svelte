@@ -33,7 +33,7 @@
 			</Dialog.Footer>
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Change Email</Dialog.Title>
+				<Dialog.Title>Edit Email</Dialog.Title>
 				<Dialog.Description>
 					We'll send a link to the new address. Open it and enter your password to confirm.
 				</Dialog.Description>

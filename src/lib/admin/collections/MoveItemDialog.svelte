@@ -51,7 +51,7 @@
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="sm:max-w-md">
 			<Dialog.Header>
-				<Dialog.Title>Change {SLUG_LABELS[collection.slug]}</Dialog.Title>
+				<Dialog.Title>Edit {SLUG_LABELS[collection.slug]}</Dialog.Title>
 				<Dialog.Description>
 					The last part of its address. A new one works right away, and the old one stops working.
 				</Dialog.Description>

@@ -25,7 +25,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Change Password</Dialog.Title>
+			<Dialog.Title>Edit Password</Dialog.Title>
 			<Dialog.Description>This logs you out on other devices.</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
