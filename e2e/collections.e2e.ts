@@ -17,8 +17,8 @@ async function createPost(page: Page, title: string) {
 }
 
 async function fillPost(page: Page, text: string) {
-	await page.getByRole('spinbutton', { name: /month/i }).click();
-	await page.keyboard.type('01012001');
+	await page.getByRole('spinbutton', { name: /year/i }).click();
+	await page.keyboard.type('20010101');
 	await page.getByRole('textbox', { name: 'Body' }).click();
 	await page.keyboard.type(text);
 }

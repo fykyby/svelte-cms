@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, toast } from '@fykyby/svelte-ui';
+	import { showDate } from '../../core/admin-dates.js';
 	import { SITEMAP_PATH } from '../../core/paths.js';
 	import { getSitemapStatus, submitSitemap } from '../../remote/admin-search-performance.remote.js';
 	import { getCurrentUser } from '../../remote/auth.remote.js';
@@ -23,8 +24,8 @@
 		if (!data) return 'Google was never told about it.';
 		const { readAt, submittedAt, errors, warnings } = data;
 		if (!readAt)
-			return `Submitted${submittedAt ? ` on ${submittedAt.toLocaleDateString()}` : ''}, but Google hasn't read it yet.`;
-		return `Read by Google on ${readAt.toLocaleDateString()}, with ${errors} errors and ${warnings} warnings.`;
+			return `Submitted${submittedAt ? ` on ${showDate(submittedAt)}` : ''}, but Google hasn't read it yet.`;
+		return `Read by Google on ${showDate(readAt)}, with ${errors} errors and ${warnings} warnings.`;
 	});
 </script>
 

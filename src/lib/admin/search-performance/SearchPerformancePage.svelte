@@ -19,7 +19,6 @@
 	import { getCurrentUser } from '../../remote/auth.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import Toolbar from '../Toolbar.svelte';
-	import { formatDay } from './format-numbers.js';
 	import FadeWhileLoading from './FadeWhileLoading.svelte';
 	import IndexStatus from './IndexStatus.svelte';
 	import SearchNumbers from './SearchNumbers.svelte';
@@ -47,14 +46,9 @@
 	/** There is only room for some of the dates. */
 	const labelled = $derived(
 		new Set(
-			days.filter((_, index) => index % Math.ceil(days.length / 4) === 0).map(({ date }) => date)
+			days.filter((_, index) => index % Math.ceil(days.length / 3) === 0).map(({ date }) => date)
 		)
 	);
-	const toDay = (date: string) =>
-		new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
-			dateStyle: 'long',
-			timeZone: 'UTC'
-		});
 
 	function choose(period: string) {
 		const changed = { ...query, period: period as SearchPeriod };
@@ -96,9 +90,8 @@
 {#snippet results()}
 	<!-- Leaves room for the dates, which only come with the numbers. -->
 	<p class="min-h-10 max-w-prose text-subhead text-muted-foreground">
-		How people find {query.path ?? 'the site'} in Google{#if report}, from {toDay(report.from)} to {toDay(
-				report.to
-			)}{/if}. Google needs a few days to count.
+		How people find {query.path ?? 'the site'} in Google{#if report}, from {report.from} to {report.to}{/if}.
+		Google needs a few days to count.
 	</p>
 	<Toolbar {actions}>
 		{#if isAdmin}
@@ -129,8 +122,8 @@
 									x="date"
 									series={[series]}
 									yAxis
-									formatX={(date: string) => (labelled.has(date) ? formatDay(date) : '')}
-									formatLabel={formatDay}
+									formatX={(date: string) => (labelled.has(date) ? date : '')}
+									formatLabel={(date: string) => date}
 									formatValue={(value: number) => value.toLocaleString()}
 								/>
 								{#snippet placeholder()}

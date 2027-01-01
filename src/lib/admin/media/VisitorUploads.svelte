@@ -2,6 +2,7 @@
 	import { Badge, Button, EmptyState, Link, Table } from '@fykyby/svelte-ui';
 	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { showMoment } from '../../core/admin-dates.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { formatBytes, MEDIA_USAGES } from '../../core/media.js';
@@ -154,7 +155,7 @@
 					<Table.Cell class="w-1/4 max-w-0 max-sm:hidden">{@render holders(file)}</Table.Cell>
 					<Table.Cell class="tabular-nums max-lg:hidden">{formatBytes(size)}</Table.Cell>
 					<Table.Cell class="tabular-nums max-lg:hidden">
-						{createdAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+						{showMoment(createdAt)}
 					</Table.Cell>
 					<Table.Cell>
 						<Button.Root

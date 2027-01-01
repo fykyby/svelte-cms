@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Link, Spinner } from '@fykyby/svelte-ui';
+	import { showMoment } from '../../core/admin-dates.js';
 	import { inspectPage } from '../../remote/admin-search-performance.remote.js';
 
 	let { path }: { path: string } = $props();
@@ -33,7 +34,7 @@
 			{/if}
 			<p class="text-muted-foreground">
 				{crawledAt
-					? `Last opened by Google on ${crawledAt.toLocaleString()}`
+					? `Last opened by Google on ${showMoment(crawledAt)}`
 					: isIndexed
 						? ''
 						: 'Google never opened it'}

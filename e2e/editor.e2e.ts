@@ -362,9 +362,9 @@ test('edits numbers, dates, times, switches and a list with limits', async ({ pa
 	await publish(page).click();
 	await expect(event.getByText('This field is required')).toBeVisible();
 	await expect(event.getByText('Add at least 1 item')).toBeVisible();
-	await expect(part('Date', 'month')).toBeFocused();
+	await expect(part('Date', 'year')).toBeFocused();
 
-	await page.keyboard.type('05312026');
+	await page.keyboard.type('20260531');
 	await event.getByLabel('Takes place online').click();
 	await event.getByLabel('Price in euros').fill('12.5');
 	await add.click();
@@ -408,15 +408,15 @@ test('edits numbers, dates, times, switches and a list with limits', async ({ pa
 test.describe('in a Polish browser', () => {
 	test.use({ locale: 'pl-PL' });
 
-	test('dates start with the day, and times have 24 hours', async ({ page }) => {
+	test('dates still start with the year, and times have 24 hours', async ({ page }) => {
 		await createPage(page, 'Polish', '/editor-polish');
 		await addBlock(page, 'Event', 'Spotkanie');
 		const event = form(page, 'Event');
 		const parts = (name: string) => event.getByRole('group', { name }).getByRole('spinbutton');
 
 		await parts('Date').first().click();
-		await page.keyboard.type('31052026');
-		await expect(parts('Date')).toHaveText(['31', '05', '2026']);
+		await page.keyboard.type('20260531');
+		await expect(parts('Date')).toHaveText(['2026', '05', '31']);
 
 		await event.getByRole('button', { name: 'Add to Program' }).click();
 		await parts('Time').first().click();

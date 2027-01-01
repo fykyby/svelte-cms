@@ -2,6 +2,7 @@
 	import { Button, EmptyState, Link, Table } from '@fykyby/svelte-ui';
 	import ContactIcon from '@lucide/svelte/icons/contact';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { showDate } from '../../core/admin-dates.js';
 	import { page } from '$app/state';
 	import { readListQuery } from '../../core/pagination.js';
 	import { uploadListPath } from '../../core/uploads.js';
@@ -65,7 +66,7 @@
 							{/if}
 						</Table.Cell>
 						<Table.Cell class="tabular-nums max-sm:hidden">
-							{visitor.createdAt.toLocaleDateString(undefined, { dateStyle: 'medium' })}
+							{showDate(visitor.createdAt)}
 						</Table.Cell>
 						<Table.Cell>
 							<Button.Root
