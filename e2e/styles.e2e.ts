@@ -87,6 +87,106 @@ test.describe('with animations', () => {
 		await section.click();
 		await expect.poll(seen).toContain('DIV enter');
 	});
+
+	test('the panel for SEO slides in from the edge, with its spinner in the middle', async ({
+		page
+	}) => {
+		await page.route(/getSearchFocus/, async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+			await route.continue();
+		});
+		await page.goto('/_/admin/collections/posts', { waitUntil: 'networkidle' });
+		await page.getByRole('link', { name: 'Write it once', exact: true }).click();
+		await expect(page.getByRole('textbox', { name: 'Body' })).toBeVisible();
+
+		const panel = page.getByRole('group', { name: 'SEO' });
+		// Looks at each frame, as it only takes half a second.
+		const positions = page.evaluate(
+			() =>
+				new Promise<{ left: number; overflow: number; opacity: string }[]>((resolve) => {
+					const seen: { left: number; overflow: number; opacity: string }[] = [];
+					const look = () => {
+						const close = document.querySelector('[aria-label="Close the SEO panel"]');
+						const panel = close?.closest('[role=group]');
+						if (panel) {
+							const root = document.documentElement;
+							seen.push({
+								left: panel.getBoundingClientRect().left,
+								overflow: root.scrollWidth - root.clientWidth,
+								opacity: getComputedStyle(panel).opacity
+							});
+						}
+						if (performance.now() > end) resolve(seen);
+						else requestAnimationFrame(look);
+					};
+					const end = performance.now() + 1400;
+					look();
+				})
+		);
+		await page.getByRole('button', { name: 'SEO', exact: true }).click();
+		const seen = await positions;
+		const [start, end] = [seen[0].left, seen.at(-1)!.left];
+		expect(start - end).toBeGreaterThan(300);
+		expect(seen.filter(({ left }) => left > end + 1 && left < start - 1).length).toBeGreaterThan(3);
+		// The page doesn't scroll sideways in the meantime, and the panel doesn't fade.
+		expect(seen.every(({ overflow, opacity }) => overflow === 0 && opacity === '1')).toBe(true);
+
+		const spinner = await panel.locator('[data-slot=spinner]').first().boundingBox();
+		const box = await panel.boundingBox();
+		if (!spinner || !box) throw new Error('The panel or its spinner is not visible');
+		expect(spinner.x + spinner.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
+	});
+
+	for (const [editor, width, list, link, label] of [
+		['a page', 1600, '/_/admin', '/about', 'Hero'],
+		// The panel takes the place of the list of blocks here.
+		['a page in a smaller window', 1280, '/_/admin', '/about', 'Hero'],
+		['an item', 1280, '/_/admin/collections/lessons', 'Nest your pages', 'Lesson']
+	] as const) {
+		test(`the form of ${editor} makes room for the panel for SEO`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(list, { waitUntil: 'networkidle' });
+			await page.getByRole('link', { name: link, exact: true }).click();
+			const form = page.getByRole('region', { name: label, exact: true });
+			await expect(form).toBeVisible();
+
+			/** Where the edges of the form are in each frame, from the click until it stays there. */
+			const move = (name: string) =>
+				form.evaluate(async (element, name) => {
+					const look = () => {
+						const { left, right } = element.getBoundingClientRect();
+						const panel = document.querySelector('section[aria-label=SEO]');
+						return { left, right, panel: panel?.getBoundingClientRect().left };
+					};
+					const frames = [look()];
+					const buttons = [...document.querySelectorAll('button')];
+					buttons.find((button) => button.textContent?.trim() === name)?.click();
+					const end = performance.now() + 1200;
+					while (performance.now() < end) {
+						await new Promise(requestAnimationFrame);
+						frames.push(look());
+					}
+					return frames;
+				}, name);
+
+			for (let times = 0; times < 2; times++) {
+				const frames = await move('SEO');
+				const [first, last] = [frames[0], frames.at(-1)!];
+				const edge = first.right === last.right ? 'left' : 'right';
+				expect(first[edge]).not.toBe(last[edge]);
+				const [low, high] = [first[edge], last[edge]].sort((a, b) => a - b);
+				const between = frames.filter((frame) => frame[edge] > low + 1 && frame[edge] < high - 1);
+				expect(between.length).toBeGreaterThan(3);
+				// The space between the two stays the same.
+				const gaps = frames.flatMap(({ panel, right }) => (panel ? [panel - right] : []));
+				if (!times) expect(gaps.length).toBeGreaterThan(3);
+				for (const gap of gaps) expect(Math.abs(gap - 24)).toBeLessThan(0.5);
+				// It never jumps past where it was or goes to.
+				expect(Math.min(...frames.map((frame) => frame[edge]))).toBeGreaterThanOrEqual(low - 1);
+				expect(Math.max(...frames.map((frame) => frame[edge]))).toBeLessThanOrEqual(high + 1);
+			}
+		});
+	}
 });
 
 test('scrolls only the fields of a long dialog', async ({ page }) => {

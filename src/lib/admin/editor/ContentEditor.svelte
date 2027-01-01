@@ -17,6 +17,7 @@
 	import { DraftWatch } from '../presence/draft-watch.svelte.js';
 	import NewerAlert from '../presence/NewerAlert.svelte';
 	import PresenceBadge from '../presence/PresenceBadge.svelte';
+	import { makeRoomSmoothly } from '../seo/make-room.svelte.js';
 	import { SeoView } from '../seo/seo-view.svelte.js';
 	import SeoPanel from '../seo/SeoPanel.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
@@ -145,6 +146,10 @@
 	let discarding = $state(false);
 	const seo = new SeoView();
 	const seoOpen = $derived(seo.open && !!seoTarget && !!preview);
+	makeRoomSmoothly(
+		() => seoOpen,
+		() => formPane
+	);
 
 	const saveForm = untrack(() => save).enhance(async (form) => {
 		if (!publishDialog && (await findMistakes())) return;

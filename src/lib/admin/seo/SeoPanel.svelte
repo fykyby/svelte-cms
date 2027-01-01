@@ -9,6 +9,7 @@
 	import { hasSearchConsole } from '../../remote/admin-search-performance.remote.js';
 	import FormPanel from '../editor/FormPanel.svelte';
 	import PageNumbers from '../search-performance/PageNumbers.svelte';
+	import { slideFromEdge } from './make-room.svelte.js';
 	import TextCheck from './TextCheck.svelte';
 
 	interface Props {
@@ -44,7 +45,9 @@
 	$effect(() => {
 		// On small screens it takes the place of a form that may have been scrolled.
 		untrack(() => !matchMedia('(width >= 64rem)').matches && window.scrollTo({ top: 0 }));
-		panel?.focus({ preventScroll: true });
+		if (!panel) return;
+		slideFromEdge(panel);
+		panel.focus({ preventScroll: true });
 	});
 </script>
 
@@ -53,7 +56,7 @@
 	tabindex="-1"
 	aria-labelledby={uid}
 	role="group"
-	class="flex min-h-0 flex-col outline-none"
+	class="relative flex min-h-0 flex-col outline-none"
 >
 	<FormPanel label="SEO">
 		{#snippet header()}
@@ -83,7 +86,7 @@
 			{:else if focus.error}
 				<p class="text-destructive-text" role="alert">The phrases couldn't be loaded.</p>
 			{:else}
-				<Spinner.Root />
+				<Spinner.Root class="my-8 size-6 justify-self-center" />
 			{/if}
 			{#if livePath && isConnected.current}
 				<section class="grid grid-cols-1 gap-3">

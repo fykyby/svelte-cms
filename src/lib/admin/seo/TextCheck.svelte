@@ -76,7 +76,8 @@
 <section class="grid grid-cols-1 gap-3" aria-label="Text Check">
 	<div class="flex items-center justify-between gap-3">
 		<h3 class="text-headline">Text Check</h3>
-		{#if saved?.loading}<Spinner.Root label="Checking the text" />{/if}
+		<!-- Only while the text is read again. The first time, there is room for it below. -->
+		{#if page && saved?.loading}<Spinner.Root label="Checking the text" />{/if}
 	</div>
 	{#if problem}
 		<p class="text-muted-foreground">The text can't be checked yet. {problem}.</p>
@@ -128,5 +129,7 @@
 				</p>
 			{/if}
 		</div>
+	{:else if saved}
+		<Spinner.Root label="Checking the text" class="my-8 size-6 justify-self-center" />
 	{/if}
 </section>

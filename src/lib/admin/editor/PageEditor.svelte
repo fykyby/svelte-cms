@@ -29,6 +29,7 @@
 	import EditPageDialog from '../pages/EditPageDialog.svelte';
 	import PublishDialog from '../pages/PublishDialog.svelte';
 	import UnpublishDialog from '../pages/UnpublishDialog.svelte';
+	import { makeRoomSmoothly } from '../seo/make-room.svelte.js';
 	import { SeoView } from '../seo/seo-view.svelte.js';
 	import SeoPanel from '../seo/SeoPanel.svelte';
 	import ShareBlockDialog from '../shared-blocks/ShareBlockDialog.svelte';
@@ -97,6 +98,10 @@
 	const seo = new SeoView();
 	// The items of a collection have panels of their own.
 	const seoOpen = $derived(seo.open && !page.collection);
+	makeRoomSmoothly(
+		() => seoOpen,
+		() => formPane
+	);
 
 	const form = save.enhance(async (form) => {
 		const { content } = editor;

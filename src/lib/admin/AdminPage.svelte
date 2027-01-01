@@ -28,7 +28,8 @@
 	<title>{title} - CMS</title>
 </svelte:head>
 
-<div class={[fill && 'flex min-h-svh flex-col']}>
+<!-- Clipped for the panel for SEO, which slides in from the edge of the screen. -->
+<div class={[fill && 'flex min-h-svh flex-col overflow-x-clip']}>
 	<!-- Stays at the top while the page scrolls, and always has the same height: what doesn't fit is cut
      off from the title. Buttons go in a `Toolbar`. The header and the content have the same padding,
      so their edges line up. -->
