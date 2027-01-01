@@ -25,6 +25,14 @@ async function addBlock(page: Page, search: string, option: string | RegExp) {
 	await page.getByRole('option', { name: option }).click();
 }
 
+/** Opens the dialog for the name of a new shared block. */
+async function startShared(page: Page) {
+	await page.getByRole('button', { name: 'New shared block' }).click();
+	await page.getByPlaceholder('Search blocks').fill('Hero');
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	await expect(page.getByRole('dialog').getByLabel('Name')).toBeFocused();
+}
+
 async function share(page: Page, title: string, name: string) {
 	await addBlock(page, 'Hero', 'Hero');
 	await panel(page, 'Hero').getByLabel('Title').fill(title);
@@ -159,7 +167,7 @@ test('detaches a block, and only deletes it once no page has it', async ({ page,
 test('deletes a block from its editor', async ({ page }) => {
 	const name = 'Short lived';
 	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
-	await page.getByRole('button', { name: 'New shared block' }).click();
+	await startShared(page);
 	await page.getByRole('dialog').getByLabel('Name').fill(name);
 	await page.getByRole('button', { name: 'Create block' }).click();
 	await expect(page.getByRole('heading', { name: `Shared block: ${name}` })).toBeVisible();
@@ -182,7 +190,7 @@ test('creates and renames a block, and explains mistakes', async ({ page }) => {
 	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
 	const dialog = page.getByRole('dialog');
 	const create = async (name: string) => {
-		await page.getByRole('button', { name: 'New shared block' }).click();
+		await startShared(page);
 		await dialog.getByLabel('Name').fill(name);
 		await dialog.getByRole('button', { name: 'Create block' }).click();
 	};
@@ -243,7 +251,7 @@ test('is named when a file it has is about to be deleted', async ({ page }) => {
 test('refuses visitors and changes once the session is gone', async ({ page, context }) => {
 	const session = await context.cookies();
 	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
-	await page.getByRole('button', { name: 'New shared block' }).click();
+	await startShared(page);
 	await page.getByRole('dialog').getByLabel('Name').fill('Intruding');
 	await context.clearCookies();
 	await page.getByRole('button', { name: 'Create block' }).click();

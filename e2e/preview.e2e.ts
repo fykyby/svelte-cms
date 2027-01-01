@@ -272,9 +272,8 @@ test('opens previews from the menus in the lists', async ({ page }) => {
 	await page.goto('/_/admin/shared-blocks', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: /^New/ }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByLabel('Name').fill(name);
-	await dialog.getByRole('combobox').click();
 	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	await dialog.getByLabel('Name').fill(name);
 	await dialog.getByRole('button', { name: /^Create/ }).click();
 	await expect(page.getByRole('heading', { name: `Shared block: ${name}` })).toBeVisible();
 	const shared = await openMenu('/_/admin/shared-blocks', name, name);

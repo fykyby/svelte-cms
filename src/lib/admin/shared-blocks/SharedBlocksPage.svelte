@@ -4,6 +4,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { page } from '$app/state';
 	import { findBlock, type CmsConfig } from '../../core/config.js';
+	import type { BlockDefinition } from '../../core/definitions.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
 	import { listSharedBlocks } from '../../remote/admin-shared-blocks.remote.js';
@@ -11,6 +12,7 @@
 	import BulkActions from '../bulk/BulkActions.svelte';
 	import SelectAll from '../bulk/SelectAll.svelte';
 	import { Selection } from '../bulk/selection.svelte.js';
+	import BlockDialog from '../editor/BlockDialog.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import SortHead from '../table/SortHead.svelte';
@@ -36,12 +38,18 @@
 	);
 
 	let dialog = $state.raw<
-		| { type: 'create' }
+		| { type: 'create'; block: BlockDefinition }
 		| { type: 'bulk'; action: 'publish' | 'delete'; blocks: SharedBlockSummary[] }
 		| { type: 'duplicate' | 'rename' | 'delete'; block: SharedBlockSummary }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
+
+	let choosing = $state(false);
+	/** Those for the page of a collection show its item, so they can't be shared. */
+	const blocks = $derived(
+		config.blocks.map(({ definition }) => definition).filter(({ item }) => !item)
+	);
 </script>
 
 {#snippet actions()}
@@ -54,7 +62,7 @@
 				(dialog = { type: 'bulk', action: 'delete', blocks })}
 		/>
 	{:else}
-		<Button.Root onclick={() => (dialog = { type: 'create' })}>
+		<Button.Root onclick={() => (choosing = true)}>
 			<PlusIcon data-icon="inline-start" /> New shared block
 		</Button.Root>
 	{/if}
@@ -113,8 +121,15 @@
 	{/if}
 </AdminPage>
 
+<BlockDialog
+	bind:open={choosing}
+	label="New shared block"
+	{blocks}
+	onselect={(block: BlockDefinition) => (dialog = { type: 'create', block })}
+/>
+
 {#if dialog?.type === 'create'}
-	<CreateSharedBlockDialog {config} onclose={close} />
+	<CreateSharedBlockDialog block={dialog.block} onclose={close} />
 {:else if dialog?.type === 'duplicate'}
 	<DuplicateSharedBlockDialog block={dialog.block} onclose={close} />
 {:else if dialog?.type === 'rename'}
