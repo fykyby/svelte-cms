@@ -1,6 +1,7 @@
 import type { CmsConfig } from '../core/config.js';
 import type { AuthOptions } from './auth.js';
 import { connect } from './db/index.js';
+import { migrateSavedContent } from './services/content-migrations.js';
 import { createAuthService, type AuthService } from './services/auth.js';
 import { localFiles } from './media/local-files.js';
 import type { MediaStorage } from './media/storage.js';
@@ -111,6 +112,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	const maxUploadBytes = readUploadLimit(options.maxUploadSize);
 
 	const { db } = await getConnection(options.databaseUrl);
+	await migrateSavedContent(db, options.config);
 
 	const media = createMediaService(
 		db,

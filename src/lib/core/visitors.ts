@@ -108,14 +108,16 @@ export function readVisitorOptions(
 ): VisitorOptions | undefined {
 	if (!isRecord(saved)) return;
 
-	const keep = (value: unknown, allowed: string[]) =>
-		Array.isArray(value) ? allowed.filter((name) => value.includes(name)) : [];
-	const sort = Array.isArray(saved.sort)
-		? saved.sort.map((key: unknown) => (typeof key === 'string' ? readSourceKey(key) : key))
-		: [];
+	const keep = (value: unknown, allowed: string[]) => {
+		if (!Array.isArray(value)) return [];
+		const keys = value.map((key: unknown) =>
+			typeof key === 'string' ? readSourceKey(collection, key) : key
+		);
+		return allowed.filter((name) => keys.includes(name));
+	};
 	const options = {
 		filters: keep(saved.filters, findVisitorFilters(collection)),
-		sort: keep(sort, findVisitorSorts(collection)),
+		sort: keep(saved.sort, findVisitorSorts(collection)),
 		search: keep(saved.search, findVisitorSearches(collection))
 	};
 	return Object.values(options).some(({ length }) => length) ? options : undefined;

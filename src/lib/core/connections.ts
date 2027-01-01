@@ -151,7 +151,7 @@ function readFieldConnection(
 	const { from: key, format } = isRecord(saved) ? saved : { from: saved, format: undefined };
 	if (typeof key !== 'string') return;
 
-	const from = readSourceKey(key);
+	const from = readSourceKey(collection, key);
 	const simplest = connectField(config, target, collection, from);
 	if (!simplest || format === undefined) return simplest?.format ? undefined : simplest;
 
@@ -172,7 +172,9 @@ function readListConnection(
 
 	const hasCurrent = current?.name === collection.name;
 	const filters = readFilters(collection, current, saved.filters);
-	const orderBy = findSortKeys(collection).find((key) => key === saved.orderBy);
+	const savedOrder =
+		typeof saved.orderBy === 'string' ? readSourceKey(collection, saved.orderBy) : undefined;
+	const orderBy = findSortKeys(collection).find((key) => key === savedOrder);
 	const visitors = list.paginate ? readVisitorOptions(collection, saved.visitors) : undefined;
 	return {
 		collection: collection.name,

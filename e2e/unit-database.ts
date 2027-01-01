@@ -20,5 +20,5 @@ export async function connectUnitDatabase(name = '') {
 	} finally {
 		await sql.end();
 	}
-	return connect(database.href);
+	return { ...(await connect(database.href)), url: database.href };
 }

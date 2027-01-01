@@ -4,6 +4,7 @@ import type { Fields, FieldValues } from './fields.js';
 import { assertItemFields, type ItemDate, type ItemValues } from './items.js';
 import { connectSelf } from './relations.js';
 import type { CmsImage } from './media.js';
+import { getLatestVersion, type BlockMigration, type Migrations } from './migrations.js';
 import { assertSettings } from './settings.js';
 import type { SlugSource } from './slugs.js';
 import type { StructuredData, StructuredDataContext } from './structured-data.js';
@@ -13,9 +14,13 @@ interface DefinitionOptions<F extends Fields> {
 	name: string;
 	/** Shown in the admin panel. */
 	label: string;
-	/** Raise it when a change to the fields makes saved content outdated. Defaults to 1. */
-	version?: number;
 	fields: F;
+	/**
+	 * Changes saved content when the fields change, by the version that each leads to, starting with
+	 * `2`. Without them, new fields start with their defaults, and the values of removed ones are
+	 * ignored, and gone once the content is saved again. So add one together with the change.
+	 */
+	migrations?: Migrations;
 }
 
 /** What browsers and search engines get for the page of an item. */
@@ -62,6 +67,7 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 }
 
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
+	/** The one that its last migration leads to. */
 	version: number;
 	itemLabel: string;
 	private: boolean;
@@ -100,6 +106,7 @@ interface BlockOptions<
 	 * `settings`.
 	 */
 	settings?: S;
+	migrations?: Migrations<BlockMigration>;
 	/**
 	 * What search engines get to understand the block, such as an `FAQPage` with its questions. It
 	 * should only say what visitors can see too.
@@ -115,6 +122,7 @@ export interface BlockDefinition<
 	C extends ItemSource = ItemSource,
 	S extends Fields = Fields
 > extends BlockOptions<F, C, S> {
+	/** The one that its last migration leads to. */
 	version: number;
 	settings: S;
 	type: 'block';
@@ -129,6 +137,7 @@ interface LayoutOptions<F extends Fields> extends DefinitionOptions<F> {
 }
 
 export interface LayoutDefinition<F extends Fields = Fields> extends LayoutOptions<F> {
+	/** The one that its last migration leads to. */
 	version: number;
 	type: 'layout';
 }
@@ -145,7 +154,8 @@ export function defineBlock<
 	// Without settings, there is nothing in S.
 	const settings = options.settings ?? ({} as S);
 	assertSettings(options.name, options.fields, settings);
-	return { version: 1, ...options, settings, type: 'block' };
+	const version = getLatestVersion(options.name, options.migrations);
+	return { ...options, version, settings, type: 'block' };
 }
 
 /** Describes items that all have the same fields, such as posts. List it in the config. */
@@ -158,13 +168,13 @@ export function defineCollection<F extends Fields>(
 		throw new Error(`Collection "${options.name}": only a private one can be \`readOnly\``);
 	}
 	const collection: CollectionDefinition<F> = {
-		version: 1,
 		itemLabel: 'Item',
 		private: false,
 		readOnly: false,
 		// Nobody sees the slug of a private item.
 		slug: options.private ? 'id' : 'title',
 		...options,
+		version: getLatestVersion(options.name, options.migrations),
 		type: 'collection'
 	};
 	collection.fields = connectSelf(options.fields, collection);
@@ -178,7 +188,8 @@ export function defineLayout<F extends Fields>(options: LayoutOptions<F>): Layou
 			throw new Error(`Layout "${options.name}": the CMS uses the name "${name}", so no field can`);
 		}
 	}
-	return { version: 1, ...options, type: 'layout' };
+	const version = getLatestVersion(options.name, options.migrations);
+	return { ...options, version, type: 'layout' };
 }
 
 /** In a tuple, as a block without a collection has `never` here. */

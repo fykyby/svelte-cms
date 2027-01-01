@@ -35,6 +35,7 @@ import {
 	type LoadedItems
 } from './items.js';
 import type { CmsImage } from './media.js';
+import { migrateContent, migrateSettings } from './migrations.js';
 import { readSettings } from './settings.js';
 import type { Breadcrumb } from './breadcrumbs.js';
 import type { ListParams, RelatedOptions } from './visitors.js';
@@ -57,6 +58,8 @@ export interface SharedReference {
 	id: string;
 	/** The id of the shared block. */
 	shared: string;
+	/** The definition's version when the settings were saved. Missing if it was the first one. */
+	version?: number;
 	/** They belong to the place on the page, too. */
 	settings?: Record<string, unknown>;
 }
@@ -118,7 +121,7 @@ export type BlockInput =
 			connections?: Record<string, unknown>;
 			settings?: Record<string, unknown>;
 	  }
-	| { id?: string; shared: string; settings?: Record<string, unknown> };
+	| { id?: string; shared: string; version?: number; settings?: Record<string, unknown> };
 
 /** The item that a page shows. */
 export interface PageItem extends LiveItem {
@@ -177,6 +180,48 @@ export function insertShared(
 /** Leaves them out if there are none. */
 const pickSettings = (settings: Record<string, unknown> = {}) =>
 	Object.keys(settings).length ? { settings } : {};
+
+/** Leaves out the first one, which most blocks have. */
+const pickVersion = (version = 1) => (version > 1 ? { version } : {});
+
+/**
+ * Notes which version the settings of shared blocks have. `types` has the names of these blocks by the
+ * id of the shared one.
+ */
+export function stampShared(
+	config: CmsConfig,
+	blocks: PageBlock[],
+	types: ReadonlyMap<string, string>
+): PageBlock[] {
+	return blocks.map((block) => {
+		if (!isShared(block)) return block;
+		const definition = findBlock(config, types.get(block.shared) ?? '')?.definition;
+		// Without it, nobody could change the settings, so they keep the version they had.
+		if (!definition) return block;
+		const { id, shared, settings } = block;
+		return { id, shared, ...pickVersion(definition.version), ...pickSettings(settings) };
+	});
+}
+
+/**
+ * Brings a block of a page up to date, settings included. `types` is as above. Returns the same object
+ * if there is nothing to do. Throws if a migration does.
+ */
+export function migrateBlock(
+	config: CmsConfig,
+	block: PageBlock,
+	types: ReadonlyMap<string, string>
+): PageBlock {
+	const type = isShared(block) ? types.get(block.shared) : block.type;
+	const definition = findBlock(config, type ?? '')?.definition;
+	if (!definition || (block.version ?? 1) >= definition.version) return block;
+
+	const { settings, ...rest } = block;
+	const migrated = pickSettings(migrateSettings(definition, block.version, settings));
+	return isShared(rest)
+		? { ...rest, version: definition.version, ...migrated }
+		: { ...migrateContent(definition, rest), ...migrated };
+}
 
 /** Checks what a page needs apart from its blocks. */
 export function validatePageSettings(
@@ -292,7 +337,10 @@ function storeBlocks(
 		// Which block it is isn't known here, so its settings are only read when a page shows them.
 		if (isShared(block)) {
 			const { id = crypto.randomUUID(), shared, settings } = block;
-			return { id, shared, ...pickSettings(settings) };
+			// The editor doesn't send the version.
+			const before = saved.find((other) => other.id === id);
+			const version = block.version ?? before?.version;
+			return { id, shared, ...pickVersion(version), ...pickSettings(settings) };
 		}
 
 		const { id, type, data } = block;

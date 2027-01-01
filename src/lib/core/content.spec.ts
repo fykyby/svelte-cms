@@ -21,7 +21,7 @@ import { isReservedPath, normalizePath } from './paths.js';
 const hero = defineBlock({
 	name: 'hero',
 	label: 'Hero',
-	version: 2,
+	migrations: { 2: {} },
 	fields: { title: text({ required: true }), note: text(), href: link() }
 });
 const main = defineLayout({ name: 'main', label: 'Main', fields: { siteName: text() } });
@@ -166,7 +166,7 @@ describe('layouts', () => {
 	const strict = defineLayout({
 		name: 'strict',
 		label: 'Strict',
-		version: 3,
+		migrations: { 2: {}, 3: {} },
 		fields: { siteName: text({ required: true }), href: link() }
 	});
 	const config = defineConfig({ blocks: [], layouts: [layout(strict, Main)] });

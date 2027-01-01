@@ -25,7 +25,8 @@ export interface OwnBlock {
 	settings: Record<string, unknown>;
 }
 
-export type EditorBlock = OwnBlock | Required<SharedReference>;
+/** The server notes the version of a shared block's settings. */
+export type EditorBlock = OwnBlock | Required<Omit<SharedReference, 'version'>>;
 
 /** A block as it is sent to the server. Its connections and settings are left out if there are none. */
 export type StoredEditorBlock =
@@ -121,7 +122,7 @@ export class EditorState {
 	#load(blocks: PageBlock[]): EditorBlock[] {
 		return blocks.map((block): EditorBlock => {
 			const { settings = {} } = block;
-			if (isShared(block)) return { ...block, settings };
+			if (isShared(block)) return { id: block.id, shared: block.shared, settings };
 			const { id, type, data, connections } = block;
 			const definition = this.definition(type);
 			// Fills in fields that were added to the block since it was saved.

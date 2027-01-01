@@ -5,6 +5,7 @@ import { isId, type Field } from './fields.js';
 import { isRecord } from './guards.js';
 import { toLabel } from './labels.js';
 import { isRelation, type AnyRelation } from './relations.js';
+import { readFieldPath } from './sources.js';
 
 /** The conditions for each kind of field. Others can't be filtered. */
 const CONDITIONS = {
@@ -149,7 +150,8 @@ export function readFilters(
 
 	return saved.flatMap((filter: unknown): ListFilter[] => {
 		if (!isRecord(filter) || typeof filter.field !== 'string') return [];
-		const { field: key, value } = filter;
+		const { value } = filter;
+		const key = readFieldPath(collection, filter.field);
 		const is = findConditions(collection, key, shown).find((name) => name === filter.is);
 		const field = findFilterField(collection, key)?.field;
 		if (!field || !is) return [];

@@ -298,11 +298,14 @@ export async function getSharedContents(
 	return new Map(rows.flatMap(({ id, content }) => (content ? [[id, content]] : [])));
 }
 
-/** Checks that these exist, and keeps them from being deleted until the transaction ends. */
-export async function holdShared(tx: Reader, ids: string[]): Promise<void> {
-	if (!ids.length) return;
+/**
+ * Checks that these exist, and keeps them from being deleted until the transaction ends. Returns the
+ * names of their blocks by their id.
+ */
+export async function holdShared(tx: Reader, ids: string[]): Promise<Map<string, string>> {
+	if (!ids.length) return new Map();
 	const found = await tx
-		.select({ id: sharedBlocks.id })
+		.select({ id: sharedBlocks.id, type: info.type })
 		.from(sharedBlocks)
 		.where(inArray(sharedBlocks.id, ids))
 		// Always in the same order, so that two pages never wait for each other.
@@ -312,6 +315,7 @@ export async function holdShared(tx: Reader, ids: string[]): Promise<void> {
 	if (found.length < ids.length) {
 		throw new ContentError('A shared block on this page was deleted. Remove it from the page.');
 	}
+	return new Map(found.map(({ id, type }) => [id, type]));
 }
 
 /**

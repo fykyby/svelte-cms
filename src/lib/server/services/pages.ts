@@ -16,6 +16,7 @@ import {
 	findSharedIds,
 	insertShared,
 	readDraftBlocks,
+	stampShared,
 	readPage,
 	validateDraft,
 	validatePage,
@@ -494,9 +495,10 @@ export function createPageService(
 		): Promise<DraftResult<PageBlock[]>> {
 			return changeDraft(id, revision, async (draft, tx, collection) => {
 				checkItemBlocks(config, blocks, collection);
-				await holdShared(tx, findSharedIds(blocks));
+				const types = await holdShared(tx, findSharedIds(blocks));
+				const read = readDraftBlocks(config, blocks, draft.blocks, collection);
 				return {
-					draft: { ...draft, blocks: readDraftBlocks(config, blocks, draft.blocks, collection) },
+					draft: { ...draft, blocks: stampShared(config, read, types) },
 					...revise(by)
 				};
 			});
@@ -509,17 +511,18 @@ export function createPageService(
 		async saveDraft(path: string, input: PageInput & { collection?: string }): Promise<string> {
 			const collection = input.collection ?? null;
 			if (collection) requirePublic(config, collection);
-			const draft = validatePage(config, input, [], collection);
-			checkItemBlocks(config, draft.blocks, collection);
-			const values = { path: checkPath(config, path, collection), collection, draft };
+			const valid = validatePage(config, input, [], collection);
+			checkItemBlocks(config, valid.blocks, collection);
+			const checkedPath = checkPath(config, path, collection);
 
 			try {
 				return await db.transaction(async (tx) => {
-					await holdShared(tx, findSharedIds(draft.blocks));
+					const types = await holdShared(tx, findSharedIds(valid.blocks));
+					const draft = { ...valid, blocks: stampShared(config, valid.blocks, types) };
 
 					const [page] = await tx
 						.insert(pages)
-						.values(values)
+						.values({ path: checkedPath, collection, draft })
 						.onConflictDoUpdate({
 							target: pages.path,
 							set: { collection, draft, ...revise(), updatedAt: new Date() }
