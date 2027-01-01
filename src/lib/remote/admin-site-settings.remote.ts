@@ -10,6 +10,7 @@ import {
 	saveVerificationSchema,
 	type SiteStatus
 } from '../core/site-settings.js';
+import { savePageCacheSchema, type PageCacheInfo } from '../core/page-cache.js';
 import { saveLocationsSchema } from '../core/locations.js';
 import { readProfiles, saveIdentitySchema } from '../core/site-identity.js';
 import { getServices } from '../server/context.js';
@@ -28,6 +29,35 @@ export const getLaunchChecks = query(async () => {
 	const { pages, searchEngines, siteSettings } = await getServices();
 	const [settings, hasHomePage] = await Promise.all([siteSettings.get(), pages.isLive('/')]);
 	return checkLaunch({ origin: new URL(searchEngines.toUrl('/')).origin, settings, hasHomePage });
+});
+
+/** What this server keeps of finished pages, or null if the app doesn't use that. */
+export const getPageCacheInfo = query(async (): Promise<PageCacheInfo | null> => {
+	await requireAdmin();
+	const { pageCache } = await getServices();
+	return pageCache.isAvailable ? pageCache.getInfo() : null;
+});
+
+/** Whether the app lets the server keep finished pages. For editors too, who can exclude a page. */
+export const hasPageCache = query(async () => {
+	await requireEditor();
+	return (await getServices()).pageCache.isAvailable;
+});
+
+/** Turns the page cache on or off, and says how long it can keep a page. Works at once. */
+export const savePageCache = form(savePageCacheSchema, async (settings) => {
+	await requireAdmin();
+	await (await getServices()).pageCache.save(settings);
+	await Promise.all([getSiteSettings().refresh(), getPageCacheInfo().refresh()]);
+	return settings;
+});
+
+/** Throws out every page that is kept, on all servers. */
+export const clearPageCache = form(async () => {
+	await requireAdmin();
+	await (await getServices()).pageCache.clear();
+	await getPageCacheInfo().refresh();
+	return { cleared: true };
 });
 
 /** What is unusual about the whole site. For editors too, as their admin panel says so. */

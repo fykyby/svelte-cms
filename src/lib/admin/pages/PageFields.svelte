@@ -5,6 +5,7 @@
 	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
+	import { hasPageCache } from '../../remote/admin-site-settings.remote.js';
 	import { hasVisitors } from '../../remote/admin-users.remote.js';
 	import MediaControl from '../editor/MediaControl.svelte';
 	import FormField from '../FormField.svelte';
@@ -14,7 +15,14 @@
 	interface Props {
 		fields: Pick<
 			(typeof createPage)['fields'],
-			'path' | 'title' | 'description' | 'layout' | 'index' | 'loginRequired' | 'image'
+			| 'path'
+			| 'title'
+			| 'description'
+			| 'layout'
+			| 'index'
+			| 'loginRequired'
+			| 'skipCache'
+			| 'image'
 		>;
 		config: CmsConfig;
 		/** The collection whose items the page shows. */
@@ -52,6 +60,8 @@
 	let loginRequired = $state(untrack(() => page?.loginRequired ?? false));
 	/** Can be turned off even if the site no longer has accounts. */
 	const canRequireLogin = $derived(untrack(() => page?.loginRequired) || (await hasVisitors()));
+	let skipCache = $state(untrack(() => page?.skipCache ?? false));
+	const canSkipCache = $derived(untrack(() => page?.skipCache) || (await hasPageCache()));
 	let image = $state(untrack(() => page?.image ?? ''));
 </script>
 
@@ -101,6 +111,14 @@
 					Everyone else has to log in first. Search engines can't list it.
 				{/if}
 			</Field.Description>
+		</Field.Root>
+	{/if}
+	{#if canSkipCache}
+		<Field.Root>
+			<div class="flex items-center gap-3">
+				<Switch.Root name={fields.skipCache.as('checkbox').name} bind:checked={skipCache} />
+				<Field.Label>Disable cache</Field.Label>
+			</div>
 		</Field.Root>
 	{/if}
 {/snippet}

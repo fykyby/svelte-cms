@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import type { StoredLocation } from './locations.js';
+import type { PageCacheSettings } from './page-cache.js';
 import type { PageStatus } from './page-settings.js';
 import type { SiteIdentity } from './site-identity.js';
 
@@ -32,6 +33,7 @@ export interface SiteSettings {
 	verification: SiteVerification;
 	/** What breadcrumbs call the home page. */
 	homeLabel: string;
+	pageCache: PageCacheSettings;
 }
 
 /** Until an admin saves another one. The title of the home page is often a whole sentence. */

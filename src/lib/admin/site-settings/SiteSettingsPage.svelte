@@ -1,8 +1,14 @@
 <script lang="ts">
 	import { Button, ItemList } from '@fykyby/svelte-ui';
+	import { formatBytes } from '../../core/media.js';
+	import { describeCacheTime } from '../../core/page-cache.js';
 	import type { ChosenPage } from '../../core/site-settings.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
-	import { getLaunchChecks, getSiteSettings } from '../../remote/admin-site-settings.remote.js';
+	import {
+		getLaunchChecks,
+		getPageCacheInfo,
+		getSiteSettings
+	} from '../../remote/admin-site-settings.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import SettingRow from '../SettingRow.svelte';
 	import Toolbar from '../Toolbar.svelte';
@@ -11,13 +17,14 @@
 	import LaunchDialog from './LaunchDialog.svelte';
 	import LocationsDialog from './LocationsDialog.svelte';
 	import MaintenanceDialog from './MaintenanceDialog.svelte';
+	import PageCacheDialog from './PageCacheDialog.svelte';
 	import PageChoiceDialog from './PageChoiceDialog.svelte';
 
 	/** What visitors get. The settings for search engines and shared links have a page of their own. */
-	const { notFoundPage, errorPage, favicon, maintenance, homeLabel, locations } = $derived(
-		await getSiteSettings()
-	);
+	const { notFoundPage, errorPage, favicon, maintenance, homeLabel, locations, pageCache } =
+		$derived(await getSiteSettings());
 	const icon = $derived(favicon && (await getMedia(favicon)));
+	const cached = $derived(await getPageCacheInfo());
 	const checks = $derived(await getLaunchChecks());
 	const todo = $derived(checks.filter(({ done }) => !done).length);
 
@@ -29,6 +36,7 @@
 		| 'error'
 		| 'breadcrumbs'
 		| 'maintenance'
+		| 'page-cache'
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -87,6 +95,16 @@
 				: 'Off: visitors see the site'}
 			onchange={() => (dialog = 'maintenance')}
 		/>
+		{#if cached}
+			<SettingRow
+				title="Page Cache"
+				name="page cache"
+				value={pageCache.enabled
+					? `On: ${cached.entries} ${cached.entries === 1 ? 'entry' : 'entries'}, ${formatBytes(cached.bytes)} of ${formatBytes(cached.maxBytes)}, maximum age ${describeCacheTime(pageCache.seconds)}`
+					: 'Off'}
+				onchange={() => (dialog = 'page-cache')}
+			/>
+		{/if}
 	</ItemList.Root>
 </AdminPage>
 
@@ -104,4 +122,6 @@
 	<HomeLabelDialog current={homeLabel} onclose={close} />
 {:else if dialog === 'maintenance'}
 	<MaintenanceDialog current={maintenance} onclose={close} />
+{:else if dialog === 'page-cache' && cached}
+	<PageCacheDialog current={pageCache} info={cached} onclose={close} />
 {/if}

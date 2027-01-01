@@ -64,6 +64,7 @@ describe('duplicating a page', () => {
 		layout: 'main',
 		index: false,
 		loginRequired: true,
+		skipCache: false,
 		image: ''
 	};
 

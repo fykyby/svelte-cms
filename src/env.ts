@@ -21,6 +21,10 @@ export const variables = defineEnvVars({
 			'The largest request that the Node server accepts, like `20M`, and so the largest file for the media library. Without it, the server refuses requests over 512 KB.',
 		schema: optional
 	},
+	PAGE_CACHE_MAX_MEMORY: {
+		description: 'How much memory the page cache can use, like `100M`. Defaults to `50M`.',
+		schema: optional
+	},
 	EMAIL_FROM: {
 		description: 'The sender of emails, like `My site <cms@example.com>`.',
 		schema: optional

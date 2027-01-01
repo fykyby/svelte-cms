@@ -10,6 +10,7 @@ import type { MaintenanceMessage } from '../core/site-settings.js';
 import {
 	getServices,
 	isGone,
+	markCacheable,
 	markLoginRequired,
 	markMaintenance,
 	markNotFound,
@@ -57,6 +58,8 @@ export const getPage = query(
 		if (page) {
 			void pages.keepErrorPage();
 			const metadata = await searchEngines.describePage(page);
+			// Last, as errors must not be kept. Few people search for the same.
+			if (!page.loginRequired && !page.skipCache && !params.search) markCacheable();
 			const { title, description, index, breadcrumbs, layout, blocks } = page;
 			return { title, description, index, breadcrumbs, layout, blocks, metadata };
 		}

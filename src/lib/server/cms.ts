@@ -17,6 +17,11 @@ import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createLinkService, type LinkService } from './services/links.js';
 import { createMediaService, type MediaService } from './services/media.js';
+import {
+	createPageCacheService,
+	type PageCacheOptions,
+	type PageCacheService
+} from './services/page-cache.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
 import { createSearchEngineService, type SearchEngineService } from './services/search-engines.js';
@@ -48,6 +53,13 @@ export interface CmsOptions extends AuthOptions {
 	 * Node server has a limit of its own, `BODY_SIZE_LIMIT`: set it, and pass the same value here.
 	 */
 	maxUploadSize?: string | number;
+	/**
+	 * Keeps finished pages in memory, for visitors who aren't logged in, until something that is live
+	 * changes. Admins can turn it off. Only for apps whose components show everyone the same: what
+	 * doesn't come from live content, such as other data, cookies or a private collection, can be as
+	 * old as the site settings say. Not used by the dev server.
+	 */
+	pageCache?: boolean | PageCacheOptions;
 	/** Shows how people find the site in Google: `searchConsole(…)`. Left out, the admin only says how. */
 	searchConsole?: SearchConsole;
 }
@@ -59,6 +71,7 @@ export interface Services {
 	appItems: AppItemService;
 	auth: AuthService;
 	dashboard: DashboardService;
+	pageCache: PageCacheService;
 	pages: PageService;
 	layouts: LayoutService;
 	items: ItemService;
@@ -141,6 +154,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		appItems: createAppItemService(db, options.config, media, items),
 		auth: createAuthService(db, options),
 		dashboard: createDashboardService(db, options.config),
+		pageCache: createPageCacheService(db, options.pageCache),
 		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),
 		items,

@@ -535,6 +535,7 @@ describe('search focus', () => {
 			layout: 'main',
 			index: true,
 			loginRequired: false,
+			skipCache: false,
 			image: ''
 		});
 		expect(await focus.get({ kind: 'page', id: copy })).toEqual(NO_FOCUS);

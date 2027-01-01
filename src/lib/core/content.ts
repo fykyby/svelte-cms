@@ -79,6 +79,8 @@ export interface StoredPage {
 	image?: string;
 	/** Whether only visitors who are logged in can see it. Defaults to false. */
 	loginRequired?: boolean;
+	/** Whether it is made anew for each visit. Defaults to false. */
+	skipCache?: boolean;
 	layout: string;
 	blocks: PageBlock[];
 }
@@ -109,6 +111,8 @@ export interface PageInput {
 	image?: string;
 	/** Whether only visitors who are logged in can see it. Defaults to false. */
 	loginRequired?: boolean;
+	/** Whether it is made anew for each visit. Defaults to false. */
+	skipCache?: boolean;
 	layout: string;
 	blocks: BlockInput[];
 }
@@ -264,6 +268,7 @@ export function validatePage(
 		description = '',
 		index = true,
 		loginRequired = false,
+		skipCache = false,
 		image = '',
 		layout
 	} = input;
@@ -298,7 +303,7 @@ export function validatePage(
 		const { settings: fields, label } = definition;
 		validateFields(fields, readFields(fields, block.settings), `Block ${index + 1} (${label})`);
 	}
-	return { title, description, index, loginRequired, image, layout, blocks };
+	return { title, description, index, loginRequired, skipCache, image, layout, blocks };
 }
 
 /**

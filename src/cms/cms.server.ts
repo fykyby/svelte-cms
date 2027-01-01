@@ -7,6 +7,7 @@ import {
 	GOOGLE_SERVICE_ACCOUNT,
 	MEDIA_DIRECTORY,
 	ORIGIN,
+	PAGE_CACHE_MAX_MEMORY,
 	RESEND_API_KEY,
 	S3_ACCESS_KEY_ID,
 	S3_BUCKET,
@@ -58,6 +59,8 @@ export const { handle } = createCms({
 	origin: ORIGIN,
 	maxUploadSize: BODY_SIZE_LIMIT,
 	email,
+	// What the showcase's components show only depends on what is live, and on who is logged in.
+	pageCache: { maxMemory: PAGE_CACHE_MAX_MEMORY },
 	// Visitors get links by email, so they can't have accounts without it.
 	visitors: email && {
 		signInPath: '/login',

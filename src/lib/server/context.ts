@@ -14,6 +14,8 @@ const LOGIN_REQUIRED = Symbol.for('@fykyby/svelte-cms/login-required');
 
 const MAINTENANCE = Symbol.for('@fykyby/svelte-cms/maintenance');
 
+const CACHEABLE = Symbol.for('@fykyby/svelte-cms/cacheable');
+
 type Locals = {
 	[KEY]?: () => Promise<Services>;
 	[REDIRECTED]?: boolean;
@@ -21,6 +23,7 @@ type Locals = {
 	[GONE]?: boolean;
 	[LOGIN_REQUIRED]?: boolean;
 	[MAINTENANCE]?: boolean;
+	[CACHEABLE]?: boolean;
 };
 
 export function provideServices(locals: object, open: () => Promise<Services>): void {
@@ -85,4 +88,13 @@ export function markMaintenance(): void {
 
 export function isMaintenance(locals: object): boolean {
 	return !!(locals as Locals)[MAINTENANCE];
+}
+
+/** Notes that this request gets a page that may be kept for other visitors, for the `handle` hook. */
+export function markCacheable(): void {
+	(getRequestEvent().locals as Locals)[CACHEABLE] = true;
+}
+
+export function isCacheable(locals: object): boolean {
+	return !!(locals as Locals)[CACHEABLE];
 }

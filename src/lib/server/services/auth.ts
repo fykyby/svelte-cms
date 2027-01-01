@@ -395,6 +395,10 @@ const isSessionCookie = (name: string) => name.endsWith('cms.session_token');
 export const hasSession = (cookies: Cookies): boolean =>
 	cookies.getAll().some(({ name }) => isSessionCookie(name));
 
+/** Whether what a request gets can depend on who sent it, such as while they log in. */
+export const hasAuthCookie = (cookies: Cookies): boolean =>
+	cookies.getAll().some(({ name }) => /^(__Secure-|__Host-)?cms\./.test(name));
+
 /** Whether someone entered their password, but not yet the code. Only Better Auth knows if it still counts. */
 export const isCodeRequired = (cookies: Cookies): boolean =>
 	cookies.getAll().some(({ name }) => name.endsWith('cms.two_factor'));

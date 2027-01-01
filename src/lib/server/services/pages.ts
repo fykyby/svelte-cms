@@ -78,7 +78,7 @@ export type PageService = ReturnType<typeof createPageService>;
 
 /** Pages saved before they had these must not count as changed once they are saved with the defaults. */
 const comparable = (content: AnyPgColumn) =>
-	sql`'{"description": "", "index": true, "loginRequired": false, "image": ""}'::jsonb || ${content}`;
+	sql`'{"description": "", "index": true, "loginRequired": false, "skipCache": false, "image": ""}'::jsonb || ${content}`;
 
 export const getPageStatus = ({ draft, published }: Record<'draft' | 'published', AnyPgColumn>) =>
 	sql<PageStatus>`case
@@ -98,6 +98,7 @@ const summary = {
 	layout: sql<string>`${pages.draft} ->> 'layout'`,
 	index: sql<boolean>`coalesce((${pages.draft} ->> 'index')::boolean, true)`,
 	loginRequired: sql<boolean>`coalesce((${pages.draft} ->> 'loginRequired')::boolean, false)`,
+	skipCache: sql<boolean>`coalesce((${pages.draft} ->> 'skipCache')::boolean, false)`,
 	image: sql<string>`coalesce(${pages.draft} ->> 'image', '')`,
 	status: pageStatus,
 	createdAt: pages.createdAt,
@@ -131,6 +132,8 @@ export interface PublishedPage extends PageContent {
 	address: string;
 	/** Whether only visitors who are logged in can see it. Whoever sends it has to check that. */
 	loginRequired: boolean;
+	/** Whether it must not be kept for other visitors. */
+	skipCache: boolean;
 	/** The item that it shows, as components get it. Not for visitors, as it has all of its fields. */
 	item?: { collection: CollectionDefinition; shown: Record<string, unknown> };
 }
@@ -202,6 +205,7 @@ export function createPageService(
 			return {
 				...content,
 				loginRequired: found.page.loginRequired ?? false,
+				skipCache: found.page.skipCache ?? false,
 				address: normalizePath(path) + (isFirst ? '' : `?page=${number}`),
 				item
 			};
@@ -347,6 +351,7 @@ export function createPageService(
 			description,
 			index,
 			loginRequired,
+			skipCache,
 			image,
 			layout,
 			collection: name
@@ -356,6 +361,7 @@ export function createPageService(
 				description,
 				index,
 				loginRequired,
+				skipCache,
 				image,
 				layout,
 				blocks: []
@@ -385,7 +391,7 @@ export function createPageService(
 		 */
 		async duplicate(
 			id: string,
-			{ path, title, description, index, loginRequired, image, layout }: PageSettings
+			{ path, title, description, index, loginRequired, skipCache, image, layout }: PageSettings
 		): Promise<string> {
 			validatePageSettings(config, { title, layout });
 
@@ -401,7 +407,7 @@ export function createPageService(
 				await holdShared(tx, findSharedIds(blocks));
 				const values = {
 					path: checkPath(config, path, null),
-					draft: { title, description, index, loginRequired, image, layout, blocks }
+					draft: { title, description, index, loginRequired, skipCache, image, layout, blocks }
 				};
 				const [page] = await tx
 					.insert(pages)
@@ -417,7 +423,7 @@ export function createPageService(
 		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
 		async updateSettings(
 			id: string,
-			{ path, title, description, index, loginRequired, image, layout }: PageSettings
+			{ path, title, description, index, loginRequired, skipCache, image, layout }: PageSettings
 		): Promise<void> {
 			validatePageSettings(config, { title, layout });
 			const [page] = await db
@@ -431,7 +437,7 @@ export function createPageService(
 				await updatePage(id, {
 					path: newPath,
 					// Leaves the blocks alone, in case someone is editing them.
-					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, index, loginRequired, image, layout })}::jsonb`
+					draft: sql`${pages.draft} || ${JSON.stringify({ title, description, index, loginRequired, skipCache, image, layout })}::jsonb`
 				});
 			} catch (error) {
 				if (isUniqueViolation(error)) throw pathTaken(newPath);

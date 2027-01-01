@@ -36,6 +36,8 @@ export const pageSettingsSchema = v.object({
 	index: v.optional(v.boolean(), false),
 	/** Whether only visitors who are logged in can see it. */
 	loginRequired: v.optional(v.boolean(), false),
+	/** Whether it is made anew for each visit, as something on it varies. */
+	skipCache: v.optional(v.boolean(), false),
 	/** The id of the image that shared links show. Empty for the one of the site. */
 	image: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid())]), '')
 });

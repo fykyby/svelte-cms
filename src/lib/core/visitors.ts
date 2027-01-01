@@ -123,17 +123,22 @@ export function readVisitorOptions(
 	return Object.values(options).some(({ length }) => length) ? options : undefined;
 }
 
+/** What lists can read from an address, apart from their page. */
+export const getListParamNames = ({
+	collections = []
+}: Pick<CmsConfig, 'collections'>): ReadonlySet<string> =>
+	new Set(['sort', 'search', ...collections.flatMap(findVisitorFilters)]);
+
 /**
  * What an address says about the lists on a page. Leaves out anything that no list could use, such
  * as what newsletters add to links.
  */
 export function readListParams(
-	{ collections = [] }: Pick<CmsConfig, 'collections'>,
+	config: Pick<CmsConfig, 'collections'>,
 	url: { searchParams: { get(name: string): string | null } }
 ): Record<string, string> {
-	const names = new Set(['sort', 'search', ...collections.flatMap(findVisitorFilters)]);
 	return Object.fromEntries(
-		[...names].flatMap((name) => {
+		[...getListParamNames(config)].flatMap((name) => {
 			const value = (url.searchParams.get(name) ?? '').slice(0, MAX_SEARCH_LENGTH).trim();
 			return value ? [[name, value]] : [];
 		})

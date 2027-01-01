@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+	bigint,
 	boolean,
 	check,
 	index,
@@ -92,11 +93,29 @@ export const siteSettings = cmsSchema.table(
 		shareImage: uuid('share_image').references(() => media.id, { onDelete: 'set null' }),
 		/** What breadcrumbs call the home page. Null until one is saved. */
 		homeLabel: text('home_label'),
+		/** Whether finished pages are kept in memory, if the app allows it, and for how long at most. */
+		cachePages: boolean('cache_pages').notNull().default(true),
+		cacheSeconds: integer('cache_seconds').notNull().default(60),
 		/** The codes that show search engines whose site it is. */
 		googleVerification: text('google_verification'),
 		bingVerification: text('bing_verification')
 	},
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
+);
+
+/**
+ * Goes up with everything that changes what visitors see, in a single row. Triggers do that, so that
+ * no query can forget it: they are in the migration `page-cache`.
+ */
+export const liveVersion = cmsSchema.table(
+	'live_version',
+	{
+		id: integer('id').primaryKey().default(1),
+		version: bigint('version', { mode: 'number' }).notNull().default(1),
+		/** The transaction that raised it last, as each only has to do that once. */
+		changedIn: text('changed_in')
+	},
+	(table) => [check('live_version_single_row', sql`${table.id} = 1`)]
 );
 
 /** Shows Google that the site belongs to the service account, in a single row. */

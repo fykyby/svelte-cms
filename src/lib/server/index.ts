@@ -1,8 +1,10 @@
 // Makes SvelteKit refuse to load this entry in the browser.
 import '$app/server';
+import { dev } from '$app/env';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH, isReservedPath, readPreviewPath } from '../core/paths.js';
+import { serveCached } from './cached-pages.js';
 import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import {
@@ -26,6 +28,7 @@ export { ContentError } from '../core/content.js';
 export type { AppEmail } from './email/app-email.js';
 export type { AppItem, ItemInput } from './services/app-items.js';
 export type { AppPage } from './services/pages.js';
+export type { PageCacheOptions } from './services/page-cache.js';
 export { logEmails } from './email/log-emails.js';
 export { resend, type ResendOptions } from './email/resend.js';
 export type { EmailMessage, EmailSender } from './email/sender.js';
@@ -91,6 +94,55 @@ export function createCms(options: CmsOptions): Cms {
 		}
 	};
 
+	/** Everything but the files and addresses that the CMS answers itself. */
+	const respond: Handle = async ({ event, resolve }) => {
+		// The route of a preview is the app's own, for all of its pages.
+		const isPreview = readPreviewPath(event.url.pathname) !== undefined;
+		const isAdmin = !!event.route.id?.startsWith(ADMIN_PATH);
+		const isVisitor = !!options.visitors && hasSession(event.cookies);
+		if (isPreview || isAdmin) {
+			await (await services()).auth.renewSession(event);
+		} else if (isVisitor) {
+			try {
+				await (await services()).auth.renewSession(event);
+			} catch (error) {
+				// The app's own pages have to work without the database.
+				console.error("The CMS couldn't renew a visitor's session", error);
+			}
+		}
+
+		const response = await resolve(event);
+
+		// Drafts must not stay in a cache, where someone else could get them.
+		if (isPreview || isLoginRequired(event.locals)) {
+			response.headers.set('cache-control', 'private, no-store');
+		}
+		// Nor what only this visitor sees.
+		else if (isVisitor && !response.headers.has('cache-control')) {
+			response.headers.set('cache-control', 'private, no-cache');
+		}
+
+		if (isPreview || isAdmin || (isPage(response) && !(await isIndexed()))) {
+			response.headers.set('x-robots-tag', 'noindex');
+		}
+
+		// Browsers keep permanent redirects. Once a page moves back, that would send visitors in circles.
+		if (response.status === 301 && isRedirected(event.locals)) {
+			response.headers.set('cache-control', 'no-cache');
+		}
+
+		// A remote function can't set the status of the page that calls it.
+		if (response.status === 200) {
+			if (isMaintenance(event.locals)) {
+				return withStatus(response, 503, MAINTENANCE_HEADERS);
+			}
+			const notFound = getNotFoundStatus(event.locals);
+			if (notFound) return withStatus(response, notFound);
+		}
+
+		return response;
+	};
+
 	return {
 		handle: async ({ event, resolve }) => {
 			if (isMediaRequest(event.url)) {
@@ -122,51 +174,14 @@ export function createCms(options: CmsOptions): Cms {
 				});
 			}
 
-			// The route of a preview is the app's own, for all of its pages.
-			const isPreview = readPreviewPath(event.url.pathname) !== undefined;
-			const isAdmin = !!event.route.id?.startsWith(ADMIN_PATH);
-			const isVisitor = !!options.visitors && hasSession(event.cookies);
-			if (isPreview || isAdmin) {
-				await (await services()).auth.renewSession(event);
-			} else if (isVisitor) {
-				try {
-					await (await services()).auth.renewSession(event);
-				} catch (error) {
-					// The app's own pages have to work without the database.
-					console.error("The CMS couldn't renew a visitor's session", error);
-				}
-			}
-
-			const response = await resolve(event);
-
-			// Drafts must not stay in a cache, where someone else could get them.
-			if (isPreview || isLoginRequired(event.locals)) {
-				response.headers.set('cache-control', 'private, no-store');
-			}
-			// Nor what only this visitor sees.
-			else if (isVisitor && !response.headers.has('cache-control')) {
-				response.headers.set('cache-control', 'private, no-cache');
-			}
-
-			if (isPreview || isAdmin || (isPage(response) && !(await isIndexed()))) {
-				response.headers.set('x-robots-tag', 'noindex');
-			}
-
-			// Browsers keep permanent redirects. Once a page moves back, that would send visitors in circles.
-			if (response.status === 301 && isRedirected(event.locals)) {
-				response.headers.set('cache-control', 'no-cache');
-			}
-
-			// A remote function can't set the status of the page that calls it.
-			if (response.status === 200) {
-				if (isMaintenance(event.locals)) {
-					return withStatus(response, 503, MAINTENANCE_HEADERS);
-				}
-				const notFound = getNotFoundStatus(event.locals);
-				if (notFound) return withStatus(response, notFound);
-			}
-
-			return response;
+			// While developing, changes to the components have to show at once.
+			if (!options.pageCache || dev) return respond({ event, resolve });
+			return serveCached(
+				event,
+				options.config,
+				async () => (await services()).pageCache,
+				async () => respond({ event, resolve })
+			);
 		},
 		services,
 		close: async () => {

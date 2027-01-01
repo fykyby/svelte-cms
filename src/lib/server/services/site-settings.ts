@@ -9,6 +9,7 @@ import {
 	type SiteSettings,
 	type SiteVerification
 } from '../../core/site-settings.js';
+import { DEFAULT_CACHE_SECONDS } from '../../core/page-cache.js';
 import type { StoredLocation } from '../../core/locations.js';
 import { DEFAULT_IDENTITY, type SiteIdentity } from '../../core/site-identity.js';
 import type { Database } from '../db/index.js';
@@ -56,7 +57,8 @@ export function createSiteSettingsService(db: Database) {
 					shareImage: siteSettings.shareImage,
 					google: siteSettings.googleVerification,
 					bing: siteSettings.bingVerification,
-					homeLabel: siteSettings.homeLabel
+					homeLabel: siteSettings.homeLabel,
+					pageCache: { enabled: siteSettings.cachePages, seconds: siteSettings.cacheSeconds }
 				})
 				.from(siteSettings)
 				.leftJoin(pages, eq(pages.id, siteSettings.notFoundPage))
@@ -73,7 +75,8 @@ export function createSiteSettingsService(db: Database) {
 				locations: row?.locations ?? [],
 				shareImage: row?.shareImage ?? null,
 				verification: { google: row?.google ?? '', bing: row?.bing ?? '' },
-				homeLabel: row?.homeLabel ?? DEFAULT_HOME_LABEL
+				homeLabel: row?.homeLabel ?? DEFAULT_HOME_LABEL,
+				pageCache: row?.pageCache ?? { enabled: true, seconds: DEFAULT_CACHE_SECONDS }
 			};
 		},
 

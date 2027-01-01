@@ -51,6 +51,7 @@ const settings = {
 	layout: 'main',
 	index: true,
 	loginRequired: false,
+	skipCache: false,
 	image: ''
 };
 const blocks = (title: string) => [{ id: 'a', type: 'cta', data: { title } }];
