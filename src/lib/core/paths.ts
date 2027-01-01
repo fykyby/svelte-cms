@@ -4,6 +4,8 @@ import { writePageListQuery, type PageListQuery } from './page-lists.js';
 /** Where the admin panel lives. The app has to add its route there. */
 export const ADMIN_PATH = '/_/admin';
 export const LOGIN_PATH = `${ADMIN_PATH}/login`;
+/** Where those with two-factor authentication enter a code after their password. */
+export const LOGIN_CODE_PATH = `${LOGIN_PATH}/code`;
 export const SIGN_UP_PATH = `${ADMIN_PATH}/sign-up`;
 export const FORGOT_PASSWORD_PATH = `${ADMIN_PATH}/forgot-password`;
 /** The link in the email adds `?token=…`. */

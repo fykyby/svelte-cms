@@ -14,6 +14,7 @@
 	import CancelInvitationDialog from './CancelInvitationDialog.svelte';
 	import EditUserDialog from './EditUserDialog.svelte';
 	import InviteDialog from './InviteDialog.svelte';
+	import RemoveTwoFactorDialog from './RemoveTwoFactorDialog.svelte';
 	import RemoveUserDialog from './RemoveUserDialog.svelte';
 	import RenewInvitationDialog from './RenewInvitationDialog.svelte';
 	import SuspendDialog from './SuspendDialog.svelte';
@@ -29,7 +30,10 @@
 
 	let dialog = $state.raw<
 		| { type: 'invite' }
-		| { type: 'edit' | 'password' | 'suspend' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
+		| {
+				type: 'edit' | 'password' | 'suspend' | 'two-factor' | 'remove' | 'renew' | 'cancel';
+				user: UserSummary;
+		  }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -50,6 +54,7 @@
 				<SortHead label="Name" column="name" {query} />
 				<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
 				<SortHead label="Role" column="role" {query} class="max-sm:hidden" />
+				<SortHead label="2FA" column="two-factor" {query} class="max-sm:hidden" />
 				<Table.Head><span class="sr-only">Actions</span></Table.Head>
 			</Table.Row>
 		</Table.Header>
@@ -61,6 +66,7 @@
 					onedit={() => (dialog = { type: 'edit', user })}
 					onchangepassword={() => (dialog = { type: 'password', user })}
 					onsuspend={() => (dialog = { type: 'suspend', user })}
+					onremovetwofactor={() => (dialog = { type: 'two-factor', user })}
 					onremove={() => (dialog = { type: 'remove', user })}
 					onrenew={() => (dialog = { type: 'renew', user })}
 					oncancel={() => (dialog = { type: 'cancel', user })}
@@ -81,6 +87,8 @@
 	<UserPasswordDialog user={dialog.user} onclose={close} />
 {:else if dialog?.type === 'suspend'}
 	<SuspendDialog account={dialog.user} list={listUsers} onclose={close} />
+{:else if dialog?.type === 'two-factor'}
+	<RemoveTwoFactorDialog account={dialog.user} list={listUsers} onclose={close} />
 {:else if dialog?.type === 'remove'}
 	<RemoveUserDialog user={dialog.user} onclose={close} />
 {:else if dialog?.type === 'renew'}

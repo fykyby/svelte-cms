@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, inArray, like, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, like, or, sql, type SQL } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { ContentError } from '../../core/content.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
@@ -16,7 +16,15 @@ import {
 } from '../../core/users.js';
 import { createAuth, type AuthOptions } from '../auth.js';
 import type { Database } from '../db/index.js';
-import { account, invitations, session, signUps, user, verification } from '../db/schema.js';
+import {
+	account,
+	invitations,
+	session,
+	signUps,
+	twoFactor,
+	user,
+	verification
+} from '../db/schema.js';
 import { invitationEmail } from '../email/messages.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
@@ -27,6 +35,9 @@ export type UserService = ReturnType<typeof createUserService>;
 
 /** Other users have nothing to do with the admin panel, so it doesn't show or change them. */
 export const canUseAdmin = inArray(user.role, [...USER_ROLES]);
+
+/** Those who can use the admin panel, and visitors. */
+const hasAccount = or(canUseAdmin, eq(user.role, VISITOR_ROLE));
 
 /** Only call this in a transaction. */
 export async function createAccount(
@@ -59,6 +70,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 						email: sql<string>`${user.email}`.as('email'),
 						role: sql<UserRole>`${user.role}`.as('role'),
 						suspended: sql<boolean>`${user.suspended}`.as('suspended'),
+						twoFactor: sql<boolean>`${user.twoFactorEnabled} is true`.as('two_factor'),
 						invitation: sql<UserSummary['invitation'] | null>`null::text`.as('invitation')
 					})
 					.from(user)
@@ -70,6 +82,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 						email: sql<string>`${invitations.email}`.as('email'),
 						role: sql<UserRole>`${invitations.role}`.as('role'),
 						suspended: sql<boolean>`false`.as('suspended'),
+						twoFactor: sql<boolean>`false`.as('two_factor'),
 						invitation: sql<
 							UserSummary['invitation'] | null
 						>`case when ${invitations.expiresAt} > now() then 'pending' else 'expired' end`.as(
@@ -88,7 +101,8 @@ export function createUserService(db: Database, options: AuthOptions) {
 						...sortBy(sort, {
 							name: sql`lower(${people.name})`,
 							email: sql`${people.email}`,
-							role: sql`${people.role}`
+							role: sql`${people.role}`,
+							'two-factor': sql`${people.twoFactor}`
 						}),
 						sql`${people.name} is not null`,
 						sql`lower(${people.name})`,
@@ -201,33 +215,10 @@ export function createUserService(db: Database, options: AuthOptions) {
 		): Promise<void> {
 			if (id === by.id) throw new ContentError('Change your own account on the account page');
 
-			try {
-				await db.transaction(async (tx) => {
-					await keepAnAdmin(tx, id, role);
-					const [current] = await tx
-						.select({ email: user.email })
-						.from(user)
-						.where(and(eq(user.id, id), canUseAdmin))
-						.for('update');
-					if (!current) throw new ContentError('This user no longer exists');
-
-					const isNewEmail = email !== current.email;
-					await tx
-						.update(user)
-						.set({ name, email, role, ...(isNewEmail && { emailVerified: false }) })
-						.where(eq(user.id, id));
-					if (!isNewEmail) return;
-
-					// Links that went to the old address must not work any more.
-					await deleteResetLinks(tx, id);
-				});
-			} catch (error) {
-				if (isUniqueViolation(error)) throw new FieldError('Another user has this email');
-				throw error;
-			}
+			await changeAccount(db, id, canUseAdmin, { name, email, role });
 		},
 
-		/** Sets a new password for someone else, and signs them out everywhere. */
+		/** Sets a new password for another user or a visitor, and signs them out everywhere. */
 		async setPassword(id: string, password: string, by: CmsUser): Promise<void> {
 			if (id === by.id) throw new ContentError('Change your own password on the account page');
 
@@ -237,13 +228,13 @@ export function createUserService(db: Database, options: AuthOptions) {
 				const allowed = tx
 					.select({ id: user.id })
 					.from(user)
-					.where(and(eq(user.id, id), canUseAdmin));
+					.where(and(eq(user.id, id), hasAccount));
 				const saved = await tx
 					.update(account)
 					.set({ password: hashed })
 					.where(and(inArray(account.userId, allowed), eq(account.providerId, 'credential')))
 					.returning({ id: account.id });
-				if (!saved.length) throw new ContentError('This user no longer exists');
+				if (!saved.length) throw new ContentError('This account no longer exists');
 
 				await tx.delete(session).where(eq(session.userId, id));
 				await deleteResetLinks(tx, id);
@@ -262,10 +253,28 @@ export function createUserService(db: Database, options: AuthOptions) {
 				const saved = await tx
 					.update(user)
 					.set({ suspended })
-					.where(and(eq(user.id, id), or(canUseAdmin, eq(user.role, VISITOR_ROLE))))
+					.where(and(eq(user.id, id), hasAccount))
 					.returning({ id: user.id });
 				if (!saved.length) throw new ContentError('This account no longer exists');
 				if (suspended) await tx.delete(session).where(eq(session.userId, id));
+			});
+		},
+
+		/**
+		 * Lets someone else log in with only their password, such as after they lost their phone and their
+		 * backup codes. They can turn two-factor authentication on again. For users and visitors.
+		 */
+		async removeTwoFactor(id: string, by: CmsUser): Promise<void> {
+			if (id === by.id) throw new ContentError('Turn off your own on the account page');
+
+			await db.transaction(async (tx) => {
+				const saved = await tx
+					.update(user)
+					.set({ twoFactorEnabled: false })
+					.where(and(eq(user.id, id), hasAccount))
+					.returning({ id: user.id });
+				if (!saved.length) throw new ContentError('This account no longer exists');
+				await tx.delete(twoFactor).where(eq(twoFactor.userId, id));
 			});
 		},
 
@@ -315,6 +324,39 @@ async function keepAnAdmin(
 		.for('update');
 	if (!admins.some((admin) => admin.id !== id)) {
 		throw new ContentError('There has to be at least one admin');
+	}
+}
+
+/**
+ * Changes the account of a user or a visitor at once, if it is one of those that the filter allows. Ends
+ * the links to reset the password that went to an old email.
+ */
+export async function changeAccount(
+	db: Database,
+	id: string,
+	allowed: SQL,
+	values: { name: string; email: string; role?: UserRole }
+): Promise<void> {
+	try {
+		await db.transaction(async (tx) => {
+			if (values.role) await keepAnAdmin(tx, id, values.role);
+			const [current] = await tx
+				.select({ email: user.email })
+				.from(user)
+				.where(and(eq(user.id, id), allowed))
+				.for('update');
+			if (!current) throw new ContentError('This account no longer exists');
+
+			const isNewEmail = values.email !== current.email;
+			await tx
+				.update(user)
+				.set({ ...values, ...(isNewEmail && { emailVerified: false }) })
+				.where(eq(user.id, id));
+			if (isNewEmail) await deleteResetLinks(tx, id);
+		});
+	} catch (error) {
+		if (isUniqueViolation(error)) throw new FieldError('Another account has this email');
+		throw error;
 	}
 }
 

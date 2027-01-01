@@ -6,9 +6,11 @@
 	import UnlockIcon from '@lucide/svelte/icons/lock-open';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import SendIcon from '@lucide/svelte/icons/send';
+	import ShieldOffIcon from '@lucide/svelte/icons/shield-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { UserSummary } from '../../core/users.js';
 	import { roles } from './roles.js';
+	import TwoFactorState from './TwoFactorState.svelte';
 
 	interface Props {
 		user: UserSummary;
@@ -18,13 +20,24 @@
 		onchangepassword: () => void;
 		/** Suspends the account, or ends that. */
 		onsuspend: () => void;
+		/** Turns off two-factor authentication. */
+		onremovetwofactor: () => void;
 		onremove: () => void;
 		onrenew: () => void;
 		oncancel: () => void;
 	}
 
-	let { user, isSelf, onedit, onchangepassword, onsuspend, onremove, onrenew, oncancel }: Props =
-		$props();
+	let {
+		user,
+		isSelf,
+		onedit,
+		onchangepassword,
+		onsuspend,
+		onremovetwofactor,
+		onremove,
+		onrenew,
+		oncancel
+	}: Props = $props();
 </script>
 
 <Table.Row>
@@ -51,6 +64,9 @@
 		<div class="truncate">{user.email}</div>
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden">{roles[user.role].label}</Table.Cell>
+	<Table.Cell class="max-sm:hidden">
+		{#if !user.invitation}<TwoFactorState on={user.twoFactor} />{/if}
+	</Table.Cell>
 	<Table.Cell>
 		{#if !isSelf}
 			<DropdownMenu.Root>
@@ -80,6 +96,11 @@
 						<DropdownMenu.Item onSelect={onchangepassword}>
 							<KeyIcon /> Change password
 						</DropdownMenu.Item>
+						{#if user.twoFactor}
+							<DropdownMenu.Item onSelect={onremovetwofactor}>
+								<ShieldOffIcon /> Turn off 2FA
+							</DropdownMenu.Item>
+						{/if}
 						<DropdownMenu.Item onSelect={onsuspend}>
 							{#if user.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
 						</DropdownMenu.Item>

@@ -7,10 +7,11 @@ import { openMailbox, type Mailbox } from './mailbox.js';
 const sql = postgres(testDatabaseUrl, { max: 1 });
 const visitor = { name: 'Joan', email: 'joan@visitor.test', password: 'a long enough password' };
 const newEmail = 'clarke@visitor.test';
+const adminEmail = 'from-an-admin@visitor.test';
 let mailbox: Mailbox;
 
 test.beforeAll(async () => {
-	await sql`delete from cms.user where email in (${visitor.email}, ${newEmail})`;
+	await sql`delete from cms.user where email in (${visitor.email}, ${newEmail}, ${adminEmail})`;
 	mailbox = await openMailbox();
 });
 test.afterAll(async () => {
@@ -243,8 +244,12 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await expect(adminPage.getByRole('heading', { name: 'Only for members' })).toBeVisible();
 	await open(adminPage, '/_/admin/users');
 	await expect(adminPage.getByRole('cell', { name: newEmail })).toBeHidden();
+	const userSearch = await adminPage.getByLabel('Search users').boundingBox();
 	await adminPage.getByRole('radio', { name: 'Visitors' }).click();
 	await expect(adminPage).toHaveURL('/_/admin/users/visitors');
+	// In the same place, although there is no button next to it.
+	await expect(adminPage.getByLabel('Search visitors')).toBeVisible();
+	expect(await adminPage.getByLabel('Search visitors').boundingBox()).toEqual(userSearch);
 	await expect(adminPage.getByRole('row').filter({ hasText: newEmail })).toContainText(
 		'Joan Clarke'
 	);
@@ -270,8 +275,42 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await adminPage.getByRole('button', { name: 'Unsuspend account' }).click();
 	await expect(visitorRow).not.toContainText('Suspended');
 
+	// Admins can edit the account. The unit tests log in after this, as there is a limit on attempts.
+	const dialog = adminPage.getByRole('dialog');
 	await actions.click();
-	await adminPage.getByRole('menuitem', { name: 'Delete' }).click();
+	await expect(adminPage.getByRole('menuitem', { name: 'Turn off 2FA' })).toBeHidden();
+	await adminPage.getByRole('menuitem', { name: 'Edit' }).click();
+	await expect(dialog.getByLabel('Name')).toHaveValue('Joan Clarke');
+	await dialog.getByLabel('Email').fill(admin.email);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog.getByText('Another account has this email')).toBeVisible();
+	await dialog.getByLabel('Name').fill('J. Clarke');
+	await dialog.getByLabel('Email').fill(adminEmail);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	const editedRow = adminPage.getByRole('row').filter({ hasText: adminEmail });
+	await expect(editedRow).toContainText('J. Clarke');
+
+	const choose = async (item: string) => {
+		await adminPage.getByRole('button', { name: `Actions for ${adminEmail}` }).click();
+		await adminPage.getByRole('menuitem', { name: item }).click();
+	};
+	await choose('Change password');
+	await dialog.getByLabel('New password').fill('a password from an admin');
+	await dialog.getByRole('button', { name: 'Change password' }).click();
+	await expect(dialog).toBeHidden();
+
+	// The showcase has no form to turn it on.
+	const twoFactor = editedRow.getByRole('cell', { name: /^(On|Off)$/ });
+	await expect(twoFactor).toHaveText('Off');
+	await sql`update cms.user set two_factor_enabled = true where email = ${adminEmail}`;
+	await open(adminPage, '/_/admin/users/visitors');
+	await expect(twoFactor).toHaveText('On');
+	await choose('Turn off 2FA');
+	await adminPage.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
+	await expect(twoFactor).toHaveText('Off');
+
+	await choose('Delete');
 	await adminPage.getByRole('button', { name: 'Delete account' }).click();
 	await expect(adminPage.getByText('No visitors yet')).toBeVisible();
 	await context.close();

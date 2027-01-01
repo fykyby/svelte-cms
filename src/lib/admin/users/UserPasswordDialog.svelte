@@ -1,12 +1,18 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { MIN_PASSWORD_LENGTH } from '../../core/credentials.js';
-	import { setUserPasswordSchema, type UserSummary } from '../../core/users.js';
+	import { setUserPasswordSchema } from '../../core/users.js';
 	import { setUserPassword } from '../../remote/admin-users.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import FormField from '../FormField.svelte';
 
-	let { user, onclose }: { user: UserSummary; onclose: () => void } = $props();
+	interface Props {
+		/** A user or a visitor. */
+		user: { id: string; name?: string };
+		onclose: () => void;
+	}
+
+	let { user, onclose }: Props = $props();
 
 	let open = $state(true);
 

@@ -6,6 +6,7 @@ import {
 	inviteUserSchema,
 	setUserPasswordSchema,
 	updateUserSchema,
+	updateVisitorSchema,
 	userIdSchema
 } from '../core/users.js';
 import { getServices } from '../server/context.js';
@@ -49,7 +50,7 @@ export const updateUser = form(updateUserSchema, async ({ id, ...input }, issue)
 	return { id };
 });
 
-/** Changes nothing in the list, so send it with an empty `.updates()`. */
+/** For users and visitors. Changes nothing in their lists, so send it with an empty `.updates()`. */
 export const setUserPassword = form(setUserPasswordSchema, async ({ id, _password: password }) => {
 	const admin = await requireAdmin();
 	await orInvalid((await getServices()).users.setPassword(id, password, admin));
@@ -80,6 +81,14 @@ export const unsuspendAccount = form(userIdSchema, async ({ id }) => {
 	return { id };
 });
 
+/** Lets someone log in without a code again, such as after they lost their phone. */
+export const removeTwoFactor = form(userIdSchema, async ({ id }) => {
+	const admin = await requireAdmin();
+	await orInvalid((await getServices()).users.removeTwoFactor(id, admin));
+	await refreshAccounts();
+	return { id };
+});
+
 /** Refreshes only the list that the browser asked for. */
 async function refreshAccounts(): Promise<void> {
 	await requested(listUsers, MAX_REFRESHES).refreshAll();
@@ -98,6 +107,13 @@ export const listVisitors = query(listSchema, async (options) => {
 	const { visitors } = await getServices();
 	if (!visitors.options) error(404, 'Page not found');
 	return visitors.list(options);
+});
+
+export const updateVisitor = form(updateVisitorSchema, async ({ id, ...input }, issue) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).visitors.update(id, input), issue.email);
+	await requested(listVisitors, MAX_REFRESHES).refreshAll();
+	return { id };
 });
 
 export const removeVisitor = form(userIdSchema, async ({ id }) => {

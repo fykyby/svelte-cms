@@ -10,8 +10,11 @@
 	import SortHead from '../table/SortHead.svelte';
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import EditVisitorDialog from './EditVisitorDialog.svelte';
+	import RemoveTwoFactorDialog from './RemoveTwoFactorDialog.svelte';
 	import RemoveVisitorDialog from './RemoveVisitorDialog.svelte';
 	import SuspendDialog from './SuspendDialog.svelte';
+	import UserPasswordDialog from './UserPasswordDialog.svelte';
 	import VisitorRow from './VisitorRow.svelte';
 
 	/** The section of the Users page for those with an account on the site. */
@@ -20,7 +23,10 @@
 	const latest = $derived(readListQuery($state.eager(page.url)));
 	const list = $derived(await listVisitors(query));
 
-	let dialog = $state.raw<{ type: 'suspend' | 'remove'; visitor: VisitorSummary }>();
+	let dialog = $state.raw<{
+		type: 'edit' | 'password' | 'suspend' | 'two-factor' | 'remove';
+		visitor: VisitorSummary;
+	}>();
 	const close = () => (dialog = undefined);
 </script>
 
@@ -34,6 +40,7 @@
 			<Table.Row>
 				<SortHead label="Name" column="name" {query} />
 				<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
+				<SortHead label="2FA" column="two-factor" {query} class="max-sm:hidden" />
 				<SortHead label="Uploads" column="uploads" {query} class="max-sm:hidden" />
 				<SortHead label="Joined" column="created" {query} class="max-sm:hidden" />
 				<Table.Head><span class="sr-only">Actions</span></Table.Head>
@@ -43,7 +50,10 @@
 			{#each list.items as visitor (visitor.id)}
 				<VisitorRow
 					{visitor}
+					onedit={() => (dialog = { type: 'edit', visitor })}
+					onchangepassword={() => (dialog = { type: 'password', visitor })}
 					onsuspend={() => (dialog = { type: 'suspend', visitor })}
+					onremovetwofactor={() => (dialog = { type: 'two-factor', visitor })}
 					onremove={() => (dialog = { type: 'remove', visitor })}
 				/>
 			{/each}
@@ -64,8 +74,14 @@
 	</EmptyState.Root>
 {/if}
 
-{#if dialog?.type === 'suspend'}
+{#if dialog?.type === 'edit'}
+	<EditVisitorDialog visitor={dialog.visitor} onclose={close} />
+{:else if dialog?.type === 'password'}
+	<UserPasswordDialog user={dialog.visitor} onclose={close} />
+{:else if dialog?.type === 'suspend'}
 	<SuspendDialog account={dialog.visitor} list={listVisitors} onclose={close} />
+{:else if dialog?.type === 'two-factor'}
+	<RemoveTwoFactorDialog account={dialog.visitor} list={listVisitors} onclose={close} />
 {:else if dialog?.type === 'remove'}
 	<RemoveVisitorDialog visitor={dialog.visitor} onclose={close} />
 {/if}

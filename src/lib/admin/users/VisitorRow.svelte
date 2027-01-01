@@ -2,20 +2,29 @@
 	import { Badge, Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
 	import BanIcon from '@lucide/svelte/icons/ban';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
+	import KeyIcon from '@lucide/svelte/icons/key-round';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import ShieldOffIcon from '@lucide/svelte/icons/shield-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import UnlockIcon from '@lucide/svelte/icons/lock-open';
 	import { showDate } from '../../core/admin-dates.js';
 	import { uploadListPath } from '../../core/uploads.js';
 	import type { VisitorSummary } from '../../core/users.js';
+	import TwoFactorState from './TwoFactorState.svelte';
 
 	interface Props {
 		visitor: VisitorSummary;
+		onedit: () => void;
+		onchangepassword: () => void;
 		/** Suspends the account, or ends that. */
 		onsuspend: () => void;
+		/** Turns off two-factor authentication. */
+		onremovetwofactor: () => void;
 		onremove: () => void;
 	}
 
-	let { visitor, onsuspend, onremove }: Props = $props();
+	let { visitor, onedit, onchangepassword, onsuspend, onremovetwofactor, onremove }: Props =
+		$props();
 </script>
 
 <Table.Row>
@@ -31,6 +40,7 @@
 	<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
 		<div class="truncate">{visitor.email}</div>
 	</Table.Cell>
+	<Table.Cell class="max-sm:hidden"><TwoFactorState on={visitor.twoFactor} /></Table.Cell>
 	<Table.Cell class="tabular-nums max-sm:hidden">
 		{#if visitor.uploads}
 			<Link.Root
@@ -60,6 +70,15 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-52">
+				<DropdownMenu.Item onSelect={onedit}><PencilIcon /> Edit</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={onchangepassword}>
+					<KeyIcon /> Change password
+				</DropdownMenu.Item>
+				{#if visitor.twoFactor}
+					<DropdownMenu.Item onSelect={onremovetwofactor}>
+						<ShieldOffIcon /> Turn off 2FA
+					</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Item onSelect={onsuspend}>
 					{#if visitor.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
 				</DropdownMenu.Item>

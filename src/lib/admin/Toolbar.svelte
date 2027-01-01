@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		/** Goes on the right, such as a search. On the left if there are no buttons. */
+		/** Goes on the right, such as a search. */
 		children?: Snippet;
 		/** Buttons for the whole page, on the left. */
 		actions?: Snippet;
@@ -29,6 +29,6 @@
 		</div>
 	{/if}
 	{#if children}
-		<div class={['flex min-w-40 flex-1', actions && 'justify-end']}>{@render children()}</div>
+		<div class="flex min-w-40 flex-1 justify-end">{@render children()}</div>
 	{/if}
 </div>

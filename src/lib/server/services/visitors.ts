@@ -9,7 +9,7 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy } from '../sorting.js';
 import { writeVisitorEmail } from '../visitors.js';
-import { createAccount, createToken, isOpen } from './users.js';
+import { changeAccount, createAccount, createToken, isOpen } from './users.js';
 
 export type VisitorService = ReturnType<typeof createVisitorService>;
 
@@ -107,6 +107,7 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 						email: user.email,
 						createdAt: user.createdAt,
 						suspended: user.suspended,
+						twoFactor: sql<boolean>`${user.twoFactorEnabled} is true`,
 						uploads: db.$count(media, eq(media.owner, user.id))
 					})
 					.from(user)
@@ -116,6 +117,7 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 							name: sql`lower(${user.name})`,
 							email: user.email,
 							created: user.createdAt,
+							'two-factor': sql`${user.twoFactorEnabled} is true`,
 							uploads: sql`(${db.$count(media, eq(media.owner, user.id))})`
 						}),
 						sql`${user.createdAt} desc`,
@@ -124,6 +126,11 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 					.limit(limit)
 					.offset(offset)
 			);
+		},
+
+		/** Changes an account at once. Nobody confirms a new email: the admin vouches for it. */
+		async update(id: string, { name, email }: { name: string; email: string }): Promise<void> {
+			await changeAccount(db, id, isVisitor, { name, email });
 		},
 
 		/** Deletes an account, which also ends its sessions. Items and files that belong to it stay. */

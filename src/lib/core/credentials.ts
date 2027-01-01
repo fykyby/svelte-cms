@@ -21,7 +21,26 @@ export const newPassword = v.pipe(
 
 // The underscore tells SvelteKit not to send the password back with a form that has errors.
 
+/** From the authenticator app, or one of the backup codes. Apps often show theirs with a space. */
+const code = v.pipe(
+	v.string('Enter the code'),
+	v.transform((typed) => typed.replace(/\s/g, '')),
+	v.nonEmpty('Enter the code')
+);
+
+/** What someone needs to add their account to an authenticator app. All of it is only shown once. */
+export interface TwoFactorSetup {
+	/** For a QR code, which the app scans. */
+	uri: string;
+	/** The same secret, to type into the app. */
+	secret: string;
+	/** Each works once instead of a code from the app, such as when the phone is lost. */
+	backupCodes: string[];
+}
+
 export const signInSchema = v.object({ email: emailSchema, _password: password });
+
+export const signInCodeSchema = v.object({ _code: code });
 
 export const signUpSchema = v.object({
 	name,
@@ -49,3 +68,6 @@ export const changePasswordSchema = v.object({
 	_currentPassword: password,
 	_newPassword: newPassword
 });
+
+/** For what the signed-in user can only do with their password. */
+export const passwordSchema = v.object({ _password: password });

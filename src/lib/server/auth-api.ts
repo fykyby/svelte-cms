@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { getRequestEvent } from '$app/server';
-import { emailSchema, newPassword } from '../core/credentials.js';
+import { emailSchema, newPassword, type TwoFactorSetup } from '../core/credentials.js';
 import { readNext, withNext } from '../core/next-path.js';
 import type { SiteUser } from '../core/users.js';
 import { getServices } from './context.js';
@@ -44,14 +44,24 @@ export interface VisitorAuthApi {
 	}): Promise<'ok' | 'invalid-token' | WeakPassword>;
 	/**
 	 * Doesn't say whether the email or the password is wrong. `suspended` means that both are right, but
-	 * an admin suspended the account. Browsers keep what queries answered before.
+	 * an admin suspended the account. So does `code-required`, for those who turned on two-factor
+	 * authentication: they aren't logged in until `confirmSignIn`. Editors can have it in the admin panel
+	 * and log in here too, so handle it even if the app has no form to turn it on. Browsers keep what queries answered before.
 	 * SvelteKit asks for all of it again after a form that redirects, unless it is sent with `.updates()`
 	 * or refreshes queries itself, so do neither here.
 	 */
 	signIn(input: {
 		email: string;
 		password: string;
-	}): Promise<'ok' | 'wrong-credentials' | 'suspended' | TooMany>;
+	}): Promise<'ok' | 'code-required' | 'wrong-credentials' | 'suspended' | TooMany>;
+	/**
+	 * The second step of `signIn`, with a code from their authenticator app or a backup code. Like there,
+	 * redirect after it. `expired` means that they have to enter their password again, after 10 minutes or
+	 * 5 wrong codes. After 10 wrong codes in a row, the account is `locked` for 15 minutes.
+	 */
+	confirmSignIn(input: {
+		code: string;
+	}): Promise<'ok' | 'wrong-code' | 'expired' | 'locked' | 'suspended' | TooMany>;
 	/**
 	 * Load the next page anew, so that nothing of the account stays in the browser: leave out SvelteKit's
 	 * script, with `<form method={logOut.method} action={logOut.action}>` instead of `<form {...logOut}>`.
@@ -84,6 +94,24 @@ export interface VisitorAuthApi {
 		currentPassword: string;
 		newPassword: string;
 	}): Promise<'ok' | 'wrong-password' | WeakPassword | TooMany>;
+	/** Whether who is logged in needs a code from an authenticator app to log in. */
+	hasTwoFactor(): Promise<boolean>;
+	/**
+	 * Starts to turn on two-factor authentication. Show the `uri` as a QR code, and the `secret` for those
+	 * who can't scan it. Nothing changes until `confirmTwoFactor`. Show the `backupCodes` after that, as
+	 * they can't be read again.
+	 */
+	setUpTwoFactor(input: {
+		password: string;
+	}): Promise<TwoFactorSetup | 'wrong-password' | 'already-on' | TooMany>;
+	/** Turns it on with a code from the app. `expired` means that `setUpTwoFactor` has to come first. */
+	confirmTwoFactor(input: { code: string }): Promise<'ok' | 'wrong-code' | 'expired' | TooMany>;
+	/** Turns it off. Admins can do that for them too, if they lose their phone and their backup codes. */
+	turnOffTwoFactor(input: { password: string }): Promise<'ok' | 'wrong-password' | TooMany>;
+	/** Makes new backup codes. The old ones stop working. */
+	createBackupCodes(input: {
+		password: string;
+	}): Promise<{ backupCodes: string[] } | 'wrong-password' | 'not-on' | TooMany>;
 	/** Where to go after logging in, from `?next=…`. The fallback if that leads to another site. */
 	readNext(value: unknown, fallback?: string): string;
 }
@@ -99,6 +127,9 @@ async function open() {
 	if (!site) throw new Error('cms.auth: pass `visitors` to `createCms` first');
 	return { ...services, site };
 }
+
+/** Apps often show a code with a space in the middle. */
+const withoutSpaces = (code: string) => code.replace(/\s/g, '');
 
 const isWeak = (password: string) => !v.is(newPassword, password);
 
@@ -147,6 +178,9 @@ export const visitorAuth: VisitorAuthApi = {
 
 	signIn: async (credentials) => (await open()).auth.signIn(getRequestEvent(), credentials),
 
+	confirmSignIn: async ({ code }) =>
+		(await open()).auth.confirmSignIn(getRequestEvent(), withoutSpaces(code)),
+
 	signOut: async () => (await open()).auth.signOut(getRequestEvent()),
 
 	requestPasswordReset: async ({ email }) =>
@@ -180,6 +214,35 @@ export const visitorAuth: VisitorAuthApi = {
 		await requireUser();
 		if (isWeak(input.newPassword)) return 'weak-password';
 		return auth.changePassword(getRequestEvent(), input);
+	},
+
+	async hasTwoFactor() {
+		const { auth } = await open();
+		return auth.hasTwoFactor((await requireUser()).id);
+	},
+
+	async setUpTwoFactor({ password }) {
+		const { auth } = await open();
+		await requireUser();
+		return auth.setUpTwoFactor(getRequestEvent(), password);
+	},
+
+	async confirmTwoFactor({ code }) {
+		const { auth } = await open();
+		await requireUser();
+		return auth.confirmTwoFactor(getRequestEvent(), withoutSpaces(code));
+	},
+
+	async turnOffTwoFactor({ password }) {
+		const { auth } = await open();
+		await requireUser();
+		return auth.turnOffTwoFactor(getRequestEvent(), password);
+	},
+
+	async createBackupCodes({ password }) {
+		const { auth } = await open();
+		await requireUser();
+		return auth.createBackupCodes(getRequestEvent(), password);
 	},
 
 	readNext

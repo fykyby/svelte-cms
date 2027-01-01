@@ -159,7 +159,7 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	await expect(dialog.getByLabel('Name')).toHaveValue(editor.name);
 	await dialog.getByLabel('Email').fill(admin.email);
 	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(dialog.getByText('Another user has this email')).toBeVisible();
+	await expect(dialog.getByText('Another account has this email')).toBeVisible();
 	await dialog.getByLabel('Name').fill(renamed.name);
 	await dialog.getByLabel('Email').fill(renamed.email);
 	await expect(dialog.getByRole('radio', { name: 'Editor' })).toBeChecked();

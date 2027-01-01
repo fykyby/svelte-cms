@@ -2,6 +2,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { verifyJWT } from 'better-auth/crypto';
 import { betterAuth } from 'better-auth/minimal';
+import { twoFactor } from 'better-auth/plugins/two-factor';
 import { eq } from 'drizzle-orm';
 import { MIN_PASSWORD_LENGTH } from '../core/credentials.js';
 import { CONFIRM_EMAIL_PATH, RESET_PASSWORD_PATH } from '../core/paths.js';
@@ -139,12 +140,16 @@ export function createAuth(
 			}
 		},
 		hooks: { before: checkPasswordForNewEmail },
+		// Codes from an authenticator app, for those who turn it on. The name is what the app shows.
+		// Without codes by email: whoever can read those can also reset the password.
+		plugins: [twoFactor({ issuer: new URL(origin).hostname })],
 		rateLimit: {
 			enabled: true,
-			// Both check a password.
+			// All of them check a password or a code.
 			customRules: {
 				'/sign-in/email': { window: 60, max: 10 },
-				'/verify-email': { window: 60, max: 10 }
+				'/verify-email': { window: 60, max: 10 },
+				'/two-factor/*': { window: 60, max: 10 }
 			}
 		},
 		advanced: { cookiePrefix: 'cms', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } }

@@ -54,7 +54,7 @@ it('keeps the links if the email stays', async () => {
 
 it('refuses an email that someone else has', async () => {
 	await expect(users.update(linus.id, { ...changes, email: ada.email }, ada)).rejects.toThrow(
-		'Another user has this email'
+		'Another account has this email'
 	);
 	expect(await find(linus.id)).toMatchObject(linus);
 });

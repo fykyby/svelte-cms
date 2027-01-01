@@ -8,6 +8,7 @@
 	import ConfirmEmailPage from './auth/ConfirmEmailPage.svelte';
 	import ForgotPasswordPage from './auth/ForgotPasswordPage.svelte';
 	import InvitationPage from './auth/InvitationPage.svelte';
+	import LoginCodePage from './auth/LoginCodePage.svelte';
 	import LoginPage from './auth/LoginPage.svelte';
 	import ResetPasswordPage from './auth/ResetPasswordPage.svelte';
 	import SignUpPage from './auth/SignUpPage.svelte';
@@ -54,6 +55,8 @@
 
 {#if path === 'login'}
 	<LoginPage />
+{:else if path === 'login/code'}
+	<LoginCodePage />
 {:else if path === 'sign-up'}
 	<SignUpPage />
 {:else if path === 'forgot-password'}

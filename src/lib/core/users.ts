@@ -32,6 +32,8 @@ export interface VisitorSummary {
 	createdAt: Date;
 	/** Whether an admin keeps them from logging in. */
 	suspended: boolean;
+	/** Whether they log in with a code from an app, too. */
+	twoFactor: boolean;
 	/** How many files belong to them. */
 	uploads: number;
 }
@@ -53,6 +55,8 @@ export interface UserSummary {
 	role: UserRole;
 	/** Whether an admin keeps them from logging in. */
 	suspended: boolean;
+	/** Whether they log in with a code from an app, too. */
+	twoFactor: boolean;
 	/** Only for those who were invited. */
 	invitation?: 'pending' | 'expired';
 }
@@ -85,11 +89,12 @@ export const invitationIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) })
 
 export const userIdSchema = v.object({ id: v.string() });
 
-export const updateUserSchema = v.object({
+export const updateVisitorSchema = v.object({
 	id: v.string(),
 	name: v.pipe(v.string('Enter a name'), v.trim(), v.nonEmpty('Enter a name')),
-	email,
-	role
+	email
 });
+
+export const updateUserSchema = v.object({ ...updateVisitorSchema.entries, role });
 
 export const setUserPasswordSchema = v.object({ id: v.string(), _password: newPassword });

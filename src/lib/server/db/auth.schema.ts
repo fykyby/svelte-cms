@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm';
-import { text, timestamp, boolean, index } from 'drizzle-orm/pg-core';
+import { text, timestamp, boolean, integer, index } from 'drizzle-orm/pg-core';
 import { cmsSchema } from './cms-schema.js';
 
 export const user = cmsSchema.table('user', {
@@ -13,6 +13,7 @@ export const user = cmsSchema.table('user', {
 		.defaultNow()
 		.$onUpdate(() => /* @__PURE__ */ new Date())
 		.notNull(),
+	twoFactorEnabled: boolean('two_factor_enabled').default(false),
 	role: text('role'),
 	suspended: boolean('suspended').default(false).notNull()
 });
@@ -76,9 +77,29 @@ export const verification = cmsSchema.table(
 	(table) => [index('verification_identifier_idx').on(table.identifier)]
 );
 
+export const twoFactor = cmsSchema.table(
+	'two_factor',
+	{
+		id: text('id').primaryKey(),
+		secret: text('secret').notNull(),
+		backupCodes: text('backup_codes').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		verified: boolean('verified').default(true),
+		failedVerificationCount: integer('failed_verification_count').default(0),
+		lockedUntil: timestamp('locked_until')
+	},
+	(table) => [
+		index('twoFactor_secret_idx').on(table.secret),
+		index('twoFactor_userId_idx').on(table.userId)
+	]
+);
+
 export const userRelations = relations(user, ({ many }) => ({
 	sessions: many(session),
-	accounts: many(account)
+	accounts: many(account),
+	twoFactors: many(twoFactor)
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -91,6 +112,13 @@ export const sessionRelations = relations(session, ({ one }) => ({
 export const accountRelations = relations(account, ({ one }) => ({
 	user: one(user, {
 		fields: [account.userId],
+		references: [user.id]
+	})
+}));
+
+export const twoFactorRelations = relations(twoFactor, ({ one }) => ({
+	user: one(user, {
+		fields: [twoFactor.userId],
 		references: [user.id]
 	})
 }));

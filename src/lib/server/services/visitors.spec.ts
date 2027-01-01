@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
-import type { AuthOptions } from '../auth.js';
-import { invitations, signUps, user } from '../db/schema.js';
+import { createAuth, type AuthOptions } from '../auth.js';
+import { invitations, signUps, user, verification } from '../db/schema.js';
 import type { EmailMessage } from '../email/sender.js';
 import { checkVisitorOptions } from '../visitors.js';
 import { createAuthService } from './auth.js';
@@ -38,6 +38,7 @@ beforeEach(async () => {
 	await connection.db.delete(user);
 	await connection.db.delete(invitations);
 	await connection.db.delete(signUps);
+	await connection.db.delete(verification);
 });
 
 /** The token in the last email. */
@@ -122,6 +123,61 @@ describe('visitors and the admin panel', () => {
 		await expect(visitors.remove('ada')).rejects.toThrow('no longer exists');
 		await visitors.remove(grace?.id ?? '');
 		expect((await visitors.list({ search: '', page: 1 })).total).toBe(0);
+	});
+
+	it('lets admins edit visitors, but not users this way', async () => {
+		const ada = { id: 'ada', name: 'Ada', email: 'ada@example.test', role: 'admin' } as const;
+		await connection.db.insert(user).values(ada);
+		await visitors.signUp('grace@example.test');
+		await visitors.createAccount({ ...account, token: readToken() });
+		const list = async () => (await visitors.list({ search: '', page: 1 })).items;
+		const id = (await list())[0]?.id ?? '';
+
+		const changes = { name: 'Grace H.', email: 'hopper@example.test' };
+		await connection.db.insert(verification).values({
+			id: '1',
+			identifier: 'reset-password:a',
+			value: id,
+			expiresAt: new Date(Date.now() + 60_000)
+		});
+		await visitors.update(id, changes);
+		expect(await list()).toMatchObject([{ ...changes, twoFactor: false }]);
+		expect(await findRole(changes.email)).toBe('visitor');
+		// A link that went to the old email.
+		expect(await connection.db.select().from(verification)).toEqual([]);
+
+		await expect(visitors.update(id, { ...changes, email: ada.email })).rejects.toThrow(
+			'Another account has this email'
+		);
+		await expect(visitors.update(ada.id, changes)).rejects.toThrow('no longer exists');
+
+		await users.setPassword(id, 'a password from an admin', ada);
+		const { api } = createAuth(connection.db, options);
+		const signIn = (password: string) =>
+			api.signInEmail({ body: { email: changes.email, password } });
+		await expect(signIn(account.password)).rejects.toThrow();
+		expect((await signIn('a password from an admin')).user.id).toBe(id);
+	});
+
+	it('sorts by who has two-factor authentication', async () => {
+		await connection.db.insert(user).values(
+			['a', 'b', 'c'].map((id) => ({
+				id,
+				name: id,
+				email: `${id}@example.test`,
+				role: 'visitor',
+				// Null for accounts that are older than this.
+				twoFactorEnabled: id === 'b' ? true : id === 'a' ? null : false
+			}))
+		);
+		const sorted = async (sort: string) =>
+			(await visitors.list({ search: '', page: 1, sort })).items.map((found) => found.twoFactor);
+		expect(await sorted('-two-factor')).toEqual([true, false, false]);
+		expect(await sorted('two-factor')).toEqual([false, false, true]);
+
+		await connection.db.update(user).set({ role: 'editor' });
+		const { items } = await users.list({ search: '', page: 1, sort: '-two-factor' });
+		expect(items.map(({ id }) => id)).toEqual(['b', 'a', 'c']);
 	});
 
 	it('does not stop the first admin from signing up', async () => {

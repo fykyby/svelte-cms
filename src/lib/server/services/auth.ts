@@ -9,6 +9,7 @@ import {
 	createAuth,
 	type AuthOptions
 } from '../auth.js';
+import type { TwoFactorSetup } from '../../core/credentials.js';
 import type { Database } from '../db/index.js';
 import {
 	readRole,
@@ -31,13 +32,30 @@ export interface Credentials {
 	password: string;
 }
 
-/** `suspended` only comes after the right password. */
-export type SignInResult = 'ok' | 'wrong-credentials' | 'suspended' | 'too-many-attempts';
+/**
+ * `suspended` and `code-required` only come after the right password. With the latter, nobody is signed
+ * in until `confirmSignIn` gets a code.
+ */
+export type SignInResult =
+	'ok' | 'code-required' | 'wrong-credentials' | 'suspended' | 'too-many-attempts';
+
+/**
+ * `expired` means that they have to start with the password again: after 10 minutes, or 5 wrong codes.
+ * `locked` comes after 10 wrong codes in a row, for 15 minutes.
+ */
+export type ConfirmSignInResult =
+	'ok' | 'wrong-code' | 'expired' | 'locked' | 'suspended' | 'too-many-attempts';
 
 /** The result of a change that needs the current password. */
 export type ConfirmedChangeResult = 'ok' | 'wrong-password' | 'too-many-attempts';
 
+/** What turning on two-factor authentication came to. `expired` means that there is nothing to confirm. */
+export type ConfirmTwoFactorResult = 'ok' | 'wrong-code' | 'expired' | 'too-many-attempts';
+
 const signedIn = v.object({ token: v.string() });
+const codeRequired = v.object({ twoFactorRedirect: v.literal(true) });
+const newBackupCodes = v.object({ backupCodes: v.array(v.string()) });
+const newTwoFactor = v.object({ ...newBackupCodes.entries, totpURI: v.string() });
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
@@ -67,7 +85,11 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		{ request, getClientAddress }: RequestEvent,
 		method: 'GET' | 'POST',
 		path: string,
-		{ body, headers }: { body?: object; headers?: Record<string, string> }
+		{
+			body,
+			headers,
+			cookie = request.headers.get('cookie') ?? ''
+		}: { body?: object; headers?: Record<string, string>; cookie?: string }
 	): Promise<Response> {
 		return auth.handler(
 			new Request(new URL(`/api/auth${path}`, options.origin), {
@@ -76,7 +98,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 					...headers,
 					'content-type': 'application/json',
 					origin: new URL(options.origin).origin,
-					cookie: request.headers.get('cookie') ?? '',
+					cookie,
 					'user-agent': request.headers.get('user-agent') ?? '',
 					[CLIENT_IP_HEADER]: getClientAddress()
 				},
@@ -99,6 +121,35 @@ export function createAuthService(db: Database, options: AuthOptions) {
 
 	const post = (event: RequestEvent, path: string, body: object) =>
 		request(event, 'POST', path, { body });
+
+	/**
+	 * The second step of signing in. Leaves out the session of someone who is signed in already, such as
+	 * in another tab: Better Auth would check the code for them instead, without a limit.
+	 */
+	const sendSignInCode = (event: RequestEvent, code: string) =>
+		send(event, 'POST', isAppCode(code) ? VERIFY_APP_CODE : VERIFY_BACKUP_CODE, {
+			body: { code },
+			cookie: withoutSession(event.request.headers.get('cookie') ?? '')
+		});
+
+	/** Passes on a new session if it is of someone who can use the admin panel, and ends it otherwise. */
+	async function admitEditor(event: RequestEvent, response: Response): Promise<boolean> {
+		const { token } = v.parse(signedIn, await response.json());
+		const [editor] = await db
+			.select({ id: user.id })
+			.from(session)
+			.innerJoin(user, eq(user.id, session.userId))
+			.where(and(eq(session.token, token), canUseAdmin));
+		if (!editor) {
+			await db.delete(session).where(eq(session.token, token));
+			return false;
+		}
+		setCookies(event.cookies, response.headers);
+		return true;
+	}
+
+	const isEditor = async (email: string) =>
+		(await db.$count(user, and(eq(user.email, email.toLowerCase()), canUseAdmin))) > 0;
 
 	return {
 		/** False until the first admin signs up. */
@@ -147,7 +198,16 @@ export function createAuthService(db: Database, options: AuthOptions) {
 
 		async signIn(event: RequestEvent, credentials: Credentials): Promise<SignInResult> {
 			const response = await post(event, '/sign-in/email', credentials);
-			return response.ok ? 'ok' : readFailedSignIn(response);
+			if (!response.ok) return readFailedSignIn(response);
+			return (await needsCode(response)) ? 'code-required' : 'ok';
+		},
+
+		/** Signs someone in with a code, after `signIn` said that it is required. */
+		async confirmSignIn(event: RequestEvent, code: string): Promise<ConfirmSignInResult> {
+			const response = await sendSignInCode(event, code);
+			if (!response.ok) return readFailedCode(response);
+			setCookies(event.cookies, response.headers);
+			return 'ok';
 		},
 
 		/**
@@ -159,24 +219,77 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			if (!response.ok) {
 				const result = await readFailedSignIn(response);
 				if (result !== 'suspended') return result;
-				const email = credentials.email.toLowerCase();
-				const isEditor = await db.$count(user, and(eq(user.email, email), canUseAdmin));
-				return isEditor ? 'suspended' : 'wrong-credentials';
+				return (await isEditor(credentials.email)) ? 'suspended' : 'wrong-credentials';
 			}
 
-			const { token } = v.parse(signedIn, await response.json());
-			const [editor] = await db
-				.select({ id: user.id })
-				.from(session)
-				.innerJoin(user, eq(user.id, session.userId))
-				.where(and(eq(session.token, token), canUseAdmin));
-			if (!editor) {
-				await db.delete(session).where(eq(session.token, token));
-				return 'wrong-credentials';
+			if (await needsCode(response)) {
+				if (!(await isEditor(credentials.email))) return 'wrong-credentials';
+				setCookies(event.cookies, response.headers);
+				return 'code-required';
 			}
+			return (await admitEditor(event, response)) ? 'ok' : 'wrong-credentials';
+		},
 
-			setCookies(event.cookies, response.headers);
-			return 'ok';
+		/** Like `confirmSignIn`, after `signInEditor`. */
+		async confirmSignInEditor(event: RequestEvent, code: string): Promise<ConfirmSignInResult> {
+			const response = await sendSignInCode(event, code);
+			if (!response.ok) return readFailedCode(response);
+			// They may have lost their role since they entered the password.
+			return (await admitEditor(event, response)) ? 'ok' : 'expired';
+		},
+
+		/** Whether a user needs a code to sign in. */
+		async hasTwoFactor(userId: string): Promise<boolean> {
+			const filter = and(eq(user.id, userId), eq(user.twoFactorEnabled, true));
+			return (await db.$count(user, filter)) > 0;
+		},
+
+		/**
+		 * Starts to turn on two-factor authentication for the signed-in user. Nothing changes until
+		 * `confirmTwoFactor` gets a code, which shows that the app works. Starting again makes a new secret.
+		 */
+		async setUpTwoFactor(
+			event: RequestEvent,
+			password: string
+		): Promise<TwoFactorSetup | 'already-on' | Exclude<ConfirmedChangeResult, 'ok'>> {
+			const response = await post(event, '/two-factor/enable', { password, method: 'totp' });
+			if (!response.ok) {
+				if (await hasCode(response, 'TOTP_ALREADY_ENABLED')) return 'already-on';
+				return readRefusedChange('Setting up two-factor authentication', response);
+			}
+			const { totpURI: uri, backupCodes } = v.parse(newTwoFactor, await response.json());
+			return { uri, secret: new URL(uri).searchParams.get('secret') ?? '', backupCodes };
+		},
+
+		/**
+		 * Turns it on, with a code from the app. Better Auth replaces the session then, so the rest of the
+		 * request can only find the user with `getSiteUser`.
+		 */
+		async confirmTwoFactor(event: RequestEvent, code: string): Promise<ConfirmTwoFactorResult> {
+			const response = await post(event, VERIFY_APP_CODE, { code });
+			if (response.ok) return 'ok';
+			const result = await readFailedCode(response);
+			if (result === 'locked' || result === 'suspended') return 'expired';
+			return result;
+		},
+
+		/** Turns it off for the signed-in user. Replaces the session, like `confirmTwoFactor`. */
+		async turnOffTwoFactor(event: RequestEvent, password: string): Promise<ConfirmedChangeResult> {
+			const response = await post(event, '/two-factor/disable', { password });
+			return response.ok
+				? 'ok'
+				: readRefusedChange('Turning off two-factor authentication', response);
+		},
+
+		/** Makes new backup codes for the signed-in user. The old ones stop working. */
+		async createBackupCodes(
+			event: RequestEvent,
+			password: string
+		): Promise<{ backupCodes: string[] } | 'not-on' | Exclude<ConfirmedChangeResult, 'ok'>> {
+			const response = await post(event, '/two-factor/generate-backup-codes', { password });
+			if (response.ok) return v.parse(newBackupCodes, await response.json());
+			if (await hasCode(response, 'TWO_FACTOR_NOT_ENABLED')) return 'not-on';
+			return readRefusedChange('Making backup codes', response);
 		},
 
 		/** Whether the app can send emails, which resetting a password and changing an email need. */
@@ -249,7 +362,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 				'INVALID_USER'
 			);
 			if (isInvalid) return 'invalid-token';
-			return readConfirmedChange('Confirming the email', response);
+			return readRefusedChange('Confirming the email', response);
 		},
 
 		/** Changes the password of the signed-in user, and signs them out on other devices. */
@@ -258,7 +371,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			input: { currentPassword: string; newPassword: string }
 		): Promise<ConfirmedChangeResult> {
 			const response = await post(event, '/change-password', input);
-			if (!response.ok) return readConfirmedChange('Changing the password', response);
+			if (!response.ok) return readRefusedChange('Changing the password', response);
 
 			// Better Auth can do this in the same step, but then replaces this session too. The rest
 			// of the request would still have the old one.
@@ -276,9 +389,30 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	};
 }
 
+const isSessionCookie = (name: string) => name.endsWith('cms.session_token');
+
 /** Whether a request may come from someone who is logged in, without asking the database. */
 export const hasSession = (cookies: Cookies): boolean =>
-	cookies.getAll().some(({ name }) => name.endsWith('cms.session_token'));
+	cookies.getAll().some(({ name }) => isSessionCookie(name));
+
+/** Whether someone entered their password, but not yet the code. Only Better Auth knows if it still counts. */
+export const isCodeRequired = (cookies: Cookies): boolean =>
+	cookies.getAll().some(({ name }) => name.endsWith('cms.two_factor'));
+
+/** The header without the cookie of a session. */
+const withoutSession = (cookie: string): string =>
+	cookie
+		.split(';')
+		.filter((part) => !isSessionCookie(part.split('=')[0]?.trim() ?? ''))
+		.join(';');
+
+const VERIFY_APP_CODE = '/two-factor/verify-totp';
+const VERIFY_BACKUP_CODE = '/two-factor/verify-backup-code';
+
+/** Backup codes are longer, and have letters. */
+const isAppCode = (code: string) => /^\d{6}$/.test(code);
+
+const needsCode = async (response: Response) => v.is(codeRequired, await response.clone().json());
 
 async function readFailedSignIn(response: Response): Promise<SignInResult> {
 	if (response.status === 429) return 'too-many-attempts';
@@ -287,10 +421,28 @@ async function readFailedSignIn(response: Response): Promise<SignInResult> {
 	throw await failure('Sign-in', response);
 }
 
-async function readConfirmedChange(
+/** Why a code to sign in, or to turn on two-factor authentication, was refused. */
+async function readFailedCode(response: Response): Promise<Exclude<ConfirmSignInResult, 'ok'>> {
+	if (await hasCode(response, 'ACCOUNT_TEMPORARILY_LOCKED')) return 'locked';
+	if (response.status === 429) return 'too-many-attempts';
+	if (await hasCode(response, 'INVALID_CODE', 'INVALID_BACKUP_CODE')) return 'wrong-code';
+	if (await hasCode(response, ACCOUNT_SUSPENDED)) return 'suspended';
+	const isExpired = await hasCode(
+		response,
+		'INVALID_TWO_FACTOR_COOKIE',
+		'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE',
+		// It was turned off in the meantime.
+		'TOTP_NOT_ENABLED',
+		'BACKUP_CODES_NOT_ENABLED'
+	);
+	if (isExpired) return 'expired';
+	throw await failure('Checking a code', response);
+}
+
+async function readRefusedChange(
 	action: string,
 	response: Response
-): Promise<ConfirmedChangeResult> {
+): Promise<Exclude<ConfirmedChangeResult, 'ok'>> {
 	if (response.status === 429) return 'too-many-attempts';
 	if (await hasCode(response, 'INVALID_PASSWORD')) return 'wrong-password';
 	throw await failure(action, response);

@@ -18,7 +18,8 @@ export default defineConfig({
 		// all login attempts.
 		{ name: 'users', testMatch: 'users.e2e.ts', dependencies: ['setup'] },
 		{ name: 'account', testMatch: 'account.e2e.ts', dependencies: ['users'] },
-		{ name: 'actions', testMatch: 'actions.e2e.ts', dependencies: ['account'] },
+		{ name: 'two-factor', testMatch: 'two-factor.e2e.ts', dependencies: ['account'] },
+		{ name: 'actions', testMatch: 'actions.e2e.ts', dependencies: ['two-factor'] },
 		{ name: 'visitors', testMatch: 'visitors.e2e.ts', dependencies: ['actions'] },
 		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['visitors'] },
 		{

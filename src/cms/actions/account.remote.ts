@@ -55,6 +55,10 @@ export const logIn = form(
 		// Doesn't say which one is wrong, as that would reveal who has an account.
 		if (result === 'wrong-credentials') invalid('Wrong email or password');
 		if (result === 'suspended') invalid('This account is suspended');
+		// Only editors have it, as the showcase has no form to turn it on. The admin panel logs them in here too.
+		if (result === 'code-required') {
+			invalid('This account needs a code from an app. Log in to the admin panel instead.');
+		}
 		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
 		redirect(303, cms.auth.readNext(getRequestEvent().url.searchParams.get('next'), '/account'));
 	}

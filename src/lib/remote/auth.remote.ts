@@ -8,14 +8,17 @@ import {
 	changePasswordSchema,
 	confirmEmailSchema,
 	forgotPasswordSchema,
+	passwordSchema,
 	resetPasswordSchema,
+	signInCodeSchema,
 	signInSchema,
 	signUpSchema
 } from '../core/credentials.js';
-import { ADMIN_PATH, LOGIN_PATH, SIGN_UP_PATH } from '../core/paths.js';
+import { ADMIN_PATH, LOGIN_CODE_PATH, LOGIN_PATH, SIGN_UP_PATH } from '../core/paths.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
+import { isCodeRequired } from '../server/services/auth.js';
 
 const TOO_MANY_ATTEMPTS = 'Too many attempts. Wait a minute and try again.';
 
@@ -33,15 +36,21 @@ export const canUseAdmin = query(async () => {
 	}
 });
 
-/** Sends visitors of the login and sign-up pages to the one they need, or to the admin panel if they can use it. */
-export const checkAuthPage = query(v.picklist(['login', 'sign-up']), async (page) => {
+/**
+ * Sends visitors of the login and sign-up pages to the one they need, or to the admin panel if they can
+ * use it. The page for a code is only for those who just entered their password.
+ */
+export const checkAuthPage = query(v.picklist(['login', 'code', 'sign-up']), async (page) => {
 	const { auth } = await getServices();
 
 	if (!(await auth.hasUsers())) {
 		if (page !== 'sign-up') redirect(303, SIGN_UP_PATH);
 	} else if ((await auth.getUser(getRequestEvent().request.headers))?.role) {
 		redirect(303, ADMIN_PATH);
-	} else if (page !== 'login') {
+	} else if (
+		page === 'sign-up' ||
+		(page === 'code' && !isCodeRequired(getRequestEvent().cookies))
+	) {
 		redirect(303, LOGIN_PATH);
 	}
 });
@@ -95,6 +104,20 @@ export const signIn = form(signInSchema, async ({ email, _password: password }) 
 
 	// Doesn't say which one is wrong, or that a visitor can't log in here: that would reveal who has an account.
 	if (result === 'wrong-credentials') invalid('Wrong email or password');
+	if (result === 'suspended') invalid('This account is suspended');
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+
+	redirect(303, result === 'code-required' ? LOGIN_CODE_PATH : ADMIN_PATH);
+});
+
+/** The second step of `signIn`, for those with two-factor authentication. */
+export const confirmSignIn = form(signInCodeSchema, async ({ _code: code }, issue) => {
+	const { auth } = await getServices();
+	const result = await auth.confirmSignInEditor(getRequestEvent(), code);
+
+	if (result === 'wrong-code') invalid(issue._code('Wrong code'));
+	if (result === 'expired') invalid('This took too long or too many attempts. Log in again.');
+	if (result === 'locked') invalid('Too many wrong codes. Wait 15 minutes and try again.');
 	if (result === 'suspended') invalid('This account is suspended');
 	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
 
@@ -174,6 +197,56 @@ export const changePassword = form(
 		return { changed: true };
 	}
 );
+
+/** Whether the signed-in user needs a code to log in. */
+export const hasTwoFactor = query(async () => {
+	const { id } = await requireEditor();
+	return (await getServices()).auth.hasTwoFactor(id);
+});
+
+/** Returns what the authenticator app needs. Nothing changes until `confirmTwoFactor`. */
+export const setUpTwoFactor = form(passwordSchema, async ({ _password: password }, issue) => {
+	await requireEditor();
+	const result = await (await getServices()).auth.setUpTwoFactor(getRequestEvent(), password);
+
+	if (result === 'wrong-password') invalid(issue._password('Wrong password'));
+	if (result === 'already-on') invalid('Two-factor authentication is already on');
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	return result;
+});
+
+// These two replace the session, and the rest of the request still has the old one. So nothing can be
+// refreshed here: send them with an empty `.updates()`, and refresh `hasTwoFactor` in the browser.
+
+export const confirmTwoFactor = form(signInCodeSchema, async ({ _code: code }, issue) => {
+	await requireEditor();
+	const result = await (await getServices()).auth.confirmTwoFactor(getRequestEvent(), code);
+
+	if (result === 'wrong-code') invalid(issue._code('Wrong code'));
+	if (result === 'expired') invalid('This no longer works. Close this and start again.');
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	return { confirmed: true };
+});
+
+export const turnOffTwoFactor = form(passwordSchema, async ({ _password: password }, issue) => {
+	await requireEditor();
+	const result = await (await getServices()).auth.turnOffTwoFactor(getRequestEvent(), password);
+
+	if (result === 'wrong-password') invalid(issue._password('Wrong password'));
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	return { off: true };
+});
+
+/** Returns new backup codes, which are only shown this once. The old ones stop working. */
+export const createBackupCodes = form(passwordSchema, async ({ _password: password }, issue) => {
+	await requireEditor();
+	const result = await (await getServices()).auth.createBackupCodes(getRequestEvent(), password);
+
+	if (result === 'wrong-password') invalid(issue._password('Wrong password'));
+	if (result === 'not-on') invalid('Two-factor authentication is off');
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	return result;
+});
 
 export const signOut = form(async () => {
 	const { auth } = await getServices();

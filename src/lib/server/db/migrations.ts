@@ -127,5 +127,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0031_suspended-users',
 		sql: 'ALTER TABLE "cms"."user" ADD COLUMN "suspended" boolean DEFAULT false NOT NULL;'
+	},
+	{
+		name: '0032_two-factor',
+		sql: 'CREATE TABLE "cms"."two_factor" (\n\t"id" text PRIMARY KEY NOT NULL,\n\t"secret" text NOT NULL,\n\t"backup_codes" text NOT NULL,\n\t"user_id" text NOT NULL,\n\t"verified" boolean DEFAULT true,\n\t"failed_verification_count" integer DEFAULT 0,\n\t"locked_until" timestamp\n);\n\nALTER TABLE "cms"."user" ADD COLUMN "two_factor_enabled" boolean DEFAULT false;\nALTER TABLE "cms"."two_factor" ADD CONSTRAINT "two_factor_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "cms"."user"("id") ON DELETE cascade ON UPDATE no action;\nCREATE INDEX "twoFactor_secret_idx" ON "cms"."two_factor" USING btree ("secret");\nCREATE INDEX "twoFactor_userId_idx" ON "cms"."two_factor" USING btree ("user_id");'
 	}
 ];
