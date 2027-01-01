@@ -179,7 +179,8 @@ it('has to be verified again for another account or site', async () => {
 	expect(await create().open()).toBeDefined();
 });
 
-it('only accepts what Search Console calls a site', () => {
+it('only accepts what Search Console calls a site', async () => {
+	expect((await create({ property: '' }).get()).property).toBe(SITE);
 	expect(() => create({ property: 'example.com' })).toThrow('`property` has to be');
 	expect(() => create({ property: 'https://example.com' })).toThrow('`property` has to be');
 });

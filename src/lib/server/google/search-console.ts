@@ -28,10 +28,11 @@ export interface SearchConsole {
  * verifies the site for it there, so it doesn't have to be added in Search Console.
  */
 export function searchConsole({ key, property, endpoint }: SearchConsoleOptions): SearchConsole {
-	if (property !== undefined && !/^(https?:\/\/[^/]+\/|sc-domain:[^/:]+$)/.test(property)) {
+	if (property && !/^(https?:\/\/[^/]+\/|sc-domain:[^/:]+$)/.test(property)) {
 		throw new Error(
 			'searchConsole: `property` has to be like `sc-domain:example.com` or `https://example.com/`'
 		);
 	}
-	return { property, ...openWithKey(key, endpoint) };
+	// An environment variable can be there but empty.
+	return { property: property || undefined, ...openWithKey(key, endpoint) };
 }

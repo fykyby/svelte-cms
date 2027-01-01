@@ -26,6 +26,23 @@
 	});
 </script>
 
+{#snippet details()}
+	<dl class="grid gap-4 rounded-panel border p-(--panel-padding)">
+		<div class="grid gap-1">
+			<dt class="font-medium">{method === 'dns' ? 'Whole domain' : 'Site'}</dt>
+			<dd class="break-words text-muted-foreground">{site}</dd>
+		</div>
+		<div class="grid gap-1">
+			<dt class="font-medium">Service account</dt>
+			<dd class="break-words text-muted-foreground">{account}</dd>
+		</div>
+		<div class="grid gap-1">
+			<dt class="font-medium">Status</dt>
+			<dd class="text-muted-foreground">{isVerified ? 'Verified' : 'Not verified yet'}</dd>
+		</div>
+	</dl>
+{/snippet}
+
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-2xl">
 		<Dialog.Header>
@@ -47,33 +64,25 @@
 				</Dialog.Footer>
 			{/if}
 		{:else}
-			<dl class="grid gap-4 rounded-panel border p-(--panel-padding)">
-				<div class="grid gap-1">
-					<dt class="font-medium">{method === 'dns' ? 'Whole domain' : 'Site'}</dt>
-					<dd class="break-words text-muted-foreground">{site}</dd>
-				</div>
-				<div class="grid gap-1">
-					<dt class="font-medium">Service account</dt>
-					<dd class="break-words text-muted-foreground">{account}</dd>
-				</div>
-				<div class="grid gap-1">
-					<dt class="font-medium">Status</dt>
-					<dd class="text-muted-foreground">{isVerified ? 'Verified' : 'Not verified yet'}</dd>
-				</div>
-			</dl>
-			{#if isVerified}
-				<p class="text-muted-foreground">
-					{method === 'dns'
-						? 'Keep the DNS record, or Google takes the access away.'
-						: 'The CMS keeps a tag for Google on the home page.'}
-					If the numbers stop, verify the site again.
-				</p>
-			{:else if method === 'dns'}
-				<SearchDnsRecord />
+			{#if method === 'dns' && !isVerified}
+				<DialogScroll>
+					{@render details()}
+					<SearchDnsRecord />
+				</DialogScroll>
 			{:else}
+				{@render details()}
 				<p class="text-muted-foreground">
-					The CMS adds a tag to the home page, and Google checks that it is there. Visitors don't
-					see it. The site has to be online at this address. The first numbers can take a few days.
+					{#if !isVerified}
+						The CMS adds a tag to the home page, and Google checks that it is there. Visitors don't
+						see it. The site has to be online at this address. The first numbers can take a few
+						days.
+					{:else if method === 'dns'}
+						Keep the DNS record, or Google takes the access away. If the numbers stop, verify the
+						domain again.
+					{:else}
+						The CMS keeps a tag for Google on the home page. If the numbers stop, verify the site
+						again.
+					{/if}
 				</p>
 			{/if}
 			<form {...form} class="grid gap-6">
@@ -85,7 +94,7 @@
 						variant={isVerified ? 'outline' : 'default'}
 						loading={!!verify.pending}
 					>
-						{isVerified ? 'Verify again' : 'Verify this site'}
+						{isVerified ? 'Verify again' : `Verify this ${method === 'dns' ? 'domain' : 'site'}`}
 					</Button.Root>
 				</Dialog.Footer>
 			</form>

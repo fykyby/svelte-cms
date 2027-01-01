@@ -10,9 +10,11 @@
 	const code = `createCms({
   // …
   searchConsole: searchConsole({
-    key: GOOGLE_SERVICE_ACCOUNT
+    key: GOOGLE_SERVICE_ACCOUNT,
+    property: SEARCH_CONSOLE_PROPERTY
   })
 });`;
+	const domainEnv = `SEARCH_CONSOLE_PROPERTY="sc-domain:example.com"`;
 </script>
 
 {#snippet external(href: string, text: string)}
@@ -72,14 +74,10 @@
 		<h3 class="font-medium">Use It in the App</h3>
 		<p class="mt-1 mb-3 text-muted-foreground">
 			Pass the variable to <Code.Root>createCms</Code.Root>, unless the code does that already, and
-			restart the app.
+			restart the app. <Code.Root>SEARCH_CONSOLE_PROPERTY</Code.Root> is only for a whole domain, as described
+			below, and can be missing.
 		</p>
 		<CodeBlock.Root {code} />
-		<p class="mt-3 text-muted-foreground">
-			The numbers are for the address of the site. To see those of a whole domain with all of its
-			subdomains, add <Code.Root>property: 'sc-domain:example.com'</Code.Root>. You then need to add
-			a DNS record.
-		</p>
 	</li>
 	<li>
 		<h3 class="font-medium">Verify the Site</h3>
@@ -89,3 +87,18 @@
 		</p>
 	</li>
 </ol>
+
+<section class="border-t pt-6">
+	<h3 class="font-medium">For a Whole Domain</h3>
+	<p class="mt-1 text-muted-foreground">
+		The steps above show the numbers of one address, which is enough for most sites. Only choose the
+		whole domain to see those of all of its subdomains together, such as www and blog. You need
+		access to the DNS settings of the domain for it.
+	</p>
+	<p class="mt-2 mb-3 text-muted-foreground">
+		Add this environment variable next to the key, and restart the app. Put your main domain in
+		place of example.com, without <Code.Root>https://</Code.Root> or <Code.Root>www.</Code.Root>.
+		This dialog then shows the DNS record to add, and where.
+	</p>
+	<CodeBlock.Root title=".env" code={domainEnv} />
+</section>
