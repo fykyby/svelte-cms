@@ -25,10 +25,6 @@
 </script>
 
 <AdminPage title="SEO Settings">
-	<p class="max-w-prose text-subhead text-muted-foreground">
-		What search engines, shared links and crawlers get for the whole site. Each page has its own
-		title, description and image in its settings.
-	</p>
 	<ItemList.Root card>
 		<SettingRow
 			title="Search Engines"

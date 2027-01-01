@@ -158,12 +158,6 @@
 {/snippet}
 
 <AdminPage title="SEO Check" fill>
-	<p class="max-w-prose text-subhead text-muted-foreground">
-		What could be better for search engines,
-		{query.drafts ? 'if every saved draft were published.' : 'in everything that is live.'}
-		Headings and texts are read from the pages themselves, so they join the list after a moment. Links
-		in the site's code aren't checked.
-	</p>
 	<Toolbar actions={filters}>
 		<div class="flex flex-wrap gap-3">
 			{#if pageIds.length}
