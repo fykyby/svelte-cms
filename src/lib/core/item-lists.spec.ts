@@ -97,9 +97,17 @@ describe('columns', () => {
 			'kind',
 			'open',
 			'day',
-			'seats'
+			'seats',
+			'createdAt',
+			'updatedAt'
 		]);
-		expect(getDefaultColumns(events)).toEqual(['slug', 'category', 'tags']);
+		expect(getDefaultColumns(events)).toEqual([
+			'slug',
+			'category',
+			'tags',
+			'createdAt',
+			'updatedAt'
+		]);
 		const own = defineCollection({ name: 'x', label: 'X', fields, columns: ['day', 'kind'] });
 		expect(getDefaultColumns(own)).toEqual(['kind', 'day']);
 	});
@@ -113,7 +121,9 @@ describe('columns', () => {
 		expect(findColumns(own).map((key) => getColumnSort(own, key))).toEqual([
 			'slug',
 			'field.status',
-			undefined
+			undefined,
+			'created',
+			'updated'
 		]);
 	});
 
@@ -126,16 +136,16 @@ describe('columns', () => {
 		const values = readColumns(events, keys, data, new Map([[NEWS, 'News']]));
 		expect(values.tags).toEqual([{ id: NEWS, title: 'News' }]);
 		const describe = (key: keyof typeof fields) =>
-			describeColumn({ locale: 'en' }, events.fields[key], values[key]);
+			describeColumn(events.fields[key], values[key], 'en');
 		expect(
 			['category', 'kind', 'open', 'day', 'seats'].map((key) => describe(key as 'kind'))
-		).toEqual(['News', 'Talk', 'No', 'May 31, 2026', '1,500']);
-		expect(describeColumn({}, fields.seats, null)).toBe('');
+		).toEqual(['News', 'Talk', 'No', '2026-05-31', '1,500']);
+		expect(describeColumn(fields.seats, null)).toBe('');
 	});
 
 	it('are empty until their values have loaded', () => {
 		for (const field of Object.values(fields)) {
-			expect(describeColumn({}, field, undefined)).toBe('');
+			expect(describeColumn(field, undefined)).toBe('');
 		}
 	});
 });

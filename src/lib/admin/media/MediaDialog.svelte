@@ -1,6 +1,16 @@
 <script lang="ts">
-	import { Alert, Button, Dialog, Field, Switch, Textarea, toast } from '@fykyby/svelte-ui';
+	import {
+		Alert,
+		Button,
+		DescriptionList,
+		Dialog,
+		Field,
+		Switch,
+		Textarea,
+		toast
+	} from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { showMoment } from '../../core/admin-dates.js';
 	import { updateMediaSchema, type MediaItem } from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
 	import DialogScroll from '../DialogScroll.svelte';
@@ -107,6 +117,11 @@
 						<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
 					</Field.Root>
 				{/if}
+				<DescriptionList.Root variant="grid">
+					<DescriptionList.Item term="Uploaded">
+						{showMoment(item.createdAt)}
+					</DescriptionList.Item>
+				</DescriptionList.Root>
 			</DialogScroll>
 			<Dialog.Footer>
 				<Button.Root variant="outline" onclick={askToDelete}>Delete</Button.Root>

@@ -8,6 +8,7 @@
 	import DialogScroll from '../DialogScroll.svelte';
 	import RedirectOffer from '../redirects/RedirectOffer.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
+	import SavedDates from '../SavedDates.svelte';
 	import PageFields from './PageFields.svelte';
 
 	interface Props {
@@ -63,6 +64,14 @@
 				<FormAlerts issues={edit.fields.issues()} />
 				<DialogScroll>
 					<PageFields collection={page.collection} fields={edit.fields} {config} {page} />
+					<section class="grid grid-cols-1 gap-4 border-t pt-6">
+						<h3 class="text-headline">Dates</h3>
+						<SavedDates
+							createdAt={page.createdAt}
+							updatedAt={page.updatedAt}
+							liveUpdatedAt={page.liveUpdatedAt}
+						/>
+					</section>
 				</DialogScroll>
 				<Dialog.Footer>
 					<Button.Root type="submit" loading={!!edit.pending}>Save</Button.Root>

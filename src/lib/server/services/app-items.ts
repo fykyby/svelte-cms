@@ -10,8 +10,10 @@ import {
 import type { CollectionDefinition } from '../../core/definitions.js';
 import { isId, type Fields } from '../../core/fields.js';
 import { readFilters, resolveFilters, type ListFilter } from '../../core/filters.js';
+import { isItemDate } from '../../core/item-lists.js';
 import {
 	findTitleField,
+	type ItemDate,
 	type ItemList,
 	type ItemsQuery,
 	type ItemValues,
@@ -22,7 +24,7 @@ import { createSlugId, findSlugProblem, toSlug } from '../../core/slugs.js';
 import type { Database } from '../db/index.js';
 import { items } from '../db/schema.js';
 import { SlugError } from './errors.js';
-import { getItemPaths, getTemplates } from './item-paths.js';
+import { foundColumns, getItemPaths, getTemplates } from './item-paths.js';
 import { checkItem, checkRelations, preparePublished } from './item-relations.js';
 import { itemStatus, type ItemService } from './items.js';
 import { loadLists, toLiveItem } from './live-items.js';
@@ -43,7 +45,6 @@ export type ItemInput<F extends Fields> = { [Key in keyof F]?: ReturnType<F[Key]
 export type AppItem<F extends Fields> = Omit<ItemValues<F>, 'publishedAt'> & {
 	/** When it first went live. Undefined if it isn't live. */
 	publishedAt: Date | undefined;
-	createdAt: Date;
 	/** The id of the user it belongs to, if it was created with one. */
 	owner: string | undefined;
 	/** Always `draft` in a private collection. */
@@ -63,8 +64,8 @@ export interface ListOptions<F extends Fields> extends ReadOptions {
 	page?: number;
 	/** Defaults to 12. */
 	perPage?: number;
-	/** The field to sort by. Defaults to when the items first went live. */
-	orderBy?: keyof F & string;
+	/** The field to sort by, or one of the dates that every item has. Defaults to `createdAt`. */
+	orderBy?: (keyof F & string) | ItemDate;
 	/** Defaults to `desc`: the newest, latest or highest first. */
 	order?: 'asc' | 'desc';
 	/** Items have to pass all of them, like `{ field: 'category', is: 'is', value: id }`. */
@@ -132,12 +133,7 @@ export function createAppItemService(
 			const isTheirs = matchOwner(options);
 			if (typeof by === 'string' && !isId(by)) return;
 			const [row] = await db
-				.select({
-					id: items.id,
-					slug: items.slug,
-					publishedAt: items.publishedAt,
-					content: items[saved]
-				})
+				.select(foundColumns(saved))
 				.from(items)
 				.where(
 					and(
@@ -291,7 +287,6 @@ export function createAppItemService(
 			db
 				.select({
 					id: items.id,
-					createdAt: items.createdAt,
 					publishedAt: items.publishedAt,
 					owner: items.owner,
 					status: itemStatus
@@ -309,11 +304,10 @@ export function createAppItemService(
 			const info = infos.get(item.id);
 			// It can be deleted in the meantime.
 			if (!info) return [];
-			const { createdAt, publishedAt, owner, status } = info;
+			const { publishedAt, owner, status } = info;
 			// Once in the config, the exact types of the fields are no longer known.
 			const shown = {
 				...show(item),
-				createdAt,
 				publishedAt: publishedAt ?? undefined,
 				owner: owner ?? undefined,
 				status
@@ -340,7 +334,8 @@ function toQuery<F extends Fields>(
 ): ItemsQuery {
 	const { label, fields } = collection;
 	const searched = search?.fields ?? [];
-	for (const key of [...(orderBy === undefined ? [] : [orderBy]), ...searched]) {
+	const sorted = orderBy === undefined || isItemDate(orderBy) ? [] : [orderBy];
+	for (const key of [...sorted, ...searched]) {
 		if (!Object.hasOwn(fields, key)) throw new ContentError(`${label} have no field "${key}"`);
 	}
 	const resolved = filters.map((filter) => {

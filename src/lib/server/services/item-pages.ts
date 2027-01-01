@@ -5,7 +5,7 @@ import type { CollectionDefinition, ItemPage } from '../../core/definitions.js';
 import type { LiveItem } from '../../core/items.js';
 import type { Database } from '../db/index.js';
 import { items } from '../db/schema.js';
-import { getItemPaths } from './item-paths.js';
+import { foundColumns, getItemPaths } from './item-paths.js';
 import { toLiveItem } from './live-items.js';
 import type { MediaService } from './media.js';
 import { createItemReader } from './shown-items.js';
@@ -40,10 +40,7 @@ export async function* findItemPages(
 	for (;;) {
 		const rows = await db
 			.select({
-				id: items.id,
-				slug: items.slug,
-				publishedAt: items.publishedAt,
-				content: items[version],
+				...foundColumns(version),
 				changedAt: items.publishedChangedAt
 			})
 			.from(items)

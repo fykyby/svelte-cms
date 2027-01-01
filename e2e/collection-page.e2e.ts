@@ -102,7 +102,7 @@ test('connects the fields of a block to the item', async ({ page }) => {
 	// A date is shown as text in the format that is chosen.
 	await button('Disconnect Title').click();
 	await button('Connect Title').click();
-	await page.getByRole('menuitem', { name: 'Date' }).click();
+	await page.getByRole('menuitem', { name: 'Date', exact: true }).click();
 	await title.getByRole('combobox', { name: 'Format' }).click();
 	await page.getByRole('option', { name: 'January 2026' }).click();
 	await publish();

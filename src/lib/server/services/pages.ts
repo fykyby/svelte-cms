@@ -98,7 +98,10 @@ const summary = {
 	index: sql<boolean>`coalesce((${pages.draft} ->> 'index')::boolean, true)`,
 	loginRequired: sql<boolean>`coalesce((${pages.draft} ->> 'loginRequired')::boolean, false)`,
 	image: sql<string>`coalesce(${pages.draft} ->> 'image', '')`,
-	status: pageStatus
+	status: pageStatus,
+	createdAt: pages.createdAt,
+	updatedAt: pages.updatedAt,
+	liveUpdatedAt: pages.publishedAt
 };
 
 /** How old the page for errors can be that visitors get while the database can't be reached. */
@@ -148,7 +151,11 @@ export interface AppPage {
 	index: boolean;
 	/** Whether only visitors who are logged in can see it. */
 	loginRequired: boolean;
+	/** When it was last published. */
 	publishedAt: Date;
+	createdAt: Date;
+	/** When what visitors see last changed. Saving a draft doesn't change it. */
+	updatedAt: Date;
 }
 
 const live = {
@@ -158,7 +165,9 @@ const live = {
 	description: sql<string>`coalesce(${pages.published} ->> 'description', '')`,
 	index: sql<boolean>`coalesce((${pages.published} ->> 'index')::boolean, true)`,
 	loginRequired: sql<boolean>`coalesce((${pages.published} ->> 'loginRequired')::boolean, false)`,
-	publishedAt: sql`${pages.publishedAt}`.mapWith(pages.publishedAt)
+	publishedAt: sql`${pages.publishedAt}`.mapWith(pages.publishedAt),
+	createdAt: pages.createdAt,
+	updatedAt: sql`${pages.publishedAt}`.mapWith(pages.publishedAt)
 };
 
 export function createPageService(
@@ -303,7 +312,9 @@ export function createPageService(
 						...sortBy(sort, {
 							path: pages.path,
 							title: sql`lower(${summary.title})`,
-							status: statusRank(pageStatus)
+							status: statusRank(pageStatus),
+							created: pages.createdAt,
+							updated: pages.updatedAt
 						}),
 						asc(pages.path)
 					)

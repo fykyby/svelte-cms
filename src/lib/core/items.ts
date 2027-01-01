@@ -20,7 +20,17 @@ export interface ItemInfo {
 	url: string | undefined;
 	/** When it first went live. */
 	publishedAt: Date;
+	/** When it was added, which can be long before it went live. */
+	createdAt: Date;
+	/**
+	 * When what visitors see last changed. Saving a draft doesn't change it. For a draft, and for an item
+	 * of a private collection, it is when that was last changed.
+	 */
+	updatedAt: Date;
 }
+
+/** What items can be sorted by besides their fields. */
+export type ItemDate = 'createdAt' | 'updatedAt';
 
 /** The fields without the relations to the same collection. */
 type OtherFields<F extends Fields> = {
@@ -52,7 +62,7 @@ export interface ItemsQuery {
 	perPage: number;
 	/** Whether the other items are on more pages. */
 	paginated: boolean;
-	/** The key of the field to sort by, instead of when the items went live. */
+	/** The key of the field to sort by, or an `ItemDate`. Without it, that is `createdAt`. */
 	orderBy?: string;
 	order: 'asc' | 'desc';
 	/** Items have to pass all of them. */
@@ -98,7 +108,7 @@ export interface LoadedItems {
 	links?: LinkPaths;
 }
 
-const RESERVED: (keyof ItemInfo)[] = ['id', 'slug', 'url', 'publishedAt'];
+const RESERVED: (keyof ItemInfo)[] = ['id', 'slug', 'url', 'publishedAt', 'createdAt', 'updatedAt'];
 const DEFAULT_PER_PAGE = 12;
 
 interface ItemsOptions<F extends Fields, Key extends keyof F> {
@@ -109,8 +119,8 @@ interface ItemsOptions<F extends Fields, Key extends keyof F> {
 	perPage?: number;
 	/** Shows only this many, without other pages. */
 	limit?: number;
-	/** The field to sort by. Defaults to when the items first went live. */
-	orderBy?: keyof F & string;
+	/** The field to sort by, or one of the dates that every item has. Defaults to `createdAt`. */
+	orderBy?: (keyof F & string) | ItemDate;
 	/** Defaults to `desc`: the newest, latest or highest first. */
 	order?: 'asc' | 'desc';
 }
@@ -156,11 +166,12 @@ export function items<F extends Fields, Key extends keyof F & string = keyof F &
 /** An item's fields and what the CMS adds to them, as components get them. */
 export function showItem(
 	fields: Fields,
-	{ id, slug, url, publishedAt, data }: LiveItem,
+	{ data, id, slug, url, publishedAt, createdAt, updatedAt }: LiveItem,
 	files: MediaFiles,
 	loaded?: LoadedItems
 ): Record<string, unknown> {
-	return { ...showFields(fields, data, files, loaded), id, slug, url, publishedAt };
+	const info: ItemInfo = { id, slug, url, publishedAt, createdAt, updatedAt };
+	return { ...showFields(fields, data, files, loaded), ...info };
 }
 
 function emptyList(perPage: number): ItemList<LiveItem> {

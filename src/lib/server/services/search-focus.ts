@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { ContentError } from '../../core/content.js';
 import { NO_FOCUS, type FocusTarget, type SearchFocus } from '../../core/search-focus.js';
 import type { Database } from '../db/index.js';
@@ -23,7 +23,11 @@ export function createSearchFocusService(db: Database) {
 			const isEmpty = !phrase && !others.length && !intent;
 			const saved = await db
 				.update(table)
-				.set({ focus: isEmpty ? null : { phrase, more: others, intent } })
+				.set({
+					focus: isEmpty ? null : { phrase, more: others, intent },
+					// The page or item itself is still as it was.
+					updatedAt: sql`${table.updatedAt}`
+				})
 				.where(eq(table.id, id))
 				.returning({ id: table.id });
 			if (!saved.length) throw new ContentError('This no longer exists');

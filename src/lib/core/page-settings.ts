@@ -90,4 +90,9 @@ export interface PageSummary extends PageSettings {
 	/** The collection whose items it shows, one at a time. */
 	collection: string | null;
 	status: PageStatus;
+	createdAt: Date;
+	/** When anything about it was last saved. */
+	updatedAt: Date;
+	/** When what visitors see last changed. Null if it isn't live. */
+	liveUpdatedAt: Date | null;
 }

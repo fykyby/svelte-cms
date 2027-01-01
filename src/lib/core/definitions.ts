@@ -1,7 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { Breadcrumb } from './breadcrumbs.js';
 import type { Fields, FieldValues } from './fields.js';
-import { assertItemFields, type ItemValues } from './items.js';
+import { assertItemFields, type ItemDate, type ItemValues } from './items.js';
 import { connectSelf } from './relations.js';
 import type { CmsImage } from './media.js';
 import { assertSettings } from './settings.js';
@@ -74,9 +74,9 @@ export interface CollectionDefinition<F extends Fields = Fields> extends Collect
 interface ColumnOptions<F extends Fields> {
 	/**
 	 * The columns of the list in the admin panel, next to the title and the status. Editors can choose
-	 * others. Defaults to the slug and the relations.
+	 * others. Defaults to the slug, the relations and both dates.
 	 */
-	columns?: readonly ((keyof F & string) | 'slug')[];
+	columns?: readonly ((keyof F & string) | 'slug' | ItemDate)[];
 }
 
 type ItemSource = CollectionDefinition | undefined;

@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
+import { isItemDate } from '../../core/item-lists.js';
 import { summarize } from '../../core/fields.js';
 import {
 	findTitleField,
@@ -16,20 +17,20 @@ import type { Database } from '../db/index.js';
 import { contains } from '../search.js';
 import { items } from '../db/schema.js';
 import { passesFilter, savedText } from './item-filters.js';
-import { getItemPaths, getTemplates, type AddressedItem, type FoundItem } from './item-paths.js';
+import {
+	foundColumns,
+	getItemPaths,
+	getTemplates,
+	getUpdatedAt,
+	type AddressedItem,
+	type FoundItem
+} from './item-paths.js';
 import type { ContentVersion } from './version.js';
 
 type Reader = Pick<Database, 'select' | '$count'>;
 
 /** Visitors choose from a menu, which is no use with more options. */
 const MAX_OPTIONS = 100;
-
-const columnsOf = (version: ContentVersion) => ({
-	id: items.id,
-	slug: items.slug,
-	publishedAt: items.publishedAt,
-	content: items[version]
-});
 
 const isIn = (collection: string, version: ContentVersion) =>
 	and(eq(items.collection, collection), isNotNull(items[version]));
@@ -61,7 +62,7 @@ export async function loadRelated(
 			if (!names.length) return [];
 			const saved = isPrivate ? 'draft' : version;
 			return db
-				.select({ ...columnsOf(saved), collection: items.collection })
+				.select({ ...foundColumns(saved), collection: items.collection })
 				.from(items)
 				.where(
 					and(inArray(items.id, ids), inArray(items.collection, names), isNotNull(items[saved]))
@@ -101,7 +102,7 @@ export async function loadOptions(
 			collections.map(async ({ name, fields }) => {
 				const titleField = findTitleField(fields);
 				const rows = await db
-					.select(columnsOf(version))
+					.select(foundColumns(version))
 					.from(items)
 					.where(isIn(name, version))
 					.orderBy(
@@ -147,7 +148,7 @@ async function loadList(
 		collection,
 		perPage,
 		paginated,
-		orderBy,
+		orderBy = 'createdAt',
 		order,
 		filters = [],
 		search,
@@ -160,13 +161,11 @@ async function loadList(
 ): Promise<ItemList<LiveItem>> {
 	const current = paginated ? page : 1;
 	const saved = items[version];
-	// A draft that never went live would do so now.
-	const publishedAt =
-		version === 'draft' ? sql`coalesce(${items.publishedAt}, now())` : sql`${items.publishedAt}`;
+	const dates = { createdAt: items.createdAt, updatedAt: getUpdatedAt(version) };
 	// Empty fields are saved as null or an empty text, and always go last.
-	const key = orderBy
-		? sql`nullif(nullif(${saved} -> 'data' -> ${orderBy}::text, 'null'), '""')`
-		: publishedAt;
+	const key = isItemDate(orderBy)
+		? dates[orderBy]
+		: sql`nullif(nullif(${saved} -> 'data' -> ${orderBy}::text, 'null'), '""')`;
 	const filter = and(
 		isIn(collection.name, version),
 		...filters.map((filter) => passesFilter(filter, saved)),
@@ -178,13 +177,11 @@ async function loadList(
 
 	const [rows, count] = await Promise.all([
 		db
-			.select(columnsOf(version))
+			.select(foundColumns(version))
 			.from(items)
 			.where(filter)
 			.orderBy(
 				sql`${key} ${direction} nulls last`,
-				// Those that never went live would all do so at the same moment.
-				...(version === 'draft' ? [sql`${items.createdAt} ${direction}`] : []),
 				// The id keeps items with equal values from moving between pages.
 				items.id
 			)
@@ -221,9 +218,9 @@ const toAddressed = ({
 });
 
 export function toLiveItem(
-	{ id, slug, publishedAt, content }: FoundItem,
+	{ content, publishedAt, ...item }: FoundItem,
 	url: string | undefined
 ): LiveItem {
 	// Only a draft that never went live has no date, and would get the current one.
-	return { id, slug, url, publishedAt: publishedAt ?? new Date(), data: content?.data ?? {} };
+	return { ...item, url, publishedAt: publishedAt ?? new Date(), data: content?.data ?? {} };
 }

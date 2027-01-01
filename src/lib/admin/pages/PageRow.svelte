@@ -8,6 +8,7 @@
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { showDate, showMoment } from '../../core/admin-dates.js';
 	import type { PageListQuery } from '../../core/page-lists.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
@@ -42,6 +43,12 @@
 		ondelete
 	}: Props = $props();
 </script>
+
+{#snippet date(value: Date)}
+	<span class="whitespace-nowrap text-muted-foreground tabular-nums" title={showMoment(value)}>
+		{showDate(value)}
+	</span>
+{/snippet}
 
 {#snippet status()}
 	<div class="flex items-center gap-2">
@@ -78,6 +85,8 @@
 		<div class="truncate text-muted-foreground" title={page.title}>{page.title}</div>
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden">{@render status()}</Table.Cell>
+	<Table.Cell class="max-lg:hidden">{@render date(page.createdAt)}</Table.Cell>
+	<Table.Cell class="max-md:hidden">{@render date(page.updatedAt)}</Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>

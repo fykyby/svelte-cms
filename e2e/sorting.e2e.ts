@@ -53,6 +53,12 @@ test('sorts pages, and keeps the order in the address', async ({ page }) => {
 	await expect(page).toHaveURL('/_/admin?search=sorted');
 	await expect(rows(page)).toContainText([a, b, c]);
 	await check(page, 'Status', [a, b, c], [c, b, a]);
+	for (const [index, path] of [b, c, a].entries()) {
+		const date = new Date(Date.UTC(2026, 0, index + 1));
+		await sql`update cms.pages set updated_at = ${date} where path = ${path}`;
+	}
+	await page.reload({ waitUntil: 'networkidle' });
+	await check(page, 'Updated', [b, c, a], [a, c, b]);
 	await open(page, '/_/admin?search=sorted&sort=nonsense');
 	await expect(rows(page)).toContainText([a, b, c]);
 });

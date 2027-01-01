@@ -74,6 +74,8 @@ const item = (data: Record<string, unknown>): LiveItem => ({
 	slug: 'hello',
 	url: '/posts/hello',
 	publishedAt: new Date(0),
+	createdAt: new Date(0),
+	updatedAt: new Date(0),
 	data
 });
 
@@ -99,6 +101,12 @@ it('connects fields with the same name', () => {
 		price: { from: 'price', format: 'number' }
 	});
 	expect(matchConnections(config, { title: date() }, posts)).toEqual({});
+});
+
+it('shows when an item was created where it once showed when it went live', () => {
+	expect(readConnections(config, { day: date() }, posts, { day: { from: 'publishedAt' } })).toEqual(
+		{ day: { from: 'createdAt' } }
+	);
 });
 
 it('drops connections that no longer work', () => {

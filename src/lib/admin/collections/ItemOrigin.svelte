@@ -1,21 +1,23 @@
 <script lang="ts">
+	import { DescriptionList } from '@fykyby/svelte-ui';
 	import type { ItemDraft } from '../../core/collections.js';
-	import FormField from '../FormField.svelte';
+	import SavedDates from '../SavedDates.svelte';
 
 	/**
-	 * What the CMS knows about an item besides its fields: when it was saved first, such as when a visitor
-	 * sent it, and whose it is, if the app's code says so.
+	 * What the CMS knows about an item besides its fields: when it was created, such as when a visitor
+	 * sent it, when it was updated, and whose it is, if the app's code says so.
 	 */
 	let { item }: { item: ItemDraft } = $props();
 </script>
 
-<div class={['grid grid-cols-1 gap-6', item.owner && 'sm:grid-cols-2']}>
-	<FormField
-		label="Created"
-		value={item.createdAt.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}
-		readonly
-	/>
+<SavedDates
+	createdAt={item.createdAt}
+	updatedAt={item.updatedAt}
+	liveUpdatedAt={item.liveUpdatedAt}
+>
 	{#if item.owner}
-		<FormField label="Belongs to" value="{item.owner.name} ({item.owner.email})" readonly />
+		<DescriptionList.Item term="Belongs to">
+			{item.owner.name} ({item.owner.email})
+		</DescriptionList.Item>
 	{/if}
-</div>
+</SavedDates>

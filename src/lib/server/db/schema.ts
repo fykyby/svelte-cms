@@ -207,8 +207,8 @@ export const items = cmsSchema.table(
 	(table) => [
 		unique('items_collection_slug_unique').on(table.collection, table.slug),
 		// These have the order of the lists, newest first, so that Postgres only reads one page of them.
-		index('items_collection_published_at_idx')
-			.on(table.collection, table.publishedAt.desc().nullsLast(), table.id)
+		index('items_collection_live_idx')
+			.on(table.collection, table.createdAt.desc().nullsLast(), table.id)
 			.where(sql`${table.published} is not null`),
 		index('items_collection_created_at_idx').on(table.collection, table.createdAt, table.id),
 		index('items_owner_idx')

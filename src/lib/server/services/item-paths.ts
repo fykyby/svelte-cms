@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { findCollection, findPublicCollection, type CmsConfig } from '../../core/config.js';
 import type { StoredItem } from '../../core/content.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
@@ -128,9 +128,35 @@ function findTarget(
 }
 
 /** An item with the version of its content that was asked for. */
-export interface FoundItem extends Pick<typeof items.$inferSelect, 'id' | 'slug' | 'publishedAt'> {
+export interface FoundItem extends Pick<
+	typeof items.$inferSelect,
+	'id' | 'slug' | 'publishedAt' | 'createdAt' | 'updatedAt'
+> {
 	content: StoredItem | null;
 }
+
+/**
+ * When a version of an item last changed. For what is live, that isn't when its draft was saved. Items
+ * that were last published before this was saved have at least the day they first went live.
+ */
+export function getUpdatedAt(version: ContentVersion): SQL<Date> {
+	const live = sql`coalesce(${items.publishedChangedAt}, ${items.publishedAt}, ${items.updatedAt})`;
+	const found =
+		version === 'published'
+			? live
+			: sql`case when ${items.published} = ${items.draft} then ${live} else ${items.updatedAt} end`;
+	return found.mapWith(items.updatedAt);
+}
+
+/** What to select for a `FoundItem`. */
+export const foundColumns = (version: ContentVersion) => ({
+	id: items.id,
+	slug: items.slug,
+	publishedAt: items.publishedAt,
+	createdAt: items.createdAt,
+	updatedAt: getUpdatedAt(version),
+	content: items[version]
+});
 
 /** An item that an address may be for. */
 export interface ItemMatch {
@@ -165,11 +191,8 @@ export async function matchItems(
 
 	const rows = await db
 		.select({
-			id: items.id,
-			collection: items.collection,
-			slug: items.slug,
-			publishedAt: items.publishedAt,
-			content: items[version]
+			...foundColumns(version),
+			collection: items.collection
 		})
 		.from(items)
 		.where(

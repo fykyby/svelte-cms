@@ -44,12 +44,16 @@ const config = defineConfig({
 	collections: [posts]
 });
 
-const publishedAt = new Date('2026-05-31');
+const dates = {
+	publishedAt: new Date('2026-05-31'),
+	createdAt: new Date('2026-05-01'),
+	updatedAt: new Date('2026-06-02')
+};
 const item: LiveItem = {
 	id: 'a',
 	slug: 'hello',
 	url: '/posts/hello',
-	publishedAt,
+	...dates,
 	data: { title: 'Hello', summary: 'Short', views: 3, removed: true }
 };
 const page = (type: string): CompletePage => ({
@@ -83,7 +87,7 @@ describe('readPage', () => {
 				id: 'a',
 				slug: 'hello',
 				url: '/posts/hello',
-				publishedAt,
+				...dates,
 				title: 'Hello',
 				summary: 'Short',
 				views: 3
@@ -122,7 +126,7 @@ describe('readPage', () => {
 
 		expect(blocks[0]?.data.posts).toEqual({
 			...loaded,
-			items: [{ id: 'a', slug: 'hello', url: '/posts/hello', publishedAt, title: 'Hello' }]
+			items: [{ id: 'a', slug: 'hello', url: '/posts/hello', ...dates, title: 'Hello' }]
 		});
 	});
 

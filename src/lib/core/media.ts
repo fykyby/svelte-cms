@@ -43,6 +43,8 @@ export interface MediaItem extends CmsFile {
 	id: string;
 	/** Only for images: whether it says nothing that needs an alt text. */
 	decorative: boolean;
+	/** When it was uploaded. Replacing the file doesn't change it. */
+	createdAt: Date;
 }
 
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });

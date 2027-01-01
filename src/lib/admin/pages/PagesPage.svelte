@@ -145,6 +145,22 @@
 						start="path"
 						class="max-sm:hidden"
 					/>
+					<SortHead
+						label="Created"
+						column="created"
+						{query}
+						write={writePageListQuery}
+						start="path"
+						class="max-lg:hidden"
+					/>
+					<SortHead
+						label="Updated"
+						column="updated"
+						{query}
+						write={writePageListQuery}
+						start="path"
+						class="max-md:hidden"
+					/>
 					<Table.Head><span class="sr-only">Actions</span></Table.Head>
 				</Table.Row>
 			</Table.Header>

@@ -426,7 +426,8 @@ export function createMediaService(
 	}
 
 	function toItem(row: MediaRow): MediaItem {
-		return { id: row.id, decorative: row.decorative, ...toFile(row) };
+		const { id, decorative, createdAt } = row;
+		return { id, decorative, createdAt, ...toFile(row) };
 	}
 }
 

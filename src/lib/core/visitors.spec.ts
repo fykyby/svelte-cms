@@ -46,6 +46,10 @@ describe('readVisitorOptions', () => {
 		expect(readVisitorOptions(posts, options)).toEqual(options);
 	});
 
+	it('reads an order that was saved as when items went live', () => {
+		expect(readVisitorOptions(posts, { sort: ['-publishedAt'] })?.sort).toEqual(['-createdAt']);
+	});
+
 	it('leaves out what no longer works', () => {
 		const saved = { filters: ['gone', 'title', 'sort', 'category'], sort: ['-gone'], search: 'x' };
 		expect(readVisitorOptions(posts, saved)).toEqual({
@@ -60,12 +64,12 @@ describe('readVisitorOptions', () => {
 
 it('names the orders', () => {
 	expect(findVisitorSorts(posts).slice(0, 4)).toEqual([
-		'-publishedAt',
-		'publishedAt',
-		'title',
-		'-title'
+		'-createdAt',
+		'createdAt',
+		'-updatedAt',
+		'updatedAt'
 	]);
-	expect(getSortLabel(posts, '-publishedAt')).toBe('First published: newest first');
+	expect(getSortLabel(posts, '-updatedAt')).toBe('Updated: newest first');
 	expect(getSortLabel(posts, 'title')).toBe('Title: A to Z');
 	expect(getSortLabel(posts, 'price')).toBe('Price: lowest first');
 });
@@ -107,11 +111,15 @@ describe('applyListParams', () => {
 		).toEqual(query);
 	});
 
-	it('sorts by when items went live', () => {
-		const sort = ['publishedAt'];
-		expect(applyListParams(query, { ...options, sort }, { sort: 'publishedAt' })).toMatchObject({
+	it('sorts by dates that every item has', () => {
+		const sort = ['createdAt', '-updatedAt'];
+		expect(applyListParams(query, { ...options, sort }, { sort: 'createdAt' })).toMatchObject({
 			orderBy: undefined,
 			order: 'asc'
+		});
+		expect(applyListParams(query, { ...options, sort }, { sort: '-updatedAt' })).toMatchObject({
+			orderBy: 'updatedAt',
+			order: 'desc'
 		});
 	});
 });

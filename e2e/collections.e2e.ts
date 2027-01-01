@@ -578,17 +578,26 @@ test('relates posts to each other, in a circle', async ({ page, request }) => {
 test('filters posts, and remembers which columns to show', async ({ page }) => {
 	await page.goto('/_/admin/collections/posts?search=Drafts+stay', { waitUntil: 'networkidle' });
 	const headers = page.getByRole('columnheader').filter({ hasNot: page.getByRole('checkbox') });
-	await expect(headers).toHaveText(['Title', 'Category', 'Tags', 'Date', 'Status', 'Actions']);
+	await expect(headers).toHaveText([
+		'Title',
+		'Category',
+		'Tags',
+		'Date',
+		'Created',
+		'Updated',
+		'Status',
+		'Actions'
+	]);
 	const row = page.locator('tbody tr');
 	await expect(row).toContainText('Guides');
 	await expect(row).toContainText('Editing');
-	await expect(row).toContainText('Mar 15, 2026');
+	await expect(row).toContainText('2026-03-15');
 
 	await button(page, 'Columns').click();
 	await page.getByRole('menuitemcheckbox', { name: 'Tags' }).click();
 	await page.getByRole('menuitemcheckbox', { name: 'Slug' }).click();
 	await page.keyboard.press('Escape');
-	const chosen = ['Title', 'Slug', 'Category', 'Date', 'Status', 'Actions'];
+	const chosen = ['Title', 'Slug', 'Category', 'Date', 'Created', 'Updated', 'Status', 'Actions'];
 	await expect(headers).toHaveText(chosen);
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(headers).toHaveText(chosen);
@@ -615,6 +624,8 @@ test('filters posts, and remembers which columns to show', async ({ page }) => {
 		'Category',
 		'Tags',
 		'Date',
+		'Created',
+		'Updated',
 		'Status',
 		'Actions'
 	]);

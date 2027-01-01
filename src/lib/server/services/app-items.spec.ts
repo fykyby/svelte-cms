@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import { defineConfig } from '../../core/config.js';
@@ -7,6 +8,7 @@ import { relation } from '../../core/relations.js';
 import { items as itemsTable, user } from '../db/schema.js';
 import { createAppItemService } from './app-items.js';
 import { createItemService } from './items.js';
+import { createSearchFocusService } from './search-focus.js';
 
 const places = defineCollection({
 	name: 'places',
@@ -208,6 +210,71 @@ describe('lists', () => {
 			await expect(app.list(events, { filters: [filter] })).rejects.toThrow("can't be filtered");
 		}
 		await expect(app.list(events, { orderBy: 'nothing' as never })).rejects.toThrow('no field');
+	});
+});
+
+describe('dates', () => {
+	const old = new Date('2026-01-01T00:00:00Z');
+	const setDates = (id: string, publishedChangedAt: Date | null = old) =>
+		connection.db
+			.update(itemsTable)
+			.set({ createdAt: old, updatedAt: old, publishedAt: old, publishedChangedAt })
+			.where(eq(itemsTable.id, id));
+	const updatedAt = async (id: string, version: 'draft' | 'published' = 'published') =>
+		(await app.get(events, id, { version }))?.updatedAt;
+
+	it('only change for visitors when what they see does', async () => {
+		const { id } = await app.create(events, { title: 'Hello' }, publish);
+		await setDates(id);
+
+		await admin.saveDraft(id, { title: 'Again' });
+		await admin.move(id, 'moved');
+		expect(await updatedAt(id)).toEqual(old);
+		expect((await updatedAt(id, 'draft'))?.getTime()).toBeGreaterThan(old.getTime());
+		const draft = await admin.getDraft(id);
+		expect(draft?.liveUpdatedAt).toEqual(old);
+		expect(draft?.updatedAt.getTime()).toBeGreaterThan(old.getTime());
+
+		await admin.publish(id);
+		expect((await updatedAt(id))?.getTime()).toBeGreaterThan(old.getTime());
+		expect((await app.get(events, id))?.createdAt).toEqual(old);
+		await admin.unpublish(id);
+		expect((await admin.getDraft(id))?.liveUpdatedAt).toBeNull();
+	});
+
+	it('are at least when it went live, for items from before that was saved', async () => {
+		const { id } = await app.create(events, { title: 'Hello' }, publish);
+		await setDates(id, null);
+		await admin.saveDraft(id, { title: 'Again' });
+		expect(await updatedAt(id)).toEqual(old);
+	});
+
+	it('stay when only the search phrases change', async () => {
+		const { id } = await app.create(events, { title: 'Hello' });
+		await setDates(id);
+		const focus = { phrase: 'hello', more: [], intent: '' as const };
+		await createSearchFocusService(connection.db).save({ kind: 'item', id }, focus);
+		expect((await admin.getDraft(id))?.updatedAt).toEqual(old);
+	});
+
+	it('can be sorted by', async () => {
+		const first = await app.create(events, { title: 'First' }, publish);
+		const second = await app.create(events, { title: 'Second' }, publish);
+		await setDates(first.id);
+		const titles = async (options: Parameters<typeof app.list<typeof events.fields>>[1]) =>
+			(await app.list(events, options)).items.map(({ title }) => title);
+
+		// A draft doesn't bring an item to the top, but publishing it does.
+		await admin.saveDraft(first.id, { title: 'First' });
+		expect(await titles({ orderBy: 'updatedAt' })).toEqual(['Second', 'First']);
+		await admin.publish(first.id);
+		expect(await titles({ orderBy: 'updatedAt' })).toEqual(['First', 'Second']);
+		expect(await titles({})).toEqual(['Second', 'First']);
+		expect(await titles({ orderBy: 'createdAt', order: 'asc' })).toEqual(['First', 'Second']);
+
+		const list = { search: '', page: 1, filters: {}, columns: [], order: 'newest' as const };
+		const { items } = await admin.list('events', { ...list, sort: 'updated' });
+		expect(items.map(({ id }) => id)).toEqual([second.id, first.id]);
 	});
 });
 

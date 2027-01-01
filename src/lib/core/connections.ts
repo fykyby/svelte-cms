@@ -13,7 +13,7 @@ import { applyFormat, getFormats, type Format } from './formats.js';
 import { isRecord } from './guards.js';
 import { findTitleField, type ItemsQuery, type LiveItem, type LoadedItems } from './items.js';
 import { getRelated, isRelation } from './relations.js';
-import { findSortFields, getSourceFields } from './sources.js';
+import { findSortKeys, getSourceFields, readSourceKey } from './sources.js';
 import {
 	applyListParams,
 	getVisitorControls,
@@ -48,7 +48,7 @@ export interface ListConnection {
 	excludeCurrent?: true;
 	/** What visitors can choose. Only for lists that can have more pages. */
 	visitors?: VisitorOptions;
-	/** The key of the item's field to sort by. Without it, they are sorted by when they went live. */
+	/** The key of the item's field to sort by, or `updatedAt`. Without it, that is when they were created. */
 	orderBy?: string;
 	order: 'asc' | 'desc';
 	/** How many there are. If the list has more pages, on each of them. */
@@ -148,9 +148,10 @@ function readFieldConnection(
 	saved: unknown
 ): FieldConnection | undefined {
 	// Only the key is short for a connection without a format.
-	const { from, format } = isRecord(saved) ? saved : { from: saved, format: undefined };
-	if (typeof from !== 'string') return;
+	const { from: key, format } = isRecord(saved) ? saved : { from: saved, format: undefined };
+	if (typeof key !== 'string') return;
 
+	const from = readSourceKey(key);
 	const simplest = connectField(config, target, collection, from);
 	if (!simplest || format === undefined) return simplest?.format ? undefined : simplest;
 
@@ -171,7 +172,7 @@ function readListConnection(
 
 	const hasCurrent = current?.name === collection.name;
 	const filters = readFilters(collection, current, saved.filters);
-	const orderBy = findSortFields(collection).find((key) => key === saved.orderBy);
+	const orderBy = findSortKeys(collection).find((key) => key === saved.orderBy);
 	const visitors = list.paginate ? readVisitorOptions(collection, saved.visitors) : undefined;
 	return {
 		collection: collection.name,
@@ -402,9 +403,12 @@ function readSource(
 	const format = getFormats(config).find((format) => format.name === name);
 
 	// Without an item there is nothing to format, not even the first option of a choice.
-	const found = shown.map(({ data, url, publishedAt }) => {
-		const day = toDay(publishedAt, config.timeZone);
-		const value = { ...data, url, publishedAt: day }[key];
+	const found = shown.map(({ data, url, createdAt, updatedAt }) => {
+		const days = {
+			createdAt: toDay(createdAt, config.timeZone),
+			updatedAt: toDay(updatedAt, config.timeZone)
+		};
+		const value = { ...data, url, ...days }[key];
 		return format && source ? applyFormat(format, source, value, loaded) : value;
 	});
 	return many ? found.filter(Boolean).join(', ') : found[0];

@@ -6,7 +6,8 @@ import { isRelation, type AnyRelation } from './relations.js';
 /** What an item has besides its fields. Collections can't have fields with these names. */
 const INFO: Fields = {
 	url: link({ label: 'Address' }),
-	publishedAt: date({ label: 'First published' })
+	createdAt: date({ label: 'Created' }),
+	updatedAt: date({ label: 'Updated' })
 };
 const SORTABLE: readonly Field['kind'][] = ['text', 'number', 'date', 'time'];
 /** Kinds that still say something as a list, like `News, Events`. */
@@ -44,15 +45,25 @@ function getRelatedFields(key: string, relation: AnyRelation): [string, Field][]
 export const getSourceLabel = (collection: CollectionDefinition, key: string): string =>
 	getSourceFields(collection)[key]?.label ?? toLabel(key);
 
-/** The keys of the fields that items can be sorted by. */
-export function findSortFields({ fields }: CollectionDefinition): string[] {
-	return Object.keys(fields).filter((key) => fields[key] && SORTABLE.includes(fields[key].kind));
+/**
+ * Editors could once choose when an item first went live. Content that was saved then gets when it was
+ * created instead. Also reads the order of a list, like `-publishedAt`.
+ */
+export const readSourceKey = (key: string): string =>
+	key.replace(/(^|[.-])publishedAt$/, '$1createdAt');
+
+/** The keys that items can be sorted by, instead of when they were created. */
+export function findSortKeys({ fields }: CollectionDefinition): string[] {
+	const sortable = Object.keys(fields).filter(
+		(key) => fields[key] && SORTABLE.includes(fields[key].kind)
+	);
+	return ['updatedAt', ...sortable];
 }
 
-/** What the two orders are called for a field. Without one, items are sorted by when they went live. */
+/** What the two orders are called for a field. Without one, items are sorted by when they were created. */
 export function getOrderLabels(
 	collection: CollectionDefinition,
-	key = 'publishedAt'
+	key = 'createdAt'
 ): Record<'asc' | 'desc', string> {
 	const kind = getSourceFields(collection)[key]?.kind;
 	return kind === 'text' || kind === 'number' || kind === 'time'

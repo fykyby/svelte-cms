@@ -183,7 +183,7 @@
 			choices
 		);
 		if (conflicts.length) {
-			conflict = { newer, conflicts: describeFieldConflicts(config, fields, conflicts) };
+			conflict = { newer, conflicts: describeFieldConflicts(fields, conflicts) };
 			return;
 		}
 

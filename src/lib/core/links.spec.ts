@@ -163,6 +163,8 @@ describe('links on a page', () => {
 			slug: 'hello',
 			url: '/posts/hello',
 			publishedAt: new Date(0),
+			createdAt: new Date(0),
+			updatedAt: new Date(0),
 			data: { title: 'Hello', source: ABOUT }
 		};
 		const list = { items: [item], total: 1, perPage: 3, page: 1, pageCount: 1 };

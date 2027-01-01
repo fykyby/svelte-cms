@@ -59,11 +59,7 @@
 		<div class="flex flex-col cms-fill:min-h-0">
 			<FormPanel label={collection.itemLabel}>
 				<div class="mb-6"><ItemOrigin {item} /></div>
-				<FieldValues
-					{config}
-					fields={collection.fields}
-					values={readFields(collection.fields, item.data)}
-				/>
+				<FieldValues fields={collection.fields} values={readFields(collection.fields, item.data)} />
 			</FormPanel>
 		</div>
 		{#if sources.length}

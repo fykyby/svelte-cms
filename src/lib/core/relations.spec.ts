@@ -114,13 +114,14 @@ const config = defineConfig({
 	collections: [posts, categories, topics]
 });
 
-const publishedAt = new Date('2026-05-31');
+const day = new Date('2026-05-31');
+const dates = { publishedAt: day, createdAt: day, updatedAt: day };
 const news: RelatedItem = {
 	id: NEWS,
 	collection: 'categories',
 	slug: 'news',
 	url: '/categories/news',
-	publishedAt,
+	...dates,
 	data: { name: 'News', size: 'small', topic: TOPIC }
 };
 const topic: RelatedItem = {
@@ -128,7 +129,7 @@ const topic: RelatedItem = {
 	collection: 'topics',
 	slug: 'web',
 	url: undefined,
-	publishedAt,
+	...dates,
 	data: { name: 'Web' }
 };
 const related = new Map([news, topic].map((item) => [item.id, item]));
@@ -136,7 +137,7 @@ const hello: LiveItem = {
 	id: 'a',
 	slug: 'hello',
 	url: '/posts/hello',
-	publishedAt,
+	...dates,
 	data: { title: 'Hello', category: NEWS, tags: [{ tag: TOPIC }] }
 };
 const page = (type: string, connections = {}): CompletePage => ({
@@ -178,10 +179,10 @@ describe('relation', () => {
 			id: NEWS,
 			slug: 'news',
 			url: '/categories/news',
-			publishedAt,
+			...dates,
 			name: 'News',
 			size: 'small',
-			topic: { id: TOPIC, slug: 'web', url: undefined, publishedAt, name: 'Web' }
+			topic: { id: TOPIC, slug: 'web', url: undefined, ...dates, name: 'Web' }
 		});
 		expect(field.show(EVENTS, new Map(), { related })).toBeUndefined();
 		expect(field.show(NEWS, new Map())).toBeUndefined();
@@ -224,7 +225,7 @@ describe('relation to many', () => {
 			fields: { title: text(), topics: relation(categories, { many: true }) }
 		});
 		const sources = findSources(config, card.fields.title, talks);
-		expect(sources).toEqual(['title', 'topics.name', 'topics.size', 'publishedAt']);
+		expect(sources).toEqual(['title', 'topics.name', 'topics.size', 'createdAt', 'updatedAt']);
 		expect(findSources(config, card.fields.href, talks)).toEqual(['url']);
 
 		const events = { ...news, id: EVENTS, data: { name: 'Events', size: 'big' } };
@@ -311,7 +312,7 @@ describe('relation to the same collection', () => {
 			CollectionItem<typeof topics> | undefined
 		>();
 		expectTypeOf<keyof Guide['next'][number]>().toEqualTypeOf<
-			'title' | 'topic' | 'id' | 'slug' | 'url' | 'publishedAt'
+			'title' | 'topic' | 'id' | 'slug' | 'url' | 'publishedAt' | 'createdAt' | 'updatedAt'
 		>();
 		expect(fields.next.kind).toBe('relations');
 	});
@@ -407,8 +408,10 @@ describe('connections', () => {
 			'title',
 			'category.name',
 			'category.size',
-			'category.publishedAt',
-			'publishedAt'
+			'category.createdAt',
+			'category.updatedAt',
+			'createdAt',
+			'updatedAt'
 		]);
 		expect(findSources(config, card.fields.href, posts)).toEqual(['category.url', 'url']);
 		expect(getSourceLabel(posts, 'category.name')).toBe('Category: Name');

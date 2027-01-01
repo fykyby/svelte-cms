@@ -1,4 +1,3 @@
-import type { CmsConfig } from '../../core/config.js';
 import { isShared } from '../../core/content.js';
 import type { BlockDefinition } from '../../core/definitions.js';
 import type { Field, Fields } from '../../core/fields.js';
@@ -17,10 +16,9 @@ export interface DescribedConflict {
 }
 
 type Values = Record<string, unknown>;
-type Locale = Pick<CmsConfig, 'locale'>;
 
 /** A value in a few words. For those that are only an id, whether there is one. */
-function describeValue(config: Locale, field: Field, value: unknown): string {
+function describeValue(field: Field, value: unknown): string {
 	const count = Array.isArray(value) ? value.length : 0;
 
 	switch (field.kind) {
@@ -35,18 +33,17 @@ function describeValue(config: Locale, field: Field, value: unknown): string {
 		case 'link':
 			return value ? 'Another choice' : 'Empty';
 		default:
-			return describeColumn(config, field, value) || 'Empty';
+			return describeColumn(field, value) || 'Empty';
 	}
 }
 
 export const describeFieldConflicts = (
-	config: Locale,
 	fields: Fields,
 	conflicts: Conflict<unknown>[]
 ): DescribedConflict[] =>
 	conflicts.map(({ key, mine, theirs }) => {
 		const field = fields[key];
-		const describe = (value: unknown) => (field ? [describeValue(config, field, value)] : []);
+		const describe = (value: unknown) => (field ? [describeValue(field, value)] : []);
 		return {
 			key,
 			label: field?.label ?? toLabel(key),
@@ -57,7 +54,6 @@ export const describeFieldConflicts = (
 
 /** What one side changed in a block. */
 export function describeBlockChanges(
-	config: Locale,
 	definition: BlockDefinition | undefined,
 	base: StoredEditorBlock | undefined,
 	block: StoredEditorBlock | undefined
@@ -73,7 +69,7 @@ export function describeBlockChanges(
 			// Fields without a value are filled from a collection.
 			if (!(key in block.data) || isSame(before[key], block.data[key])) continue;
 			const label = field.label ?? toLabel(key);
-			changes.push(`${label}: ${describeValue(config, field, block.data[key])}`);
+			changes.push(`${label}: ${describeValue(field, block.data[key])}`);
 		}
 		const connections = base && !isShared(base) ? base.connections : undefined;
 		if (!isSame(connections ?? {}, block.connections ?? {})) changes.push('Other connections');

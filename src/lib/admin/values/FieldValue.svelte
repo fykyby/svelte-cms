@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { Field as FormField, Input, Switch, Textarea } from '@fykyby/svelte-ui';
-	import type { CmsConfig } from '../../core/config.js';
 	import type { Field } from '../../core/fields.js';
 	import { describeColumn } from '../../core/item-lists.js';
 	import { readLinkTarget } from '../../core/links.js';
@@ -14,7 +13,6 @@
 	import RichTextValue from './RichTextValue.svelte';
 
 	interface Props {
-		config: CmsConfig;
 		field: Field;
 		label: string;
 		/** Read with the field, so it fits. */
@@ -22,7 +20,7 @@
 	}
 
 	/** Looks like the input for the field in an editor, but can't be changed. */
-	let { config, field, label, value }: Props = $props();
+	let { field, label, value }: Props = $props();
 
 	/** Inside the snippets, `value` is the snippet itself. */
 	const chosen = $derived(value as string);
@@ -39,7 +37,7 @@
 			<ol class="grid grid-cols-1 gap-2 pt-2">
 				{#each items as values, index (index)}
 					<li class="rounded-panel border p-4">
-						<FieldValues {config} fields={field.fields} {values} />
+						<FieldValues fields={field.fields} {values} />
 					</li>
 				{/each}
 			</ol>
@@ -97,7 +95,7 @@
 			<Textarea.Root value={value as string} readonly />
 		{:else}
 			<Input.Root
-				value={field.kind === 'link' ? (value as string) : describeColumn(config, field, value)}
+				value={field.kind === 'link' ? (value as string) : describeColumn(field, value)}
 				readonly
 			/>
 		{/if}

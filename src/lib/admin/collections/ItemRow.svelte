@@ -6,10 +6,10 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import LinkIcon from '@lucide/svelte/icons/link';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { showDate, showMoment } from '../../core/admin-dates.js';
 	import type { ItemRow } from '../../core/collections.js';
-	import type { CmsConfig } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
-	import { describeColumn, type ItemListQuery } from '../../core/item-lists.js';
+	import { describeColumn, isItemDate, type ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getEditSlugLabel } from '../../core/slugs.js';
 	import { getItemDraft } from '../../remote/admin-collections.remote.js';
@@ -19,7 +19,6 @@
 	import StatusBadge from '../StatusBadge.svelte';
 
 	interface Props {
-		config: CmsConfig;
 		collection: CollectionDefinition;
 		item: ItemRow;
 		/** The keys of the columns between the title and the status. */
@@ -36,7 +35,6 @@
 	}
 
 	let {
-		config,
 		collection,
 		item,
 		columns,
@@ -50,18 +48,22 @@
 		ondelete
 	}: Props = $props();
 
+	/** A slug and the dates aren't fields. */
+	function describe(key: string): string {
+		// Without the time, there is room for more columns.
+		if (isItemDate(key)) return showDate(item[key]);
+		return Object.hasOwn(collection.fields, key)
+			? describeColumn(collection.fields[key], item.values[key])
+			: item.slug;
+	}
+
 	const cells = $derived(
-		columns.map((key) => ({
-			key,
-			// A slug isn't a field.
-			text: Object.hasOwn(collection.fields, key)
-				? describeColumn(config, collection.fields[key], item.values[key])
-				: item.slug
-		}))
+		columns.map((key) => {
+			const text = describe(key);
+			return { key, text, title: isItemDate(key) ? showMoment(item[key]) : text };
+		})
 	);
-	const created = $derived(
-		item.createdAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-	);
+	const created = $derived(showMoment(item.createdAt));
 	/** What phones show below the title. Without headings, a slug or a "No" would say nothing. */
 	const details = $derived(
 		cells
@@ -90,9 +92,9 @@
 			</span>
 		</div>
 	</Table.Cell>
-	{#each cells as { key, text } (key)}
+	{#each cells as { key, text, title } (key)}
 		<Table.Cell class="max-sm:hidden">
-			<div class="max-w-48 truncate text-muted-foreground" title={text}>{text}</div>
+			<div class="max-w-48 truncate text-muted-foreground" {title}>{text}</div>
 		</Table.Cell>
 	{/each}
 	<Table.Cell class="max-sm:hidden">

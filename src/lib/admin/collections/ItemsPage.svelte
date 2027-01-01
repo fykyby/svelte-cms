@@ -6,7 +6,6 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { ItemSummary } from '../../core/collections.js';
-	import type { CmsConfig } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import {
 		getColumnLabel,
@@ -41,7 +40,7 @@
 	import { loadColumns, saveColumns } from './stored-columns.js';
 	import UnpublishItemDialog from './UnpublishItemDialog.svelte';
 
-	let { config, collection }: { config: CmsConfig; collection: CollectionDefinition } = $props();
+	let { collection }: { collection: CollectionDefinition } = $props();
 
 	/** The columns that someone chose in this browser. The server doesn't know them. */
 	let ownColumns = $state.raw<string[]>();
@@ -169,7 +168,6 @@
 			<Table.Body>
 				{#each list.items as item (item.id)}
 					<ItemRow
-						{config}
 						{collection}
 						{item}
 						{columns}

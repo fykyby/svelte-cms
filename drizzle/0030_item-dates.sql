@@ -1,0 +1,2 @@
+DROP INDEX "cms"."items_collection_published_at_idx";--> statement-breakpoint
+CREATE INDEX "items_collection_live_idx" ON "cms"."items" USING btree ("collection","created_at" DESC NULLS LAST,"id") WHERE "cms"."items"."published" is not null;

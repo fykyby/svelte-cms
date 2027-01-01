@@ -1,10 +1,9 @@
 import * as v from 'valibot';
-import type { CmsConfig } from './config.js';
 import type { CollectionDefinition } from './definitions.js';
 import { findTargetLinks, isId, type Field } from './fields.js';
 import type { ItemFilter } from './filters.js';
 import { applyFormat, getFormats } from './formats.js';
-import { findTitleField } from './items.js';
+import { findTitleField, type ItemDate } from './items.js';
 import { toLabel } from './labels.js';
 import { readLinkTarget, showLink, type LinkPaths } from './links.js';
 import type { PageStatus } from './page-settings.js';
@@ -21,6 +20,11 @@ import { getSourceLabel } from './sources.js';
 
 /** Columns besides the title and the status. A slug isn't a field, but can be shown like one. */
 const SLUG = 'slug';
+/** So can the dates. These are their names in an address, for the order of the list. */
+const DATE_SORTS: Record<ItemDate, string> = { createdAt: 'created', updatedAt: 'updated' };
+
+export const isItemDate = (key: string): key is ItemDate => Object.hasOwn(DATE_SORTS, key);
+
 const COLUMN_KINDS: readonly Field['kind'][] = [
 	'text',
 	'link',
@@ -39,14 +43,15 @@ export function findColumns({ fields, private: isPrivate }: CollectionDefinition
 	const keys = Object.entries(fields)
 		.filter(([key, { kind }]) => key !== titleField && COLUMN_KINDS.includes(kind))
 		.map(([key]) => key);
-	return isPrivate ? keys : [SLUG, ...keys];
+	// The list of a private collection always shows when its items were created, instead of a status.
+	return isPrivate ? [...keys, 'updatedAt'] : [SLUG, ...keys, 'createdAt', 'updatedAt'];
 }
 
-/** The columns until someone chooses others: those of the definition, or the slug and relations. */
+/** The columns until someone chooses others: those of the definition, or the slug, relations and dates. */
 export function getDefaultColumns(collection: CollectionDefinition): string[] {
 	const { fields, columns } = collection;
 	return findColumns(collection).filter((key) =>
-		columns ? columns.includes(key) : key === SLUG || isRelation(fields[key])
+		columns ? columns.includes(key) : key === SLUG || isItemDate(key) || isRelation(fields[key])
 	);
 }
 
@@ -58,6 +63,7 @@ export const getColumnLabel = (collection: CollectionDefinition, key: string): s
  * or the status. Undefined for links, which are saved as an id.
  */
 export function getColumnSort({ fields }: CollectionDefinition, key: string): string | undefined {
+	if (isItemDate(key)) return DATE_SORTS[key];
 	const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
 	if (!field) return key === SLUG ? SLUG : undefined;
 	return field.kind === 'link' ? undefined : `field.${key}`;
@@ -244,7 +250,6 @@ export function readColumns(
 
 /** The formats for the values that aren't text yet. */
 const FORMATS: Partial<Record<Field['kind'], string>> = {
-	date: 'date-medium',
 	time: 'time',
 	number: 'number',
 	select: 'option'
@@ -252,18 +257,19 @@ const FORMATS: Partial<Record<Field['kind'], string>> = {
 
 /**
  * A value of `readColumns` as text. Empty if there is none, also while the values of a column that
- * was just turned on are still loading.
+ * was just turned on are still loading. Times and numbers follow the language
+ * of the browser, like everything in the admin panel, not that of the site.
  */
 export function describeColumn(
-	config: Pick<CmsConfig, 'locale'>,
 	field: Field | undefined,
-	value: unknown
+	value: unknown,
+	locale = new Intl.DateTimeFormat().resolvedOptions().locale
 ): string {
 	if (!field || value === undefined) return '';
 	if (isRelation(field)) return (value as RelatedTitle[]).map(({ title }) => title).join(', ');
 	if (field.kind === 'bool') return value ? 'Yes' : 'No';
 
-	const format = getFormats(config).find(({ name }) => name === FORMATS[field.kind]);
+	const format = getFormats({ locale }).find(({ name }) => name === FORMATS[field.kind]);
 	if (format) return applyFormat(format, field, value);
 	return typeof value === 'string' ? value : '';
 }

@@ -7,7 +7,13 @@ import type { ItemsQuery } from './items.js';
 import { toLabel } from './labels.js';
 import { MAX_SEARCH_LENGTH } from './pagination.js';
 import { parseSort } from './sorting.js';
-import { findSortFields, getOrderLabels, getSourceFields, getSourceLabel } from './sources.js';
+import {
+	findSortKeys,
+	getOrderLabels,
+	getSourceFields,
+	getSourceLabel,
+	readSourceKey
+} from './sources.js';
 
 /** What visitors can do with a filled list, as an editor sets it. */
 export interface VisitorOptions {
@@ -78,7 +84,7 @@ export const findVisitorSearches = (collection: CollectionDefinition): string[] 
 
 /** The orders that visitors can choose from: dates start with the newest, and the rest with `A to Z`. */
 export const findVisitorSorts = (collection: CollectionDefinition): string[] =>
-	['publishedAt', ...findSortFields(collection)].flatMap((key) =>
+	['createdAt', ...findSortKeys(collection)].flatMap((key) =>
 		getSourceFields(collection)[key]?.kind === 'date' ? [`-${key}`, key] : [key, `-${key}`]
 	);
 
@@ -92,7 +98,7 @@ export function getSortLabel(collection: CollectionDefinition, sort: string): st
 const lowerFirst = (text: string) =>
 	/^\p{Lu}\p{Ll}/u.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 
-const writeSort = ({ orderBy = 'publishedAt', order }: Pick<ItemsQuery, 'orderBy' | 'order'>) =>
+const writeSort = ({ orderBy = 'createdAt', order }: Pick<ItemsQuery, 'orderBy' | 'order'>) =>
 	order === 'desc' ? `-${orderBy}` : orderBy;
 
 /** Leaves out what no longer works, as the fields may have changed since. Undefined if nothing is left. */
@@ -104,9 +110,12 @@ export function readVisitorOptions(
 
 	const keep = (value: unknown, allowed: string[]) =>
 		Array.isArray(value) ? allowed.filter((name) => value.includes(name)) : [];
+	const sort = Array.isArray(saved.sort)
+		? saved.sort.map((key: unknown) => (typeof key === 'string' ? readSourceKey(key) : key))
+		: [];
 	const options = {
 		filters: keep(saved.filters, findVisitorFilters(collection)),
-		sort: keep(saved.sort, findVisitorSorts(collection)),
+		sort: keep(sort, findVisitorSorts(collection)),
 		search: keep(saved.search, findVisitorSearches(collection))
 	};
 	return Object.values(options).some(({ length }) => length) ? options : undefined;
@@ -208,7 +217,7 @@ export function applyListParams(
 
 function toOrder(sort: string): Pick<ItemsQuery, 'orderBy' | 'order'> {
 	const { key, order } = parseSort(sort);
-	return { orderBy: key === 'publishedAt' ? undefined : key, order };
+	return { orderBy: key === 'createdAt' ? undefined : key, order };
 }
 
 /**

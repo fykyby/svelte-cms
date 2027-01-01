@@ -135,7 +135,6 @@
 			const definition = block && !isShared(block) ? editor.definition(block.type) : undefined;
 			const describe = (side: typeof base) =>
 				describeBlockChanges(
-					config,
 					side && !isShared(side) ? editor.definition(side.type) : undefined,
 					base,
 					side

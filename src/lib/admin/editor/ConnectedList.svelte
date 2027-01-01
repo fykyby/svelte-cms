@@ -12,7 +12,7 @@
 	import type { ArrayField } from '../../core/fields.js';
 	import { toLabel } from '../../core/labels.js';
 	import { collectionPath } from '../../core/paths.js';
-	import { findSortFields, getOrderLabels, getSourceLabel } from '../../core/sources.js';
+	import { findSortKeys, getOrderLabels, getSourceLabel } from '../../core/sources.js';
 	import type { VisitorOptions } from '../../core/visitors.js';
 	import Choice from './Choice.svelte';
 	import CollapsibleSection from './CollapsibleSection.svelte';
@@ -110,8 +110,8 @@
 				label="Sort by"
 				value={connection.orderBy}
 				options={[
-					{ value: undefined, label: getSourceLabel(collection, 'publishedAt') },
-					...findSortFields(collection).map((key) => ({
+					{ value: undefined, label: getSourceLabel(collection, 'createdAt') },
+					...findSortKeys(collection).map((key) => ({
 						value: key,
 						label: getSourceLabel(collection, key)
 					}))

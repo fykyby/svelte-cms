@@ -33,6 +33,8 @@ export interface ItemSummary {
 	/** Whether the collection has a live page. */
 	hasPage: boolean;
 	createdAt: Date;
+	/** When anything about it was last saved, unlike what visitors get. */
+	updatedAt: Date;
 }
 
 /** An item in a list, with what was asked for besides. */
@@ -48,6 +50,8 @@ export interface ItemRow extends ItemSummary {
 /** An item as the editor loads it. Its data is as saved, so it may be older than the config. */
 export interface ItemDraft extends ItemSummary {
 	collection: string;
+	/** When what visitors see last changed. Null if it isn't live. */
+	liveUpdatedAt: Date | null;
 	/** The user it belongs to, if the app's code gave it one. */
 	owner: { name: string; email: string } | null;
 	data: Record<string, unknown>;

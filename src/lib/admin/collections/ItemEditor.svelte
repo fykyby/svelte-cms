@@ -112,9 +112,6 @@
 				</Alert.Description>
 			</Alert.Root>
 		{/if}
-		{#if collection.private || item.owner}
-			<ItemOrigin {item} />
-		{/if}
 		{#if !collection.private}
 			<!-- Changed in a dialog, as a new one works right away instead of waiting in the draft. -->
 			<Field.Root>
@@ -133,6 +130,7 @@
 				{#if item.path}<Field.Description>Address: {item.path}</Field.Description>{/if}
 			</Field.Root>
 		{/if}
+		<ItemOrigin {item} />
 	{/snippet}
 	{#snippet identity()}
 		<input {...save.fields.id.as('hidden', item.id)} />

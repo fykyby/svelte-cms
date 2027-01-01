@@ -82,7 +82,7 @@
 	</AdminShell>
 {:else if collection}
 	<AdminShell {config}>
-		{#key collection}<ItemsPage {config} {collection} />{/key}
+		{#key collection}<ItemsPage {collection} />{/key}
 	</AdminShell>
 {:else if path === 'layouts'}
 	<AdminShell {config}><LayoutsPage /></AdminShell>

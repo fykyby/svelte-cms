@@ -47,7 +47,7 @@ import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, notLive, SlugError } from './errors.js';
 import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
-import { getItemPaths, getTemplates } from './item-paths.js';
+import { getItemPaths, getTemplates, getUpdatedAt } from './item-paths.js';
 import { checkItem, checkUnique, pointsToItself, preparePublished } from './item-relations.js';
 import type { MediaService } from './media.js';
 import { findItemPreview } from './preview-targets.js';
@@ -72,7 +72,8 @@ const columnsOf = {
 	/** What its address comes from: the live version, if there is one. */
 	current: sql`coalesce(${items.published}, ${items.draft})`.mapWith(items.draft),
 	status: itemStatus,
-	createdAt: items.createdAt
+	createdAt: items.createdAt,
+	updatedAt: items.updatedAt
 };
 
 type ItemChanges = Omit<Partial<typeof items.$inferInsert>, 'revision'> & { revision?: SQL };
@@ -88,6 +89,7 @@ interface Row {
 	current: StoredItem;
 	status: PageStatus;
 	createdAt: Date;
+	updatedAt: Date;
 }
 
 /** Whether an item goes before the others in a list. */
@@ -194,7 +196,8 @@ export function createItemService(
 							title,
 							slug: items.slug,
 							status: statusRank(itemStatus),
-							created: items.createdAt
+							created: items.createdAt,
+							updated: items.updatedAt
 						}),
 						...{
 							newest: [desc(items.createdAt)],
@@ -249,6 +252,7 @@ export function createItemService(
 				.select({
 					...columnsOf,
 					revision: items.revision,
+					liveUpdatedAt: getUpdatedAt('published'),
 					owner: { name: user.name, email: user.email }
 				})
 				.from(items)
@@ -257,10 +261,11 @@ export function createItemService(
 			const [summary] = row ? await toSummaries([row]) : [];
 			if (!row || !summary) return;
 
-			const { collection, slug, draft, revision, owner } = row;
+			const { collection, slug, draft, revision, owner, status } = row;
+			const liveUpdatedAt = status === 'draft' ? null : row.liveUpdatedAt;
 			const { data } = draft;
 			const preview = await findItemPreview(db, config, { collection, slug, data });
-			return { ...summary, collection, owner, data, revision, preview };
+			return { ...summary, collection, liveUpdatedAt, owner, data, revision, preview };
 		},
 
 		/** Adds a draft. */
@@ -566,7 +571,8 @@ export function createItemService(
 	}
 
 	/** Describes an item without looking up its address. */
-	function toSummary({ id, collection, slug, draft, status, createdAt }: Row): ItemSummary {
+	function toSummary(row: Row): ItemSummary {
+		const { id, collection, slug, draft, status, createdAt, updatedAt } = row;
 		const fields = findCollection(config, collection)?.fields ?? {};
 		return {
 			id,
@@ -575,7 +581,8 @@ export function createItemService(
 			status,
 			path: null,
 			hasPage: false,
-			createdAt
+			createdAt,
+			updatedAt
 		};
 	}
 
