@@ -21,7 +21,7 @@
 	<div class="flex items-center justify-between gap-3">
 		<h3 class="text-headline">Search Phrases</h3>
 		<Button.Root variant="outline" size="sm" onclick={() => (editing = true)}>
-			{focus.phrase ? 'Change' : 'Add'}
+			{focus.phrase ? 'Edit' : 'Add'}
 		</Button.Root>
 	</div>
 	{#if focus.phrase}

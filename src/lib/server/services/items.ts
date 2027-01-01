@@ -26,6 +26,7 @@ import {
 	type RelatedTitle
 } from '../../core/item-lists.js';
 import { findTitleField } from '../../core/items.js';
+import { isSame } from '../../core/merge.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { Paginated } from '../../core/pagination.js';
 import {
@@ -44,7 +45,7 @@ import { items, pages, user } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
-import { isUniqueViolation, SlugError } from './errors.js';
+import { isUniqueViolation, notLive, SlugError } from './errors.js';
 import { draftSortKey, passesFilter, pointsTo, savedText } from './item-filters.js';
 import { getItemPaths, getTemplates } from './item-paths.js';
 import { checkItem, checkUnique, pointsToItself, preparePublished } from './item-relations.js';
@@ -389,6 +390,21 @@ export function createItemService(
 		},
 
 		/**
+		 * Makes the draft the same as the live version again. With a `revision`, only if it wasn't
+		 * changed since.
+		 */
+		async discardDraft(
+			id: string,
+			revision?: number,
+			by?: string
+		): Promise<DraftResult<Record<string, unknown>>> {
+			return change(id, revision, ({ draft, published }) => {
+				if (!published) throw notLive();
+				return { draft: published, ...(isSame(draft, published) ? {} : revise(by)) };
+			});
+		},
+
+		/**
 		 * Changes which items of a collection point to one, such as the posts of a category. That only
 		 * changes the relation in their drafts, and with `live` also in what visitors see.
 		 */
@@ -567,7 +583,7 @@ export function createItemService(
 		id: string,
 		revision: number | undefined,
 		update: (
-			item: Pick<typeof items.$inferSelect, 'collection' | 'draft' | 'publishedAt'>,
+			item: Pick<typeof items.$inferSelect, 'collection' | 'draft' | 'published' | 'publishedAt'>,
 			tx: Reader
 		) => ItemChanges | Promise<ItemChanges>
 	): Promise<DraftResult<Record<string, unknown>>> {
@@ -576,6 +592,7 @@ export function createItemService(
 				.select({
 					collection: items.collection,
 					draft: items.draft,
+					published: items.published,
 					revision: items.revision,
 					publishedAt: items.publishedAt
 				})

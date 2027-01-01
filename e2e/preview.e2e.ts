@@ -281,15 +281,16 @@ test('opens previews from the menus in the lists', async ({ page }) => {
 	await expect(shared).toContainText('No page has this block yet');
 });
 
-test('keeps the buttons of the page editor in one row on phones', async ({ page }) => {
+test('shows all buttons of the page editor on phones, in several rows if needed', async ({
+	page
+}) => {
 	await page.setViewportSize({ width: 360, height: 780 });
 	await page.goto('/_/admin?search=%2Fabout', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/about', exact: true }).click();
 
-	const first = await button(page, 'Publish').boundingBox();
-	const last = await button(page, 'Delete').boundingBox();
-	expect(first).not.toBeNull();
-	expect(last?.y).toBe(first?.y);
+	for (const name of ['Publish', 'Unpublish', 'Settings', 'Delete']) {
+		await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+	}
 });
 
 test('stays in the preview when a link is followed before a search is done', async ({ page }) => {

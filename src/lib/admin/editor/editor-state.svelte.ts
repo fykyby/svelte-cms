@@ -45,6 +45,10 @@ export interface BlockConflicts {
 /** Messages by the path of their field. */
 export type FieldIssues = Record<string, string[]>;
 
+/** Whether a block can become a shared one. Those have no connections, and can't show an item. */
+export const canShare = (definition: BlockDefinition | undefined, block: OwnBlock): boolean =>
+	!!definition && !definition.item && !Object.keys(block.connections).length;
+
 /** The blocks being edited, and what is unsaved or wrong in them. */
 export class EditorState {
 	blocks = $state<EditorBlock[]>([]);
@@ -60,7 +64,7 @@ export class EditorState {
 	content = $derived(serialize(this.blocks));
 	unsaved = $derived(this.content !== this.#saved);
 
-	/** Which block's form is open. The first one, until another is selected. */
+	/** Which block's form is open. */
 	index = $derived(
 		Math.max(
 			0,
@@ -103,6 +107,15 @@ export class EditorState {
 		this.blocks = this.#load(blocks);
 		this.#saved = this.content;
 		this.#revision = revision;
+		this.#keepSelection();
+	}
+
+	/**
+	 * Selects the first block if the selected one is gone. By its id, so that it stays selected when the
+	 * blocks are reordered.
+	 */
+	#keepSelection(): void {
+		this.#selected = this.blocks[this.index]?.id;
 	}
 
 	#load(blocks: PageBlock[]): EditorBlock[] {
@@ -129,7 +142,7 @@ export class EditorState {
 		return this.#revision;
 	}
 
-	/** Goes up when blocks were replaced by a merge, as their forms have to start again then. */
+	/** Goes up when blocks were replaced by others, as their forms have to start again then. */
 	get merges(): number {
 		return this.#merges;
 	}
@@ -163,8 +176,17 @@ export class EditorState {
 			return block ? [block] : [];
 		});
 		this.markSaved(saved, revision);
+		this.#keepSelection();
 		this.#merges += 1;
 		return { blocks: [], order: false };
+	}
+
+	/** Shows what is saved instead of the blocks, without combining them. */
+	restore({ revision, content }: NewerDraft<PageBlock[]>): void {
+		this.blocks = this.#load(content);
+		this.markSaved(this.content, revision);
+		this.#keepSelection();
+		this.#merges += 1;
 	}
 
 	/** Undefined if the block was removed from the config. */

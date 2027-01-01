@@ -5,8 +5,13 @@
 	import { findBlock, type CmsConfig } from '../../core/config.js';
 	import { SHARED_BLOCKS_PATH } from '../../core/paths.js';
 	import type { SharedBlockDraft } from '../../core/shared-blocks.js';
-	import { getSharedBlockDraft, saveSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
+	import {
+		discardSharedBlockDraft,
+		getSharedBlockDraft,
+		saveSharedBlock
+	} from '../../remote/admin-shared-blocks.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
+	import DiscardDialog from '../editor/DiscardDialog.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteSharedBlockDialog from './DeleteSharedBlockDialog.svelte';
 	import DuplicateSharedBlockDialog from './DuplicateSharedBlockDialog.svelte';
@@ -22,6 +27,7 @@
 
 	const uid = $props.id();
 	const save = saveSharedBlock.for(uid);
+	const discard = discardSharedBlockDraft.for(uid);
 
 	const definition = $derived(findBlock(config, block.type)?.definition);
 	let dialog = $state<'duplicate' | 'rename' | 'delete'>();
@@ -66,6 +72,11 @@
 	{/snippet}
 	{#snippet publishDialog(options)}
 		<PublishSharedBlockDialog {block} {...options} />
+	{/snippet}
+	{#snippet discardDialog(options)}
+		<DiscardDialog name={block.name} {discard} {...options}>
+			<input {...discard.fields.id.as('hidden', block.id)} />
+		</DiscardDialog>
 	{/snippet}
 </ContentEditor>
 

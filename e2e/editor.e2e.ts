@@ -18,6 +18,14 @@ async function publishPage(page: Page) {
 	await page.getByRole('button', { name: 'Publish page' }).click();
 }
 
+/** Opens the menu of a block in the list. */
+async function choose(page: Page, block: string, action: string) {
+	await row(page, block)
+		.getByRole('button', { name: `Actions for ${block}` })
+		.click();
+	await page.getByRole('menuitem', { name: action }).click();
+}
+
 async function createPage(page: Page, title: string, path: string) {
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
@@ -91,6 +99,53 @@ test('builds, saves, publishes and unpublishes a page', async ({ page, request }
 	expect(await status()).toBe(200);
 });
 
+test('discards a draft, unsaved changes and settings included', async ({ page, request }) => {
+	const discard = page.getByTitle('Discard draft');
+	const title = form(page, 'Hero').getByLabel('Title');
+	await createPage(page, 'Discarded', '/editor-discard');
+	await addBlock(page, 'Hero', 'Live title');
+	await save(page).click();
+	await expect(save(page)).toBeDisabled();
+	await expect(discard).toBeHidden();
+	await publishPage(page);
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+	await expect(discard).toBeDisabled();
+
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await page.getByRole('dialog').getByLabel('Title').fill('Other name');
+	await page.getByRole('dialog').getByRole('button', { name: /^Save/ }).click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await title.fill('Saved title');
+	await addBlock(page, 'Call to action', 'Another block');
+	await save(page).click();
+	await expect(page.getByText('Unpublished changes')).toBeVisible();
+	await row(page, 'Hero').getByRole('button', { name: 'Saved title' }).click();
+	await title.fill('Unsaved title');
+
+	const question = page.getByRole('alertdialog', { name: 'Discard the draft of /editor-discard?' });
+	await discard.click();
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	await expect(question).toBeHidden();
+	await expect(title).toHaveValue('Unsaved title');
+
+	await discard.click();
+	await question.getByRole('button', { name: 'Discard draft' }).click();
+	await expect(page.getByText('Draft discarded')).toBeVisible();
+	await expect(title).toHaveValue('Live title');
+	await expect(blocks(page).getByRole('listitem')).toHaveCount(1);
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+	await expect(save(page)).toBeDisabled();
+	await expect(discard).toBeDisabled();
+
+	// It is saved, and the editor can go on from there.
+	await page.reload({ waitUntil: 'networkidle' });
+	await expect(title).toHaveValue('Live title');
+	await title.fill('Next title');
+	await save(page).click();
+	await expect(page.getByText('Unpublished changes')).toBeVisible();
+	expect(await (await request.get('/editor-discard')).text()).toContain('Live title');
+});
+
 test('reorders blocks by dragging and with the keyboard', async ({ page }) => {
 	const order = () => blocks(page).getByRole('listitem');
 	await createPage(page, 'Order', '/editor-order');
@@ -126,16 +181,20 @@ test('reorders blocks by dragging and with the keyboard', async ({ page }) => {
 	await expect(order()).toContainText(['One', 'Two']);
 
 	await page.waitForLoadState('networkidle');
-	await row(page, 'Call to action')
-		.getByRole('button', { name: /^Remove/ })
-		.click();
+	await choose(page, 'Call to action', 'Remove');
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(order()).toContainText(['One', 'Two']);
 
+	// The open block stays open when it moves, also if nobody clicked it since the page loaded.
+	await expect(form(page, 'Hero').getByLabel('Title')).toHaveValue('One');
+	await drag(page, row(page, 'Call to action'), row(page, 'Hero'));
+	await expect(order()).toContainText(['Two', 'One']);
+	await expect(form(page, 'Hero').getByLabel('Title')).toHaveValue('One');
+	await drag(page, row(page, 'Hero'), row(page, 'Call to action'));
+	await expect(order()).toContainText(['One', 'Two']);
+
 	// The form stays on the first block, as another one is removed.
-	await row(page, 'Call to action')
-		.getByRole('button', { name: /^Remove/ })
-		.click();
+	await choose(page, 'Call to action', 'Remove');
 	await page.getByRole('button', { name: 'Remove block' }).click();
 	await expect(order()).toHaveCount(1);
 	await expect(form(page, 'Hero')).toBeVisible();
@@ -243,6 +302,49 @@ test('duplicates blocks and the items of a list', async ({ page }) => {
 	await expect(page.getByText('Draft saved')).toBeVisible();
 	await page.reload();
 	await expect(order).toContainText(['Original', 'Changed', 'Last']);
+});
+
+test('shares, sets up, copies and detaches blocks from the list', async ({ page }) => {
+	const list = blocks(page).getByRole('listitem');
+	const settings = page.getByRole('dialog', { name: /Settings/ });
+	await createPage(page, 'Menu', '/editor-menu');
+	await addBlock(page, 'Hero', 'Top');
+	await addBlock(page, 'Call to action', 'Bottom');
+
+	// The menu opens to the right, unless there is no room, as on phones.
+	const trigger = row(page, 'Hero').getByRole('button', { name: 'Actions for Hero' });
+	const menu = page.getByRole('menu');
+	await trigger.click();
+	await expect(menu).toBeVisible();
+	const left = async (locator: Locator) => (await locator.boundingBox())?.x ?? NaN;
+	expect(await left(menu)).toBeCloseTo(await left(trigger), 0);
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({ width: 360, height: 800 });
+	await page.getByRole('button', { name: 'All blocks' }).click();
+	await trigger.click();
+	await expect(menu).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	// The actions are for the block of the menu, not for the one that is open.
+	await choose(page, 'Hero', 'Settings');
+	await expect(settings).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+	await expect(form(page, 'Call to action')).toBeVisible();
+
+	await choose(page, 'Hero', 'Duplicate');
+	await expect(list).toContainText(['Top', 'Top', 'Bottom']);
+
+	await choose(page, 'Call to action', 'Share');
+	await page.getByRole('dialog').getByLabel('Name').fill('From the menu');
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: /^Share/ })
+		.click();
+	await expect(row(page, 'From the menu')).toContainText('Shared Call to action');
+	await choose(page, 'From the menu', 'Detach');
+	await expect(row(page, 'Call to action')).toContainText('Bottom');
 });
 
 test('edits numbers, dates, times, switches and a list with limits', async ({ page, request }) => {
@@ -547,17 +649,15 @@ test('keeps unsaved blocks when the settings are changed', async ({ page }) => {
 		const box = await page.getByRole('button', { name, exact: true }).boundingBox();
 		return { x: box?.x ?? NaN, y: box?.y ?? NaN };
 	};
-	const order = ['Save', 'Publish', 'Unpublish', 'SEO', 'Settings', 'Delete'];
+	const order = ['Save', 'Publish', 'Discard draft', 'Unpublish', 'SEO', 'Settings', 'Delete'];
 	// Those that don't fit go to the next row.
-	const positions = await Promise.all(order.toSpliced(4, 0, 'Duplicate').map(locate));
+	const positions = await Promise.all(order.toSpliced(5, 0, 'Duplicate').map(locate));
 	expect(positions).toEqual(positions.toSorted((a, b) => a.y - b.y || a.x - b.x));
 
-	// Every button is still there on a small phone, next to each other.
+	// The others are still there on a small phone, in as many rows as they need.
 	await page.setViewportSize({ width: 360, height: 800 });
 	// The menu of the list has this one, too.
 	await expect(visit).toBeHidden();
-	const remove = page.getByRole('button', { name: 'Delete', exact: true });
-	expect((await remove.boundingBox())?.y).toBe((await publish(page).boundingBox())?.y);
 	for (const name of order) {
 		await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
 	}

@@ -11,7 +11,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { describeColumn, type ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
-	import { getChangeSlugLabel } from '../../core/slugs.js';
+	import { getEditSlugLabel } from '../../core/slugs.js';
 	import { getItemDraft } from '../../remote/admin-collections.remote.js';
 	import VisitItem from '../pages/VisitItem.svelte';
 	import PreviewItem from '../preview/PreviewItem.svelte';
@@ -128,7 +128,7 @@
 				{#if !collection.private}
 					<DropdownMenu.Item onSelect={onmove}>
 						<LinkIcon />
-						{getChangeSlugLabel(collection)}
+						{getEditSlugLabel(collection)}
 					</DropdownMenu.Item>
 				{/if}
 				{#if !collection.readOnly}<DropdownMenu.Separator />{/if}

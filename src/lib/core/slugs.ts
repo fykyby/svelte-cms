@@ -13,8 +13,8 @@ export type SlugSource = 'title' | 'id';
 export const SLUG_LABELS: Record<SlugSource, string> = { title: 'Slug', id: 'ID' };
 
 /** The name of the action to change one. */
-export const getChangeSlugLabel = ({ slug }: { slug: SlugSource }): string =>
-	slug === 'id' ? 'Change ID' : 'Change slug';
+export const getEditSlugLabel = ({ slug }: { slug: SlugSource }): string =>
+	slug === 'id' ? 'Edit ID' : 'Edit slug';
 
 /** Why an item can't have this slug, or undefined if it can. */
 export function findSlugProblem(slug: string): string | undefined {

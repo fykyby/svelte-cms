@@ -43,9 +43,10 @@
 			'aria-label': label,
 			'aria-multiline': 'true',
 			'aria-invalid': String(invalid),
-			// Items have no space between them on the page either.
+			// Muted text, as on the page, would look like a placeholder here. Items have no space between
+			// them on the page either.
 			class:
-				'prose min-h-48 max-w-none rounded-field glass-thin px-4 py-3 focus-ring invalid-ring [&_li>p]:m-0'
+				'prose min-h-48 max-w-none text-foreground rounded-field glass-thin px-4 py-3 focus-ring invalid-ring [&_li>p]:m-0'
 		},
 		handleKeyDown: (_: unknown, event: KeyboardEvent) => {
 			if (event.key !== 'k' || !(event.metaKey || event.ctrlKey)) return false;

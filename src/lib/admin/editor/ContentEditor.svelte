@@ -24,7 +24,12 @@
 	import EditorActions from './EditorActions.svelte';
 	import FieldsForm from './FieldsForm.svelte';
 	import FormPanel from './FormPanel.svelte';
-	import { showMistakes, submitDraft, type DraftForm } from './submit-draft.js';
+	import {
+		showMistakes,
+		submitDraft,
+		type DiscardOptions,
+		type DraftForm
+	} from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
 
 	type Values = Record<string, unknown>;
@@ -86,6 +91,8 @@
 		actions?: Snippet;
 		/** Left out if there are no drafts. What is saved counts at once then, so it can't have mistakes. */
 		publishDialog?: Snippet<[options: PublishOptions]>;
+		/** Left out if there are no drafts. */
+		discardDialog?: Snippet<[options: DiscardOptions<Values>]>;
 	}
 
 	/** Edits the fields of something with a draft: a layout, a shared block or an item. */
@@ -112,7 +119,8 @@
 		seo: seoTarget,
 		onduplicate,
 		actions: moreActions,
-		publishDialog
+		publishDialog,
+		discardDialog
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -125,7 +133,7 @@
 	const unsaved = $derived(content !== saved);
 	/** What the content is based on. The server refuses to save it if there is a newer one. */
 	let revision = $state(untrack(() => savedRevision));
-	/** Goes up when values were replaced by a merge, as their inputs have to start again then. */
+	/** Goes up when values were replaced by others, as their inputs have to start again then. */
 	let merges = $state(0);
 	let conflict = $state.raw<{ newer: NewerDraft<Values>; conflicts: DescribedConflict[] }>();
 
@@ -134,6 +142,7 @@
 	let showIssues = $state(false);
 	let formPane = $state<HTMLElement>();
 	let publishing = $state(false);
+	let discarding = $state(false);
 	const seo = new SeoView();
 	const seoOpen = $derived(seo.open && !!seoTarget && !!preview);
 
@@ -152,6 +161,16 @@
 	async function loadNewer() {
 		const { revision, data } = await reload();
 		merge({ revision, content: data });
+	}
+
+	/** Shows what is saved now, without combining it with anything. */
+	async function restore() {
+		const newest = await reload();
+		data = readFields(fields, newest.data);
+		saved = content;
+		revision = newest.revision;
+		showIssues = false;
+		merges += 1;
 	}
 
 	const parse = (values: string) => JSON.parse(values) as Values;
@@ -206,6 +225,9 @@
 		{unsaved}
 		publishable={savedStatus !== 'published' && savedStatus !== 'empty'}
 		onpublish={publishDialog && askToPublish}
+		ondiscard={discardDialog && savedStatus !== 'draft' && savedStatus !== 'empty'
+			? () => (discarding = true)
+			: undefined}
 		{onunpublish}
 		{preview}
 		{livePath}
@@ -230,7 +252,7 @@
 	<NewerAlert
 		activity={watch.activity}
 		{revision}
-		saving={!!save.pending}
+		saving={!!save.pending || discarding}
 		{unsaved}
 		onload={loadNewer}
 	/>
@@ -280,6 +302,15 @@
 
 {#if publishing}
 	{@render publishDialog?.({ revision, onnewer: merge, onclose: () => (publishing = false) })}
+{/if}
+
+{#if discarding}
+	{@render discardDialog?.({
+		revision,
+		onnewer: merge,
+		ondiscard: restore,
+		onclose: () => (discarding = false)
+	})}
 {/if}
 
 {#if conflict}

@@ -2,8 +2,13 @@
 	import { findLayout, type CmsConfig } from '../../core/config.js';
 	import type { LayoutDraft } from '../../core/layout-draft.js';
 	import { LAYOUTS_PATH } from '../../core/paths.js';
-	import { getLayoutDraft, saveLayout } from '../../remote/admin-layouts.remote.js';
+	import {
+		discardLayoutDraft,
+		getLayoutDraft,
+		saveLayout
+	} from '../../remote/admin-layouts.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
+	import DiscardDialog from '../editor/DiscardDialog.svelte';
 	import PublishLayoutDialog from './PublishLayoutDialog.svelte';
 
 	let { config, layout }: { config: CmsConfig; layout: LayoutDraft } = $props();
@@ -15,6 +20,7 @@
 
 	const uid = $props.id();
 	const save = saveLayout.for(uid);
+	const discard = discardLayoutDraft.for(uid);
 
 	const fields = $derived(findLayout(config, layout.name)?.definition.fields ?? {});
 </script>
@@ -39,5 +45,10 @@
 	{/snippet}
 	{#snippet publishDialog(options)}
 		<PublishLayoutDialog {layout} {...options} />
+	{/snippet}
+	{#snippet discardDialog(options)}
+		<DiscardDialog name={layout.label} {discard} {...options}>
+			<input {...discard.fields.name.as('hidden', layout.name)} />
+		</DiscardDialog>
 	{/snippet}
 </ContentEditor>

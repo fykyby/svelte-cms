@@ -5,6 +5,7 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import SaveIcon from '@lucide/svelte/icons/save';
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
+	import UndoIcon from '@lucide/svelte/icons/undo-2';
 	import type { Snippet } from 'svelte';
 	import type { PreviewTarget } from '../../core/preview.js';
 	import PreviewButton from '../preview/PreviewButton.svelte';
@@ -19,6 +20,8 @@
 		publishable: boolean;
 		/** Left out if there are no drafts. */
 		onpublish?: () => void;
+		/** Goes back to what is live. Left out if nothing is. */
+		ondiscard?: () => void;
 		/** Left out if it isn't live, or can't be unpublished. */
 		onunpublish?: () => void;
 		/** Left out if no page can show it. */
@@ -41,6 +44,7 @@
 		unsaved,
 		publishable,
 		onpublish,
+		ondiscard,
 		onunpublish,
 		preview,
 		livePath,
@@ -70,12 +74,20 @@
 		onclick={onpublish}
 	/>
 {/if}
+{#if ondiscard}
+	<ToolbarButton
+		label="Discard draft"
+		Icon={UndoIcon}
+		disabled={saving || (!unsaved && !publishable)}
+		onclick={ondiscard}
+	/>
+{/if}
 {#if onunpublish}
 	<ToolbarButton label="Unpublish" Icon={GlobeOffIcon} onclick={onunpublish} />
 {/if}
 {#if preview}<PreviewButton target={preview} {unsaved} />{/if}
 {#if livePath}
-	<!-- Phones have no room for all buttons, but the menus in the lists have this one too. -->
+	<!-- Phones have little room for buttons, and the menus in the lists have this one too. -->
 	<span class="inline-flex max-sm:hidden">
 		<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
 	</span>

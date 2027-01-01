@@ -56,9 +56,12 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	// Editors can read what someone sent, but not change it.
 	const message = admin.getByRole('region', { name: 'Message' });
 	await expect(message).toContainText('Created');
-	await expect(message).toContainText('<b>Hello</b> there');
-	await expect(message.getByRole('textbox')).toHaveCount(0);
-	for (const name of ['Save', 'Duplicate', 'Publish', 'Preview', 'Change', 'Remove']) {
+	await expect(message.getByLabel('Name')).toHaveValue('Grace');
+	await expect(message.getByLabel('Message')).toHaveValue('<b>Hello</b> there');
+	for (const input of await message.getByRole('textbox').all()) {
+		await expect(input).not.toBeEditable();
+	}
+	for (const name of ['Save', 'Duplicate', 'Publish', 'Preview', 'Edit', 'Remove']) {
 		await expect(admin.getByRole('button', { name, exact: true })).toBeHidden();
 	}
 
@@ -75,7 +78,8 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	const library = admin.getByRole('list', { name: 'Library' });
 	await expect(library.or(admin.getByText('No files yet.'))).toBeVisible();
 	await expect(admin.getByRole('button', { name: 'order.pdf', exact: true })).toBeHidden();
-	await admin.getByRole('link', { name: 'Uploads', exact: true }).click();
+	await admin.getByRole('radio', { name: 'Uploads' }).click();
+	await expect(admin).toHaveURL(/\/media\/uploads$/);
 	await admin.getByLabel('Search uploads').fill('order');
 	const upload = admin.getByRole('row').filter({ hasText: 'order.pdf' });
 	await expect(upload.getByRole('link', { name: 'Grace', exact: true })).toBeVisible();
@@ -98,7 +102,7 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 		.click();
 	await expect(admin.getByText('Nothing here yet')).toBeVisible();
 	expect((await context.request.get(link ?? '')).status()).toBe(404);
-	await admin.goto('/_/admin/uploads?search=order.pdf', { waitUntil: 'networkidle' });
+	await admin.goto('/_/admin/media/uploads?search=order.pdf', { waitUntil: 'networkidle' });
 	await expect(admin.getByText('Nothing found')).toBeVisible();
 
 	// A page can't show the items, and lists can't be filled with them.

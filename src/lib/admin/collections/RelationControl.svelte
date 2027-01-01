@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button, Link } from '@fykyby/svelte-ui';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import ReplaceIcon from '@lucide/svelte/icons/replace';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { RelationField } from '../../core/fields.js';
 	import { itemEditorPath } from '../../core/paths.js';
@@ -42,11 +42,11 @@
 		variant="ghost"
 		size="sm"
 		aria-invalid={issues?.length ? 'true' : undefined}
-		aria-label={value ? `Change ${label}` : `Choose ${label}`}
+		aria-label={value ? `Edit ${label}` : `Choose ${label}`}
 		onclick={() => (dialog = 'pick')}
 	>
 		{#if value}
-			<ReplaceIcon data-icon="inline-start" /> Change
+			<PencilIcon data-icon="inline-start" /> Edit
 		{:else}
 			<PlusIcon data-icon="inline-start" /> Choose {noun}
 		{/if}

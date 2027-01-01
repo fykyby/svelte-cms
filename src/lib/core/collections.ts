@@ -141,5 +141,7 @@ export const saveItemSchema = v.object({
 
 export const publishItemSchema = v.object({ ...itemIdSchema.entries, ...publishEntries });
 
+export const discardItemDraftSchema = publishItemSchema;
+
 /** `from` is the path the item had before its slug changed. */
 export const redirectMovedItemSchema = v.object({ ...itemIdSchema.entries, from: pathSchema });

@@ -30,7 +30,7 @@ test.afterAll(() => mailbox.close());
 
 /** Opens the dialog to change something. */
 async function change(page: Page, title: string) {
-	await page.getByRole('button', { name: `Change ${title}` }).click();
+	await page.getByRole('button', { name: `Edit ${title}` }).click();
 	return page.getByRole('dialog');
 }
 

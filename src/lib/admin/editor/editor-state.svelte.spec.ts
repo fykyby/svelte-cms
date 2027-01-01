@@ -192,6 +192,29 @@ describe('EditorState', () => {
 	});
 });
 
+it('keeps the open block when the order changes, also if nobody selected it', () => {
+	const editor = new EditorState(config, [saved('a'), saved('b')]);
+	editor.blocks = editor.blocks.toReversed();
+	expect(ids(editor)).toEqual(['b', 'a']);
+	expect(editor.index).toBe(1);
+
+	editor.restore({ revision: 2, content: [saved('c'), saved('d')] });
+	editor.blocks = editor.blocks.toReversed();
+	expect(editor.blocks[editor.index]?.id).toBe('c');
+});
+
+it('goes back to what is saved, without what was changed', () => {
+	const editor = new EditorState(config, [saved('a'), saved('b')]);
+	editor.select('b');
+	own(editor, 1).data.title = 'Changed';
+	editor.add(hero);
+
+	editor.restore({ revision: 3, content: [saved('b', { title: 'Live' })] });
+	expect(ids(editor)).toEqual(['b']);
+	expect(own(editor, 0).data.title).toBe('Live');
+	expect([editor.unsaved, editor.revision, editor.merges]).toEqual([false, 3, 1]);
+});
+
 describe('connections', () => {
 	it('connects a new block by name, and keeps what was typed', () => {
 		const editor = new EditorState(config, [], posts);

@@ -22,8 +22,8 @@
 		<ItemList.Description class="break-words">{value}</ItemList.Description>
 	</ItemList.Content>
 	<ItemList.Actions>
-		<Button.Root variant="outline" aria-label="Change {name}" {disabled} onclick={onchange}>
-			Change
+		<Button.Root variant="outline" aria-label="Edit {name}" {disabled} onclick={onchange}>
+			Edit
 		</Button.Root>
 	</ItemList.Actions>
 </ItemList.Item>

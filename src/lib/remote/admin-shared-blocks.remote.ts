@@ -5,6 +5,7 @@ import { bulkSchema } from '../core/bulk.js';
 import { listSchema } from '../core/pagination.js';
 import {
 	createSharedBlockSchema,
+	discardSharedBlockDraftSchema,
 	duplicateSharedBlockSchema,
 	publishSharedBlockSchema,
 	renameSharedBlockSchema,
@@ -94,6 +95,19 @@ export const publishSharedBlock = form(publishSharedBlockSchema, async ({ id, re
 	await refreshSharedBlock(id);
 	return result;
 });
+
+/** Makes the draft what is live again. If someone else saved another one, it returns that, like `saveSharedBlock`. */
+export const discardSharedBlockDraft = form(
+	discardSharedBlockDraftSchema,
+	async ({ id, revision }) => {
+		const user = await requireEditor();
+		const result = await orInvalid(
+			(await getServices()).sharedBlocks.discardDraft(id, revision, user.id)
+		);
+		await refreshSharedBlock(id);
+		return result;
+	}
+);
 
 /** Refused while a page still has the block. */
 export const deleteSharedBlock = form(sharedBlockIdSchema, async ({ id }) => {

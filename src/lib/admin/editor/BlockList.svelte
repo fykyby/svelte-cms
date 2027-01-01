@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { Button, DragDrop } from '@fykyby/svelte-ui';
+	import { DragDrop } from '@fykyby/svelte-ui';
 	import BlocksIcon from '@lucide/svelte/icons/blocks';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
-	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { Snippet } from 'svelte';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { isListConnection, omitConnected } from '../../core/connections.js';
@@ -10,7 +9,13 @@
 	import type { BlockDefinition, CollectionDefinition } from '../../core/definitions.js';
 	import { summarize } from '../../core/fields.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
-	import type { EditorBlock, EditorState, OwnBlock } from './editor-state.svelte.js';
+	import BlockMenu from './BlockMenu.svelte';
+	import {
+		canShare,
+		type EditorBlock,
+		type EditorState,
+		type OwnBlock
+	} from './editor-state.svelte.js';
 
 	interface Props {
 		config: CmsConfig;
@@ -23,11 +28,30 @@
 		/** Called when a block is clicked. */
 		onopen: () => void;
 		addButton: Snippet;
+		/** While the content for the copy of a shared block is loading. */
+		detaching: boolean;
+		onshare: (block: OwnBlock) => void;
+		ondetach: (id: string, shared: string) => void;
+		onsettings: (block: EditorBlock) => void;
+		onduplicate: (index: number, label: string) => void;
 		onremove: (index: number, label: string) => void;
 	}
 
-	let { config, editor, collection, shared, showIssues, onopen, addButton, onremove }: Props =
-		$props();
+	let {
+		config,
+		editor,
+		collection,
+		shared,
+		showIssues,
+		onopen,
+		addButton,
+		detaching,
+		onshare,
+		ondetach,
+		onsettings,
+		onduplicate,
+		onremove
+	}: Props = $props();
 
 	const selected = $derived(editor.blocks[editor.index]?.id);
 
@@ -48,6 +72,7 @@
 		if (!isShared(block)) {
 			const definition = editor.definition(block.type);
 			return {
+				definition,
 				label: definition?.label ?? block.type,
 				details: definition ? describeContent(definition, block) : 'No longer available'
 			};
@@ -56,6 +81,7 @@
 		const info = shared.get(block.shared);
 		const definition = info && editor.definition(info.type);
 		return {
+			definition,
 			label: info?.name ?? 'Deleted shared block',
 			details: definition ? `Shared ${definition.label}` : 'No longer available'
 		};
@@ -112,14 +138,22 @@
 							/>
 						{/if}
 					</button>
-					<Button.Root
-						variant="ghost"
-						size="icon"
-						aria-label="Remove {label}"
-						onclick={() => onremove(editor.blocks.indexOf(block), label)}
-					>
-						<TrashIcon />
-					</Button.Root>
+					<BlockMenu
+						{label}
+						onshare={!isShared(block) && canShare(info.definition, block)
+							? () => onshare(block)
+							: undefined}
+						ondetach={isShared(block) && info.definition && !detaching
+							? () => ondetach(block.id, block.shared)
+							: undefined}
+						onsettings={info.definition && Object.keys(info.definition.settings).length
+							? () => onsettings(block)
+							: undefined}
+						onduplicate={info.definition
+							? () => onduplicate(editor.blocks.indexOf(block), label)
+							: undefined}
+						onremove={() => onremove(editor.blocks.indexOf(block), label)}
+					/>
 				</div>
 			{/snippet}
 		</DragDrop.List>

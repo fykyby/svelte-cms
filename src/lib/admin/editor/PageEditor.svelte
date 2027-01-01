@@ -18,7 +18,7 @@
 	import { hasPassage } from '../../core/text/passages.js';
 	import type { NewerDraft } from '../../core/revisions.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
-	import { getPageDraft, savePage } from '../../remote/admin-pages.remote.js';
+	import { discardPageDraft, getPageDraft, savePage } from '../../remote/admin-pages.remote.js';
 	import { getSharedContent } from '../../remote/admin-shared-blocks.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import { announceMerge } from '../conflicts/announce-merge.js';
@@ -43,6 +43,7 @@
 	import NewerAlert from '../presence/NewerAlert.svelte';
 	import PresenceBadge from '../presence/PresenceBadge.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
+	import DiscardDialog from './DiscardDialog.svelte';
 	import EditorActions from './EditorActions.svelte';
 	import {
 		EditorState,
@@ -63,6 +64,7 @@
 	);
 	const editor = untrack(() => new EditorState(config, page.blocks, collection, page.revision));
 	const save = savePage.for(untrack(() => page.id));
+	const discard = discardPageDraft.for(untrack(() => page.id));
 	const watch = untrack(() => new DraftWatch({ kind: 'page', id: page.id }));
 
 	const uid = $props.id();
@@ -79,7 +81,7 @@
 	);
 
 	let dialog = $state.raw<
-		| { type: 'settings' | 'publish' | 'unpublish' | 'duplicate' | 'delete' }
+		| { type: 'settings' | 'publish' | 'discard' | 'unpublish' | 'duplicate' | 'delete' }
 		| { type: 'block-settings'; block: EditorBlock; definition: BlockDefinition; label: string }
 		| { type: 'share'; block: OwnBlock }
 		| { type: 'remove'; index: number; label: string }
@@ -106,10 +108,17 @@
 		toast.success('Draft saved');
 	});
 
-	async function loadNewer() {
+	async function reload(): Promise<NewerDraft<PageBlock[]>> {
 		await getPageDraft(page.id).refresh();
 		const { revision, blocks } = await getPageDraft(page.id);
-		merge({ revision, content: blocks });
+		return { revision, content: blocks };
+	}
+
+	const loadNewer = async () => merge(await reload());
+
+	async function restore() {
+		editor.restore(await reload());
+		showIssues = false;
 	}
 
 	/** Combines the page with what someone else saved, and asks about what both changed. */
@@ -210,11 +219,13 @@
 		dialog = { type: 'block-settings', block, definition, label: info?.name ?? definition.label };
 	}
 
-	function duplicateCurrent(label: string) {
-		editor.duplicate(editor.index);
+	function duplicate(index: number, label: string) {
+		editor.duplicate(index);
 		// Its form looks just like the one before it.
 		toast.success(`${label} duplicated`);
 	}
+
+	const duplicateCurrent = (label: string) => duplicate(editor.index, label);
 
 	const askToRemoveCurrent = (label: string) => askToRemove(editor.index, label);
 
@@ -259,6 +270,7 @@
 		unsaved={editor.unsaved}
 		publishable={page.status !== 'published'}
 		onpublish={askToPublish}
+		ondiscard={page.status === 'draft' ? undefined : () => (dialog = { type: 'discard' })}
 		onunpublish={page.status === 'draft' ? undefined : () => (dialog = { type: 'unpublish' })}
 		preview={page.preview}
 		livePath={page.status === 'draft' || page.collection ? undefined : page.path}
@@ -311,7 +323,7 @@
 	<NewerAlert
 		activity={watch.activity}
 		revision={editor.revision}
-		saving={!!save.pending}
+		saving={!!save.pending || dialog?.type === 'discard'}
 		unsaved={editor.unsaved}
 		onload={loadNewer}
 	/>
@@ -349,6 +361,11 @@
 						{showIssues}
 						{addButton}
 						onopen={openForm}
+						{detaching}
+						onshare={(block: OwnBlock) => (dialog = { type: 'share', block })}
+						ondetach={detach}
+						onsettings={openSettings}
+						onduplicate={duplicate}
 						onremove={askToRemove}
 					/>
 				</div>
@@ -418,6 +435,17 @@
 	<EditPageDialog {config} {page} onclose={close} />
 {:else if dialog?.type === 'publish'}
 	<PublishDialog {page} revision={editor.revision} onnewer={merge} onclose={close} />
+{:else if dialog?.type === 'discard'}
+	<DiscardDialog
+		name={page.path}
+		{discard}
+		revision={editor.revision}
+		onnewer={merge}
+		ondiscard={restore}
+		onclose={close}
+	>
+		<input {...discard.fields.id.as('hidden', page.id)} />
+	</DiscardDialog>
 {:else if dialog?.type === 'unpublish'}
 	<UnpublishDialog {page} onclose={close} />
 {:else if dialog?.type === 'duplicate'}

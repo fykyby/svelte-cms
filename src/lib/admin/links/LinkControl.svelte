@@ -2,7 +2,6 @@
 	import { Button, Input, Link } from '@fykyby/svelte-ui';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
-	import ReplaceIcon from '@lucide/svelte/icons/replace';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick } from 'svelte';
 	import { readLinkTarget, toLink } from '../../core/links.js';
@@ -59,11 +58,11 @@
 		variant="ghost"
 		size="sm"
 		aria-invalid={issues?.length && !isTyped && !target ? 'true' : undefined}
-		aria-label={target ? `Change ${label}` : `Choose page for ${label}`}
+		aria-label={target ? `Edit ${label}` : `Choose page for ${label}`}
 		onclick={() => (dialog = 'pick')}
 	>
 		{#if target}
-			<ReplaceIcon data-icon="inline-start" /> Change
+			<PencilIcon data-icon="inline-start" /> Edit
 		{:else}
 			<FileTextIcon data-icon="inline-start" /> Choose page
 		{/if}

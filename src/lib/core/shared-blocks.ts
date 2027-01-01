@@ -64,3 +64,5 @@ export const publishSharedBlockSchema = v.object({
 	...sharedBlockIdSchema.entries,
 	...publishEntries
 });
+
+export const discardSharedBlockDraftSchema = publishSharedBlockSchema;

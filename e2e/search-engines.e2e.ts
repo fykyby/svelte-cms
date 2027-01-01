@@ -10,7 +10,7 @@ const settingRow = (page: Page, name: string) =>
 	page
 		.getByRole('main')
 		.getByRole('listitem')
-		.filter({ has: button(page, `Change ${name}`) });
+		.filter({ has: button(page, `Edit ${name}`) });
 
 const NOINDEX = '<meta name="robots" content="noindex"';
 
@@ -80,7 +80,7 @@ test('hides the whole site from search engines', async ({ page, request }) => {
 
 	await page.goto('/_/admin/seo/settings', { waitUntil: 'networkidle' });
 	await expect(setting).toContainText('On');
-	await button(page, 'Change search engines').click();
+	await button(page, 'Edit search engines').click();
 	await toggle.click();
 	await button(page, 'Save').click();
 	await button(page, 'Hide site').click();
@@ -97,7 +97,7 @@ test('hides the whole site from search engines', async ({ page, request }) => {
 	// Search engines have to open the pages to see that they are hidden.
 	expect((await open(request, '/robots.txt')).text).toBe('User-agent: *\nDisallow:\n');
 
-	await button(page, 'Change search engines').click();
+	await button(page, 'Edit search engines').click();
 	await expect(toggle).not.toBeChecked();
 	await toggle.click();
 	await button(page, 'Save').click();
@@ -123,7 +123,7 @@ test('describes the site for shared links and search engines', async ({ page, re
 	expect(types).toEqual(['BreadcrumbList', 'BlogPosting']);
 
 	await page.goto('/_/admin/seo/settings', { waitUntil: 'networkidle' });
-	await button(page, 'Change identity').click();
+	await button(page, 'Edit identity').click();
 	await dialog(page).getByLabel('Name').fill('Showcase </script><b>');
 	await dialog(page).getByLabel('Profiles').fill('not an address');
 	await button(page, 'Save').click();
@@ -133,7 +133,7 @@ test('describes the site for shared links and search engines', async ({ page, re
 	await expect(dialog(page)).toBeHidden();
 	await expect(setting('identity')).toContainText('Showcase');
 
-	await button(page, 'Change verification codes').click();
+	await button(page, 'Edit verification codes').click();
 	await dialog(page)
 		.getByLabel('Google Search Console')
 		.fill('<meta name="google-site-verification" content="code123" />');
@@ -141,7 +141,7 @@ test('describes the site for shared links and search engines', async ({ page, re
 	await expect(dialog(page)).toBeHidden();
 	await expect(setting('verification codes')).toContainText('For Google');
 
-	await button(page, 'Change AI training').click();
+	await button(page, 'Edit AI training').click();
 	await dialog(page).getByRole('switch', { name: 'Block AI training' }).click();
 	await button(page, 'Save').click();
 	await expect(dialog(page)).toBeHidden();
@@ -150,7 +150,7 @@ test('describes the site for shared links and search engines', async ({ page, re
 		/User-agent: GPTBot\n[^*]*Disallow: \//
 	);
 
-	await button(page, 'Change sharing image').click();
+	await button(page, 'Edit sharing image').click();
 	await button(page, 'Choose image').click();
 	const picker = page.getByRole('dialog', { name: 'Choose an image' });
 	const file = await sharp({ create: { width: 800, height: 800, channels: 3, background: 'red' } })

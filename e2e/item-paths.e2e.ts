@@ -36,7 +36,7 @@ test('moves an item when what it points to changes', async ({ page, request }) =
 	const slug = form.getByRole('textbox', { name: 'Slug', exact: true });
 	await expect(slug).toHaveValue('structure');
 	await expect(slug).not.toBeEditable();
-	await button(page, 'Change slug').click();
+	await button(page, 'Edit slug').click();
 	await dialog(page).getByLabel('Slug').fill('site-structure');
 	await dialog(page).getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Slug changed')).toBeVisible();

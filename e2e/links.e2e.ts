@@ -124,7 +124,7 @@ test('links to an item of a collection', async ({ page, request }) => {
 	expect((await request.get(path)).status()).toBe(200);
 
 	// Choosing another one asks first.
-	await field(page).getByRole('button', { name: 'Change Link' }).click();
+	await field(page).getByRole('button', { name: 'Edit Link' }).click();
 	await dialog(page, 'Choose a page').getByRole('searchbox').fill('/about');
 	await dialog(page, 'Choose a page').getByRole('button', { name: '/about' }).click();
 	await button(page, 'Change link').click();

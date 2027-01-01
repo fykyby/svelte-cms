@@ -10,9 +10,14 @@
 	import { readItemListQuery } from '../../core/item-lists.js';
 	import { collectionPath } from '../../core/paths.js';
 	import { findRelationSources } from '../../core/relations.js';
-	import { getChangeSlugLabel, SLUG_LABELS } from '../../core/slugs.js';
-	import { getItemDraft, saveItem } from '../../remote/admin-collections.remote.js';
+	import { getEditSlugLabel, SLUG_LABELS } from '../../core/slugs.js';
+	import {
+		discardItemDraft,
+		getItemDraft,
+		saveItem
+	} from '../../remote/admin-collections.remote.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
+	import DiscardDialog from '../editor/DiscardDialog.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import DeleteItemDialog from './DeleteItemDialog.svelte';
 	import DuplicateItemDialog from './DuplicateItemDialog.svelte';
@@ -50,6 +55,7 @@
 
 	const uid = $props.id();
 	const save = saveItem.for(uid);
+	const discard = discardItemDraft.for(uid);
 
 	const listPath = $derived(collectionPath(collection.name, readItemListQuery(route.url)));
 	let dialog = $state<'duplicate' | 'move' | 'unpublish' | 'delete'>();
@@ -118,10 +124,10 @@
 					<Button.Root
 						variant="ghost"
 						size="sm"
-						aria-label={getChangeSlugLabel(collection)}
+						aria-label={getEditSlugLabel(collection)}
 						onclick={() => (dialog = 'move')}
 					>
-						Change
+						Edit
 					</Button.Root>
 				</InputGroup.Root>
 				{#if item.path}<Field.Description>Address: {item.path}</Field.Description>{/if}
@@ -133,6 +139,11 @@
 	{/snippet}
 	{#snippet actions()}
 		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
+	{/snippet}
+	{#snippet discardDialog(options)}
+		<DiscardDialog name={item.title} {discard} {...options}>
+			<input {...discard.fields.id.as('hidden', item.id)} />
+		</DiscardDialog>
 	{/snippet}
 </ContentEditor>
 

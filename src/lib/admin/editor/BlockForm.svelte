@@ -6,7 +6,7 @@
 	import type { CmsConfig } from '../../core/config.js';
 	import type { BlockDefinition, CollectionDefinition } from '../../core/definitions.js';
 	import BlockSettingsButton from './BlockSettingsButton.svelte';
-	import type { FieldIssues, OwnBlock } from './editor-state.svelte.js';
+	import { canShare, type FieldIssues, type OwnBlock } from './editor-state.svelte.js';
 	import FieldsForm from './FieldsForm.svelte';
 	import FormPanel from './FormPanel.svelte';
 
@@ -36,10 +36,6 @@
 		onremove
 	}: Props = $props();
 
-	/** Shared blocks have no connections. */
-	const canShare = $derived(
-		definition && !definition.item && !Object.keys(block.connections).length
-	);
 	const label = $derived(definition?.label ?? block.type);
 </script>
 
@@ -47,7 +43,7 @@
 	{#snippet header()}
 		<Heading.Root level={2} class="min-w-0 truncate text-headline">{label}</Heading.Root>
 		<div class="flex flex-wrap gap-3">
-			{#if canShare}
+			{#if canShare(definition, block)}
 				<Button.Root
 					variant="outline"
 					size="sm"

@@ -4,7 +4,7 @@
 	import { editorPath, itemEditorPath } from '../../core/paths.js';
 	import { getLinkTarget } from '../../remote/admin-links.remote.js';
 
-	/** As it is saved: to a page or item, or an address. */
+	/** As it is saved, to a page or item. */
 	let { value }: { value: string } = $props();
 
 	const target = $derived(readLinkTarget(value));
@@ -24,7 +24,4 @@
 	{target.suffix}
 {:else if target}
 	<span class="text-muted-foreground">This {target.kind} was deleted.</span>
-{:else}
-	<!-- Not a link, as a visitor may have typed it. -->
-	{value}
 {/if}

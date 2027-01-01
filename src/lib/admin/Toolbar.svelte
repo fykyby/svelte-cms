@@ -24,7 +24,7 @@
 	]}
 >
 	{#if actions}
-		<div class={['flex flex-wrap items-center gap-3', docked && 'max-sm:gap-1']}>
+		<div class={['flex flex-wrap items-center gap-3', docked && 'max-sm:gap-2']}>
 			{@render actions()}
 		</div>
 	{/if}

@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import { listPagesSchema } from '../core/page-lists.js';
-import { publishPageSchema, savePageSchema } from '../core/page-draft.js';
+import { discardPageDraftSchema, publishPageSchema, savePageSchema } from '../core/page-draft.js';
 import {
 	createPageSchema,
 	duplicatePageSchema,
@@ -104,6 +104,14 @@ export const deletePage = form(pageIdSchema, async ({ id }) => {
 export const publishPage = form(publishPageSchema, async ({ id, revision }) => {
 	await requireEditor();
 	const result = await orInvalid((await getServices()).pages.publish(id, revision));
+	await refreshPage(id);
+	return result;
+});
+
+/** Makes the draft what is live again. If someone else saved another one, it returns that, like `savePage`. */
+export const discardPageDraft = form(discardPageDraftSchema, async ({ id, revision }) => {
+	const user = await requireEditor();
+	const result = await orInvalid((await getServices()).pages.discardDraft(id, revision, user.id));
 	await refreshPage(id);
 	return result;
 });

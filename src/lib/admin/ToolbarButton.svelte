@@ -7,7 +7,7 @@
 		Icon: Component;
 	}
 
-	/** Only an icon on phones, so that all buttons of an editor fit next to each other. */
+	/** Only an icon on phones, so that the buttons of an editor take up few rows. */
 	let { label, Icon, variant = 'outline', ...rest }: Props = $props();
 </script>
 

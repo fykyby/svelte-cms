@@ -4,6 +4,7 @@ import { form, query, requested } from '$app/server';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import {
 	createItemSchema,
+	discardItemDraftSchema,
 	duplicateItemSchema,
 	itemIdSchema,
 	listItemsSchema,
@@ -102,6 +103,14 @@ export const saveItem = form(saveItemSchema, async ({ id, data, revision }) => {
 export const publishItem = form(publishItemSchema, async ({ id, revision }) => {
 	await requireEditor();
 	const result = await orInvalid((await getServices()).items.publish(id, revision));
+	await refreshItem(id);
+	return result;
+});
+
+/** Makes the draft what is live again. If someone else saved another one, it returns that, like `saveItem`. */
+export const discardItemDraft = form(discardItemDraftSchema, async ({ id, revision }) => {
+	const user = await requireEditor();
+	const result = await orInvalid((await getServices()).items.discardDraft(id, revision, user.id));
 	await refreshItem(id);
 	return result;
 });

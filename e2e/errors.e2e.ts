@@ -10,7 +10,7 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 /** Chooses a page for errors in the site settings, or none. */
 async function chooseErrorPage(page: Page, path: string | undefined) {
 	await page.goto('/_/admin/settings', { waitUntil: 'networkidle' });
-	await page.getByRole('button', { name: 'Change error page', exact: true }).click();
+	await page.getByRole('button', { name: 'Edit error page', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	if (path) {
 		await dialog.getByRole('searchbox').fill(path);

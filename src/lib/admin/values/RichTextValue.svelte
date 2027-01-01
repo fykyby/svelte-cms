@@ -34,4 +34,5 @@
 	);
 </script>
 
-<Prose.Root><RichText value={shown} /></Prose.Root>
+<!-- Looks like the editor for it. -->
+<Prose.Root class="max-w-none text-foreground [&_li>p]:m-0"><RichText value={shown} /></Prose.Root>

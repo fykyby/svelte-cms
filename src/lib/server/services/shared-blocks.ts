@@ -6,6 +6,7 @@ import {
 	validateShared,
 	type SharedContent
 } from '../../core/content.js';
+import { isSame } from '../../core/merge.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import type { DraftResult } from '../../core/revisions.js';
@@ -19,7 +20,7 @@ import { pages, sharedBlocks } from '../db/schema.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
-import { isUniqueViolation, NameError } from './errors.js';
+import { isUniqueViolation, NameError, notLive } from './errors.js';
 import { findPreviewWith } from './preview-targets.js';
 import type { ContentVersion } from './version.js';
 
@@ -30,6 +31,12 @@ type Reader = Pick<Database, 'select'>;
 type SharedChanges = Omit<Partial<typeof sharedBlocks.$inferInsert>, 'revision'> & {
 	revision?: SQL;
 };
+
+/** For everything that changes the content of a draft. `by` is the id of the user. */
+const revise = (by?: string) => ({
+	revision: sql`${sharedBlocks.revision} + 1`,
+	revisedBy: by ?? null
+});
 
 /** How many pages an error names. */
 const MAX_NAMED_PAGES = 5;
@@ -184,8 +191,7 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 		): Promise<DraftResult<Record<string, unknown>>> {
 			return change(id, revision, ({ draft }) => ({
 				draft: readDraftShared(config, draft.type, data),
-				revision: sql`${sharedBlocks.revision} + 1`,
-				revisedBy: by ?? null
+				...revise(by)
 			}));
 		},
 
@@ -197,6 +203,21 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 			return change(id, revision, ({ name, draft: saved }) => {
 				const draft = validateShared(config, name, saved);
 				return { draft, published: draft, publishedAt: new Date() };
+			});
+		},
+
+		/**
+		 * Makes the draft the same as what is live again. With a `revision`, only if no other was saved
+		 * since.
+		 */
+		async discardDraft(
+			id: string,
+			revision?: number,
+			by?: string
+		): Promise<DraftResult<Record<string, unknown>>> {
+			return change(id, revision, ({ draft, published }) => {
+				if (!published) throw notLive();
+				return { draft: published, ...(isSame(draft, published) ? {} : revise(by)) };
 			});
 		},
 
@@ -225,13 +246,16 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 	async function change(
 		id: string,
 		revision: number | undefined,
-		update: (block: Pick<typeof sharedBlocks.$inferSelect, 'name' | 'draft'>) => SharedChanges
+		update: (
+			block: Pick<typeof sharedBlocks.$inferSelect, 'name' | 'draft' | 'published'>
+		) => SharedChanges
 	): Promise<DraftResult<Record<string, unknown>>> {
 		return db.transaction(async (tx) => {
 			const [block] = await tx
 				.select({
 					name: sharedBlocks.name,
 					draft: sharedBlocks.draft,
+					published: sharedBlocks.published,
 					revision: sharedBlocks.revision
 				})
 				.from(sharedBlocks)

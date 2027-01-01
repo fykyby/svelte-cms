@@ -132,11 +132,11 @@ test('asks before another image takes the place of one', async ({ page }) => {
 	await expect(field).toContainText('swap-old');
 
 	// The same one again changes nothing, so there is nothing to ask.
-	await field.getByRole('button', { name: 'Change' }).click();
+	await field.getByRole('button', { name: 'Edit' }).click();
 	await pick('swap-old');
 	await expect(picker).toBeHidden();
 
-	await field.getByRole('button', { name: 'Change' }).click();
+	await field.getByRole('button', { name: 'Edit' }).click();
 	await pick('swap-new');
 	await expect(question).toContainText('“swap-new” will be used here instead');
 	await question.getByRole('button', { name: 'Cancel' }).click();

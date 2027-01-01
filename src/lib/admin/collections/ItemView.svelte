@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Separator } from '@fykyby/svelte-ui';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
@@ -59,8 +58,7 @@
 	>
 		<div class="flex flex-col cms-fill:min-h-0">
 			<FormPanel label={collection.itemLabel}>
-				<ItemOrigin {item} />
-				<Separator.Root class="my-6" />
+				<div class="mb-6"><ItemOrigin {item} /></div>
 				<FieldValues
 					{config}
 					fields={collection.fields}

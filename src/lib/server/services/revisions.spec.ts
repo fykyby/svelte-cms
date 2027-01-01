@@ -137,3 +137,57 @@ it('counts a relation that was changed from the other side', async () => {
 	expect(await items.publish(post, start)).toEqual({ newer });
 	expect(await items.getDraft(post)).toMatchObject({ data: { title: 'Post', topic } });
 });
+
+it('goes back to the live page, settings included', async () => {
+	const { pages } = services;
+	const id = await pages.create({ path: '/discard', ...settings });
+	await expect(pages.discardDraft(id)).rejects.toThrow('no live version');
+
+	const first = await pages.saveBlocks(id, blocks('Live'));
+	await pages.publish(id);
+	await pages.updateSettings(id, { path: '/moved', ...settings, title: 'Renamed' });
+	await pages.saveBlocks(id, blocks('Draft'));
+	const draft = await pages.getDraft(id);
+	expect(draft).toMatchObject({ status: 'changed', title: 'Renamed' });
+
+	expect(await pages.discardDraft(id, first.newer ? 0 : first.revision)).toMatchObject({
+		newer: { revision: draft?.revision }
+	});
+	const revision = (draft?.revision ?? 0) + 1;
+	expect(await pages.discardDraft(id, draft?.revision)).toEqual({ revision });
+	expect(await pages.getDraft(id)).toMatchObject({
+		path: '/moved',
+		title: 'Page',
+		status: 'published',
+		blocks: [{ id: 'a', data: { title: 'Live' } }]
+	});
+
+	// Nothing changes the second time, so other editors aren't told that something did.
+	expect(await pages.discardDraft(id, revision)).toEqual({ revision });
+});
+
+it('goes back to what is live for items, shared blocks and layouts', async () => {
+	const { items, shared, layouts } = services;
+	const item = await items.putDraft('topics', 'discard', { name: 'Live' });
+	await expect(items.discardDraft(item)).rejects.toThrow('no live version');
+	await items.publish(item);
+	await items.saveDraft(item, { name: 'Draft' });
+	await items.discardDraft(item);
+	expect(await items.getDraft(item)).toMatchObject({ data: { name: 'Live' }, status: 'published' });
+
+	const { id } = await shared.create({ name: 'Discard', type: 'cta', data: { title: 'Live' } });
+	await expect(shared.discardDraft(id)).rejects.toThrow('no live version');
+	await shared.publish(id);
+	await shared.saveDraft(id, { title: 'Draft' });
+	await shared.discardDraft(id);
+	expect(await shared.getDraft(id)).toMatchObject({ data: { title: 'Live' }, status: 'published' });
+
+	await layouts.saveDraft('main', { footer: 'Live' });
+	await layouts.publish('main');
+	await layouts.saveDraft('main', { footer: 'Draft' });
+	await layouts.discardDraft('main');
+	expect(await layouts.getDraft('main')).toMatchObject({
+		data: { footer: 'Live' },
+		status: 'published'
+	});
+});

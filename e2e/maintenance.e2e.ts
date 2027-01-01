@@ -21,7 +21,7 @@ test('shows visitors a message instead of the site', async ({ page, request, bro
 	await expect(setting).toContainText('Off');
 
 	// The message can be prepared before it is needed.
-	await button(page, 'Change maintenance mode').click();
+	await button(page, 'Edit maintenance mode').click();
 	await expect(dialog(page).getByLabel('Title')).toHaveValue("We'll be back soon");
 	await dialog(page).getByLabel('Title').fill('');
 	await button(page, 'Save').click();
@@ -33,7 +33,7 @@ test('shows visitors a message instead of the site', async ({ page, request, bro
 	await expect(setting).toContainText('Off');
 	expect((await open('/')).status).toBe(200);
 
-	await button(page, 'Change maintenance mode').click();
+	await button(page, 'Edit maintenance mode').click();
 	await toggle.click();
 	await button(page, 'Save').click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
@@ -72,7 +72,7 @@ test('shows visitors a message instead of the site', async ({ page, request, bro
 	expect((await visitor.goto('/_/admin/login'))?.status()).toBe(200);
 
 	await page.goto('/_/admin/settings', { waitUntil: 'networkidle' });
-	await button(page, 'Change maintenance mode').click();
+	await button(page, 'Edit maintenance mode').click();
 	await expect(toggle).toBeChecked();
 	await toggle.click();
 	await button(page, 'Save').click();

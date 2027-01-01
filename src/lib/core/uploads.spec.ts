@@ -9,7 +9,7 @@ it('keeps the search, order, filter and page in the address', () => {
 	expect(read(address)).toEqual(query);
 	expect(writeUploadListQuery(query)).toBe(address);
 	expect(writeUploadListQuery({ search: '', page: 1 })).toBe('');
-	expect(uploadListPath('a b')).toBe('/_/admin/uploads?search=a%20b');
+	expect(uploadListPath('a b')).toBe('/_/admin/media/uploads?search=a%20b');
 });
 
 it('ignores a filter that does not exist', () => {

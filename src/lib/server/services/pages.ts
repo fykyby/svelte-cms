@@ -40,6 +40,7 @@ import {
 } from '../../core/item-paths.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
 import { showItem } from '../../core/items.js';
+import { isSame } from '../../core/merge.js';
 import type { PageDraft } from '../../core/page-draft.js';
 import type { ListPagesQuery } from '../../core/page-lists.js';
 import type { PageHead, PageSettings, PageStatus, PageSummary } from '../../core/page-settings.js';
@@ -56,7 +57,7 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
 import { findBreadcrumbs } from './breadcrumbs.js';
-import { isUniqueViolation, PathError } from './errors.js';
+import { isUniqueViolation, notLive, PathError } from './errors.js';
 import { matchItems } from './item-paths.js';
 import { loadLists, loadOptions, loadRelated, toLiveItem } from './live-items.js';
 import { getLinkPaths } from './links.js';
@@ -537,6 +538,21 @@ export function createPageService(
 		},
 
 		/**
+		 * Makes the draft the same as the live page again, settings included. The path isn't part of
+		 * either. With a `revision`, only if no other blocks were saved since.
+		 */
+		async discardDraft(
+			id: string,
+			revision?: number,
+			by?: string
+		): Promise<DraftResult<PageBlock[]>> {
+			return changeDraft(id, revision, (draft, _tx, _collection, published) => {
+				if (!published) throw notLive();
+				return { draft: published, ...(isSame(draft, published) ? {} : revise(by)) };
+			});
+		},
+
+		/**
 		 * Takes the page offline. What was live is gone, but the draft stays. Returns the path where
 		 * visitors found it, if they did.
 		 */
@@ -712,13 +728,19 @@ export function createPageService(
 		change: (
 			draft: StoredPage,
 			tx: Pick<Database, 'select' | 'update'>,
-			collection: string | null
-		) => Promise<PageChanges>
+			collection: string | null,
+			published: StoredPage | null
+		) => PageChanges | Promise<PageChanges>
 	): Promise<DraftResult<PageBlock[]>> {
 		return db.transaction(async (tx) => {
 			// Locked, so that settings saved at the same time aren't overwritten.
 			const [page] = await tx
-				.select({ draft: pages.draft, collection: pages.collection, revision: pages.revision })
+				.select({
+					draft: pages.draft,
+					published: pages.published,
+					collection: pages.collection,
+					revision: pages.revision
+				})
 				.from(pages)
 				.where(eq(pages.id, id))
 				.for('update');
@@ -729,7 +751,7 @@ export function createPageService(
 
 			const [changed] = await tx
 				.update(pages)
-				.set(await change(page.draft, tx, page.collection))
+				.set(await change(page.draft, tx, page.collection, page.published))
 				.where(eq(pages.id, id))
 				.returning({ revision: pages.revision });
 			if (!changed) throw gone();

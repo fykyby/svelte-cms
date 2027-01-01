@@ -1,9 +1,21 @@
 import { toast } from '@fykyby/svelte-ui';
 import { tick } from 'svelte';
+import type { NewerDraft } from '../../core/revisions.js';
 
 export interface DraftForm {
 	submit: () => Promise<boolean>;
 	fields: { allIssues: () => { message: string }[] | undefined };
+}
+
+/** What an editor gives the dialog that discards its draft. */
+export interface DiscardOptions<Content> {
+	/** The one that the editor shows. */
+	revision: number;
+	/** Called instead of discarding if someone else saved something newer than the `revision`. */
+	onnewer: (newer: NewerDraft<Content>) => void;
+	/** Loads what is live into the editor. */
+	ondiscard: () => Promise<void>;
+	onclose: () => void;
 }
 
 /**

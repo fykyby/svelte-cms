@@ -13,7 +13,7 @@ async function openSettings(page: Page) {
 }
 
 async function choosePage(page: Page, path: string) {
-	await button(page, 'Change not found page').click();
+	await button(page, 'Edit not found page').click();
 	await dialog(page).getByRole('searchbox').fill(path);
 	await dialog(page).getByRole('listitem').filter({ hasText: path }).getByRole('button').click();
 }
@@ -38,7 +38,7 @@ test('chooses the page for addresses that lead nowhere', async ({ page, request,
 	await expect(setting).toContainText('/404');
 
 	// It can't be one that needs an item to show.
-	await button(page, 'Change not found page').click();
+	await button(page, 'Edit not found page').click();
 	await dialog(page).getByRole('searchbox').fill('[slug]');
 	await expect(dialog(page).getByText('Nothing found.')).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -71,7 +71,7 @@ test('chooses the page for addresses that lead nowhere', async ({ page, request,
 	await button(page, 'Cancel').click();
 
 	await openSettings(page);
-	await button(page, 'Change not found page').click();
+	await button(page, 'Edit not found page').click();
 	await button(page, 'Use none').click();
 	await expect(setting).toContainText('None');
 	expect((await open('/lost')).status).toBe(200);
@@ -81,7 +81,7 @@ test('chooses the page for addresses that lead nowhere', async ({ page, request,
 	await expect(setting).toContainText('/404');
 	expect((await open('/nope')).html).toContain('Nothing lives here');
 
-	await button(page, 'Change not found page').click();
+	await button(page, 'Edit not found page').click();
 	await context.clearCookies();
 	await button(page, 'Use none').click();
 	await expect(page).toHaveURL('/_/admin/login');
@@ -110,7 +110,7 @@ test('makes the icons of the site from an image', async ({ page, request }) => {
 
 	await openSettings(page);
 	await expect(setting).toContainText('None');
-	await button(page, 'Change favicon').click();
+	await button(page, 'Edit favicon').click();
 	await button(page, 'Choose image').click();
 	const picker = page.getByRole('dialog', { name: 'Choose an image' });
 	await picker
@@ -176,10 +176,10 @@ test('makes the icons of the site from an image', async ({ page, request }) => {
 });
 
 test('changes what breadcrumbs call the home page', async ({ page }) => {
-	const setting = page.getByRole('listitem').filter({ has: button(page, 'Change breadcrumbs') });
+	const setting = page.getByRole('listitem').filter({ has: button(page, 'Edit breadcrumbs') });
 	await openSettings(page);
 	await expect(setting).toContainText('“Home”');
-	await button(page, 'Change breadcrumbs').click();
+	await button(page, 'Edit breadcrumbs').click();
 	await dialog(page).getByLabel('Name of the home page').fill('Start');
 	await button(page, 'Save').click();
 	await expect(setting).toContainText('“Start”');
@@ -190,9 +190,9 @@ test('changes what breadcrumbs call the home page', async ({ page }) => {
 });
 
 test('says where customers can come, and when', async ({ page, request }) => {
-	const setting = page.getByRole('listitem').filter({ has: button(page, 'Change locations') });
+	const setting = page.getByRole('listitem').filter({ has: button(page, 'Edit locations') });
 	await openSettings(page);
-	await button(page, 'Change locations').click();
+	await button(page, 'Edit locations').click();
 	const { getByLabel, getByRole } = {
 		getByLabel: (name: string) => dialog(page).getByLabel(name, { exact: true }),
 		getByRole: (name: string) => dialog(page).getByRole('button', { name })
@@ -220,7 +220,7 @@ test('says where customers can come, and when', async ({ page, request }) => {
 	await expect(page.getByRole('contentinfo')).toContainText('Quay 1, 80-001 Gdańsk');
 
 	await openSettings(page);
-	await button(page, 'Change locations').click();
+	await button(page, 'Edit locations').click();
 	await getByRole('Remove').click();
 	await button(page, 'Save').click();
 	await expect(dialog(page)).toBeHidden();

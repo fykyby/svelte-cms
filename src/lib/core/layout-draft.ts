@@ -33,3 +33,5 @@ export const saveLayoutSchema = v.object({
 });
 
 export const publishLayoutSchema = v.object({ ...layoutNameSchema.entries, ...publishEntries });
+
+export const discardLayoutDraftSchema = publishLayoutSchema;

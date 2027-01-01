@@ -7,10 +7,12 @@ import {
 	type StoredLayout
 } from '../../core/content.js';
 import type { LayoutDraft, LayoutSummary } from '../../core/layout-draft.js';
+import { isSame } from '../../core/merge.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { DraftResult } from '../../core/revisions.js';
 import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
+import { notLive } from './errors.js';
 import { findPreviewWith } from './preview-targets.js';
 
 export type LayoutService = ReturnType<typeof createLayoutService>;
@@ -19,6 +21,9 @@ type LayoutResult = DraftResult<Record<string, unknown>>;
 type LayoutChanges = Omit<Partial<typeof layouts.$inferInsert>, 'revision'> & { revision?: SQL };
 
 const noContent = (name: string) => new ContentError(`The layout "${name}" has no saved content`);
+
+/** For everything that changes the content of a draft. `by` is the id of the user. */
+const revise = (by?: string) => ({ revision: sql`${layouts.revision} + 1`, revisedBy: by ?? null });
 
 const status = sql<PageStatus>`case
 	when ${layouts.published} is null then 'draft'
@@ -82,14 +87,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 				.onConflictDoNothing({ target: layouts.name })
 				.returning({ revision: layouts.revision });
 
-			return (
-				created ??
-				change(name, revision, () => ({
-					draft,
-					revision: sql`${layouts.revision} + 1`,
-					revisedBy: by ?? null
-				}))
-			);
+			return created ?? change(name, revision, () => ({ draft, ...revise(by) }));
 		},
 
 		/**
@@ -97,9 +95,20 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 		 * `revision`, only if no other was saved since.
 		 */
 		async publish(name: string, revision?: number): Promise<LayoutResult> {
-			return change(name, revision, (saved) => {
+			return change(name, revision, ({ draft: saved }) => {
 				const draft = validateLayout(config, name, saved);
 				return { draft, published: draft, publishedAt: new Date() };
+			});
+		},
+
+		/**
+		 * Makes the draft the same as what is live again. With a `revision`, only if no other was saved
+		 * since.
+		 */
+		async discardDraft(name: string, revision?: number, by?: string): Promise<LayoutResult> {
+			return change(name, revision, ({ draft, published }) => {
+				if (!published) throw notLive();
+				return { draft: published, ...(isSame(draft, published) ? {} : revise(by)) };
 			});
 		}
 	};
@@ -107,11 +116,15 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 	async function change(
 		name: string,
 		revision: number | undefined,
-		update: (draft: StoredLayout) => LayoutChanges
+		update: (layout: { draft: StoredLayout; published: StoredLayout | null }) => LayoutChanges
 	): Promise<LayoutResult> {
 		return db.transaction(async (tx) => {
 			const [layout] = await tx
-				.select({ draft: layouts.draft, revision: layouts.revision })
+				.select({
+					draft: layouts.draft,
+					published: layouts.published,
+					revision: layouts.revision
+				})
 				.from(layouts)
 				.where(eq(layouts.name, name))
 				.for('update');
@@ -122,7 +135,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 
 			const [changed] = await tx
 				.update(layouts)
-				.set(update(layout.draft))
+				.set(update(layout))
 				.where(eq(layouts.name, name))
 				.returning({ revision: layouts.revision });
 			if (!changed) throw noContent(name);

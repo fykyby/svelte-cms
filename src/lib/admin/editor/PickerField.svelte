@@ -13,8 +13,8 @@
 		/** Whether what is chosen is unfolded. */
 		open?: boolean;
 		issues?: string[];
-		/** `ghost` buttons to choose or remove the value. They stay above it. */
-		buttons: Snippet;
+		/** `ghost` buttons to choose or remove the value. They stay above it. Left out if there are none. */
+		buttons?: Snippet;
 		/** What is chosen. Undefined while there is nothing. */
 		value?: Snippet;
 		/** More inputs, below the box. */
@@ -62,15 +62,19 @@
 	<!-- The whole box gets the error halo. The button in it has the `aria-invalid`, for the focus. Clipped,
 	     as the line above what is chosen would stick out of the corners while it folds. -->
 	<div class="overflow-clip rounded-field glass-thin has-[[aria-invalid=true]]:invalid-ring-shown">
-		<div class="flex flex-wrap gap-1 p-1 [&_[aria-invalid=true]:not(:focus-visible)]:outline-none">
-			{@render buttons()}
-		</div>
+		{#if buttons}
+			<div
+				class="flex flex-wrap gap-1 p-1 [&_[aria-invalid=true]:not(:focus-visible)]:outline-none"
+			>
+				{@render buttons()}
+			</div>
+		{/if}
 		{#if value && count !== undefined}
 			<Collapsible.Content class={motion.class}>
-				<div class="border-t">{@render value()}</div>
+				<div class={[buttons && 'border-t']}>{@render value()}</div>
 			</Collapsible.Content>
 		{:else if value}
-			<div class="border-t">{@render value()}</div>
+			<div class={[buttons && 'border-t']}>{@render value()}</div>
 		{/if}
 	</div>
 	{@render below?.()}

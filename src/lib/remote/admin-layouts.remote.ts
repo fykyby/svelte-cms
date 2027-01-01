@@ -1,7 +1,11 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query } from '$app/server';
-import { publishLayoutSchema, saveLayoutSchema } from '../core/layout-draft.js';
+import {
+	discardLayoutDraftSchema,
+	publishLayoutSchema,
+	saveLayoutSchema
+} from '../core/layout-draft.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
@@ -38,6 +42,16 @@ export const saveLayout = form(saveLayoutSchema, async ({ name, data, revision }
 export const publishLayout = form(publishLayoutSchema, async ({ name, revision }) => {
 	await requireEditor();
 	const result = await orInvalid((await getServices()).layouts.publish(name, revision));
+	await refreshLayout(name);
+	return result;
+});
+
+/** Makes the draft what is live again. If someone else saved another one, it returns that, like `saveLayout`. */
+export const discardLayoutDraft = form(discardLayoutDraftSchema, async ({ name, revision }) => {
+	const user = await requireEditor();
+	const result = await orInvalid(
+		(await getServices()).layouts.discardDraft(name, revision, user.id)
+	);
 	await refreshLayout(name);
 	return result;
 });

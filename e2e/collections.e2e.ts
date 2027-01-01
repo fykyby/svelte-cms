@@ -113,7 +113,7 @@ test('publishes a post on a page of its own', async ({ page, request }) => {
 	await save(page);
 	expect((await open('/posts/zazolc-my-post')).html).not.toContain('Only in the draft');
 
-	await button(page, 'Change slug').click();
+	await button(page, 'Edit slug').click();
 	await dialog(page).getByLabel('Slug').fill('blocks');
 	await dialog(page).getByRole('button', { name: 'Save' }).click();
 	await expect(dialog(page)).toContainText('There is already an item at "blocks"');
@@ -697,7 +697,7 @@ test('fills in a random ID instead of a slug', async ({ page }) => {
 	await button(page, 'Create series').click();
 	await expect(page.getByRole('heading', { name: 'Series: With an ID' })).toBeVisible();
 
-	await button(page, 'Change ID').click();
+	await button(page, 'Edit ID').click();
 	await expect(id).toHaveValue(second);
 	await id.fill('first-steps');
 	await dialog(page).getByRole('button', { name: 'Save' }).click();

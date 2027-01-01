@@ -47,3 +47,5 @@ export const savePageSchema = v.object({
 });
 
 export const publishPageSchema = v.object({ ...pageIdSchema.entries, ...publishEntries });
+
+export const discardPageDraftSchema = publishPageSchema;
