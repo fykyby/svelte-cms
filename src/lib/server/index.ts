@@ -13,7 +13,6 @@ import {
 	markGone,
 	provideServices
 } from './context.js';
-import { isGoogleCallback, serveGoogleCallback } from './google/callback.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 import { hasSession } from './services/auth.js';
@@ -102,8 +101,6 @@ export function createCms(options: CmsOptions): Cms {
 			}
 
 			if (isLeaveRequest(event.url)) return serveLeave(event.request, await services());
-
-			if (isGoogleCallback(event.url)) return serveGoogleCallback(event, await services());
 
 			if (isCrawlerFileRequest(event)) {
 				return serveCrawlerFile(event.url, await services(), MAINTENANCE_HEADERS);

@@ -3,7 +3,7 @@ import { findBlock, findPublicCollection, type CmsConfig } from '../../core/conf
 import { getLargestUrl, getShareUrl, SHARE_IMAGE, type CmsImage } from '../../core/media.js';
 import type { PageMetadata, ShareImage } from '../../core/page-metadata.js';
 import { describeLocations, showLocations, type Location } from '../../core/locations.js';
-import type { SiteSettings } from '../../core/site-settings.js';
+import type { SiteSettings, SiteVerification } from '../../core/site-settings.js';
 import { describeSite, getOwnerId } from '../../core/site-identity.js';
 import {
 	describeTrail,
@@ -17,6 +17,7 @@ import { findItemPages } from './item-pages.js';
 import { getTemplates } from './item-paths.js';
 import type { MediaService } from './media.js';
 import { selectsErrorPage, type PublishedPage } from './pages.js';
+import type { SearchConnectionService } from './search-connection.js';
 import type { SiteSettingsService } from './site-settings.js';
 
 export type SearchEngineService = ReturnType<typeof createSearchEngineService>;
@@ -36,6 +37,7 @@ export function createSearchEngineService(
 	config: CmsConfig,
 	media: Pick<MediaService, 'getFiles'>,
 	siteSettings: Pick<SiteSettingsService, 'get'>,
+	searchConnection: Pick<SearchConnectionService, 'getTagCode'>,
 	origin: string
 ) {
 	/** The full address of a path on the site, which can have a query. */
@@ -43,6 +45,15 @@ export function createSearchEngineService(
 
 	const readLocations = ({ identity, locations }: Pick<SiteSettings, 'identity' | 'locations'>) =>
 		showLocations(locations, { name: identity.name, locale: config.locale ?? 'en' });
+
+	/** Each Google account has a code of its own: that of an admin, and that of the service account. */
+	async function describeVerification({ google, bing }: SiteVerification) {
+		const codes = new Set([google, await searchConnection.getTagCode()]);
+		return [
+			...[...codes].map((content) => ({ name: 'google-site-verification', content })),
+			{ name: 'msvalidate.01', content: bing }
+		].flatMap(({ name, content }) => (content ? [{ name, content }] : []));
+	}
 
 	return {
 		toUrl,
@@ -84,13 +95,7 @@ export function createSearchEngineService(
 					...(crumbs ? [crumbs] : []),
 					...describeContent(page, context)
 				]),
-				verification:
-					page.address === '/'
-						? [
-								{ name: 'google-site-verification', content: verification.google },
-								{ name: 'msvalidate.01', content: verification.bing }
-							].filter(({ content }) => content)
-						: []
+				verification: page.address === '/' ? await describeVerification(verification) : []
 			};
 		},
 

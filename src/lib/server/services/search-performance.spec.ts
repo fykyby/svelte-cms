@@ -1,9 +1,7 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupDays } from '../../core/search-performance.js';
-import type { Database } from '../db/index.js';
 import { searchConsole } from '../google/search-console.js';
-import { createSearchConnectionService } from './search-connection.js';
 import { createSearchPerformanceService } from './search-performance.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
@@ -55,12 +53,15 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const options = { origin: 'https://site.test', secret: 'secret' };
-/** A key needs no database. */
-const connect = (google?: ReturnType<typeof searchConsole>) =>
-	createSearchConnectionService({} as Database, google, options);
-const create = (property?: string) =>
-	createSearchPerformanceService(connect(searchConsole({ key, property })), options.origin);
+const ORIGIN = 'https://site.test';
+/** As if the site were verified. */
+const create = (property = `${ORIGIN}/`) => {
+	const { account, api } = searchConsole({ key });
+	return createSearchPerformanceService(
+		{ open: () => Promise.resolve({ account, api, property }) },
+		ORIGIN
+	);
+};
 
 describe('getContested', () => {
 	it('finds phrases with several pages that are shown often enough', async () => {
@@ -180,8 +181,11 @@ describe('getPerformance', () => {
 		expect((await service.getPerformance({ period: '7' })).data).toBeDefined();
 	});
 
-	it('does nothing without a key', async () => {
-		const service = createSearchPerformanceService(connect(), options.origin);
+	it('does nothing until the site is verified', async () => {
+		const service = createSearchPerformanceService(
+			{ open: () => Promise.resolve(undefined) },
+			ORIGIN
+		);
 		expect(await service.isConnected()).toBe(false);
 		expect((await service.getPerformance({ period: '7' })).problem).toBeDefined();
 		expect(sent).toEqual([]);

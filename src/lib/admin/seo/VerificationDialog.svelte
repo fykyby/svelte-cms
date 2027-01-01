@@ -24,8 +24,9 @@
 		<Dialog.Header>
 			<Dialog.Title>Verification Codes</Dialog.Title>
 			<Dialog.Description>
-				These show that the site is yours. Choose the HTML tag as the way to verify it, and paste
-				the tag or only its code here.
+				These let you open the site in these tools with your own account. Choose the HTML tag as the
+				way to verify it, and paste the tag or only its code here. The search performance in the CMS
+				doesn't need them.
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>

@@ -111,5 +111,13 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0027_item-indexes',
 		sql: 'CREATE INDEX "items_collection_published_at_idx" ON "cms"."items" USING btree ("collection","published_at" DESC NULLS LAST,"id") WHERE "cms"."items"."published" is not null;\nCREATE INDEX "items_collection_created_at_idx" ON "cms"."items" USING btree ("collection","created_at","id");\nCREATE INDEX "items_owner_idx" ON "cms"."items" USING btree ("owner") WHERE "cms"."items"."owner" is not null;'
+	},
+	{
+		name: '0028_search-verification',
+		sql: 'CREATE TABLE "cms"."search_verification" (\n\t"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,\n\t"account" text NOT NULL,\n\t"property" text NOT NULL,\n\t"code" text,\n\t"verified_at" timestamp with time zone,\n\tCONSTRAINT "search_verification_single_row" CHECK ("cms"."search_verification"."id" = 1)\n);\n'
+	},
+	{
+		name: '0029_drop-google-login',
+		sql: 'DROP TABLE "cms"."google_connection" CASCADE;'
 	}
 ];

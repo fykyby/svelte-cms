@@ -1,36 +1,37 @@
 import type { SearchConsoleApi } from './api.js';
-import { createGoogleLogin, type GoogleLogin, type GoogleLoginOptions } from './login.js';
 import { openWithKey } from './service-account.js';
+import type { SiteVerificationApi } from './site-verification.js';
 
-export interface ServiceAccountOptions {
-	/**
-	 * The JSON key of a service account in Google Cloud, as text. Add the email of the account as a
-	 * user of the property in Search Console, with full permission.
-	 */
+export interface SearchConsoleOptions {
+	/** The JSON key of a service account in Google Cloud, as text. */
 	key: string;
 	/**
-	 * What the site is called in Search Console: `sc-domain:example.com`, or an address like
-	 * `https://example.com/`. Defaults to the address of the site.
+	 * What the site is called in Search Console. Defaults to the address of the site, which the CMS
+	 * verifies with a tag on the home page. `sc-domain:example.com` is for a whole domain, and needs a
+	 * DNS record.
 	 */
 	property?: string;
 	/** Where to send requests instead of Google. For tests. */
 	endpoint?: string;
 }
 
-export type SearchConsoleOptions = GoogleLoginOptions | ServiceAccountOptions;
-
-export type SearchConsole =
-	| { kind: 'login'; login: GoogleLogin }
-	| { kind: 'key'; account: string; property?: string; api: SearchConsoleApi };
+export interface SearchConsole {
+	/** The email of the service account. */
+	account: string;
+	property?: string;
+	api: SearchConsoleApi;
+	verification: SiteVerificationApi;
+}
 
 /**
- * Shows the numbers of Google Search Console in the admin panel. With the ID and secret of an OAuth
- * client, an admin connects their Google account there. A service account works without that.
+ * Shows the numbers of Google Search Console in the admin panel, with a service account. An admin
+ * verifies the site for it there, so it doesn't have to be added in Search Console.
  */
-export function searchConsole(options: SearchConsoleOptions): SearchConsole {
-	if ('key' in options) {
-		const { key, property, endpoint } = options;
-		return { kind: 'key', property, ...openWithKey(key, endpoint) };
+export function searchConsole({ key, property, endpoint }: SearchConsoleOptions): SearchConsole {
+	if (property !== undefined && !/^(https?:\/\/[^/]+\/|sc-domain:[^/:]+$)/.test(property)) {
+		throw new Error(
+			'searchConsole: `property` has to be like `sc-domain:example.com` or `https://example.com/`'
+		);
 	}
-	return { kind: 'login', login: createGoogleLogin(options) };
+	return { property, ...openWithKey(key, endpoint) };
 }

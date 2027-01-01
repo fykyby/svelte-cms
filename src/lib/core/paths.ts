@@ -20,7 +20,7 @@ export const UPLOADS_PATH = `${ADMIN_PATH}/media/uploads`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 /** What could be better for search engines. */
 export const SEO_PATH = `${ADMIN_PATH}/seo`;
-/** How people find the site in Google, and which account that comes from. */
+/** How people find the site in Google, and how the site is connected to it. */
 export const SEARCH_PERFORMANCE_PATH = `${SEO_PATH}/performance`;
 /** What search engines and shared links get for the whole site. */
 export const SEO_SETTINGS_PATH = `${SEO_PATH}/settings`;
@@ -32,8 +32,6 @@ export const USERS_PATH = `${ADMIN_PATH}/users`;
 /** The accounts of visitors. */
 export const VISITORS_PATH = `${ADMIN_PATH}/visitors`;
 export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/settings`;
-/** Where Google sends an admin back to, after they logged in there. */
-export const GOOGLE_CALLBACK_PATH = '/_/google/callback';
 
 /** Where a shared block is edited. */
 export function sharedBlockPath(id: string): string {

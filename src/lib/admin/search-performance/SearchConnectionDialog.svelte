@@ -1,47 +1,28 @@
 <script lang="ts">
-	import { Alert, Button, Dialog } from '@fykyby/svelte-ui';
-	import type { GoogleLoginResult } from '../../core/search-performance.js';
+	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import {
-		connectGoogle,
-		getSearchConnection
+		getSearchConnection,
+		verifySearchSite
 	} from '../../remote/admin-search-performance.remote.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
-	import GoogleAccount from './GoogleAccount.svelte';
+	import SearchDnsRecord from './SearchDnsRecord.svelte';
 	import SearchSetupSteps from './SearchSetupSteps.svelte';
 
-	interface Props {
-		/** How it went, if Google just sent the admin back. */
-		result?: GoogleLoginResult;
-		onclose: () => void;
-	}
-
-	/** Connects Google Search Console, or says how to set it up. */
-	let { result, onclose }: Props = $props();
-
-	const PROBLEMS: Record<Exclude<GoogleLoginResult, 'connected'>, string> = {
-		denied: 'Google was not connected, as the access was refused there.',
-		incomplete: 'The access to Search Console was turned off. Leave it checked at Google.',
-		expired: 'That took too long, or was started in another browser. Connect again.',
-		failed: 'Google could not be connected. Try again, and check the client ID and secret.'
-	};
+	/** Connects Google Search Console by verifying the site, or says how to set it up. */
+	let { onclose }: { onclose: () => void } = $props();
 
 	let open = $state(true);
 	let showsSteps = $state(false);
-	/** Until the browser has left for Google. */
-	let leaving = $state(false);
 
-	const connection = $derived(await getSearchConnection());
-	const isLogin = $derived(connection.kind === 'login');
-	const problem = $derived(result && result !== 'connected' ? PROBLEMS[result] : undefined);
+	const { account, property, method, isVerified } = $derived(await getSearchConnection());
+	/** `sc-domain:` is only how Google writes it. */
+	const site = $derived(property.replace(/^sc-domain:/, ''));
 
 	const uid = $props.id();
-	const connect = connectGoogle.for(uid);
-	const form = connect.enhance(async (form) => {
-		// Nothing here changes until Google sends the browser back.
-		if (!(await form.submit().updates()) || !connect.result) return;
-		leaving = true;
-		location.assign(connect.result.url);
+	const verify = verifySearchSite.for(uid);
+	const form = verify.enhance(async (form) => {
+		if ((await form.submit()) && verify.result) toast.success('Site verified');
 	});
 </script>
 
@@ -50,54 +31,61 @@
 		<Dialog.Header>
 			<Dialog.Title>Google Search Console</Dialog.Title>
 			<Dialog.Description>
-				{#if connection.kind === 'key'}
-					The app uses the service account {connection.account}, and asks for {connection.property}.
+				{#if isVerified && !showsSteps}
+					Google shows the numbers of this site to the service account of the app.
 				{:else}
-					Shows here how people find the site in Google. The site has to be in Search Console
-					already: the verification codes in the SEO settings help with that.
+					Shows here how people find the site in Google.
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
 
-		{#if problem && !showsSteps}
-			<Alert.Root variant="destructive" role="alert">
-				<Alert.Title>{problem}</Alert.Title>
-			</Alert.Root>
-		{/if}
-
-		{#if !isLogin || showsSteps}
-			<DialogScroll>
-				<SearchSetupSteps
-					redirectUri={connection.redirectUri}
-					kind={connection.kind}
-					account={connection.kind === 'key' ? connection.account : undefined}
-				/>
-			</DialogScroll>
-			{#if isLogin}
+		{#if !account || showsSteps}
+			<DialogScroll><SearchSetupSteps /></DialogScroll>
+			{#if account}
 				<Dialog.Footer>
 					<Button.Root variant="outline" onclick={() => (showsSteps = false)}>Back</Button.Root>
 				</Dialog.Footer>
 			{/if}
 		{:else}
-			{#if connection.account}
-				<GoogleAccount account={connection.account} property={connection.property} />
+			<dl class="grid gap-4 rounded-panel border p-(--panel-padding)">
+				<div class="grid gap-1">
+					<dt class="font-medium">{method === 'dns' ? 'Whole domain' : 'Site'}</dt>
+					<dd class="break-words text-muted-foreground">{site}</dd>
+				</div>
+				<div class="grid gap-1">
+					<dt class="font-medium">Service account</dt>
+					<dd class="break-words text-muted-foreground">{account}</dd>
+				</div>
+				<div class="grid gap-1">
+					<dt class="font-medium">Status</dt>
+					<dd class="text-muted-foreground">{isVerified ? 'Verified' : 'Not verified yet'}</dd>
+				</div>
+			</dl>
+			{#if isVerified}
+				<p class="text-muted-foreground">
+					{method === 'dns'
+						? 'Keep the DNS record, or Google takes the access away.'
+						: 'The CMS keeps a tag for Google on the home page.'}
+					If the numbers stop, verify the site again.
+				</p>
+			{:else if method === 'dns'}
+				<SearchDnsRecord />
 			{:else}
 				<p class="text-muted-foreground">
-					Log in with a Google account that can open the site in Search Console. Google may warn
-					that it hasn't verified the app: that is the one from your own Google Cloud project, so
-					choose Advanced, and go on.
+					The CMS adds a tag to the home page, and Google checks that it is there. Visitors don't
+					see it. The site has to be online at this address. The first numbers can take a few days.
 				</p>
 			{/if}
 			<form {...form} class="grid gap-6">
-				<FormAlerts issues={connect.fields.allIssues()} />
+				<FormAlerts issues={verify.fields.allIssues()} />
 				<Dialog.Footer>
 					<Button.Root variant="ghost" onclick={() => (showsSteps = true)}>Setup steps</Button.Root>
 					<Button.Root
 						type="submit"
-						variant={connection.account ? 'outline' : 'default'}
-						loading={!!connect.pending || leaving}
+						variant={isVerified ? 'outline' : 'default'}
+						loading={!!verify.pending}
 					>
-						{connection.account ? 'Connect again' : 'Connect with Google'}
+						{isVerified ? 'Verify again' : 'Verify this site'}
 					</Button.Root>
 				</Dialog.Footer>
 			</form>

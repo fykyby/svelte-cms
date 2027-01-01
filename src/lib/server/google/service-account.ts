@@ -1,11 +1,10 @@
 import { createSign } from 'node:crypto';
 import * as v from 'valibot';
-import { openSearchConsole, type SearchConsoleApi } from './api.js';
+import { openSearchConsole } from './api.js';
+import type { SearchConsole } from './search-console.js';
 import { report, SearchConsoleError, send } from './send.js';
+import { openSiteVerification } from './site-verification.js';
 import { createTokenCache } from './token-cache.js';
-
-const READ = 'https://www.googleapis.com/auth/webmasters.readonly';
-const WRITE = 'https://www.googleapis.com/auth/webmasters';
 
 const keySchema = v.object({
 	client_email: v.pipe(v.string(), v.nonEmpty()),
@@ -14,10 +13,7 @@ const keySchema = v.object({
 });
 
 /** Uses Search Console with the JSON key of a service account. */
-export function openWithKey(
-	key: string,
-	endpoint?: string
-): { account: string; api: SearchConsoleApi } {
+export function openWithKey(key: string, endpoint?: string): Omit<SearchConsole, 'property'> {
 	const account = readKey(key);
 
 	const getToken = createTokenCache(async (scope) => {
@@ -54,11 +50,8 @@ export function openWithKey(
 
 	return {
 		account: account.client_email,
-		api: openSearchConsole({
-			account: account.client_email,
-			getToken: (canWrite) => getToken(canWrite ? WRITE : READ),
-			endpoint
-		})
+		api: openSearchConsole({ account: account.client_email, getToken, endpoint }),
+		verification: openSiteVerification({ getToken, endpoint })
 	};
 }
 

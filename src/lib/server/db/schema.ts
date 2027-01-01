@@ -99,19 +99,20 @@ export const siteSettings = cmsSchema.table(
 	(table) => [check('site_settings_single_row', sql`${table.id} = 1`)]
 );
 
-/** The Google account whose numbers of Search Console the admin panel shows. */
-export const googleConnection = cmsSchema.table(
-	'google_connection',
+/** Shows Google that the site belongs to the service account, in a single row. */
+export const searchVerification = cmsSchema.table(
+	'search_verification',
 	{
 		id: integer('id').primaryKey().default(1),
-		/** Its email. */
+		/** The email of the service account, and what Search Console calls the site. */
 		account: text('account').notNull(),
-		/** The login that lasts, encrypted. Never send it to a browser. */
-		token: text('token').notNull(),
-		/** What Search Console calls the site. Null until one is chosen. */
-		property: text('property')
+		property: text('property').notNull(),
+		/** What the tag on the home page says. Null if Google looks for a DNS record. */
+		code: text('code'),
+		/** Null until Google found it. */
+		verifiedAt: timestamp('verified_at', { withTimezone: true })
 	},
-	(table) => [check('google_connection_single_row', sql`${table.id} = 1`)]
+	(table) => [check('search_verification_single_row', sql`${table.id} = 1`)]
 );
 
 /** The media library, and what visitors uploaded. The files themselves are in the storage. */

@@ -1,55 +1,42 @@
-import { createHash } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
 
 /** The app under test asks for the numbers of Search Console here. */
 export const GOOGLE_PORT = 4175;
 export const googleEndpoint = `http://127.0.0.1:${GOOGLE_PORT}`;
 
-export const googleAccount = 'ada@google.test';
-const SCOPE = 'openid email https://www.googleapis.com/auth/webmasters';
+export const googleAccount = 'cms@project.test';
+/** What the tag for the service account says. */
+export const googleCode = 'code-of-the-service-account';
+
+/** A key that only the stand-in accepts. */
+export const createGoogleKey = () =>
+	JSON.stringify({
+		client_email: googleAccount,
+		token_uri: `${googleEndpoint}/token`,
+		private_key: generateKeyPairSync('rsa', {
+			modulusLength: 2048,
+			privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+			publicKeyEncoding: { type: 'spki', format: 'pem' }
+		}).privateKey
+	});
 
 /** Stands in for Google. */
 export async function openGoogle(site: string) {
 	let submitted = false;
-	/** What the app has to prove when it uses the code. */
-	let challenge = '';
-	let revoked = 0;
 	/** What the numbers wait for. */
 	let held: Promise<void> | undefined;
 
-	const giveToken = (body: string) => {
-		const sent = new URLSearchParams(body);
-		const isRight =
-			sent.get('client_id') === 'client' &&
-			sent.get('client_secret') === 'client-secret' &&
-			(sent.get('grant_type') === 'refresh_token'
-				? sent.get('refresh_token') === 'lasting'
-				: createHash('sha256')
-						.update(sent.get('code_verifier') ?? '')
-						.digest('base64url') === challenge);
-		if (!isRight) return undefined;
-		const claims = Buffer.from(JSON.stringify({ email: googleAccount })).toString('base64url');
-		return {
-			access_token: 'token',
-			expires_in: 3600,
-			refresh_token: 'lasting',
-			scope: SCOPE,
-			id_token: `head.${claims}.signature`
-		};
-	};
-
-	const answer = (method: string, url: string, body: string): unknown => {
-		if (url === '/token') return giveToken(body);
-		if (url === '/revoke') return { revoked: ++revoked };
-		if (url === '/webmasters/v3/sites') {
-			return {
-				siteEntry: [
-					{ siteUrl: 'sc-domain:example.test', permissionLevel: 'siteOwner' },
-					{ siteUrl: `${site}/`, permissionLevel: 'siteFullUser' },
-					{ siteUrl: 'https://not-verified.test/', permissionLevel: 'siteUnverifiedUser' }
-				]
-			};
+	const answer = async (method: string, url: string, body: string): Promise<unknown> => {
+		if (url === '/token') return { access_token: 'token' };
+		if (url === '/siteVerification/v1/token') {
+			return { token: `<meta name="google-site-verification" content="${googleCode}" />` };
 		}
+		if (url.startsWith('/siteVerification/v1/webResource')) {
+			const home = await (await fetch(`${site}/`)).text();
+			return home.includes(`content="${googleCode}"`) ? { id: site } : undefined;
+		}
+		if (method === 'PUT' && /\/sites\/[^/]+$/.test(url)) return { added: true };
 		if (url.endsWith('/index:inspect')) {
 			return {
 				inspectionResult: {
@@ -94,22 +81,14 @@ export async function openGoogle(site: string) {
 		request.on('data', (chunk: Buffer) => (body += chunk.toString()));
 		request.on('end', () => {
 			const url = new URL(request.url ?? '', googleEndpoint);
-			if (url.pathname === '/auth') {
-				// Agrees at once, like someone who clicks through.
-				challenge = url.searchParams.get('code_challenge') ?? '';
-				const back = new URL(url.searchParams.get('redirect_uri') ?? '');
-				back.searchParams.set('state', url.searchParams.get('state') ?? '');
-				back.searchParams.set('code', 'once');
-				response.writeHead(302, { location: back.href }).end();
-				return;
-			}
-			const send = () => {
-				const result = answer(request.method ?? 'GET', request.url ?? '', body);
-				response.writeHead(result ? 200 : 404, { 'content-type': 'application/json' });
+			const send = async () => {
+				const result = await answer(request.method ?? 'GET', request.url ?? '', body);
+				const missing = url.pathname.startsWith('/siteVerification/') ? 400 : 404;
+				response.writeHead(result ? 200 : missing, { 'content-type': 'application/json' });
 				response.end(JSON.stringify(result ?? {}));
 			};
 			if (held && url.pathname.endsWith('/searchAnalytics/query')) void held.then(send);
-			else send();
+			else void send();
 		});
 	});
 	await new Promise<void>((done, fail) => {
@@ -117,8 +96,6 @@ export async function openGoogle(site: string) {
 		server.listen(GOOGLE_PORT, '127.0.0.1', done);
 	});
 	return {
-		/** How many logins the app has ended. */
-		countRevoked: () => revoked,
 		/** Keeps the numbers back, like a slow connection, until the returned function is called. */
 		holdNumbers: () => {
 			const { promise, resolve } = Promise.withResolvers<void>();

@@ -1,17 +1,13 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { ContentError } from '../../core/content.js';
-import { GOOGLE_CALLBACK_PATH } from '../../core/paths.js';
-import type {
-	FromGoogle,
-	GoogleLoginResult,
-	SearchConnection
-} from '../../core/search-performance.js';
+import type { FromGoogle, SearchConnection } from '../../core/search-performance.js';
 import type { Database } from '../db/index.js';
-import { googleConnection } from '../db/schema.js';
-import { decrypt, encrypt } from '../encryption.js';
+import { pages, searchVerification } from '../db/schema.js';
 import type { SearchConsoleApi } from '../google/api.js';
 import type { SearchConsole } from '../google/search-console.js';
 import { SearchConsoleError } from '../google/send.js';
+import { getPropertyDomain, getVerificationMethod } from '../google/site-verification.js';
+import type { SiteSettingsService } from './site-settings.js';
 
 export type SearchConnectionService = ReturnType<typeof createSearchConnectionService>;
 
@@ -23,155 +19,121 @@ export interface OpenConnection {
 	property: string;
 }
 
-const PURPOSE = 'google-login';
-
-/** Knows which Google account the numbers of Search Console come from. */
+/**
+ * Knows whether the service account can read the numbers of this site. It has to be an owner of it,
+ * which it becomes by itself once Google finds its code on the site.
+ */
 export function createSearchConnectionService(
 	db: Database,
 	google: SearchConsole | undefined,
-	{ origin, secret }: { origin: string; secret: string }
+	siteSettings: Pick<SiteSettingsService, 'getMaintenanceMessage'>,
+	origin: string
 ) {
 	/** The address of the home page, which is what Search Console calls the site. */
-	const site = new URL('/', origin).href;
-	const redirectUri = new URL(GOOGLE_CALLBACK_PATH, origin).href;
-	/** Kept while the login stays the same, as it has a token that works for an hour. */
-	let opened: { stored: string; api: SearchConsoleApi } | undefined;
+	const property = google?.property ?? new URL('/', origin).href;
+	const method = getVerificationMethod(property);
 
-	async function findLogin() {
-		if (google?.kind !== 'login') return;
-		const [row] = await db.select().from(googleConnection);
-		if (!row) return;
-		const refreshToken = decrypt(row.token, secret, PURPOSE);
-		// The app has another secret now, so only a new login helps.
-		if (refreshToken === undefined) return;
-		if (opened?.stored !== row.token) {
-			const api = google.login.open({ account: row.account, refreshToken });
-			opened = { stored: row.token, api };
+	/** Undefined if it is for another account or site, such as in a copy of the database. */
+	async function findVerification() {
+		if (!google) return;
+		const [row] = await db.select().from(searchVerification);
+		return row?.account === google.account && row.property === property ? row : undefined;
+	}
+
+	async function save(values: { code: string | null; verifiedAt: Date | null }) {
+		const row = { account: google?.account ?? '', property, ...values };
+		await db
+			.insert(searchVerification)
+			.values(row)
+			.onConflictDoUpdate({ target: searchVerification.id, set: row });
+	}
+
+	/** Google opens the home page like a visitor, and the tag is only on one from the CMS. */
+	async function checkHomePage() {
+		if (await siteSettings.getMaintenanceMessage()) {
+			throw new ContentError(
+				"Turn off maintenance mode first, as Google can't see the home page during it"
+			);
 		}
-		return { account: row.account, property: row.property, refreshToken, api: opened.api };
+		const [home] = await db
+			.select({ published: pages.published })
+			.from(pages)
+			.where(eq(pages.path, '/'));
+		if (!home?.published) {
+			throw new ContentError('Publish the home page first, as Google looks for a tag on it');
+		}
+		if (home.published.loginRequired) {
+			throw new ContentError(
+				"Google can't see the home page, as it is only for visitors who are logged in"
+			);
+		}
 	}
 
-	/** The property for this site, if it is clear which one that is. */
-	function guessProperty(properties: string[]): string | undefined {
-		const { hostname } = new URL(site);
-		return (
-			properties.find((property) => property === site) ??
-			properties
-				.filter((property) => property.startsWith('sc-domain:'))
-				.find((property) => `.${hostname}`.endsWith(`.${property.slice('sc-domain:'.length)}`))
-		);
-	}
+	const explainMissing = () => {
+		if (method === 'dns') {
+			return "Google didn't find the DNS record yet. That can take a few minutes, or up to a day with some providers.";
+		}
+		return isLocal(property)
+			? `Google can't open ${property}, as it is only on this computer. Verify the site once it is online.`
+			: `Google didn't find its tag on ${property}. Check that everyone can open this address, and that no cache still sends an older page.`;
+	};
 
 	return {
-		/** What the admin panel shows. Never has the login itself. */
+		/** What the admin panel shows. */
 		async get(): Promise<SearchConnection> {
-			if (google?.kind === 'key') {
-				const { account, property = site } = google;
-				return { kind: 'key', account, property, redirectUri };
-			}
-			const login = await findLogin();
 			return {
-				kind: google?.kind,
-				account: login?.account,
-				property: login?.property ?? undefined,
-				redirectUri
+				account: google?.account,
+				property,
+				method,
+				isVerified: !!(await findVerification())?.verifiedAt
 			};
 		},
 
-		/** Undefined until an account and a property are chosen. */
+		/** Undefined until the site is verified. */
 		async open(): Promise<OpenConnection | undefined> {
-			if (google?.kind === 'key') {
-				const { api, account, property = site } = google;
-				return { api, account, property };
-			}
-			const login = await findLogin();
-			if (!login?.property) return;
-			return { api: login.api, account: login.account, property: login.property };
+			if (!google || !(await findVerification())?.verifiedAt) return;
+			return { api: google.api, account: google.account, property };
 		},
 
-		/** Where to send an admin to log in at Google, and a ticket that their browser keeps until then. */
-		start(): { url: string; ticket: string } {
-			if (google?.kind !== 'login') {
-				throw new ContentError('The app has no client ID for Google yet');
-			}
-			const state = randomBytes(32).toString('base64url');
-			const verifier = randomBytes(32).toString('base64url');
-			const challenge = createHash('sha256').update(verifier).digest('base64url');
-			return {
-				url: google.login.getUrl({ redirectUri, state, challenge }),
-				ticket: `${state}.${verifier}`
-			};
+		/** The code in the tag on the home page. It has to stay there, or Google takes the access away. */
+		async getTagCode(): Promise<string | undefined> {
+			return (await findVerification())?.code ?? undefined;
 		},
 
-		/** Saves the login, once Google sent the admin back. */
-		async finish(
-			ticket: string | undefined,
-			params: Pick<URLSearchParams, 'get'>
-		): Promise<GoogleLoginResult> {
-			const [state = '', verifier = ''] = ticket?.split('.') ?? [];
-			if (google?.kind !== 'login' || !state || !isSame(state, params.get('state') ?? '')) {
-				return 'expired';
-			}
-			const code = params.get('code');
-			if (!code) return params.get('error') === 'access_denied' ? 'denied' : 'failed';
-
+		/** The DNS record that Google looks for, for a whole domain. */
+		async getDnsRecord(): Promise<FromGoogle<{ domain: string; value: string }>> {
+			if (!google || method !== 'dns') return { problem: 'This site needs no DNS record.' };
 			try {
-				const login = await google.login.finish({ code, redirectUri, verifier });
-				if (login === 'incomplete') return login;
-				// Without the list, the admin can still choose one later.
-				const properties = await google.login
-					.open(login)
-					.listProperties()
-					.catch(() => []);
-				const values = {
-					account: login.account,
-					token: encrypt(login.refreshToken, secret, PURPOSE),
-					property: guessProperty(properties) ?? null
-				};
-				await db
-					.insert(googleConnection)
-					.values(values)
-					.onConflictDoUpdate({ target: googleConnection.id, set: values });
-				return 'connected';
-			} catch (error) {
-				console.error("The CMS couldn't connect Google", error);
-				return 'failed';
-			}
-		},
-
-		/** What the connected account can read. */
-		async listProperties(): Promise<FromGoogle<string[]>> {
-			try {
-				const login = await findLogin();
-				return { data: login ? await login.api.listProperties() : [] };
+				const value = await google.verification.getCode(property);
+				return { data: { domain: getPropertyDomain(property), value } };
 			} catch (error) {
 				if (!(error instanceof SearchConsoleError)) throw error;
 				return { problem: error.message };
 			}
 		},
 
-		async chooseProperty(property: string): Promise<void> {
-			const { data, problem } = await this.listProperties();
-			if (problem !== undefined) throw new ContentError(problem);
-			if (!data.includes(property)) {
-				throw new ContentError('The connected account has no access to this site');
+		/** Makes the service account an owner of the site, so that it can read its numbers. */
+		async verify(): Promise<void> {
+			if (!google) throw new ContentError('The app has no key of a service account yet');
+			try {
+				if (method === 'tag') {
+					await checkHomePage();
+					const code = await google.verification.getCode(property);
+					const known = await findVerification();
+					// It has to be on the home page before Google looks for it.
+					if (known?.code !== code) await save({ code, verifiedAt: null });
+				}
+				if (!(await google.verification.verify(property))) throw new ContentError(explainMissing());
+				await google.api.addSite(property);
+				const code = (await findVerification())?.code ?? null;
+				await save({ code, verifiedAt: new Date() });
+			} catch (error) {
+				if (error instanceof SearchConsoleError) throw new ContentError(error.message);
+				throw error;
 			}
-			await db.update(googleConnection).set({ property });
-		},
-
-		/** Forgets the login, and ends it at Google. */
-		async disconnect(): Promise<void> {
-			const login = await findLogin();
-			await db.delete(googleConnection);
-			opened = undefined;
-			if (google?.kind !== 'login' || !login) return;
-			// It is gone here in any case.
-			await google.login.revoke(login.refreshToken).catch(() => {});
 		}
 	};
 }
 
-function isSame(a: string, b: string): boolean {
-	const [first, second] = [Buffer.from(a), Buffer.from(b)];
-	return first.length === second.length && timingSafeEqual(first, second);
-}
+const isLocal = (address: string) =>
+	/^(localhost|127\.0\.0\.1|\[::1\]|.+\.(localhost|local|test))$/.test(new URL(address).hostname);

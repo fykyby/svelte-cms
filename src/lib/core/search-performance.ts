@@ -61,30 +61,14 @@ export type FromGoogle<T> =
 
 /** How the app gets the numbers. */
 export interface SearchConnection {
-	/** With the Google account of an admin, or the key of a service account. Undefined if not set up. */
-	kind?: 'login' | 'key';
-	/** The email of the account. Undefined until one is connected. */
+	/** The email of the service account. Undefined if the app has no key of one. */
 	account?: string;
 	/** What Search Console calls the site. */
-	property?: string;
-	/** Where Google sends admins back to, which it has to know. */
-	redirectUri: string;
+	property: string;
+	/** How Google checks that the site belongs to the account: a tag on the home page, or a DNS record. */
+	method: 'tag' | 'dns';
+	isVerified: boolean;
 }
-
-/** How it went when an admin came back from Google. */
-export const GOOGLE_LOGIN_RESULTS = [
-	'connected',
-	'denied',
-	'incomplete',
-	'expired',
-	'failed'
-] as const;
-
-export type GoogleLoginResult = (typeof GOOGLE_LOGIN_RESULTS)[number];
-
-export const chooseSearchPropertySchema = v.object({
-	property: v.pipe(v.string(), v.nonEmpty('Choose a site'), v.maxLength(2000))
-});
 
 export interface IndexStatus {
 	/** Whether search results can show the page. */

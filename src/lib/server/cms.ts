@@ -123,7 +123,12 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 	const siteSettings = createSiteSettingsService(db);
 	const redirects = createRedirectService(db, options.config);
 
-	const searchConnection = createSearchConnectionService(db, options.searchConsole, options);
+	const searchConnection = createSearchConnectionService(
+		db,
+		options.searchConsole,
+		siteSettings,
+		options.origin
+	);
 
 	return {
 		activity: createActivityService(db),
@@ -143,6 +148,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 			options.config,
 			media,
 			siteSettings,
+			searchConnection,
 			options.origin
 		),
 		searchConnection,

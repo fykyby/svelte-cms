@@ -33,7 +33,7 @@
 	<!-- X takes the rest from the ones above. -->
 	<meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
 
-	{#each verification as { name, content } (name)}<meta {name} {content} />{/each}
+	{#each verification as { name, content } (name + content)}<meta {name} {content} />{/each}
 
 	{#if structuredData}
 		<!-- `writeStructuredData` leaves nothing in it that could end the script. -->

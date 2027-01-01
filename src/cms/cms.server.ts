@@ -4,8 +4,6 @@ import {
 	BODY_SIZE_LIMIT,
 	DATABASE_URL,
 	EMAIL_FROM,
-	GOOGLE_CLIENT_ID,
-	GOOGLE_CLIENT_SECRET,
 	GOOGLE_SERVICE_ACCOUNT,
 	MEDIA_DIRECTORY,
 	ORIGIN,
@@ -51,26 +49,6 @@ function chooseEmailSender() {
 	if (dev) return logEmails();
 }
 
-/** Without any of them, the admin panel only says how to connect Google Search Console. */
-function chooseSearchConsole() {
-	const endpoint = SEARCH_CONSOLE_ENDPOINT;
-
-	if (GOOGLE_CLIENT_ID) {
-		return searchConsole({
-			clientId: GOOGLE_CLIENT_ID,
-			clientSecret: GOOGLE_CLIENT_SECRET ?? '',
-			endpoint
-		});
-	}
-	if (GOOGLE_SERVICE_ACCOUNT) {
-		return searchConsole({
-			key: GOOGLE_SERVICE_ACCOUNT,
-			property: SEARCH_CONSOLE_PROPERTY,
-			endpoint
-		});
-	}
-}
-
 const email = chooseEmailSender();
 
 export const { handle } = createCms({
@@ -87,7 +65,14 @@ export const { handle } = createCms({
 		resetPasswordPath: '/reset-password',
 		confirmEmailPath: '/login'
 	},
-	searchConsole: chooseSearchConsole(),
+	// Without it, the admin panel only says how to connect Google Search Console.
+	searchConsole: GOOGLE_SERVICE_ACCOUNT
+		? searchConsole({
+				key: GOOGLE_SERVICE_ACCOUNT,
+				property: SEARCH_CONSOLE_PROPERTY,
+				endpoint: SEARCH_CONSOLE_ENDPOINT
+			})
+		: undefined,
 	storage: S3_BUCKET
 		? s3({
 				bucket: S3_BUCKET,

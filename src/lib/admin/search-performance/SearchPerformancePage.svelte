@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { Alert, Button, Card, Chart, EmptyState, Skeleton, ToggleGroup } from '@fykyby/svelte-ui';
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
-	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SEARCH_PERFORMANCE_PATH } from '../../core/paths.js';
 	import {
-		GOOGLE_LOGIN_RESULTS,
 		groupDays,
 		readSearchQuery,
 		SEARCH_PERIODS,
@@ -31,11 +29,7 @@
 
 	const isAdmin = $derived((await getCurrentUser()).role === 'admin');
 	const isConnected = $derived(await hasSearchConsole());
-	/** Set when Google sends an admin back. */
-	const loginResult = $derived(
-		GOOGLE_LOGIN_RESULTS.find((result) => result === page.url.searchParams.get('google'))
-	);
-	let showsConnection = $state(untrack(() => !!loginResult));
+	let showsConnection = $state(false);
 	const query = $derived(readSearchQuery(page.url));
 	// Not awaited, as Google can be slow: the page and the chosen period show at once.
 	const numbers = $derived(getSearchPerformance(query));
@@ -70,10 +64,7 @@
 
 	function closeConnection() {
 		showsConnection = false;
-		// Loading the page again would otherwise open it again.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
-		if (loginResult) void goto(SEARCH_PERFORMANCE_PATH, { replaceState: true });
-		// Another account or site may be connected now.
+		// The site may have been verified again.
 		if (isConnected) void numbers.refresh();
 	}
 
@@ -198,5 +189,5 @@
 </AdminPage>
 
 {#if showsConnection && isAdmin}
-	<SearchConnectionDialog result={loginResult} onclose={closeConnection} />
+	<SearchConnectionDialog onclose={closeConnection} />
 {/if}

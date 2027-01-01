@@ -90,6 +90,9 @@ const media = {
 			)
 		)
 };
+/** The code of the service account. */
+let tagCode: string | undefined;
+
 const createServices = (db: Database) => ({
 	pages: createPageService(db, config, media),
 	items: createItemService(db, config),
@@ -99,6 +102,7 @@ const createServices = (db: Database) => ({
 		config,
 		media,
 		createSiteSettingsService(db),
+		{ getTagCode: () => Promise.resolve(tagCode) },
 		'https://site.test'
 	)
 });
@@ -425,5 +429,15 @@ describe('describePage', () => {
 			{ name: 'google-site-verification', content: 'abc' }
 		]);
 		expect((await describePage('/über-uns')).verification).toEqual([]);
+
+		// The service account has one of its own.
+		tagCode = 'def';
+		expect((await describePage('/')).verification.map(({ content }) => content)).toEqual([
+			'abc',
+			'def'
+		]);
+		tagCode = 'abc';
+		expect((await describePage('/')).verification).toHaveLength(1);
+		tagCode = undefined;
 	});
 });

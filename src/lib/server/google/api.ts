@@ -1,6 +1,9 @@
 import * as v from 'valibot';
 import { report, SearchConsoleError, send } from './send.js';
 
+const READ = 'https://www.googleapis.com/auth/webmasters.readonly';
+const WRITE = 'https://www.googleapis.com/auth/webmasters';
+
 /** Google leaves out `rows` if there are none. */
 const analyticsSchema = v.object({
 	rows: v.optional(
@@ -49,13 +52,6 @@ const sitemapSchema = v.object({
 
 export type SubmittedSitemap = v.InferOutput<typeof sitemapSchema>;
 
-const sitesSchema = v.object({
-	siteEntry: v.optional(
-		v.array(v.object({ siteUrl: v.string(), permissionLevel: v.optional(v.string()) })),
-		[]
-	)
-});
-
 export interface AnalyticsQuery {
 	/** The first and last day, like `2026-05-31`. */
 	startDate: string;
@@ -77,15 +73,15 @@ export interface SearchConsoleApi {
 	/** Undefined if it was never submitted. */
 	getSitemap: (property: string, url: string) => Promise<SubmittedSitemap | undefined>;
 	submitSitemap: (property: string, url: string) => Promise<void>;
-	/** The properties that the account can read. */
-	listProperties: () => Promise<string[]>;
+	/** Adds a site that the account has verified to those that it can read. */
+	addSite: (property: string) => Promise<void>;
 }
 
 export interface SearchConsoleAccess {
 	/** The email that needs access, for messages. */
 	account: string;
-	/** Gives a token for requests, which only has to be able to change something for some. */
-	getToken: (canWrite: boolean) => Promise<string>;
+	/** Gives a token for requests that need this scope. */
+	getToken: (scope: string) => Promise<string>;
 	/** Where to send requests instead of Google. For tests. */
 	endpoint?: string;
 }
@@ -101,12 +97,12 @@ export function openSearchConsole({
 
 	async function call(
 		url: string,
-		{ method = 'GET', body, property }: { method?: string; body?: object; property?: string } = {}
+		{ method = 'GET', body, property }: { method?: string; body?: object; property: string }
 	): Promise<Response | undefined> {
 		const response = await send(url, {
 			method,
 			headers: {
-				authorization: `Bearer ${await getToken(method === 'PUT')}`,
+				authorization: `Bearer ${await getToken(method === 'PUT' ? WRITE : READ)}`,
 				...(body ? { 'content-type': 'application/json' } : {})
 			},
 			body: body && JSON.stringify(body)
@@ -116,7 +112,7 @@ export function openSearchConsole({
 		await report(response);
 		if (response.status === 403) {
 			throw new SearchConsoleError(
-				`${account} has no access to ${property ?? 'Search Console'}, or not enough. Give it full permission there, and turn on the Search Console API in Google Cloud.`
+				`${account} has no access to ${property}. Turn on the Search Console API in Google Cloud. If it is on, an admin has to verify the site again under Search Performance.`
 			);
 		}
 		if (response.status === 429) {
@@ -167,16 +163,8 @@ export function openSearchConsole({
 			await call(path, { property, method: 'PUT' });
 		},
 
-		async listProperties() {
-			const { siteEntry } = await read(sitesSchema, await call(api));
-			return (
-				siteEntry
-					.filter(({ permissionLevel }) => permissionLevel !== 'siteUnverifiedUser')
-					.map(({ siteUrl }) => siteUrl)
-					// Accounts on YouTube and the like are listed too.
-					.filter((url) => /^(https?:\/\/|sc-domain:)/.test(url))
-					.sort()
-			);
+		async addSite(property) {
+			await call(toPath(property), { property, method: 'PUT' });
 		}
 	};
 }

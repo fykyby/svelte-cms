@@ -37,20 +37,14 @@ export const variables = defineEnvVars({
 		description: 'Who gets the messages of the contact form. Without it, they are only saved.',
 		schema: optional
 	},
-	GOOGLE_CLIENT_ID: {
-		description:
-			'The ID of an OAuth client in Google Cloud. Lets admins connect Google Search Console, to see how people find the site.',
-		schema: optional
-	},
-	GOOGLE_CLIENT_SECRET: { schema: optional },
 	GOOGLE_SERVICE_ACCOUNT: {
 		description:
-			'The JSON key of a Google service account that is a user of the site in Search Console. Another way to connect it, if there is no `GOOGLE_CLIENT_ID`.',
+			'The JSON key of a Google service account. Lets admins connect Google Search Console, to see how people find the site.',
 		schema: optional
 	},
 	SEARCH_CONSOLE_PROPERTY: {
 		description:
-			'What the site is called in Search Console, like `sc-domain:example.com`. Only for a service account. Defaults to its address.',
+			'Like `sc-domain:example.com`, to see the numbers of a whole domain, which needs a DNS record. Defaults to the address of the site.',
 		schema: optional
 	},
 	SEARCH_CONSOLE_ENDPOINT: { description: 'Stands in for Google in tests.', schema: optional },
