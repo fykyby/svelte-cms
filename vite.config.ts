@@ -1,5 +1,4 @@
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
-import { svelteDevtools } from '@sveltejs/vite-devtools-svelte';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { enhancedImages } from '@sveltejs/enhanced-img';
@@ -9,7 +8,6 @@ import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
 	plugins: [
-		svelteDevtools(),
 		enhancedImages(),
 		tailwindcss(),
 		sveltekit({
@@ -57,6 +55,5 @@ export default defineConfig({
 				}
 			}
 		]
-	},
-	devtools: { apply: 'serve', clientAuth: true }
+	}
 });
