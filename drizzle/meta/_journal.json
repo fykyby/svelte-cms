@@ -190,6 +190,13 @@
       "when": 1798811654900,
       "tag": "0026_error-page",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798821285286,
+      "tag": "0027_item-indexes",
+      "breakpoints": true
     }
   ]
 }

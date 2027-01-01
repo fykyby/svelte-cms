@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, integer, jsonb, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+	boolean,
+	check,
+	index,
+	integer,
+	jsonb,
+	text,
+	timestamp,
+	unique,
+	uuid
+} from 'drizzle-orm/pg-core';
 import type { StoredLocation } from '../../core/locations.js';
 import type { SiteIdentity } from '../../core/site-identity.js';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
@@ -193,7 +203,17 @@ export const items = cmsSchema.table(
 			.$onUpdate(() => new Date())
 			.notNull()
 	},
-	(table) => [unique('items_collection_slug_unique').on(table.collection, table.slug)]
+	(table) => [
+		unique('items_collection_slug_unique').on(table.collection, table.slug),
+		// These have the order of the lists, newest first, so that Postgres only reads one page of them.
+		index('items_collection_published_at_idx')
+			.on(table.collection, table.publishedAt.desc().nullsLast(), table.id)
+			.where(sql`${table.published} is not null`),
+		index('items_collection_created_at_idx').on(table.collection, table.createdAt, table.id),
+		index('items_owner_idx')
+			.on(table.owner)
+			.where(sql`${table.owner} is not null`)
+	]
 );
 
 /** Content of each layout, shared by every page that uses it. */

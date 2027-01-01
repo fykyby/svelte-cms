@@ -1,0 +1,3 @@
+CREATE INDEX "items_collection_published_at_idx" ON "cms"."items" USING btree ("collection","published_at" DESC NULLS LAST,"id") WHERE "cms"."items"."published" is not null;--> statement-breakpoint
+CREATE INDEX "items_collection_created_at_idx" ON "cms"."items" USING btree ("collection","created_at","id");--> statement-breakpoint
+CREATE INDEX "items_owner_idx" ON "cms"."items" USING btree ("owner") WHERE "cms"."items"."owner" is not null;

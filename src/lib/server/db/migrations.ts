@@ -107,5 +107,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0026_error-page',
 		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "error_page" uuid;\nALTER TABLE "cms"."site_settings" ADD CONSTRAINT "site_settings_error_page_pages_id_fk" FOREIGN KEY ("error_page") REFERENCES "cms"."pages"("id") ON DELETE restrict ON UPDATE no action;'
+	},
+	{
+		name: '0027_item-indexes',
+		sql: 'CREATE INDEX "items_collection_published_at_idx" ON "cms"."items" USING btree ("collection","published_at" DESC NULLS LAST,"id") WHERE "cms"."items"."published" is not null;\nCREATE INDEX "items_collection_created_at_idx" ON "cms"."items" USING btree ("collection","created_at","id");\nCREATE INDEX "items_owner_idx" ON "cms"."items" USING btree ("owner") WHERE "cms"."items"."owner" is not null;'
 	}
 ];
