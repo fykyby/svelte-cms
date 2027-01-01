@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, inArray, like, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, like, or, sql } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { ContentError } from '../../core/content.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
@@ -58,6 +58,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 						name: sql<string | null>`${user.name}`.as('name'),
 						email: sql<string>`${user.email}`.as('email'),
 						role: sql<UserRole>`${user.role}`.as('role'),
+						suspended: sql<boolean>`${user.suspended}`.as('suspended'),
 						invitation: sql<UserSummary['invitation'] | null>`null::text`.as('invitation')
 					})
 					.from(user)
@@ -68,6 +69,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 						name: sql<string | null>`null::text`.as('name'),
 						email: sql<string>`${invitations.email}`.as('email'),
 						role: sql<UserRole>`${invitations.role}`.as('role'),
+						suspended: sql<boolean>`false`.as('suspended'),
 						invitation: sql<
 							UserSummary['invitation'] | null
 						>`case when ${invitations.expiresAt} > now() then 'pending' else 'expired' end`.as(
@@ -111,9 +113,14 @@ export function createUserService(db: Database, options: AuthOptions) {
 		 */
 		async invite({ email, role }: { email: string; role: UserRole }): Promise<SentInvitation> {
 			const [taken] = await db
-				.select({ id: user.id, role: user.role })
+				.select({ id: user.id, role: user.role, suspended: user.suspended })
 				.from(user)
 				.where(eq(user.email, email));
+			if (taken?.role === VISITOR_ROLE && taken.suspended) {
+				throw new FieldError(
+					'This person has a suspended account on the site. Unsuspend it first.'
+				);
+			}
 			// They already proved that they read these emails, and have a password.
 			if (taken?.role === VISITOR_ROLE) {
 				await db.update(user).set({ role }).where(eq(user.id, taken.id));
@@ -243,6 +250,25 @@ export function createUserService(db: Database, options: AuthOptions) {
 			});
 		},
 
+		/**
+		 * Keeps someone else from logging in, or lets them again, and logs them out everywhere. For those
+		 * who can use the admin panel, and for visitors. Nothing else about the account changes.
+		 */
+		async setSuspended(id: string, suspended: boolean, by: CmsUser): Promise<void> {
+			if (id === by.id) throw new ContentError("You can't suspend yourself");
+
+			await db.transaction(async (tx) => {
+				if (suspended) await keepAnAdmin(tx, id);
+				const saved = await tx
+					.update(user)
+					.set({ suspended })
+					.where(and(eq(user.id, id), or(canUseAdmin, eq(user.role, VISITOR_ROLE))))
+					.returning({ id: user.id });
+				if (!saved.length) throw new ContentError('This account no longer exists');
+				if (suspended) await tx.delete(session).where(eq(session.userId, id));
+			});
+		},
+
 		/** Deletes an account, which also ends its sessions. What the user wrote stays. */
 		async remove(id: string, by: CmsUser): Promise<void> {
 			if (id === by.id) throw new ContentError("You can't remove yourself");
@@ -271,8 +297,9 @@ export function createUserService(db: Database, options: AuthOptions) {
 }
 
 /**
- * Fails if nobody could manage the users any more. That takes two admins who remove each other at the
- * same moment: they take turns here, as this locks the rows of all admins.
+ * Fails if nobody could manage the users any more, which admins who are suspended can't. That takes two
+ * admins who remove or suspend each other at the same moment: they take turns here, as this locks the
+ * rows of all admins.
  */
 async function keepAnAdmin(
 	tx: Pick<Database, 'select'>,
@@ -283,7 +310,7 @@ async function keepAnAdmin(
 	const admins = await tx
 		.select({ id: user.id })
 		.from(user)
-		.where(eq(user.role, 'admin'))
+		.where(and(eq(user.role, 'admin'), eq(user.suspended, false)))
 		.orderBy(user.id)
 		.for('update');
 	if (!admins.some((admin) => admin.id !== id)) {

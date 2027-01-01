@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { Badge, Button, DropdownMenu, Table } from '@fykyby/svelte-ui';
+	import BanIcon from '@lucide/svelte/icons/ban';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import KeyIcon from '@lucide/svelte/icons/key-round';
+	import UnlockIcon from '@lucide/svelte/icons/lock-open';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
@@ -14,12 +16,15 @@
 		isSelf: boolean;
 		onedit: () => void;
 		onchangepassword: () => void;
+		/** Suspends the account, or ends that. */
+		onsuspend: () => void;
 		onremove: () => void;
 		onrenew: () => void;
 		oncancel: () => void;
 	}
 
-	let { user, isSelf, onedit, onchangepassword, onremove, onrenew, oncancel }: Props = $props();
+	let { user, isSelf, onedit, onchangepassword, onsuspend, onremove, onrenew, oncancel }: Props =
+		$props();
 </script>
 
 <Table.Row>
@@ -30,9 +35,12 @@
 				{user.invitation === 'expired' ? 'Invitation expired' : 'Invited'}
 			</Badge.Root>
 		{:else}
-			<div class="truncate font-medium">
-				{user.name}
-				{#if isSelf}<span class="font-normal text-muted-foreground">(you)</span>{/if}
+			<div class="flex items-center gap-2">
+				<div class="min-w-0 truncate font-medium">
+					{user.name}
+					{#if isSelf}<span class="font-normal text-muted-foreground">(you)</span>{/if}
+				</div>
+				{#if user.suspended}<Badge.Root variant="warning">Suspended</Badge.Root>{/if}
 			</div>
 		{/if}
 		<!-- Small screens have no room for the other columns. -->
@@ -71,6 +79,9 @@
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={onchangepassword}>
 							<KeyIcon /> Change password
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={onsuspend}>
+							{#if user.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item variant="destructive" onSelect={onremove}>

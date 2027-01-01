@@ -16,6 +16,7 @@
 	import InviteDialog from './InviteDialog.svelte';
 	import RemoveUserDialog from './RemoveUserDialog.svelte';
 	import RenewInvitationDialog from './RenewInvitationDialog.svelte';
+	import SuspendDialog from './SuspendDialog.svelte';
 	import UserPasswordDialog from './UserPasswordDialog.svelte';
 	import UserRow from './UserRow.svelte';
 
@@ -28,7 +29,7 @@
 
 	let dialog = $state.raw<
 		| { type: 'invite' }
-		| { type: 'edit' | 'password' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
+		| { type: 'edit' | 'password' | 'suspend' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
 		| undefined
 	>();
 	const close = () => (dialog = undefined);
@@ -59,6 +60,7 @@
 					isSelf={user.id === current.id}
 					onedit={() => (dialog = { type: 'edit', user })}
 					onchangepassword={() => (dialog = { type: 'password', user })}
+					onsuspend={() => (dialog = { type: 'suspend', user })}
 					onremove={() => (dialog = { type: 'remove', user })}
 					onrenew={() => (dialog = { type: 'renew', user })}
 					oncancel={() => (dialog = { type: 'cancel', user })}
@@ -77,6 +79,8 @@
 	<EditUserDialog user={dialog.user} onclose={close} />
 {:else if dialog?.type === 'password'}
 	<UserPasswordDialog user={dialog.user} onclose={close} />
+{:else if dialog?.type === 'suspend'}
+	<SuspendDialog account={dialog.user} list={listUsers} onclose={close} />
 {:else if dialog?.type === 'remove'}
 	<RemoveUserDialog user={dialog.user} onclose={close} />
 {:else if dialog?.type === 'renew'}

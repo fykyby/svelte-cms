@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import { testDatabaseUrl } from './database.js';
-import { admin, adminSession } from './login.js';
+import { admin, adminSession, alert, logIn } from './login.js';
 import { openMailbox } from './mailbox.js';
 
 test.use({ storageState: adminSession });
@@ -42,6 +42,8 @@ async function openUsers(page: Page) {
 
 // One test, as there is a limit on login attempts, and creating the account counts as one.
 test('invites an editor, edits and removes the account', async ({ page, browser }) => {
+	// It may have to wait for the limit on login attempts.
+	test.setTimeout(150_000);
 	const dialog = page.getByRole('dialog');
 	await page.goto('/_/admin', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Users' }).click();
@@ -180,6 +182,18 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	// The unit tests log in with the new one, as there is a limit on attempts.
 	await invited.goto('/_/admin');
 	await expect(invited).toHaveURL('/_/admin/login');
+
+	// They hear why they can't log in, unless the password is wrong.
+	await choose(page, renamed.email, 'Suspend');
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Suspend account' }).click();
+	await expect(row(page, renamed.email)).toContainText('Suspended');
+	await expect(async () => {
+		await logIn(invited, renamed.email, renamed.password);
+		await expect(alert(invited)).toHaveText('This account is suspended', { timeout: 2000 });
+	}).toPass({ timeout: 80_000, intervals: [5000] });
+	await choose(page, renamed.email, 'Unsuspend');
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Unsuspend account' }).click();
+	await expect(row(page, renamed.email)).not.toContainText('Suspended');
 
 	await choose(page, renamed.email, 'Remove');
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Remove user' }).click();

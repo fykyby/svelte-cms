@@ -2,6 +2,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { verifyJWT } from 'better-auth/crypto';
 import { betterAuth } from 'better-auth/minimal';
+import { eq } from 'drizzle-orm';
 import { MIN_PASSWORD_LENGTH } from '../core/credentials.js';
 import { CONFIRM_EMAIL_PATH, RESET_PASSWORD_PATH } from '../core/paths.js';
 import { VISITOR_ROLE } from '../core/users.js';
@@ -34,6 +35,9 @@ export const CLIENT_IP_HEADER = 'x-cms-client-ip';
 
 /** Carries the password to confirm a new email, URI-encoded. In the address, it could be logged. */
 export const CONFIRM_PASSWORD_HEADER = 'x-cms-confirm-password';
+
+/** Why Better Auth refuses to log in someone whose account an admin suspended. */
+export const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
 
 /**
  * For Better Auth, the link in the email is enough to change it. The CMS asks for the password too:
@@ -115,7 +119,24 @@ export function createAuth(
 		user: {
 			changeEmail: { enabled: !!email },
 			// Without a role, a user can't use the admin panel. `input: false` keeps them from choosing it.
-			additionalFields: { role: { type: 'string', input: false, required: false } }
+			additionalFields: {
+				role: { type: 'string', input: false, required: false },
+				suspended: { type: 'boolean', input: false, required: true, defaultValue: false }
+			}
+		},
+		databaseHooks: {
+			session: {
+				create: {
+					// Runs once the password was right, so it doesn't tell strangers who has an account.
+					before: async ({ userId }) => {
+						const [found] = await db
+							.select({ suspended: schema.user.suspended })
+							.from(schema.user)
+							.where(eq(schema.user.id, userId));
+						if (found?.suspended) throw new APIError('FORBIDDEN', { code: ACCOUNT_SUSPENDED });
+					}
+				}
+			}
 		},
 		hooks: { before: checkPasswordForNewEmail },
 		rateLimit: {

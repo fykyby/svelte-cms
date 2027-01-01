@@ -30,6 +30,8 @@ export interface VisitorSummary {
 	name: string;
 	email: string;
 	createdAt: Date;
+	/** Whether an admin keeps them from logging in. */
+	suspended: boolean;
 	/** How many files belong to them. */
 	uploads: number;
 }
@@ -49,6 +51,8 @@ export interface UserSummary {
 	name?: string;
 	email: string;
 	role: UserRole;
+	/** Whether an admin keeps them from logging in. */
+	suspended: boolean;
 	/** Only for those who were invited. */
 	invitation?: 'pending' | 'expired';
 }

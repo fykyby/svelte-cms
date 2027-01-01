@@ -248,7 +248,28 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await expect(adminPage.getByRole('row').filter({ hasText: newEmail })).toContainText(
 		'Joan Clarke'
 	);
+
+	// Suspending logs them out, and the login says why they can't get in.
 	const actions = adminPage.getByRole('button', { name: `Actions for ${newEmail}` });
+	const visitorRow = adminPage.getByRole('row').filter({ hasText: newEmail });
+	await open(page, '/login');
+	await logInUntil(page, newEmail, changed, (options) =>
+		expect(page).toHaveURL('/account', options)
+	);
+	await actions.click();
+	await adminPage.getByRole('menuitem', { name: 'Suspend' }).click();
+	await adminPage.getByRole('button', { name: 'Suspend account' }).click();
+	await expect(visitorRow).toContainText('Suspended');
+	await open(page, '/account');
+	await expect(page).toHaveURL('/login?next=%2Faccount');
+	await logInUntil(page, newEmail, changed, (options) =>
+		expect(alert(page)).toHaveText('This account is suspended', options)
+	);
+	await actions.click();
+	await adminPage.getByRole('menuitem', { name: 'Unsuspend' }).click();
+	await adminPage.getByRole('button', { name: 'Unsuspend account' }).click();
+	await expect(visitorRow).not.toContainText('Suspended');
+
 	await actions.click();
 	await adminPage.getByRole('menuitem', { name: 'Delete' }).click();
 	await adminPage.getByRole('button', { name: 'Delete account' }).click();

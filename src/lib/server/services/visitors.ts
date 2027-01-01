@@ -106,6 +106,7 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 						name: user.name,
 						email: user.email,
 						createdAt: user.createdAt,
+						suspended: user.suspended,
 						uploads: db.$count(media, eq(media.owner, user.id))
 					})
 					.from(user)

@@ -13,7 +13,8 @@ export const user = cmsSchema.table('user', {
 		.defaultNow()
 		.$onUpdate(() => /* @__PURE__ */ new Date())
 		.notNull(),
-	role: text('role')
+	role: text('role'),
+	suspended: boolean('suspended').default(false).notNull()
 });
 
 export const session = cmsSchema.table(

@@ -95,6 +95,7 @@ export const signIn = form(signInSchema, async ({ email, _password: password }) 
 
 	// Doesn't say which one is wrong, or that a visitor can't log in here: that would reveal who has an account.
 	if (result === 'wrong-credentials') invalid('Wrong email or password');
+	if (result === 'suspended') invalid('This account is suspended');
 	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
 
 	redirect(303, ADMIN_PATH);

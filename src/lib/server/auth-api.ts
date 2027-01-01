@@ -43,11 +43,15 @@ export interface VisitorAuthApi {
 		password: string;
 	}): Promise<'ok' | 'invalid-token' | WeakPassword>;
 	/**
-	 * Doesn't say whether the email or the password is wrong. Browsers keep what queries answered before.
+	 * Doesn't say whether the email or the password is wrong. `suspended` means that both are right, but
+	 * an admin suspended the account. Browsers keep what queries answered before.
 	 * SvelteKit asks for all of it again after a form that redirects, unless it is sent with `.updates()`
 	 * or refreshes queries itself, so do neither here.
 	 */
-	signIn(input: { email: string; password: string }): Promise<'ok' | 'wrong-credentials' | TooMany>;
+	signIn(input: {
+		email: string;
+		password: string;
+	}): Promise<'ok' | 'wrong-credentials' | 'suspended' | TooMany>;
 	/**
 	 * Load the next page anew, so that nothing of the account stays in the browser: leave out SvelteKit's
 	 * script, with `<form method={logOut.method} action={logOut.action}>` instead of `<form {...logOut}>`.

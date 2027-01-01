@@ -4,6 +4,7 @@ import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import type { CmsUser } from '../../core/users.js';
 import { session, user, verification } from '../db/schema.js';
 import { createAuth } from '../auth.js';
+import { createAuthService } from './auth.js';
 import { createAccount, createUserService } from './users.js';
 
 const ada: CmsUser = { id: 'ada', name: 'Ada', email: 'ada@example.test', role: 'admin' };
@@ -97,6 +98,62 @@ it('ends the sessions of a user who is removed', async () => {
 	await users.remove(linus.id, ada);
 	expect(await find(linus.id)).toBeUndefined();
 	expect((await db.select().from(session)).map(({ userId }) => userId)).toEqual([ada.id]);
+});
+
+it('suspends and unsuspends an account, which then needs to log in again', async () => {
+	const { db } = connection;
+	const { api } = createAuth(db, options);
+	const auth = createAuthService(db, options);
+	const body = { email: 'grace@example.test', password: 'a long password' };
+	const signIn = () => api.signInEmail({ body, returnHeaders: true });
+
+	for (const role of ['editor', 'visitor'] as const) {
+		await db.delete(user).where(eq(user.email, body.email));
+		await createAccount(db, options, { ...body, name: 'Grace' }, role);
+		const { headers, response } = await signIn();
+		const cookie = headers.get('set-cookie')?.split(';')[0] ?? '';
+		const { id } = response.user;
+		expect(await auth.getUser(new Headers({ cookie }))).toMatchObject({ id });
+
+		await users.setSuspended(id, true, ada);
+		expect((await find(id))?.suspended).toBe(true);
+		expect(await db.select().from(session)).toEqual([]);
+		await expect(signIn()).rejects.toMatchObject({ body: { code: 'ACCOUNT_SUSPENDED' } });
+		// Strangers don't find out.
+		await expect(
+			api.signInEmail({ body: { ...body, password: 'a wrong password' } })
+		).rejects.toMatchObject({ body: { code: 'INVALID_EMAIL_OR_PASSWORD' } });
+
+		await users.setSuspended(id, false, ada);
+		const again = await signIn();
+		// A session that was made at the same moment doesn't count either.
+		await db.update(user).set({ suspended: true }).where(eq(user.id, id));
+		const late = again.headers.get('set-cookie')?.split(';')[0] ?? '';
+		expect(await auth.getUser(new Headers({ cookie: late }))).toBeUndefined();
+	}
+});
+
+it('only suspends others, who have a role', async () => {
+	await expect(users.setSuspended(ada.id, true, ada)).rejects.toThrow("can't suspend yourself");
+	await expect(users.setSuspended('customer', true, ada)).rejects.toThrow('no longer exists');
+});
+
+it('does not count suspended admins as those who are left', async () => {
+	await users.update(linus.id, { ...changes, role: 'admin' }, ada);
+	await users.setSuspended(linus.id, true, ada);
+	for (const change of [users.setSuspended(ada.id, true, linus), users.remove(ada.id, linus)]) {
+		await expect(change).rejects.toThrow('at least one admin');
+	}
+});
+
+it('does not invite a visitor whose account is suspended', async () => {
+	const { db } = connection;
+	const email = 'joan@example.test';
+	await db
+		.insert(user)
+		.values({ id: 'joan', name: 'Joan', email, role: 'visitor', suspended: true });
+	await expect(users.invite({ email, role: 'editor' })).rejects.toThrow('suspended account');
+	expect((await find('joan'))?.role).toBe('visitor');
 });
 
 it('keeps at least one admin', async () => {

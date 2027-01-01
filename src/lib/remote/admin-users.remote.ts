@@ -63,6 +63,29 @@ export const removeUser = form(userIdSchema, async ({ id }) => {
 	return { id };
 });
 
+// For users and visitors, so send them with `.updates(…)` of the list that is open.
+
+/** Keeps someone from logging in, and logs them out everywhere. */
+export const suspendAccount = form(userIdSchema, async ({ id }) => {
+	const admin = await requireAdmin();
+	await orInvalid((await getServices()).users.setSuspended(id, true, admin));
+	await refreshAccounts();
+	return { id };
+});
+
+export const unsuspendAccount = form(userIdSchema, async ({ id }) => {
+	const admin = await requireAdmin();
+	await orInvalid((await getServices()).users.setSuspended(id, false, admin));
+	await refreshAccounts();
+	return { id };
+});
+
+/** Refreshes only the list that the browser asked for. */
+async function refreshAccounts(): Promise<void> {
+	await requested(listUsers, MAX_REFRESHES).refreshAll();
+	await requested(listVisitors, MAX_REFRESHES).refreshAll();
+}
+
 /** Whether visitors can have an account. */
 export const hasVisitors = query(async () => {
 	await requireEditor();

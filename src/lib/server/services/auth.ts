@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import * as v from 'valibot';
 import {
+	ACCOUNT_SUSPENDED,
 	CLIENT_IP_HEADER,
 	CONFIRM_PASSWORD_HEADER,
 	createAuth,
@@ -30,7 +31,8 @@ export interface Credentials {
 	password: string;
 }
 
-export type SignInResult = 'ok' | 'wrong-credentials' | 'too-many-attempts';
+/** `suspended` only comes after the right password. */
+export type SignInResult = 'ok' | 'wrong-credentials' | 'suspended' | 'too-many-attempts';
 
 /** The result of a change that needs the current password. */
 export type ConfirmedChangeResult = 'ok' | 'wrong-password' | 'too-many-attempts';
@@ -48,7 +50,9 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	}
 
 	async function findUser(headers: Headers) {
-		return (await auth.api.getSession({ headers, query: { disableRefresh: true } }))?.user;
+		const found = (await auth.api.getSession({ headers, query: { disableRefresh: true } }))?.user;
+		// Suspending ends all sessions, but someone may have logged in at the same moment.
+		return found?.suspended ? undefined : found;
 	}
 
 	async function getUser(headers: Headers): Promise<SignedInUser | undefined> {
@@ -152,7 +156,13 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		 */
 		async signInEditor(event: RequestEvent, credentials: Credentials): Promise<SignInResult> {
 			const response = await send(event, 'POST', '/sign-in/email', { body: credentials });
-			if (!response.ok) return readFailedSignIn(response);
+			if (!response.ok) {
+				const result = await readFailedSignIn(response);
+				if (result !== 'suspended') return result;
+				const email = credentials.email.toLowerCase();
+				const isEditor = await db.$count(user, and(eq(user.email, email), canUseAdmin));
+				return isEditor ? 'suspended' : 'wrong-credentials';
+			}
 
 			const { token } = v.parse(signedIn, await response.json());
 			const [editor] = await db
@@ -273,6 +283,7 @@ export const hasSession = (cookies: Cookies): boolean =>
 async function readFailedSignIn(response: Response): Promise<SignInResult> {
 	if (response.status === 429) return 'too-many-attempts';
 	if (response.status === 401) return 'wrong-credentials';
+	if (await hasCode(response, ACCOUNT_SUSPENDED)) return 'suspended';
 	throw await failure('Sign-in', response);
 }
 

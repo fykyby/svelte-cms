@@ -1,23 +1,30 @@
 <script lang="ts">
-	import { Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import { Badge, Button, DropdownMenu, Link, Table } from '@fykyby/svelte-ui';
+	import BanIcon from '@lucide/svelte/icons/ban';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import UnlockIcon from '@lucide/svelte/icons/lock-open';
 	import { showDate } from '../../core/admin-dates.js';
 	import { uploadListPath } from '../../core/uploads.js';
 	import type { VisitorSummary } from '../../core/users.js';
 
 	interface Props {
 		visitor: VisitorSummary;
+		/** Suspends the account, or ends that. */
+		onsuspend: () => void;
 		onremove: () => void;
 	}
 
-	let { visitor, onremove }: Props = $props();
+	let { visitor, onsuspend, onremove }: Props = $props();
 </script>
 
 <Table.Row>
 	<!-- `max-w-0` lets long text be cut off instead of widening the table. -->
 	<Table.Cell class="w-full max-w-0 sm:w-1/2">
-		<div class="truncate font-medium">{visitor.name}</div>
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 truncate font-medium">{visitor.name}</div>
+			{#if visitor.suspended}<Badge.Root variant="warning">Suspended</Badge.Root>{/if}
+		</div>
 		<!-- Small screens have no room for the other columns. -->
 		<div class="truncate text-muted-foreground sm:hidden">{visitor.email}</div>
 	</Table.Cell>
@@ -53,6 +60,10 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-52">
+				<DropdownMenu.Item onSelect={onsuspend}>
+					{#if visitor.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
+				</DropdownMenu.Item>
+				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={onremove}>
 					<TrashIcon /> Delete
 				</DropdownMenu.Item>

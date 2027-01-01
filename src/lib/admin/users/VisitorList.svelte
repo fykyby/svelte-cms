@@ -11,6 +11,7 @@
 	import TablePanel from '../table/TablePanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import RemoveVisitorDialog from './RemoveVisitorDialog.svelte';
+	import SuspendDialog from './SuspendDialog.svelte';
 	import VisitorRow from './VisitorRow.svelte';
 
 	/** The section of the Users page for those with an account on the site. */
@@ -19,7 +20,8 @@
 	const latest = $derived(readListQuery($state.eager(page.url)));
 	const list = $derived(await listVisitors(query));
 
-	let removed = $state.raw<VisitorSummary>();
+	let dialog = $state.raw<{ type: 'suspend' | 'remove'; visitor: VisitorSummary }>();
+	const close = () => (dialog = undefined);
 </script>
 
 {#if list.total || query.search}
@@ -39,7 +41,11 @@
 		</Table.Header>
 		<Table.Body>
 			{#each list.items as visitor (visitor.id)}
-				<VisitorRow {visitor} onremove={() => (removed = visitor)} />
+				<VisitorRow
+					{visitor}
+					onsuspend={() => (dialog = { type: 'suspend', visitor })}
+					onremove={() => (dialog = { type: 'remove', visitor })}
+				/>
 			{/each}
 		</Table.Body>
 	</TablePanel>
@@ -58,6 +64,8 @@
 	</EmptyState.Root>
 {/if}
 
-{#if removed}
-	<RemoveVisitorDialog visitor={removed} onclose={() => (removed = undefined)} />
+{#if dialog?.type === 'suspend'}
+	<SuspendDialog account={dialog.visitor} list={listVisitors} onclose={close} />
+{:else if dialog?.type === 'remove'}
+	<RemoveVisitorDialog visitor={dialog.visitor} onclose={close} />
 {/if}
