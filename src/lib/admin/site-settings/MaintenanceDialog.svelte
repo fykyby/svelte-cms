@@ -51,7 +51,7 @@
 			<Field.Root>
 				<div class="flex items-center gap-3">
 					<Switch.Root name={save.fields.enabled.as('checkbox').name} bind:checked={enabled} />
-					<Field.Label>Show the message instead of the site</Field.Label>
+					<Field.Label>Enable maintenance mode</Field.Label>
 				</div>
 			</Field.Root>
 			<FormField

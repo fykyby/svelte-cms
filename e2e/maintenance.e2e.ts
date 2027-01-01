@@ -11,7 +11,7 @@ test('shows visitors a message instead of the site', async ({ page, request, bro
 	};
 	const setting = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Maintenance' });
 	const badge = page.getByRole('main').getByText('Maintenance mode', { exact: true }).first();
-	const toggle = dialog(page).getByRole('switch', { name: 'Show the message' });
+	const toggle = dialog(page).getByRole('switch', { name: 'Enable maintenance mode' });
 
 	// Someone who has the site open already.
 	const visitor = await (await browser.newContext({ storageState: undefined })).newPage();
