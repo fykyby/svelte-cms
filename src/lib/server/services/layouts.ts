@@ -25,7 +25,7 @@ const noContent = (name: string) => new ContentError(`The layout "${name}" has n
 /** For everything that changes the content of a draft. `by` is the id of the user. */
 const revise = (by?: string) => ({ revision: sql`${layouts.revision} + 1`, revisedBy: by ?? null });
 
-const status = sql<PageStatus>`case
+export const layoutStatus = sql<PageStatus>`case
 	when ${layouts.published} is null then 'draft'
 	when ${layouts.published} = ${layouts.draft} then 'published'
 	else 'changed'
@@ -35,7 +35,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 	return {
 		/** Every layout in the config, whether it has content yet or not. */
 		async list(): Promise<LayoutSummary[]> {
-			const rows = await db.select({ name: layouts.name, status }).from(layouts);
+			const rows = await db.select({ name: layouts.name, status: layoutStatus }).from(layouts);
 			const saved = new Map(rows.map((row) => [row.name, row.status]));
 
 			return config.layouts.map(({ definition: { name, label } }) => ({
@@ -51,7 +51,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 			if (!definition) return;
 
 			const [row] = await db
-				.select({ status, draft: layouts.draft, revision: layouts.revision })
+				.select({ status: layoutStatus, draft: layouts.draft, revision: layouts.revision })
 				.from(layouts)
 				.where(eq(layouts.name, name));
 

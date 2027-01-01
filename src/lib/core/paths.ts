@@ -1,7 +1,7 @@
 import { writeItemListQuery, type ItemListQuery } from './item-lists.js';
 import { writePageListQuery, type PageListQuery } from './page-lists.js';
 
-/** Where the admin panel lives. The app has to add its route there. */
+/** Where the admin panel lives, and its dashboard. The app has to add its route there. */
 export const ADMIN_PATH = '/_/admin';
 export const LOGIN_PATH = `${ADMIN_PATH}/login`;
 /** Where those with two-factor authentication enter a code after their password. */
@@ -14,6 +14,7 @@ export const RESET_PASSWORD_PATH = `${ADMIN_PATH}/reset-password`;
 /** Where someone who was invited creates their account. The link adds `?token=…`. */
 export const INVITATION_PATH = `${ADMIN_PATH}/invitation`;
 
+export const PAGES_PATH = `${ADMIN_PATH}/pages`;
 export const SHARED_BLOCKS_PATH = `${ADMIN_PATH}/shared-blocks`;
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
@@ -62,12 +63,12 @@ export function itemEditorPath(
 
 /** The list of pages, opened at a search, filters and one of its own pages. */
 export function pageListPath(list: PageListQuery): string {
-	return ADMIN_PATH + writePageListQuery(list);
+	return PAGES_PATH + writePageListQuery(list);
 }
 
 /** Where a page is edited. Keeps what the list showed, for the way back. */
 export function editorPath(id: string, list: PageListQuery): string {
-	return `${ADMIN_PATH}/pages/${id}${writePageListQuery(list)}`;
+	return `${PAGES_PATH}/${id}${writePageListQuery(list)}`;
 }
 
 /** The site as it would be with every draft published. The path of a page comes after it. */

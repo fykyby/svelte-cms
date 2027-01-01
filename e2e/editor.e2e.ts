@@ -27,7 +27,7 @@ async function choose(page: Page, block: string, action: string) {
 }
 
 async function createPage(page: Page, title: string, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
@@ -588,7 +588,7 @@ test('saves mistakes, but only publishes once they are fixed', async ({ page, re
 
 	// The server refuses it, too: the list doesn't know about the mistakes.
 	const editor = page.url();
-	await page.goto('/_/admin?search=editor-wrong', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=editor-wrong', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Actions for /editor-wrong' }).click();
 	await page.getByRole('menuitem', { name: 'Publish' }).click();
 	await page.getByRole('button', { name: 'Publish page' }).click();
@@ -694,12 +694,12 @@ test('asks before leaving with unsaved changes', async ({ page }) => {
 
 	await back.click();
 	await page.getByRole('button', { name: 'Leave' }).click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 
 	await page.getByRole('link', { name: '/editor-leaving' }).click();
 	await expect(page.getByText('This page is empty')).toBeVisible();
 	await back.click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 });
 
 test('deletes a page, and leads back to the list', async ({ page, request }) => {
@@ -712,7 +712,7 @@ test('deletes a page, and leads back to the list', async ({ page, request }) => 
 	expect((await request.get('/editor-delete')).status()).toBe(200);
 
 	// From a search, to see that the list is still the same afterwards.
-	await page.goto('/_/admin?search=editor-delete', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=editor-delete', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/editor-delete' }).click();
 
 	// Unsaved changes are kept when it isn't deleted, and nobody asks about them when it is.
@@ -726,7 +726,7 @@ test('deletes a page, and leads back to the list', async ({ page, request }) => 
 	await remove.click();
 	await page.getByRole('button', { name: 'Delete page' }).click();
 	await skipRedirect(page);
-	await expect(page).toHaveURL('/_/admin?search=editor-delete');
+	await expect(page).toHaveURL('/_/admin/pages?search=editor-delete');
 	await expect(page.getByText('No pages found')).toBeVisible();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 	expect((await request.get('/editor-delete')).status()).toBe(404);

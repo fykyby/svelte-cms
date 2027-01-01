@@ -11,7 +11,7 @@ const row = (page: Page, name: string) =>
 	page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
 
 async function createPage(page: Page, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Shared');
 	await page.getByLabel('Path').fill(path);
@@ -91,9 +91,9 @@ test('changes a block on every page that has it', async ({ page, request }) => {
 
 	// Publishing a page doesn't change the block on the others.
 	// The list of pages finds blocks that are shared, too.
-	await page.goto('/_/admin?search=shared-one&block=cta', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=shared-one&block=cta', { waitUntil: 'networkidle' });
 	await expect(page.getByText('No pages found')).toBeVisible();
-	await page.goto('/_/admin?search=shared-one&block=hero', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=shared-one&block=hero', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/shared-one' }).click();
 	await button(page, 'Settings').click();
 	await page.getByRole('dialog').getByLabel('Title').fill('Renamed');
@@ -151,7 +151,7 @@ test('detaches a block, and only deletes it once no page has it', async ({ page,
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(row(page, name)).toContainText('Hero');
 
-	await page.goto('/_/admin?search=shared-detach', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=shared-detach', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/shared-detach' }).click();
 	await button(page, `Detach ${name}`).click();
 	await expect(panel(page, 'Hero').getByLabel('Title')).toHaveValue('Copied text');

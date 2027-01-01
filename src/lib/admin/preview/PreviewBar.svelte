@@ -4,7 +4,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { goto } from '$app/navigation';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
-	import { ADMIN_PATH, editorPath, itemEditorPath, previewPath } from '../../core/paths.js';
+	import { editorPath, itemEditorPath, PAGES_PATH, previewPath } from '../../core/paths.js';
 	import type { PagePreview } from '../../core/preview.js';
 	import { getItemDraft } from '../../remote/admin-collections.remote.js';
 	import ItemPicker from '../collections/ItemPicker.svelte';
@@ -68,7 +68,7 @@
 			{#if preview}
 				{@render edit('Edit page', editorPath(preview.page, { search: '', page: 1 }))}
 			{:else}
-				<Button.Root href={ADMIN_PATH} size="sm" variant="outline">All pages</Button.Root>
+				<Button.Root href={PAGES_PATH} size="sm" variant="outline">All pages</Button.Root>
 			{/if}
 		{/snippet}
 	</Banner.Root>

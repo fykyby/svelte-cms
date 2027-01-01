@@ -39,7 +39,7 @@ test('offers a redirect when a live page moves', async ({ page, request }) => {
 	};
 	const question = page.getByRole('alertdialog', { name: 'Redirect the old path?' });
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Moving');
 	await page.getByLabel('Path').fill('/move-0');
@@ -98,7 +98,7 @@ test('creates, changes and deletes a redirect', async ({ page, request }) => {
 		const response = await request.get(path, { maxRedirects: 0 });
 		return [response.status(), response.headers().location];
 	};
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Redirects' }).click();
 	await expect(page.getByRole('heading', { name: 'Redirects', level: 1 })).toBeVisible();
 
@@ -158,7 +158,7 @@ test('uses the type of the redirect that applies', async ({ page, request }) => 
 
 	// Once a page moves away from a path, its new redirect takes the place of the temporary one.
 	await createTemporary('/typed-page', '/about');
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Typed');
 	await page.getByLabel('Path').fill('/typed-page');

@@ -1,0 +1,60 @@
+<script lang="ts">
+	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
+	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import type { CollectionDefinition } from '../../core/definitions.js';
+	import CreateItemDialog from '../collections/CreateItemDialog.svelte';
+	import { getConfig } from '../config-context.js';
+	import CreatePageDialog from '../pages/CreatePageDialog.svelte';
+	import Toolbar from '../Toolbar.svelte';
+
+	const config = getConfig();
+	/** Nobody can add to the others here. */
+	const collections = (config.collections ?? []).filter(({ readOnly }) => !readOnly);
+
+	let dialog = $state.raw<
+		{ type: 'page' } | { type: 'item'; collection: CollectionDefinition } | undefined
+	>();
+	const close = () => (dialog = undefined);
+</script>
+
+{#snippet actions()}
+	<Button.Root onclick={() => (dialog = { type: 'page' })}>
+		<PlusIcon data-icon="inline-start" /> New page
+	</Button.Root>
+	{#if collections.length}
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<Button.Root {...props} variant="outline">
+						New item <ChevronDownIcon data-icon="inline-end" />
+					</Button.Root>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="start" class="w-48">
+				{#each collections as collection (collection.name)}
+					<DropdownMenu.Item onSelect={() => (dialog = { type: 'item', collection })}>
+						{collection.itemLabel}
+					</DropdownMenu.Item>
+				{/each}
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+	{/if}
+{/snippet}
+
+<Toolbar {actions}>
+	<Button.Root href="/" target="_blank" variant="outline">
+		<ExternalLinkIcon data-icon="inline-start" /> Visit site
+	</Button.Root>
+</Toolbar>
+
+{#if dialog?.type === 'page'}
+	<CreatePageDialog {config} list={{ search: '', page: 1 }} onclose={close} />
+{:else if dialog?.type === 'item'}
+	<CreateItemDialog
+		collection={dialog.collection}
+		list={{ search: '', page: 1, filters: {} }}
+		onclose={close}
+	/>
+{/if}

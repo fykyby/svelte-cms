@@ -4,6 +4,7 @@
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import ImagesIcon from '@lucide/svelte/icons/images';
+	import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
@@ -19,6 +20,7 @@
 		ADMIN_PATH,
 		COLLECTIONS_PATH,
 		LAYOUTS_PATH,
+		PAGES_PATH,
 		REDIRECTS_PATH,
 		SEARCH_PERFORMANCE_PATH,
 		SEO_PATH,
@@ -37,12 +39,20 @@
 	const isAdmin = $derived(user.role === 'admin');
 
 	const path = $derived(page.url.pathname);
+	const dashboardLinks = $derived([
+		{
+			label: 'Dashboard',
+			href: ADMIN_PATH,
+			icon: LayoutDashboardIcon,
+			isActive: path === ADMIN_PATH
+		}
+	]);
 	const contentLinks = $derived([
 		{
 			label: 'Pages',
-			href: ADMIN_PATH,
+			href: PAGES_PATH,
 			icon: FileTextIcon,
-			isActive: path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/pages/`)
+			isActive: path.startsWith(PAGES_PATH)
 		},
 		...(config.collections?.length
 			? [
@@ -125,9 +135,9 @@
 	]);
 </script>
 
-{#snippet group(label: string, items: typeof contentLinks)}
+{#snippet group(label: string | undefined, items: typeof contentLinks)}
 	<Sidebar.Group>
-		<Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>
+		{#if label}<Sidebar.GroupLabel>{label}</Sidebar.GroupLabel>{/if}
 		<Sidebar.Menu>
 			{#each items as { label, href, icon: Icon, isActive } (href)}
 				<Sidebar.MenuItem>
@@ -148,6 +158,7 @@
 		<Sidebar.Content
 			class="border-sidebar-border in-data-[mobile=true]:mt-2 in-data-[mobile=true]:border-t"
 		>
+			{@render group(undefined, dashboardLinks)}
 			{@render group('Content', contentLinks)}
 			{@render group('SEO', seoLinks)}
 			{#if isAdmin}{@render group('Site', siteLinks)}{/if}

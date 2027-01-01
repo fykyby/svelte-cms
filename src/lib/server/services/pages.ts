@@ -87,7 +87,7 @@ export const getPageStatus = ({ draft, published }: Record<'draft' | 'published'
 	else 'changed'
 end`;
 
-const pageStatus = getPageStatus(pages);
+export const pageStatus = getPageStatus(pages);
 
 const summary = {
 	id: pages.id,

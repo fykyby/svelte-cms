@@ -5,7 +5,7 @@ const region = (page: Page, name: string) => page.getByRole('region', { name, ex
 const long = `We ${'quite '.repeat(30)}bake.`;
 
 async function createPage(page: Page, title: string, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);

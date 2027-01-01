@@ -114,7 +114,7 @@ test('asks before another image takes the place of one', async ({ page }) => {
 		{ name: 'swap-new.jpg', mimeType: 'image/jpeg', buffer }
 	]);
 	await expect(page.getByText('Upload finished')).toBeVisible();
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Swap');
 	await page.getByLabel('Path').fill('/swap');
@@ -178,7 +178,7 @@ test('refuses files over the limit of the app, in the browser and on the server'
 });
 
 test('shows an image in a block, also after it was deleted', async ({ page, request }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Picture');
 	await page.getByLabel('Path').fill('/picture');
@@ -227,7 +227,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	expect(await after.text()).toContain('With a picture');
 	expect(await after.text()).not.toContain('/_/media/');
 
-	await page.goto('/_/admin?search=/picture', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=/picture', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/picture' }).click();
 	await expect(field).toContainText('This image was deleted.');
 });
@@ -243,7 +243,7 @@ test('the picker has fewer columns than the page, and only its files scroll', as
 	await expect(thumbnail(page, 'columns')).toBeVisible();
 	expect(await columns()).toBe(4);
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Columns');
 	await page.getByLabel('Path').fill('/columns');
@@ -355,7 +355,7 @@ test('links to a file in a block', async ({ page }) => {
 	const link = page.getByRole('link', { name: 'Download brochure.pdf' });
 	const url = (await link.getAttribute('href')) ?? '';
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Download');
 	await page.getByLabel('Path').fill('/download');
@@ -499,7 +499,7 @@ test('keeps uploading after the dialog is closed', async ({ page }) => {
 
 test('the header is as tall without buttons', async ({ page }) => {
 	const heights = [];
-	for (const path of ['', '/layouts', '/media', '/redirects']) {
+	for (const path of ['', '/pages', '/layouts', '/media', '/redirects']) {
 		await page.goto(`/_/admin${path}`, { waitUntil: 'networkidle' });
 		heights.push((await page.locator('header').boundingBox())?.height);
 	}
@@ -554,7 +554,7 @@ test('shows a whole image in the library, the picker and its dialog', async ({ p
 	await expect(dialog).toBeVisible();
 	await page.keyboard.press('Escape');
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Preview');
 	await page.getByLabel('Path').fill('/image-preview');

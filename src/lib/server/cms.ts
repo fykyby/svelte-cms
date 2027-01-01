@@ -12,6 +12,7 @@ import type { SearchConsole } from './google/search-console.js';
 import { createActivityService, type ActivityService } from './services/activity.js';
 import { createAppFileService, type AppFileService } from './services/app-files.js';
 import { createAppItemService, type AppItemService } from './services/app-items.js';
+import { createDashboardService, type DashboardService } from './services/dashboard.js';
 import { createItemService, type ItemService } from './services/items.js';
 import { createLayoutService, type LayoutService } from './services/layouts.js';
 import { createLinkService, type LinkService } from './services/links.js';
@@ -57,6 +58,7 @@ export interface Services {
 	appFiles: AppFileService;
 	appItems: AppItemService;
 	auth: AuthService;
+	dashboard: DashboardService;
 	pages: PageService;
 	layouts: LayoutService;
 	items: ItemService;
@@ -138,6 +140,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		uploads: createUploadService(db, options.config, media),
 		appItems: createAppItemService(db, options.config, media, items),
 		auth: createAuthService(db, options),
+		dashboard: createDashboardService(db, options.config),
 		pages: createPageService(db, options.config, media),
 		layouts: createLayoutService(db, options.config),
 		items,

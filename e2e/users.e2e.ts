@@ -45,7 +45,7 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 	// It may have to wait for the limit on login attempts.
 	test.setTimeout(150_000);
 	const dialog = page.getByRole('dialog');
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Users' }).click();
 	await expect(row(page, admin.email)).toContainText('Admin');
 	// Nobody can lock themselves out.
@@ -114,7 +114,9 @@ test('invites an editor, edits and removes the account', async ({ page, browser 
 
 	// Editors have all of the content, but not the users and the settings, by any way.
 	await expect(invited.getByRole('button', { name: 'New page' })).toBeVisible();
-	await expect(invited.getByRole('link', { name: 'Redirects' })).toBeVisible();
+	// The dashboard can have a link with this name too.
+	const sidebar = invited.getByRole('complementary', { name: 'Sidebar' });
+	await expect(sidebar.getByRole('link', { name: 'Redirects' })).toBeVisible();
 	await expect(invited.getByRole('link', { name: 'Users' })).toBeHidden();
 	await expect(invited.getByRole('link', { name: 'Site Settings', exact: true })).toBeHidden();
 	await expect(invited.getByRole('link', { name: 'SEO Check' })).toBeVisible();

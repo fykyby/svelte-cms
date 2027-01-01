@@ -22,7 +22,7 @@ async function addBlock(page: Page, name: string, title: string) {
 
 /** Creates a page with a hero and a call to action, and opens its editor in a second tab. */
 async function openTwice(page: Page, path: string): Promise<Page> {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await page.getByLabel('Title').fill('Conflict');
 	await page.getByLabel('Path').fill(path);

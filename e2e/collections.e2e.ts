@@ -50,7 +50,7 @@ async function publish(page: Page) {
 }
 
 test('goes from the collections to an item', async ({ page }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Collections' }).click();
 	await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible();
 	const row = page.getByRole('row').filter({ hasText: '/posts/[slug]' });
@@ -167,7 +167,7 @@ test('lists posts on several pages', async ({ page, request }) => {
 });
 
 test('fills the cards of a block with posts', async ({ page, request }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await dialog(page).getByLabel('Title').fill('Cards');
 	await dialog(page).getByLabel('Path').fill('/filled-cards');
@@ -245,7 +245,7 @@ test('fills the cards of a block with posts', async ({ page, request }) => {
 });
 
 test('filters the posts in a list, and shows the same text on each', async ({ page, request }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await dialog(page).getByLabel('Title').fill('Filtered');
 	await dialog(page).getByLabel('Path').fill('/filtered-cards');
@@ -794,7 +794,7 @@ test('points to many items, and to each only once if it is unique', async ({ pag
 });
 
 test('filters a list by the category that the page shows', async ({ page }) => {
-	await page.goto(`/_/admin?search=${encodeURIComponent('/categories')}`, {
+	await page.goto(`/_/admin/pages?search=${encodeURIComponent('/categories')}`, {
 		waitUntil: 'networkidle'
 	});
 	await page.getByRole('link', { name: '/categories/[slug]', exact: true }).click();
@@ -814,7 +814,7 @@ test('filters a list by the category that the page shows', async ({ page }) => {
 
 test('fits the form of a filled list on a phone', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 });
-	await page.goto(`/_/admin?search=${encodeURIComponent('[slug]')}`, {
+	await page.goto(`/_/admin/pages?search=${encodeURIComponent('[slug]')}`, {
 		waitUntil: 'networkidle'
 	});
 	await page.getByRole('link', { name: '/posts/[slug]', exact: true }).click();
@@ -835,7 +835,7 @@ test('fits the form of a filled list on a phone', async ({ page }) => {
 });
 
 test('puts a normal page before an item with the same path', async ({ page, request }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await dialog(page).getByLabel('Title').fill('Own page');
 	await dialog(page).getByLabel('Path').fill('/posts/drafts');
@@ -859,7 +859,7 @@ test('puts a normal page before an item with the same path', async ({ page, requ
 });
 
 test('explains mistakes in the path of a page for items', async ({ page }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await dialog(page).getByLabel('Title').fill('Second');
 	await dialog(page).getByLabel('Path').fill('/second/[slug]');

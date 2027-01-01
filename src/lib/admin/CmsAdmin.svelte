@@ -15,6 +15,7 @@
 	import CollectionsPage from './collections/CollectionsPage.svelte';
 	import ItemEditorPage from './collections/ItemEditorPage.svelte';
 	import ItemsPage from './collections/ItemsPage.svelte';
+	import DashboardPage from './dashboard/DashboardPage.svelte';
 	import EditorPage from './editor/EditorPage.svelte';
 	import LayoutEditorPage from './layouts/LayoutEditorPage.svelte';
 	import LayoutsPage from './layouts/LayoutsPage.svelte';
@@ -68,6 +69,8 @@
 {:else if path === 'invitation'}
 	<InvitationPage />
 {:else if path === ''}
+	<AdminShell {config}><DashboardPage /></AdminShell>
+{:else if path === 'pages'}
 	<AdminShell {config}><PagesPage {config} /></AdminShell>
 {:else if pageId}
 	<AdminShell {config}><EditorPage {config} id={pageId} /></AdminShell>

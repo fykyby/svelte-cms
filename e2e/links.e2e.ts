@@ -7,7 +7,7 @@ const field = (page: Page) => hero(page).getByRole('group', { name: 'Link', exac
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 
 async function createPage(page: Page, title: string, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
@@ -44,7 +44,9 @@ async function read(request: APIRequestContext, path: string) {
 
 /** What an action in the list of pages opens. */
 async function act(page: Page, path: string, action: string) {
-	await page.goto(`/_/admin?search=${encodeURIComponent(path)}`, { waitUntil: 'networkidle' });
+	await page.goto(`/_/admin/pages?search=${encodeURIComponent(path)}`, {
+		waitUntil: 'networkidle'
+	});
 	await page.getByRole('button', { name: `Actions for ${path}`, exact: true }).click();
 	await page.getByRole('menuitem', { name: action, exact: true }).click();
 }

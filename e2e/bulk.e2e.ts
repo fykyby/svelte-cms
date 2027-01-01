@@ -38,7 +38,7 @@ test('publishes, unpublishes and deletes several pages', async ({ page, request 
 		{ path: '/bulk-b', draft: pageDraft([wrong]) },
 		{ path: '/bulk-c', draft: pageDraft() }
 	])}`;
-	await open(page, '/_/admin?search=bulk-');
+	await open(page, '/_/admin/pages?search=bulk-');
 	await expect(rows(page)).toHaveCount(3);
 
 	await selectAll(page).click();

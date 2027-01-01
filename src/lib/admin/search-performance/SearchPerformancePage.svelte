@@ -1,11 +1,10 @@
 <script lang="ts">
-	import { Alert, Button, Card, Chart, EmptyState, Skeleton, ToggleGroup } from '@fykyby/svelte-ui';
+	import { Alert, Button, EmptyState, ToggleGroup } from '@fykyby/svelte-ui';
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SEARCH_PERFORMANCE_PATH } from '../../core/paths.js';
 	import {
-		groupDays,
 		readSearchQuery,
 		SEARCH_PERIODS,
 		writeSearchQuery,
@@ -19,8 +18,8 @@
 	import { getCurrentUser } from '../../remote/auth.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import Toolbar from '../Toolbar.svelte';
-	import FadeWhileLoading from './FadeWhileLoading.svelte';
 	import IndexStatus from './IndexStatus.svelte';
+	import SearchChart from './SearchChart.svelte';
 	import SearchNumbers from './SearchNumbers.svelte';
 	import SearchConnectionDialog from './SearchConnectionDialog.svelte';
 	import SearchTable from './SearchTable.svelte';
@@ -34,21 +33,6 @@
 	const numbers = $derived(getSearchPerformance(query));
 	const report = $derived(numbers.current?.data);
 	const problem = $derived(numbers.current?.problem);
-	/** How many days a bar of the charts stands for, and what that is called. */
-	const BARS: Record<SearchPeriod, { size: number; label: string }> = {
-		'7': { size: 1, label: 'per Day' },
-		'28': { size: 1, label: 'per Day' },
-		'91': { size: 7, label: 'per Week' },
-		'364': { size: 28, label: 'per 4 Weeks' }
-	};
-	const bars = $derived(BARS[query.period]);
-	const days = $derived(groupDays(report?.days ?? [], bars.size));
-	/** There is only room for some of the dates. */
-	const labelled = $derived(
-		new Set(
-			days.filter((_, index) => index % Math.ceil(days.length / 3) === 0).map(({ date }) => date)
-		)
-	);
 
 	function choose(period: string) {
 		const changed = { ...query, period: period as SearchPeriod };
@@ -111,28 +95,8 @@
 		<div class="@container grid grid-cols-1 gap-6">
 			<SearchNumbers {report} period={query.period} />
 			<div class="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
-				{#each [{ key: 'clicks', label: 'Clicks' }, { key: 'impressions', label: 'Impressions' }] as series (series.key)}
-					<Card.Root>
-						<Card.Header><Card.Title>{series.label} {bars.label}</Card.Title></Card.Header>
-						<Card.Content>
-							<FadeWhileLoading value={report}>
-								<Chart.Root
-									type="bar"
-									data={days}
-									x="date"
-									series={[series]}
-									yAxis
-									formatX={(date: string) => (labelled.has(date) ? date : '')}
-									formatLabel={(date: string) => date}
-									formatValue={(value: number) => value.toLocaleString()}
-								/>
-								{#snippet placeholder()}
-									<Skeleton.Root class="h-64 w-full" />
-								{/snippet}
-							</FadeWhileLoading>
-						</Card.Content>
-					</Card.Root>
-				{/each}
+				<SearchChart {report} period={query.period} show="clicks" />
+				<SearchChart {report} period={query.period} show="impressions" />
 			</div>
 			{#if query.path}
 				{#key query.path}<IndexStatus path={query.path} />{/key}

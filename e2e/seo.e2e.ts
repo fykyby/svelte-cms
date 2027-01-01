@@ -6,7 +6,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const offer = (page: Page) => page.getByRole('dialog', { name: 'Redirect the old path?' });
 
 async function createPage(page: Page, title: string, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
@@ -21,7 +21,7 @@ async function publish(page: Page) {
 }
 
 test('shows how a page looks in search results', async ({ page }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	const preview = page.getByRole('region', { name: 'Search result preview' });
 	await expect(preview).toContainText('No title yet');
@@ -42,7 +42,7 @@ test('shows how a page looks in search results', async ({ page }) => {
 });
 
 test('shows how a shared link looks', async ({ page }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	const preview = page.getByRole('region', { name: 'Shared link preview' });
 	await expect(preview).toContainText('No title yet');
@@ -203,7 +203,7 @@ test('offers a redirect when a live page goes away', async ({ page, request }) =
 	expect((await open('/seo-leaving'))[0]).toBe(200);
 	await button(page, 'Delete').click();
 	await button(page, 'Delete page').click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 	await expect(offer(page)).toBeHidden();
 	expect(await open('/seo-leaving')).toEqual([302, '/about']);
 
@@ -212,7 +212,7 @@ test('offers a redirect when a live page goes away', async ({ page, request }) =
 	await button(page, 'Delete').click();
 	await button(page, 'Delete page').click();
 	await offer(page).getByRole('button', { name: 'Mark as gone' }).click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 	expect(await open('/seo-gone')).toEqual([410, undefined]);
 
 	// It can lead somewhere after all.
@@ -238,7 +238,7 @@ test('offers a redirect when a live page goes away', async ({ page, request }) =
 	await button(page, 'Delete page').click();
 	await offer(page).getByLabel('To').fill('/about');
 	await offer(page).getByRole('button', { name: 'Create redirect' }).click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 	expect(await open('/seo-leaving-too')).toEqual([301, '/about']);
 });
 
@@ -246,7 +246,7 @@ test('edits titles and descriptions of several pages', async ({ page, request })
 	await createPage(page, 'Many one', '/many-one');
 	await publish(page);
 	await createPage(page, 'Many two', '/many-two');
-	await page.goto('/_/admin?search=/many-', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=/many-', { waitUntil: 'networkidle' });
 	await page.getByRole('checkbox', { name: 'Select /many-one' }).click();
 	await page.getByRole('checkbox', { name: 'Select /many-two' }).click();
 	await button(page, 'Edit titles and descriptions').click();

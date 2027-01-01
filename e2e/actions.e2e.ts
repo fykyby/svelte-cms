@@ -106,7 +106,7 @@ test('visitors send a message, which only the admin panel shows', async ({ page,
 	await expect(admin.getByText('Nothing found')).toBeVisible();
 
 	// A page can't show the items, and lists can't be filled with them.
-	await admin.goto('/_/admin', { waitUntil: 'networkidle' });
+	await admin.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await admin.getByRole('button', { name: 'New page' }).click();
 	await admin.getByRole('dialog').getByLabel('Kind').click();
 	await expect(admin.getByRole('option', { name: /Posts/ })).toBeVisible();

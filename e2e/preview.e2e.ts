@@ -7,7 +7,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const form = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 async function createPage(page: Page, title: string, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await page.getByLabel('Title').fill(title);
 	await page.getByLabel('Path').fill(path);
@@ -185,7 +185,7 @@ test('opens the draft of an item, and shows another one from the bar', async ({ 
 	await tab.close();
 
 	// The page of the collection has no address of its own, so it opens with one of the posts.
-	await page.goto(`/_/admin?search=${encodeURIComponent('/posts/[')}`, {
+	await page.goto(`/_/admin/pages?search=${encodeURIComponent('/posts/[')}`, {
 		waitUntil: 'networkidle'
 	});
 	await page.getByRole('link', { name: '/posts/[slug]' }).click();
@@ -245,13 +245,13 @@ test('opens previews from the menus in the lists', async ({ page }) => {
 	};
 
 	await createPage(page, 'From the menu', '/preview-menu');
-	const tab = await open(await openMenu('/_/admin', '/preview-menu', '/preview-menu'));
+	const tab = await open(await openMenu('/_/admin/pages', '/preview-menu', '/preview-menu'));
 	await expect(tab).toHaveURL('/_/preview/preview-menu');
 	await expect(tab).toHaveTitle(/^From the menu/);
 	await expect(page.getByRole('menu')).toBeHidden();
 	await tab.close();
 
-	const collectionPage = await openMenu('/_/admin', '/posts/[', '/posts/[slug]');
+	const collectionPage = await openMenu('/_/admin/pages', '/posts/[', '/posts/[slug]');
 	await expect(collectionPage).toHaveAttribute('href', /^\/_\/preview\/posts\/./);
 
 	const posts = '/_/admin/collections/posts';
@@ -284,7 +284,7 @@ test('shows all buttons of the page editor on phones, in several rows if needed'
 	page
 }) => {
 	await page.setViewportSize({ width: 360, height: 780 });
-	await page.goto('/_/admin?search=%2Fabout', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=%2Fabout', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/about', exact: true }).click();
 
 	for (const name of ['Publish', 'Unpublish', 'Settings', 'Delete']) {

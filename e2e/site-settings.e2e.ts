@@ -5,7 +5,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const dialog = (page: Page) => page.getByRole('dialog');
 
 async function openSettings(page: Page) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Site Settings', exact: true }).click();
 	await expect(
 		page.getByRole('heading', { name: 'Site Settings', exact: true, level: 1 })
@@ -26,7 +26,7 @@ test('chooses the page for addresses that lead nowhere', async ({ page, request,
 	};
 	const setting = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Not found' });
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await dialog(page).getByLabel('Title').fill('Lost page');
 	await dialog(page).getByLabel('Path').fill('/lost');

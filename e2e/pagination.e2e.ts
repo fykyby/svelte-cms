@@ -57,7 +57,7 @@ async function readAll(page: Page): Promise<string[]> {
 }
 
 for (const { list, path, total } of [
-	{ list: 'pages', path: '/_/admin', total: () => sql`select count(*)::int from cms.pages` },
+	{ list: 'pages', path: '/_/admin/pages', total: () => sql`select count(*)::int from cms.pages` },
 	{
 		list: 'redirects',
 		path: '/_/admin/redirects',
@@ -88,7 +88,7 @@ for (const { list, path, total } of [
 }
 
 for (const { list, path, scroller, top } of [
-	{ list: 'pages', path: '/_/admin', scroller: '[data-slot=table-container]', top: 'thead' },
+	{ list: 'pages', path: '/_/admin/pages', scroller: '[data-slot=table-container]', top: 'thead' },
 	{
 		list: 'files',
 		path: '/_/admin/media',
@@ -140,57 +140,57 @@ for (const { list, path, scroller, top } of [
 }
 
 test('keeps the order on the next page', async ({ page }) => {
-	await page.goto('/_/admin?search=zz-list', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=zz-list', { waitUntil: 'networkidle' });
 	const first = page.locator('tbody tr').first();
 	await page.getByRole('button', { name: 'Path', exact: true }).click();
 	await expect(first).toContainText(name(30));
 	await next(page).click();
-	await expect(page).toHaveURL('/_/admin?search=zz-list&sort=-path&page=2');
+	await expect(page).toHaveURL('/_/admin/pages?search=zz-list&sort=-path&page=2');
 	await expect(first).toContainText(name(30 - PER_PAGE));
 	// Another order starts with the first page.
 	await page.getByRole('button', { name: 'Path', exact: true }).click();
-	await expect(page).toHaveURL('/_/admin?search=zz-list');
+	await expect(page).toHaveURL('/_/admin/pages?search=zz-list');
 });
 
 test('the editor leads back to the page of the list it was opened from', async ({ page }) => {
 	const back = page.getByRole('link', { name: 'Back to pages' });
-	await page.goto('/_/admin?page=2', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?page=2', { waitUntil: 'networkidle' });
 	// Not the first one, which other tests can move to another page of the list.
 	const path = await page.locator('tbody').getByRole('link', { name: /^\// }).nth(2).innerText();
 	await page.getByRole('link', { name: path, exact: true }).click();
 	await expect(page.getByRole('heading', { name: `Page: ${path}` })).toBeVisible();
 	await page.reload({ waitUntil: 'networkidle' });
 	await back.click();
-	await expect(page).toHaveURL('/_/admin?page=2');
+	await expect(page).toHaveURL('/_/admin/pages?page=2');
 	await expect(page.getByRole('link', { name: path, exact: true })).toBeVisible();
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/about', exact: true }).click();
 	await back.click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 });
 
 test('searches pages, and the editor leads back to the search', async ({ page }) => {
 	const search = page.getByRole('searchbox');
 	const rows = page.locator('tbody tr');
-	await page.goto('/_/admin?page=2', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?page=2', { waitUntil: 'networkidle' });
 	await search.pressSequentially('ZZ-list', { delay: 30 });
-	await expect(page).toHaveURL('/_/admin?search=ZZ-list');
+	await expect(page).toHaveURL('/_/admin/pages?search=ZZ-list');
 	await expect(rows).toHaveCount(PER_PAGE);
 	await expect(search).toBeFocused();
 	await next(page).click();
-	await expect(page).toHaveURL('/_/admin?search=ZZ-list&page=2');
+	await expect(page).toHaveURL('/_/admin/pages?search=ZZ-list&page=2');
 	await expect(rows).toHaveCount(names.length - PER_PAGE);
 
 	await page.getByRole('link', { name: '/zz-list-30' }).click();
 	await page.getByRole('link', { name: 'Back to pages' }).click();
-	await expect(page).toHaveURL('/_/admin?search=ZZ-list&page=2');
+	await expect(page).toHaveURL('/_/admin/pages?search=ZZ-list&page=2');
 	await expect(search).toHaveValue('ZZ-list');
 	await expect(rows).toHaveCount(names.length - PER_PAGE);
 
 	// Titles count, too. A search without results can be changed.
 	await search.fill('listed');
-	await expect(page).toHaveURL('/_/admin?search=listed');
+	await expect(page).toHaveURL('/_/admin/pages?search=listed');
 	await expect(rows).toHaveCount(PER_PAGE);
 	await search.fill('zz_list');
 	await expect(page.getByText('No pages found.')).toBeVisible();
@@ -199,7 +199,7 @@ test('searches pages, and the editor leads back to the search', async ({ page })
 
 	// The sidebar leads to the whole list.
 	await page.getByRole('link', { name: 'Pages', exact: true }).click();
-	await expect(page).toHaveURL('/_/admin');
+	await expect(page).toHaveURL('/_/admin/pages');
 	await expect(search).toHaveValue('');
 	await expect(rows).toHaveCount(PER_PAGE);
 });
@@ -264,11 +264,11 @@ test('rows of layouts are as tall as those of pages', async ({ page }) => {
 		// The last one, as a line between rows counts for half a pixel.
 		return (await page.locator('tbody tr').last().boundingBox())?.height;
 	};
-	expect(await height('/_/admin/layouts')).toBe(await height('/_/admin'));
+	expect(await height('/_/admin/layouts')).toBe(await height('/_/admin/pages'));
 });
 
 test('the links to other pages keep a search whose results are still loading', async ({ page }) => {
-	await page.goto('/_/admin?search=zz-lis', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=zz-lis', { waitUntil: 'networkidle' });
 	let release = () => {};
 	const released = new Promise<void>((resolve) => (release = resolve));
 	await page.route(/\/remote\//, async (route) => {
@@ -276,11 +276,11 @@ test('the links to other pages keep a search whose results are still loading', a
 		await route.continue();
 	});
 	await page.getByLabel('Search pages').fill('zz-list');
-	await expect(page).toHaveURL('/_/admin?search=zz-list');
+	await expect(page).toHaveURL('/_/admin/pages?search=zz-list');
 
 	await expect(next(page)).toHaveAttribute('href', '?search=zz-list&page=2');
 	await next(page).click();
 	release();
-	await expect(page).toHaveURL('/_/admin?search=zz-list&page=2');
+	await expect(page).toHaveURL('/_/admin/pages?search=zz-list&page=2');
 	await expect(pagination(page).locator('[aria-current="page"]')).toHaveText('2');
 });

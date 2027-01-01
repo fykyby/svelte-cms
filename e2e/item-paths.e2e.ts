@@ -57,7 +57,7 @@ test('moves an item when what it points to changes', async ({ page, request }) =
 });
 
 test('explains which relations can be in a path', async ({ page }) => {
-	await page.goto(`/_/admin?search=${encodeURIComponent('/lessons')}`, {
+	await page.goto(`/_/admin/pages?search=${encodeURIComponent('/lessons')}`, {
 		waitUntil: 'networkidle'
 	});
 	await page.getByRole('link', { name: '/lessons/[topic.section]/[topic]/[slug]' }).click();
@@ -88,7 +88,7 @@ test('fills a list with the lessons of a section', async ({ page, request }) => 
 		return (await request.get('/basic-lessons')).text();
 	};
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await dialog(page).getByLabel('Title').fill('Basic lessons');
 	await dialog(page).getByLabel('Path').fill('/basic-lessons');

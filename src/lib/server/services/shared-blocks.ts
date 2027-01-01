@@ -41,15 +41,17 @@ const revise = (by?: string) => ({
 /** How many pages an error names. */
 const MAX_NAMED_PAGES = 5;
 
+export const sharedBlockStatus = sql<PageStatus>`case
+	when ${sharedBlocks.published} is null then 'draft'
+	when ${sharedBlocks.published} = ${sharedBlocks.draft} then 'published'
+	else 'changed'
+end`;
+
 const info = {
 	id: sharedBlocks.id,
 	name: sharedBlocks.name,
 	type: sql<string>`${sharedBlocks.draft} ->> 'type'`,
-	status: sql<PageStatus>`case
-		when ${sharedBlocks.published} is null then 'draft'
-		when ${sharedBlocks.published} = ${sharedBlocks.draft} then 'published'
-		else 'changed'
-	end`
+	status: sharedBlockStatus
 };
 
 /** What the content of a page contains if it has the shared block. */

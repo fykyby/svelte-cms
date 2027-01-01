@@ -6,7 +6,7 @@ const row = (page: Page, path: string) =>
 	page.getByRole('row').filter({ has: page.getByRole('link', { name: path, exact: true }) });
 
 async function openAdmin(page: Page) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 }
 
 async function createPage(page: Page, title: string, path: string) {
@@ -40,26 +40,26 @@ test('filters pages, and the editor leads back to them', async ({ page }) => {
 		await filter(label).click();
 		await page.getByRole('menuitemradio', { name: option, exact: true }).click();
 	};
-	await page.goto('/_/admin?search=%2Fabout', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=%2Fabout', { waitUntil: 'networkidle' });
 	const about = page.getByRole('link', { name: '/about', exact: true });
 	await expect(about).toBeVisible();
 
 	await pick('Status', 'Published');
 	await expect(filter('Status: Published')).toBeVisible();
 	await pick('Block', 'Hero');
-	await expect(page).toHaveURL('/_/admin?search=%2Fabout&status=published&block=hero');
+	await expect(page).toHaveURL('/_/admin/pages?search=%2Fabout&status=published&block=hero');
 	await about.click();
 	await page.getByRole('link', { name: 'Back to pages' }).click();
-	await expect(page).toHaveURL('/_/admin?search=%2Fabout&status=published&block=hero');
+	await expect(page).toHaveURL('/_/admin/pages?search=%2Fabout&status=published&block=hero');
 
 	await pick('Status: Published', 'Draft');
 	await expect(page.getByText('No pages found')).toBeVisible();
 	await filter('Clear filters').click();
-	await expect(page).toHaveURL('/_/admin?search=%2Fabout');
+	await expect(page).toHaveURL('/_/admin/pages?search=%2Fabout');
 	await expect(about).toBeVisible();
 
 	// One that isn't in the config has no effect.
-	await page.goto('/_/admin?search=%2Fabout&block=gone', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=%2Fabout&block=gone', { waitUntil: 'networkidle' });
 	await expect(about).toBeVisible();
 });
 
@@ -116,7 +116,7 @@ test('creates, publishes, changes and deletes a page', async ({ page, request })
 
 test('duplicates a page, from the list and from its editor', async ({ page, request }) => {
 	const dialog = page.getByRole('dialog');
-	await page.goto('/_/admin?search=%2Fabout', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=%2Fabout', { waitUntil: 'networkidle' });
 	await choose(page, '/about', 'Duplicate');
 	await expect(dialog.getByLabel('Path')).toHaveValue('/about-copy');
 	await dialog.getByLabel('Path').fill('/about');
@@ -141,7 +141,7 @@ test('duplicates a page, from the list and from its editor', async ({ page, requ
 	await expect(blocks).toHaveCount(count);
 
 	// A collection can't have a second page.
-	await page.goto('/_/admin?search=%2Fposts', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=%2Fposts', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'Actions for /posts/[slug]', exact: true }).click();
 	await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeHidden();

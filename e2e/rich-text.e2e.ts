@@ -8,7 +8,7 @@ const tool = (page: Page, name: string) =>
 	page.getByRole('toolbar', { name: 'Format Body' }).getByRole('button', { name, exact: true });
 
 async function createArticle(page: Page, path: string) {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await button(page, 'New page').click();
 	await page.getByLabel('Title').fill('Post');
 	await page.getByLabel('Path').fill(path);
@@ -150,7 +150,7 @@ test('puts images between the text', async ({ page, request }) => {
 	await button(page, 'Delete image').click();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 
-	await page.goto('/_/admin?search=rich-images', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?search=rich-images', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/rich-images' }).click();
 	await expect(body(page)).toContainText('This image was deleted.');
 	await button(page, 'Remove image').click();

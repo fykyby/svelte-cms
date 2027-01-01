@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 // The showcase only gets the admin panel's styles through the package's styles.css, like an app
 // that installs it. Without them everything still works, so the other tests wouldn't notice.
 test('styles the admin panel', async ({ page }) => {
-	await page.goto('/_/admin');
+	await page.goto('/_/admin/pages');
 
 	const sidebar = await page.locator('[data-slot="sidebar"]').boundingBox();
 	const table = await page.getByRole('table').boundingBox();
@@ -20,7 +20,7 @@ test('styles the admin panel', async ({ page }) => {
 
 test('keeps the header at the top and in line with the content', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 300 });
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 
 	const create = await page.getByRole('button', { name: 'New page' }).boundingBox();
 	const search = await page.locator('[data-slot="input-group"]').boundingBox();
@@ -138,9 +138,9 @@ test.describe('with animations', () => {
 	});
 
 	for (const [editor, width, list, link, label] of [
-		['a page', 1600, '/_/admin', '/about', 'Hero'],
+		['a page', 1600, '/_/admin/pages', '/about', 'Hero'],
 		// The panel takes the place of the list of blocks here.
-		['a page in a smaller window', 1280, '/_/admin', '/about', 'Hero'],
+		['a page in a smaller window', 1280, '/_/admin/pages', '/about', 'Hero'],
 		['an item', 1280, '/_/admin/collections/lessons', 'Nest your pages', 'Lesson']
 	] as const) {
 		test(`the form of ${editor} makes room for the panel for SEO`, async ({ page }) => {
@@ -191,7 +191,7 @@ test.describe('with animations', () => {
 
 test('scrolls only the fields of a long dialog', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 600 });
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	const dialog = page.getByRole('dialog', { name: 'New Page' });
 	await expect(dialog.getByRole('button', { name: 'Create page' })).toBeInViewport({ ratio: 1 });

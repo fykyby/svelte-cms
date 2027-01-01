@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function movePage(page: Page, from: string, to: string) {
-	await page.goto(`/_/admin?search=${encodeURIComponent(from)}`, { waitUntil: 'networkidle' });
+	await page.goto(`/_/admin/pages?search=${encodeURIComponent(from)}`, {
+		waitUntil: 'networkidle'
+	});
 	await page.getByRole('link', { name: from, exact: true }).click();
 	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	await page.getByRole('dialog').getByLabel('Path').fill(to);
@@ -53,7 +55,7 @@ test('connects the fields of a block to the item', async ({ page }) => {
 		return page.locator('[data-slot="article"]').last().innerText();
 	};
 	const openEditor = async () => {
-		await page.goto(`/_/admin?search=${encodeURIComponent('[slug]')}`, {
+		await page.goto(`/_/admin/pages?search=${encodeURIComponent('[slug]')}`, {
 			waitUntil: 'networkidle'
 		});
 		await page.getByRole('link', { name: '/posts/[slug]', exact: true }).click();

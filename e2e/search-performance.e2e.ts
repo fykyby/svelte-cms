@@ -12,7 +12,7 @@ test.afterAll(() => google.close());
 test.describe.configure({ mode: 'serial' });
 
 test('verifies the site for the service account', async ({ page, request }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Search Performance' }).click();
 	const main = page.getByRole('main');
 	const dialog = page.getByRole('dialog', { name: 'Google Search Console' });
@@ -37,6 +37,10 @@ test('verifies the site for the service account', async ({ page, request }) => {
 
 	await page.keyboard.press('Escape');
 	await expect(main).toContainText('How people find the site in Google');
+
+	await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+	await expect(main).toContainText('Visits from Google');
+	await expect(main).toContainText('1,234');
 });
 
 // Before the others, as the CMS remembers the numbers that it got.
@@ -71,7 +75,7 @@ test('shows how people find the site in Google', async ({ page }) => {
 	const errors: Error[] = [];
 	page.on('pageerror', (error) => errors.push(error));
 
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: 'Search Performance' }).click();
 	const main = page.getByRole('main');
 	await expect(main).toContainText('1,234');
@@ -93,7 +97,7 @@ test('shows how people find the site in Google', async ({ page }) => {
 });
 
 test('shows the same in the editor of a page', async ({ page }) => {
-	await page.goto('/_/admin', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('link', { name: '/about', exact: true }).click();
 	await page.getByRole('button', { name: 'SEO', exact: true }).click();
 	const panel = page.getByRole('region', { name: 'SEO', exact: true });

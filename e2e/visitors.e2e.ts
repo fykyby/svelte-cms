@@ -229,7 +229,7 @@ test('visitors create an account, change it, and never get into the admin panel'
 
 	const context = await browser.newContext({ storageState: adminSession });
 	const adminPage = await context.newPage();
-	await open(adminPage, '/_/admin?search=%2Fmembers');
+	await open(adminPage, '/_/admin/pages?search=%2Fmembers');
 	// There is another one for small screens.
 	await expect(
 		adminPage.getByTitle('Only for logged-in visitors').filter({ visible: true })

@@ -33,24 +33,24 @@ test('sorts pages, and keeps the order in the address', async ({ page }) => {
 		{ path: '/sorted-c', draft: draft('Alpha'), published: draft('Alpha') }
 	])}`;
 	const [a, b, c] = ['/sorted-a', '/sorted-b', '/sorted-c'];
-	await open(page, '/_/admin?search=sorted-');
+	await open(page, '/_/admin/pages?search=sorted-');
 	await expect(heading(page, 'Path')).toHaveAttribute('aria-sort', 'ascending');
 	await expect(rows(page)).toContainText([a, b, c]);
 
 	await check(page, 'Title', [c, a, b], [b, a, c]);
-	await expect(page).toHaveURL('/_/admin?search=sorted-&sort=-title');
+	await expect(page).toHaveURL('/_/admin/pages?search=sorted-&sort=-title');
 	await page.reload({ waitUntil: 'networkidle' });
 	await expect(rows(page)).toContainText([b, a, c]);
 
 	// Searching and the way back from the editor keep it.
 	await page.getByLabel('Search pages').fill('sorted');
-	await expect(page).toHaveURL('/_/admin?search=sorted&sort=-title');
+	await expect(page).toHaveURL('/_/admin/pages?search=sorted&sort=-title');
 	await page.getByRole('link', { name: b, exact: true }).click();
 	await page.getByRole('link', { name: 'Back to pages' }).click();
 	await expect(rows(page)).toContainText([b, a, c]);
 
 	await sort(page, 'Title', 'none');
-	await expect(page).toHaveURL('/_/admin?search=sorted');
+	await expect(page).toHaveURL('/_/admin/pages?search=sorted');
 	await expect(rows(page)).toContainText([a, b, c]);
 	await check(page, 'Status', [a, b, c], [c, b, a]);
 	for (const [index, path] of [b, c, a].entries()) {
@@ -59,7 +59,7 @@ test('sorts pages, and keeps the order in the address', async ({ page }) => {
 	}
 	await page.reload({ waitUntil: 'networkidle' });
 	await check(page, 'Updated', [b, c, a], [a, c, b]);
-	await open(page, '/_/admin?search=sorted&sort=nonsense');
+	await open(page, '/_/admin/pages?search=sorted&sort=nonsense');
 	await expect(rows(page)).toContainText([a, b, c]);
 });
 
@@ -158,7 +158,7 @@ async function holdResults(page: Page) {
 
 test('links keep a search whose results are still loading', async ({ page }) => {
 	const lists = [
-		{ path: '/_/admin', label: 'Search pages', row: '/about', from: 'abou', to: '/about' },
+		{ path: '/_/admin/pages', label: 'Search pages', row: '/about', from: 'abou', to: '/about' },
 		{
 			path: '/_/admin/collections/posts',
 			label: 'Search Posts',

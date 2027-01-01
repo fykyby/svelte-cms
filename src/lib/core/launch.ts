@@ -1,4 +1,4 @@
-import { ADMIN_PATH, SEO_SETTINGS_PATH } from './paths.js';
+import { PAGES_PATH, SEO_SETTINGS_PATH } from './paths.js';
 import type { SiteSettings } from './site-settings.js';
 
 /** Something that should be right before visitors come. */
@@ -44,7 +44,7 @@ export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): Lau
 		wrong: string,
 		elsewhere?: LaunchCheck['elsewhere']
 	): LaunchCheck => ({ label, done, text: done ? right : wrong, elsewhere });
-	const pages = { href: ADMIN_PATH, label: 'Pages' };
+	const pages = { href: PAGES_PATH, label: 'Pages' };
 	const seoSettings = { href: SEO_SETTINGS_PATH, label: 'SEO Settings' };
 
 	return [

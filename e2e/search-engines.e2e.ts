@@ -24,7 +24,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('hides a page from search engines once it is published', async ({ page, request }) => {
 	const row = page.locator('tbody tr').filter({ hasText: '/about' });
-	const openList = () => page.goto('/_/admin?search=/about', { waitUntil: 'networkidle' });
+	const openList = () => page.goto('/_/admin/pages?search=/about', { waitUntil: 'networkidle' });
 
 	const before = await open(request, '/about');
 	expect(before.text).toMatch(/<link rel="canonical" href="http:\/\/localhost:4173\/about"/);
@@ -50,7 +50,7 @@ test('hides a page from search engines once it is published', async ({ page, req
 	expect((await open(request, '/about')).text).toContain(NOINDEX);
 	expect((await open(request, '/sitemap.xml')).text).not.toContain('localhost:4173/about<');
 
-	await page.goto('/_/admin?index=no', { waitUntil: 'networkidle' });
+	await page.goto('/_/admin/pages?index=no', { waitUntil: 'networkidle' });
 	await expect(row).toBeVisible();
 	await page.getByRole('checkbox', { name: 'Select /about', exact: true }).click();
 	await button(page, 'Show in search').click();
