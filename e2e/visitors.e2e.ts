@@ -28,32 +28,15 @@ async function nextLink(path: string, count: number): Promise<string> {
 }
 const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'networkidle' });
 
-/**
- * Logs in until it has the expected result. The limit on attempts may be used up, and then it takes a
- * minute until there are new ones. Those that are refused don't count.
- */
-const logInUntil = (
-	page: Page,
-	email: string,
-	password: string,
-	expected: (options: { timeout: number }) => Promise<void>
-) =>
-	expect(async () => {
-		await logIn(page, email, password);
-		await expected({ timeout: 4000 });
-	}).toPass({ timeout: 80_000, intervals: [5000] });
-
 /** Loading a page anew forgets the mark. */
 const mark = (page: Page) => page.evaluate(() => void Object.assign(window, { isMarked: true }));
 const isMarked = (page: Page) => page.evaluate(() => 'isMarked' in window);
 
-// One test, as there is a limit on login attempts, shared with the tests for logging in.
 test('visitors create an account, change it, and never get into the admin panel', async ({
 	page,
 	browser
 }) => {
-	// It may have to wait for the limits several times, see below.
-	test.setTimeout(400_000);
+	test.setTimeout(90_000);
 
 	// The account page sends them to log in, and leads to creating an account.
 	await open(page, '/account');
@@ -125,9 +108,8 @@ test('visitors create an account, change it, and never get into the admin panel'
 				where email = ${visitor.email}`
 		).length;
 	const sessions = await countSessions();
-	await logInUntil(page, visitor.email, visitor.password, (options) =>
-		expect(alert(page)).toHaveText('Wrong email or password', options)
-	);
+	await logIn(page, visitor.email, visitor.password);
+	await expect(alert(page)).toHaveText('Wrong email or password');
 	await expect(page).toHaveURL('/_/admin/login');
 	expect(await countSessions()).toBe(sessions);
 	for (const path of ['/api/auth/get-session', '/api/auth/sign-up/email']) {
@@ -166,11 +148,8 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await page.getByRole('link', { name: 'Forgot your password?' }).click();
 	await expect(page.getByRole('button', { name: 'Send link' })).toBeVisible();
 	await page.getByLabel('Email').fill(newEmail);
-	// There can only be three in a minute, and the tests before this one ask for some too.
-	await expect(async () => {
-		await page.getByRole('button', { name: 'Send link' }).click();
-		await expect(page.getByRole('status')).toContainText('we sent a link', { timeout: 2000 });
-	}).toPass({ timeout: 70_000, intervals: [3000] });
+	await page.getByRole('button', { name: 'Send link' }).click();
+	await expect(page.getByRole('status')).toContainText('we sent a link');
 	await open(page, await nextLink('/reset-password', 4));
 	const changed = 'a changed long password';
 	await page.getByLabel('New password').fill(changed);
@@ -179,12 +158,10 @@ test('visitors create an account, change it, and never get into the admin panel'
 
 	// A link can't use the login to lead to another site.
 	await open(page, '/login?next=//example.com');
-	await logInUntil(page, newEmail, visitor.password, (options) =>
-		expect(alert(page)).toContainText('Wrong email or password', options)
-	);
-	await logInUntil(page, newEmail, changed, (options) =>
-		expect(page).toHaveURL('/account', options)
-	);
+	await logIn(page, newEmail, visitor.password);
+	await expect(alert(page)).toContainText('Wrong email or password');
+	await logIn(page, newEmail, changed);
+	await expect(page).toHaveURL('/account');
 
 	// A page for members leads there and back, also from a link inside the site, without a reload.
 	await page.getByRole('main').getByRole('button', { name: 'Log out' }).click();
@@ -199,9 +176,8 @@ test('visitors create an account, change it, and never get into the admin panel'
 	await expect(page.getByRole('heading', { name: 'Pages built from blocks' })).toBeVisible();
 	await header.getByRole('link', { name: 'Members' }).click();
 	await expect(page).toHaveURL('/login?next=%2Fmembers');
-	await logInUntil(page, newEmail, changed, (options) =>
-		expect(page).toHaveURL('/members', options)
-	);
+	await logIn(page, newEmail, changed);
+	await expect(page).toHaveURL('/members');
 	await expect(page.getByRole('heading', { name: 'Only for members' })).toBeVisible();
 	await expect(header.getByRole('link', { name: 'Joan Clarke' })).toBeVisible();
 	expect(await isMarked(page)).toBe(true);
@@ -258,24 +234,22 @@ test('visitors create an account, change it, and never get into the admin panel'
 	const actions = adminPage.getByRole('button', { name: `Actions for ${newEmail}` });
 	const visitorRow = adminPage.getByRole('row').filter({ hasText: newEmail });
 	await open(page, '/login');
-	await logInUntil(page, newEmail, changed, (options) =>
-		expect(page).toHaveURL('/account', options)
-	);
+	await logIn(page, newEmail, changed);
+	await expect(page).toHaveURL('/account');
 	await actions.click();
 	await adminPage.getByRole('menuitem', { name: 'Suspend' }).click();
 	await adminPage.getByRole('button', { name: 'Suspend account' }).click();
 	await expect(visitorRow).toContainText('Suspended');
 	await open(page, '/account');
 	await expect(page).toHaveURL('/login?next=%2Faccount');
-	await logInUntil(page, newEmail, changed, (options) =>
-		expect(alert(page)).toHaveText('This account is suspended', options)
-	);
+	await logIn(page, newEmail, changed);
+	await expect(alert(page)).toHaveText('This account is suspended');
 	await actions.click();
 	await adminPage.getByRole('menuitem', { name: 'Unsuspend' }).click();
 	await adminPage.getByRole('button', { name: 'Unsuspend account' }).click();
 	await expect(visitorRow).not.toContainText('Suspended');
 
-	// Admins can edit the account. The unit tests log in after this, as there is a limit on attempts.
+	// Admins can edit the account.
 	const dialog = adminPage.getByRole('dialog');
 	await actions.click();
 	await expect(adminPage.getByRole('menuitem', { name: 'Turn off 2FA' })).toBeHidden();

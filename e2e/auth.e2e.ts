@@ -1,24 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { admin, alert, intruder, logIn } from './login.js';
-
-/**
- * Logs in until it shows what is expected. The tests before these can have used up the attempts, and
- * then it takes a minute until there are new ones. Those that are refused don't count.
- */
-async function logInUntil(page: Page, password: string, expected: Locator) {
-	await expect(async () => {
-		await logIn(page, admin.email, password);
-		await expect(expected).toBeVisible({ timeout: 4000 });
-	}).toPass({ timeout: 80_000, intervals: [5000] });
-}
 
 const wrongPassword = (page: Page) => alert(page).filter({ hasText: 'Wrong email or password' });
 const account = (page: Page) => page.getByRole('button', { name: admin.name, exact: true });
 
 // One by one, as they share the limit on login attempts.
 test.describe.serial('admin login', () => {
-	test.describe.configure({ timeout: 120_000 });
-
 	test('sends visitors to log in once there is a user', async ({ page }) => {
 		for (const path of ['/_/admin', '/_/admin/sign-up']) {
 			await page.goto(path);
@@ -28,8 +15,10 @@ test.describe.serial('admin login', () => {
 
 	test('logs in and out', async ({ page, context }) => {
 		await page.goto('/_/admin/login', { waitUntil: 'networkidle' });
-		await logInUntil(page, 'not the password', wrongPassword(page));
-		await logInUntil(page, admin.password, account(page));
+		await logIn(page, admin.email, 'not the password');
+		await expect(wrongPassword(page)).toBeVisible();
+		await logIn(page, admin.email, admin.password);
+		await expect(account(page)).toBeVisible();
 
 		const session = (await context.cookies()).find(({ name }) => name.includes('session_token'));
 		expect(session).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
@@ -58,9 +47,11 @@ test.describe.serial('admin login', () => {
 		const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
 		await page.goto('/_/admin/login');
 
-		await logInUntil(page, 'not the password', wrongPassword(page));
+		await logIn(page, admin.email, 'not the password');
+		await expect(wrongPassword(page)).toBeVisible();
 		await expect(page.getByLabel('Password')).toHaveValue('');
-		await logInUntil(page, admin.password, account(page));
+		await logIn(page, admin.email, admin.password);
+		await expect(account(page)).toBeVisible();
 	});
 
 	test("doesn't expose Better Auth's own endpoints", async ({ request, baseURL }) => {

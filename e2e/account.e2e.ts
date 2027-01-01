@@ -37,7 +37,6 @@ async function change(page: Page, title: string) {
 const findLink = (email: string | undefined, path: string) =>
 	new RegExp(`http://localhost:4173/_/admin/${path}\\?token=[\\w.-]+`).exec(email ?? '')?.[0] ?? '';
 
-// One test, as there is a limit on login attempts, shared with the tests for logging in.
 test('changes the name, email and password, and resets a forgotten one', async ({
 	page,
 	browser

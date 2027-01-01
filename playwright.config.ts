@@ -8,20 +8,44 @@ import { SMTP_PORT } from './e2e/mailbox.js';
 
 const origin = 'http://localhost:4173';
 
+/** The server reads the address of a visitor from it, only in these tests. */
+const ADDRESS_HEADER = 'x-test-address';
+/** Tests with different addresses don't share the limits on attempts, such as to log in. */
+const from = (address: string) => ({ extraHTTPHeaders: { [ADDRESS_HEADER]: address } });
+
 export default defineConfig({
 	testDir: 'e2e',
 	workers: '75%',
 	projects: [
 		{ name: 'site', testMatch: 'site.e2e.ts' },
 		{ name: 'setup', testMatch: 'setup.e2e.ts' },
-		// One after the other, as they share the mailbox. Before the ones for logging in, which use up
-		// all login attempts.
-		{ name: 'users', testMatch: 'users.e2e.ts', dependencies: ['setup'] },
-		{ name: 'account', testMatch: 'account.e2e.ts', dependencies: ['users'] },
-		{ name: 'two-factor', testMatch: 'two-factor.e2e.ts', dependencies: ['account'] },
-		{ name: 'actions', testMatch: 'actions.e2e.ts', dependencies: ['two-factor'] },
-		{ name: 'visitors', testMatch: 'visitors.e2e.ts', dependencies: ['actions'] },
-		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['visitors'] },
+		// One after the other, as they share the mailbox.
+		{ name: 'users', testMatch: 'users.e2e.ts', dependencies: ['setup'], use: from('10.0.0.2') },
+		{
+			name: 'account',
+			testMatch: 'account.e2e.ts',
+			dependencies: ['users'],
+			use: from('10.0.0.3')
+		},
+		{
+			name: 'actions',
+			testMatch: 'actions.e2e.ts',
+			dependencies: ['account'],
+			use: from('10.0.0.4')
+		},
+		{
+			name: 'visitors',
+			testMatch: 'visitors.e2e.ts',
+			dependencies: ['actions'],
+			use: from('10.0.0.5')
+		},
+		{
+			name: 'two-factor',
+			testMatch: 'two-factor.e2e.ts',
+			dependencies: ['setup'],
+			use: from('10.0.0.6')
+		},
+		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['setup'], use: from('10.0.0.7') },
 		{
 			name: 'admin',
 			testMatch: [
@@ -71,7 +95,7 @@ export default defineConfig({
 			// It takes the whole site away from visitors, so nothing else can run at the same time.
 			name: 'maintenance',
 			testMatch: 'maintenance.e2e.ts',
-			dependencies: ['site settings', 'collection page', 'visitors'],
+			dependencies: ['site settings', 'collection page', 'visitors', 'two-factor', 'auth'],
 			use: { storageState: adminSession }
 		},
 		{
@@ -97,12 +121,12 @@ export default defineConfig({
 			// It takes parts of the database away, so nothing else can run at the same time.
 			name: 'errors',
 			testMatch: 'errors.e2e.ts',
-			dependencies: ['search engines', 'auth'],
+			dependencies: ['search engines'],
 			use: { storageState: adminSession }
 		}
 	],
 	// Clicks wait until a button stops moving, so animated dialogs would take most of the time.
-	use: { baseURL: origin, contextOptions: { reducedMotion: 'reduce' } },
+	use: { baseURL: origin, contextOptions: { reducedMotion: 'reduce' }, ...from('10.0.0.1') },
 	webServer: {
 		command:
 			'bun run build:app && bun scripts/reset-test-database.ts && bun run db:seed && bun run start',
@@ -112,6 +136,7 @@ export default defineConfig({
 			DATABASE_URL: testDatabaseUrl,
 			ORIGIN: origin,
 			PORT: '4173',
+			ADDRESS_HEADER,
 			MEDIA_DIRECTORY: join(tmpdir(), 'svelte-cms-media-test'),
 			S3_BUCKET: '',
 			SMTP_HOST: '127.0.0.1',

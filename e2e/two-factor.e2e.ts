@@ -20,13 +20,10 @@ test.beforeAll(async () => {
 	await sql.end();
 });
 
-/** Logs in until it leads somewhere, as the tests before this can have used up the attempts. */
 async function enterPassword(page: Page, path: string) {
 	await page.goto('/_/admin/login', { waitUntil: 'networkidle' });
-	await expect(async () => {
-		await logIn(page, user.email, user.password);
-		await expect(page).toHaveURL(path, { timeout: 4000 });
-	}).toPass({ timeout: 80_000, intervals: [5000] });
+	await logIn(page, user.email, user.password);
+	await expect(page).toHaveURL(path);
 }
 
 const codeField = (page: Page) => page.getByRole('textbox', { name: 'Code', exact: true });
@@ -67,9 +64,8 @@ async function turnOn(page: Page) {
 	return { key, backupCodes };
 }
 
-// One test, as there is a limit on login attempts.
 test('logs in with a code, until an admin turns that off', async ({ page, browser }) => {
-	test.setTimeout(240_000);
+	test.setTimeout(60_000);
 	await enterPassword(page, '/_/admin');
 	await page.goto('/_/admin/account', { waitUntil: 'networkidle' });
 	await expect(setting(page)).toContainText('Off:');
@@ -125,10 +121,8 @@ test('logs in with a code, until an admin turns that off', async ({ page, browse
 	const visitor = await browser.newContext();
 	const site = await visitor.newPage();
 	await site.goto('/login', { waitUntil: 'networkidle' });
-	await expect(async () => {
-		await logIn(site, user.email, user.password);
-		await expect(alert(site)).toContainText('needs a code', { timeout: 4000 });
-	}).toPass({ timeout: 80_000, intervals: [5000] });
+	await logIn(site, user.email, user.password);
+	await expect(alert(site)).toContainText('needs a code');
 	await visitor.close();
 
 	const admin = await browser.newContext({ storageState: adminSession });
