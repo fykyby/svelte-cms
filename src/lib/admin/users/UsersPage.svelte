@@ -1,88 +1,31 @@
 <script lang="ts">
-	import { Button, Table } from '@fykyby/svelte-ui';
-	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { ToggleGroup } from '@fykyby/svelte-ui';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { readListQuery } from '../../core/pagination.js';
-	import type { UserSummary } from '../../core/users.js';
-	import { listUsers } from '../../remote/admin-users.remote.js';
-	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import { USERS_PATH, VISITORS_PATH } from '../../core/paths.js';
+	import { hasVisitors } from '../../remote/admin-users.remote.js';
 	import AdminPage from '../AdminPage.svelte';
-	import ListPagination from '../ListPagination.svelte';
-	import ListSearch from '../ListSearch.svelte';
-	import SortHead from '../table/SortHead.svelte';
-	import TablePanel from '../table/TablePanel.svelte';
-	import Toolbar from '../Toolbar.svelte';
-	import CancelInvitationDialog from './CancelInvitationDialog.svelte';
-	import EditUserDialog from './EditUserDialog.svelte';
-	import InviteDialog from './InviteDialog.svelte';
-	import RemoveUserDialog from './RemoveUserDialog.svelte';
-	import RenewInvitationDialog from './RenewInvitationDialog.svelte';
-	import UserPasswordDialog from './UserPasswordDialog.svelte';
-	import UserRow from './UserRow.svelte';
+	import UserList from './UserList.svelte';
+	import VisitorList from './VisitorList.svelte';
 
-	const query = $derived(readListQuery(page.url));
-	/** For links, which must not lead to the last search while the results of the next one load. */
-	const latest = $derived(readListQuery($state.eager(page.url)));
-	const list = $derived(await listUsers(query));
-	const current = $derived(await getCurrentUser());
+	const showsVisitors = $derived(page.url.pathname === VISITORS_PATH);
+	/** For the switch, which shouldn't wait until the other section has loaded. */
+	const chosen = $derived($state.eager(page.url.pathname) === VISITORS_PATH ? 'visitors' : 'users');
+	const hasSections = $derived(showsVisitors || (await hasVisitors()));
 
-	let dialog = $state.raw<
-		| { type: 'invite' }
-		| { type: 'edit' | 'password' | 'remove' | 'renew' | 'cancel'; user: UserSummary }
-		| undefined
-	>();
-	const close = () => (dialog = undefined);
+	function show(section: string) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
+		void goto(section === 'visitors' ? VISITORS_PATH : USERS_PATH);
+	}
 </script>
 
-{#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'invite' })}>
-		<PlusIcon data-icon="inline-start" /> Invite user
-	</Button.Root>
+{#snippet sections()}
+	<ToggleGroup.Root type="single" required aria-label="Section" bind:value={() => chosen, show}>
+		<ToggleGroup.Item value="users">Users</ToggleGroup.Item>
+		<ToggleGroup.Item value="visitors">Visitors</ToggleGroup.Item>
+	</ToggleGroup.Root>
 {/snippet}
 
-<AdminPage title="Users" fill>
-	<Toolbar {actions}><ListSearch label="Search users" /></Toolbar>
-
-	{#if list.total}
-		<TablePanel>
-			<Table.Header>
-				<Table.Row>
-					<SortHead label="Name" column="name" {query} />
-					<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
-					<SortHead label="Role" column="role" {query} class="max-sm:hidden" />
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
-				</Table.Row>
-			</Table.Header>
-			<Table.Body>
-				{#each list.items as user (user.id)}
-					<UserRow
-						{user}
-						isSelf={user.id === current.id}
-						onedit={() => (dialog = { type: 'edit', user })}
-						onchangepassword={() => (dialog = { type: 'password', user })}
-						onremove={() => (dialog = { type: 'remove', user })}
-						onrenew={() => (dialog = { type: 'renew', user })}
-						oncancel={() => (dialog = { type: 'cancel', user })}
-					/>
-				{/each}
-			</Table.Body>
-		</TablePanel>
-		<ListPagination {list} query={latest} />
-	{:else}
-		<p class="text-center text-subhead text-muted-foreground">No users found.</p>
-	{/if}
+<AdminPage title="Users" status={hasSections ? sections : undefined} fill>
+	{#if showsVisitors}<VisitorList />{:else}<UserList />{/if}
 </AdminPage>
-
-{#if dialog?.type === 'invite'}
-	<InviteDialog onclose={close} />
-{:else if dialog?.type === 'edit'}
-	<EditUserDialog user={dialog.user} onclose={close} />
-{:else if dialog?.type === 'password'}
-	<UserPasswordDialog user={dialog.user} onclose={close} />
-{:else if dialog?.type === 'remove'}
-	<RemoveUserDialog user={dialog.user} onclose={close} />
-{:else if dialog?.type === 'renew'}
-	<RenewInvitationDialog invited={dialog.user} onclose={close} />
-{:else if dialog?.type === 'cancel'}
-	<CancelInvitationDialog invited={dialog.user} onclose={close} />
-{/if}

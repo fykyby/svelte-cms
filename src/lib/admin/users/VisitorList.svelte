@@ -1,0 +1,63 @@
+<script lang="ts">
+	import { EmptyState, Table } from '@fykyby/svelte-ui';
+	import ContactIcon from '@lucide/svelte/icons/contact';
+	import { page } from '$app/state';
+	import { readListQuery } from '../../core/pagination.js';
+	import type { VisitorSummary } from '../../core/users.js';
+	import { listVisitors } from '../../remote/admin-users.remote.js';
+	import ListPagination from '../ListPagination.svelte';
+	import ListSearch from '../ListSearch.svelte';
+	import SortHead from '../table/SortHead.svelte';
+	import TablePanel from '../table/TablePanel.svelte';
+	import Toolbar from '../Toolbar.svelte';
+	import RemoveVisitorDialog from './RemoveVisitorDialog.svelte';
+	import VisitorRow from './VisitorRow.svelte';
+
+	/** The section of the Users page for those with an account on the site. */
+	const query = $derived(readListQuery(page.url));
+	/** For links, which must not lead to the last search while the results of the next one load. */
+	const latest = $derived(readListQuery($state.eager(page.url)));
+	const list = $derived(await listVisitors(query));
+
+	let removed = $state.raw<VisitorSummary>();
+</script>
+
+{#if list.total || query.search}
+	<Toolbar><ListSearch label="Search visitors" /></Toolbar>
+{/if}
+
+{#if list.total}
+	<TablePanel>
+		<Table.Header>
+			<Table.Row>
+				<SortHead label="Name" column="name" {query} />
+				<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
+				<SortHead label="Uploads" column="uploads" {query} class="max-sm:hidden" />
+				<SortHead label="Joined" column="created" {query} class="max-sm:hidden" />
+				<Table.Head><span class="sr-only">Actions</span></Table.Head>
+			</Table.Row>
+		</Table.Header>
+		<Table.Body>
+			{#each list.items as visitor (visitor.id)}
+				<VisitorRow {visitor} onremove={() => (removed = visitor)} />
+			{/each}
+		</Table.Body>
+	</TablePanel>
+	<ListPagination {list} query={latest} />
+{:else if query.search}
+	<p class="text-center text-subhead text-muted-foreground">Nothing found.</p>
+{:else}
+	<EmptyState.Root>
+		<EmptyState.Icon><ContactIcon /></EmptyState.Icon>
+		<EmptyState.Header>
+			<EmptyState.Title level={2}>No visitors yet</EmptyState.Title>
+			<EmptyState.Description>
+				Those who create an account on the site are listed here.
+			</EmptyState.Description>
+		</EmptyState.Header>
+	</EmptyState.Root>
+{/if}
+
+{#if removed}
+	<RemoveVisitorDialog visitor={removed} onclose={() => (removed = undefined)} />
+{/if}

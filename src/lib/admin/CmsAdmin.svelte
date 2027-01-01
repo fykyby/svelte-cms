@@ -27,7 +27,6 @@
 	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
 	import SiteSettingsPage from './site-settings/SiteSettingsPage.svelte';
 	import UsersPage from './users/UsersPage.svelte';
-	import VisitorsPage from './users/VisitorsPage.svelte';
 
 	interface Props {
 		config: CmsConfig;
@@ -98,10 +97,8 @@
 	<AdminShell {config}><SearchPerformancePage /></AdminShell>
 {:else if path === 'seo/settings'}
 	<AdminShell {config}><SeoSettingsPage /></AdminShell>
-{:else if path === 'users'}
+{:else if path === 'users' || path === 'users/visitors'}
 	<AdminShell {config}><UsersPage /></AdminShell>
-{:else if path === 'visitors'}
-	<AdminShell {config}><VisitorsPage /></AdminShell>
 {:else if path === 'settings'}
 	<AdminShell {config}><SiteSettingsPage /></AdminShell>
 {:else if path === 'account'}
