@@ -2,8 +2,9 @@ import { and, asc, desc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import type { PreviewTarget } from '../../core/preview.js';
 import type { Database } from '../db/index.js';
-import { items, pages, siteSettings } from '../db/schema.js';
+import { items, pages } from '../db/schema.js';
 import { getItemPaths, getTemplates, type AddressedItem } from './item-paths.js';
+import { selectsErrorPage } from './pages.js';
 
 /*
  * Where editors can see a draft. Previews show every draft on the site, so nothing has to be live.
@@ -58,7 +59,7 @@ export async function findPagePreview(
 
 /**
  * A page that shows something in its draft, such as a layout. Preferably one with an address of its
- * own that visitors know, and not the one for addresses that lead nowhere.
+ * own that visitors know, and not one for errors.
  */
 export async function findPreviewWith(
 	db: Reader,
@@ -71,11 +72,7 @@ export async function findPreviewWith(
 			.select({ path: pages.path, collection: pages.collection })
 			.from(pages)
 			.where(filter)
-			.orderBy(
-				sql`${pages.id} = (select ${siteSettings.notFoundPage} from ${siteSettings})`,
-				sql`${pages.published} is null`,
-				asc(pages.path)
-			);
+			.orderBy(selectsErrorPage(db), sql`${pages.published} is null`, asc(pages.path));
 
 	const [own] = await select(and(isShown, sql`${pages.collection} is null`)).limit(1);
 	if (own) return { path: own.path };

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, ItemList } from '@fykyby/svelte-ui';
+	import type { ChosenPage } from '../../core/site-settings.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
 	import { getLaunchChecks, getSiteSettings } from '../../remote/admin-site-settings.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -10,10 +11,10 @@
 	import LaunchDialog from './LaunchDialog.svelte';
 	import LocationsDialog from './LocationsDialog.svelte';
 	import MaintenanceDialog from './MaintenanceDialog.svelte';
-	import NotFoundPageDialog from './NotFoundPageDialog.svelte';
+	import PageChoiceDialog from './PageChoiceDialog.svelte';
 
 	/** What visitors get. The settings for search engines and shared links have a page of their own. */
-	const { notFoundPage, favicon, maintenance, homeLabel, locations } = $derived(
+	const { notFoundPage, errorPage, favicon, maintenance, homeLabel, locations } = $derived(
 		await getSiteSettings()
 	);
 	const icon = $derived(favicon && (await getMedia(favicon)));
@@ -21,15 +22,21 @@
 	const todo = $derived(checks.filter(({ done }) => !done).length);
 
 	let dialog = $state.raw<
-		'launch' | 'locations' | 'favicon' | 'not-found' | 'breadcrumbs' | 'maintenance' | undefined
+		| 'launch'
+		| 'locations'
+		| 'favicon'
+		| 'not-found'
+		| 'error'
+		| 'breadcrumbs'
+		| 'maintenance'
+		| undefined
 	>();
 	const close = () => (dialog = undefined);
 
-	const notFoundText = $derived.by(() => {
-		if (!notFoundPage) return 'None: visitors get a plain error for addresses that lead nowhere';
-		const { path, status } = notFoundPage;
-		return status === 'draft' ? `${path} (not used until it is published)` : path;
-	});
+	function describe(page: ChosenPage | null, when: string) {
+		if (!page) return `None: visitors get a simple built-in page ${when}`;
+		return page.status === 'draft' ? `${page.path} (not used until it is published)` : page.path;
+	}
 </script>
 
 {#snippet actions()}
@@ -57,8 +64,14 @@
 		<SettingRow
 			title="Not Found Page"
 			name="not found page"
-			value={notFoundText}
+			value={describe(notFoundPage, 'for addresses that lead nowhere')}
 			onchange={() => (dialog = 'not-found')}
+		/>
+		<SettingRow
+			title="Error Page"
+			name="error page"
+			value={describe(errorPage, 'when something goes wrong')}
+			onchange={() => (dialog = 'error')}
 		/>
 		<SettingRow
 			title="Breadcrumbs"
@@ -84,7 +97,9 @@
 {:else if dialog === 'favicon'}
 	<FaviconDialog current={favicon} onclose={close} />
 {:else if dialog === 'not-found'}
-	<NotFoundPageDialog current={notFoundPage?.id} onclose={close} />
+	<PageChoiceDialog kind="not-found" current={notFoundPage?.id} onclose={close} />
+{:else if dialog === 'error'}
+	<PageChoiceDialog kind="error" current={errorPage?.id} onclose={close} />
 {:else if dialog === 'breadcrumbs'}
 	<HomeLabelDialog current={homeLabel} onclose={close} />
 {:else if dialog === 'maintenance'}

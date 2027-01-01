@@ -228,6 +228,23 @@ export async function seed(options: Omit<CmsOptions, 'config'>): Promise<void> {
 		await pages.publish(notFound);
 		await siteSettings.setNotFoundPage(notFound);
 
+		const error = await pages.saveDraft('/error', {
+			title: 'Something went wrong',
+			layout: 'main',
+			blocks: [
+				{
+					type: 'hero',
+					data: {
+						title: 'That was our fault',
+						description: 'Something went wrong on our side. Please try again in a moment.',
+						buttons: [{ label: 'Back home', href: '/' }]
+					}
+				}
+			]
+		});
+		await pages.publish(error);
+		await siteSettings.setErrorPage(error);
+
 		const postPage = await pages.saveDraft('/posts/[slug]', {
 			title: 'Post',
 			layout: 'main',

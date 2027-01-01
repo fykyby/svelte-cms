@@ -78,6 +78,13 @@ export default defineConfig({
 			testMatch: ['search-engines.e2e.ts', 'search-performance.e2e.ts', 'seo.e2e.ts'],
 			dependencies: ['maintenance'],
 			use: { storageState: adminSession }
+		},
+		{
+			// It takes parts of the database away, so nothing else can run at the same time.
+			name: 'errors',
+			testMatch: 'errors.e2e.ts',
+			dependencies: ['search engines', 'auth'],
+			use: { storageState: adminSession }
 		}
 	],
 	// Clicks wait until a button stops moving, so animated dialogs would take most of the time.

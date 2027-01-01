@@ -60,6 +60,8 @@ export const siteSettings = cmsSchema.table(
 		id: integer('id').primaryKey().default(1),
 		/** What visitors get for addresses that lead nowhere. It can't be deleted while it is chosen. */
 		notFoundPage: uuid('not_found_page').references(() => pages.id, { onDelete: 'restrict' }),
+		/** What they get when something else goes wrong. It can't be deleted either. */
+		errorPage: uuid('error_page').references(() => pages.id, { onDelete: 'restrict' }),
 		/** The image that the icons of the site are made from. */
 		favicon: uuid('favicon').references(() => media.id, { onDelete: 'set null' }),
 		/** While it is on, visitors get a message instead of the site. */

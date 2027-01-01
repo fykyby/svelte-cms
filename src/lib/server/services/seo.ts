@@ -42,7 +42,7 @@ import { findItemPages } from './item-pages.js';
 import { getTemplates } from './item-paths.js';
 import { getLinkPaths, getLinkTargets } from './links.js';
 import type { MediaService } from './media.js';
-import { selectsNotFoundPage } from './pages.js';
+import { selectsErrorPage } from './pages.js';
 import type { RedirectService } from './redirects.js';
 
 export type SeoService = ReturnType<typeof createSeoService>;
@@ -194,7 +194,7 @@ export function createSeoService(
 					collection: pages.collection,
 					page: sql`${pages.published}`.mapWith(pages.draft),
 					focus: pages.focus,
-					isNotFoundPage: sql<boolean>`${selectsNotFoundPage(db)}`
+					isErrorPage: sql<boolean>`${selectsErrorPage(db)}`
 				})
 				.from(pages)
 				.where(isNotNull(pages.published)),
@@ -224,7 +224,7 @@ export function createSeoService(
 			sharedRows.flatMap(({ id, content }) => (content ? [[id, content] as const] : []))
 		);
 
-		const own = rows.map(({ id, path, collection, page, focus, isNotFoundPage }): Source => {
+		const own = rows.map(({ id, path, collection, page, focus, isErrorPage }): Source => {
 			const { title, description = '', index = true, loginRequired = false } = page;
 			// What is in shared blocks and layouts is reported once, for themselves.
 			const content = insertShared(page, new Map());
@@ -232,9 +232,9 @@ export function createSeoService(
 				result: { type: 'page', id, label: path, title },
 				images: findInPage(config, content, undefined, findMediaIds),
 				links: findInPage(config, content, undefined, findLinksIn),
-				...(collection || isNotFoundPage ? {} : { path, head: { title, description } }),
+				...(collection || isErrorPage ? {} : { path, head: { title, description } }),
 				focus: focus ?? undefined,
-				...((index && !loginRequired) || isNotFoundPage
+				...((index && !loginRequired) || isErrorPage
 					? {}
 					: { hidden: sayHidden(!!collection, loginRequired) })
 			};

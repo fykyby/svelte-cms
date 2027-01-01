@@ -3,10 +3,19 @@ import type { StoredLocation } from './locations.js';
 import type { PageStatus } from './page-settings.js';
 import type { SiteIdentity } from './site-identity.js';
 
+/** A page that visitors get when something is wrong. */
+export interface ChosenPage {
+	id: string;
+	path: string;
+	status: PageStatus;
+}
+
 /** What is set once for the whole site, as the admin panel shows it. */
 export interface SiteSettings {
-	/** What visitors get for addresses that lead nowhere. Null for the error page of the app. */
-	notFoundPage: { id: string; path: string; status: PageStatus } | null;
+	/** What visitors get for addresses that lead nowhere. Null for the built-in page. */
+	notFoundPage: ChosenPage | null;
+	/** What they get when something else goes wrong. Null for the built-in page. */
+	errorPage: ChosenPage | null;
 	/** The id of an image. Null for the icon of the app. */
 	favicon: string | null;
 	maintenance: MaintenanceSettings;
@@ -107,7 +116,8 @@ export const saveSiteImageSchema = v.object({
 	image: v.union([v.literal(''), v.pipe(v.string(), v.uuid())])
 });
 
-export const saveNotFoundPageSchema = v.object({
+/** For the page for addresses that lead nowhere, and the one for other errors. */
+export const savePageChoiceSchema = v.object({
 	/** The id of a page. Empty for none. */
 	page: v.union([v.literal(''), v.pipe(v.string(), v.uuid())])
 });

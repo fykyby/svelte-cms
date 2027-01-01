@@ -16,7 +16,7 @@ import { pages } from '../db/schema.js';
 import { findItemPages } from './item-pages.js';
 import { getTemplates } from './item-paths.js';
 import type { MediaService } from './media.js';
-import { selectsNotFoundPage, type PublishedPage } from './pages.js';
+import { selectsErrorPage, type PublishedPage } from './pages.js';
 import type { SiteSettingsService } from './site-settings.js';
 
 export type SearchEngineService = ReturnType<typeof createSearchEngineService>;
@@ -110,7 +110,7 @@ export function createSearchEngineService(
 							and (${pages.published} -> 'loginRequired') is distinct from 'true'::jsonb`
 					})
 					.from(pages)
-					.where(and(isNotNull(pages.published), not(selectsNotFoundPage(db))))
+					.where(and(isNotNull(pages.published), not(selectsErrorPage(db))))
 					.orderBy(pages.path),
 				getTemplates(db)
 			]);

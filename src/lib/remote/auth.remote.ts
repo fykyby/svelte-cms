@@ -22,6 +22,17 @@ const TOO_MANY_ATTEMPTS = 'Too many attempts. Wait a minute and try again.';
 /** The signed-in user. Sends everyone else to log in, or to sign up if there are no users yet. */
 export const getCurrentUser = query(() => requireEditor());
 
+/** Whether someone can use the admin panel. Sends nobody away, as the page for an error asks. */
+export const canUseAdmin = query(async () => {
+	try {
+		const { auth } = await getServices();
+		return !!(await auth.getUser(getRequestEvent().request.headers))?.role;
+	} catch {
+		// The database may be what is wrong.
+		return false;
+	}
+});
+
 /** Sends visitors of the login and sign-up pages to the one they need, or to the admin panel if they can use it. */
 export const checkAuthPage = query(v.picklist(['login', 'sign-up']), async (page) => {
 	const { auth } = await getServices();

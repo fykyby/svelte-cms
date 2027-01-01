@@ -1,0 +1,2 @@
+ALTER TABLE "cms"."site_settings" ADD COLUMN "error_page" uuid;--> statement-breakpoint
+ALTER TABLE "cms"."site_settings" ADD CONSTRAINT "site_settings_error_page_pages_id_fk" FOREIGN KEY ("error_page") REFERENCES "cms"."pages"("id") ON DELETE restrict ON UPDATE no action;

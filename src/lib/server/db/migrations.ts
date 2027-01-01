@@ -103,5 +103,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0025_uploads',
 		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "upload" boolean DEFAULT false NOT NULL;\nUPDATE "cms"."media" SET "upload" = true WHERE "private";'
+	},
+	{
+		name: '0026_error-page',
+		sql: 'ALTER TABLE "cms"."site_settings" ADD COLUMN "error_page" uuid;\nALTER TABLE "cms"."site_settings" ADD CONSTRAINT "site_settings_error_page_pages_id_fk" FOREIGN KEY ("error_page") REFERENCES "cms"."pages"("id") ON DELETE restrict ON UPDATE no action;'
 	}
 ];

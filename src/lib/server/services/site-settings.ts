@@ -1,4 +1,5 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { ContentError } from '../../core/content.js';
 import {
 	DEFAULT_HOME_LABEL,
@@ -12,7 +13,9 @@ import type { StoredLocation } from '../../core/locations.js';
 import { DEFAULT_IDENTITY, type SiteIdentity } from '../../core/site-identity.js';
 import type { Database } from '../db/index.js';
 import { media, pages, siteSettings } from '../db/schema.js';
-import { pageStatus } from './pages.js';
+import { getPageStatus } from './pages.js';
+
+const errorPages = alias(pages, 'error_pages');
 
 export type SiteSettingsService = ReturnType<typeof createSiteSettingsService>;
 
@@ -38,7 +41,12 @@ export function createSiteSettingsService(db: Database) {
 			const [row] = await db
 				.select({
 					favicon: siteSettings.favicon,
-					notFoundPage: { id: pages.id, path: pages.path, status: pageStatus },
+					notFoundPage: { id: pages.id, path: pages.path, status: getPageStatus(pages) },
+					errorPage: {
+						id: errorPages.id,
+						path: errorPages.path,
+						status: getPageStatus(errorPages)
+					},
 					maintenance: maintenanceColumns,
 					indexed: siteSettings.indexed,
 					blockAiTraining: siteSettings.blockAiTraining,
@@ -51,10 +59,12 @@ export function createSiteSettingsService(db: Database) {
 					homeLabel: siteSettings.homeLabel
 				})
 				.from(siteSettings)
-				.leftJoin(pages, eq(pages.id, siteSettings.notFoundPage));
+				.leftJoin(pages, eq(pages.id, siteSettings.notFoundPage))
+				.leftJoin(errorPages, eq(errorPages.id, siteSettings.errorPage));
 			return {
 				favicon: row?.favicon ?? null,
 				notFoundPage: row?.notFoundPage ?? null,
+				errorPage: row?.errorPage ?? null,
 				maintenance: readMaintenance(row?.maintenance),
 				indexed: row?.indexed ?? true,
 				blockAiTraining: row?.blockAiTraining ?? false,
@@ -140,16 +150,16 @@ export function createSiteSettingsService(db: Database) {
 		 */
 		async setNotFoundPage(id: string | null): Promise<void> {
 			await db.transaction(async (tx) => {
-				if (id) {
-					// Locked, so that it isn't deleted at the same time.
-					const [page] = await tx
-						.select({ id: pages.id })
-						.from(pages)
-						.where(and(eq(pages.id, id), isNull(pages.collection)))
-						.for('share');
-					if (!page) throw new ContentError('This page no longer exists');
-				}
+				if (id) await holdPage(tx, id);
 				await save(tx, { notFoundPage: id });
+			});
+		},
+
+		/** Chooses the page for all other errors, or none. It has no effect until it is published. */
+		async setErrorPage(id: string | null): Promise<void> {
+			await db.transaction(async (tx) => {
+				if (id) await holdPage(tx, id);
+				await save(tx, { errorPage: id });
 			});
 		}
 	};
@@ -164,6 +174,16 @@ async function save(
 		.insert(siteSettings)
 		.values(values)
 		.onConflictDoUpdate({ target: siteSettings.id, set: values });
+}
+
+/** Locks a page of its own, so that it isn't deleted at the same time. */
+async function holdPage(db: Pick<Database, 'select'>, id: string): Promise<void> {
+	const [page] = await db
+		.select({ id: pages.id })
+		.from(pages)
+		.where(and(eq(pages.id, id), isNull(pages.collection)))
+		.for('share');
+	if (!page) throw new ContentError('This page no longer exists');
 }
 
 /** Locks an image, so that it isn't deleted at the same time. */

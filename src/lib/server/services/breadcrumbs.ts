@@ -6,7 +6,7 @@ import { DEFAULT_HOME_LABEL } from '../../core/site-settings.js';
 import type { Database } from '../db/index.js';
 import { pages, siteSettings } from '../db/schema.js';
 import { matchItems } from './item-paths.js';
-import { selectsNotFoundPage } from './pages.js';
+import { selectsErrorPage } from './pages.js';
 import type { ContentVersion } from './version.js';
 
 /**
@@ -33,7 +33,7 @@ export async function findBreadcrumbs(
 					inArray(pages.path, above),
 					isNotNull(pages[version]),
 					isNull(pages.collection),
-					not(selectsNotFoundPage(db))
+					not(selectsErrorPage(db))
 				)
 			),
 		matchItems(db, config, above, version)

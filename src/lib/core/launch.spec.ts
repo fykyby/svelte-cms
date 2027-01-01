@@ -31,6 +31,7 @@ describe('checkLaunch', () => {
 			maintenance: { enabled: false, title: '', text: '' },
 			indexed: true,
 			notFoundPage: { id: '1', path: '/404', status: 'published' as const },
+			errorPage: { id: '2', path: '/error', status: 'published' as const },
 			favicon: '1',
 			shareImage: '1',
 			identity: { ...DEFAULT_IDENTITY, name: 'Example' }
@@ -61,8 +62,9 @@ describe('checkLaunch', () => {
 		]);
 	});
 
-	it('waits until the not found page is live', () => {
+	it('waits until the pages for errors are live', () => {
 		const notFoundPage = { id: '1', path: '/404', status: 'draft' as 'published' };
 		expect(findOpen({ notFoundPage })).toEqual(['Not Found Page']);
+		expect(findOpen({ errorPage: notFoundPage })).toEqual(['Error Page']);
 	});
 });

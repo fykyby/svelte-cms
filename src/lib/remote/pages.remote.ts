@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import * as v from 'valibot';
 import { getRequestEvent, query } from '$app/server';
 import type { PageContent } from '../core/content.js';
 import type { Location } from '../core/locations.js';
@@ -54,6 +55,7 @@ export const getPage = query(
 			}
 		}
 		if (page) {
+			void pages.keepErrorPage();
 			const metadata = await searchEngines.describePage(page);
 			const { title, description, index, breadcrumbs, layout, blocks } = page;
 			return { title, description, index, breadcrumbs, layout, blocks, metadata };
@@ -76,6 +78,22 @@ export const getPage = query(
 		redirect(target.type === 'permanent' ? 301 : 302, target.href, { external: true });
 	}
 );
+
+/**
+ * The page for an error with this status: the one for addresses that lead nowhere, or the one for
+ * everything else. Null if none is live. Public, and never fails on the server, as visitors would get
+ * another error instead.
+ */
+export const getErrorPage = query(v.number(), async (status): Promise<PageContent | null> => {
+	try {
+		const { pages } = await getServices();
+		const isNotFound = status === 404 || status === 410;
+		return (await (isNotFound ? pages.getNotFound() : pages.getErrorPage())) ?? null;
+	} catch (error) {
+		console.error("The CMS couldn't read the page for an error", error);
+		return null;
+	}
+});
 
 /**
  * Where customers can come, and when, as the site settings say. Use it in any component of the app,

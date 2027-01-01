@@ -1,4 +1,5 @@
 import { and, asc, eq, exists, inArray, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
 	findBlock,
 	findCollection,
@@ -74,14 +75,17 @@ import type { ContentVersion } from './version.js';
 export type PageService = ReturnType<typeof createPageService>;
 
 /** Pages saved before they had these must not count as changed once they are saved with the defaults. */
-const comparable = (content: typeof pages.draft | typeof pages.published) =>
+const comparable = (content: AnyPgColumn) =>
 	sql`'{"description": "", "index": true, "loginRequired": false, "image": ""}'::jsonb || ${content}`;
 
-export const pageStatus = sql<PageStatus>`case
-	when ${pages.published} is null then 'draft'
-	when (${comparable(pages.published)}) = (${comparable(pages.draft)}) then 'published'
+export const getPageStatus = ({ draft, published }: Record<'draft' | 'published', AnyPgColumn>) =>
+	sql<PageStatus>`case
+	when ${published} is null then 'draft'
+	when (${comparable(published)}) = (${comparable(draft)}) then 'published'
 	else 'changed'
 end`;
+
+const pageStatus = getPageStatus(pages);
 
 const summary = {
 	id: pages.id,
@@ -96,19 +100,25 @@ const summary = {
 	status: pageStatus
 };
 
+/** How old the page for errors can be that visitors get while the database can't be reached. */
+const KEEP_ERROR_PAGE_MS = 60_000;
+
 type PageChanges = Omit<Partial<typeof pages.$inferInsert>, 'revision'> & { revision?: SQL };
 
 /** For everything that changes the blocks of a draft. `by` is the id of the user. */
 const revise = (by?: string) => ({ revision: sql`${pages.revision} + 1`, revisedBy: by ?? null });
 
-/** Whether a page is the one for addresses that lead nowhere. */
-export const selectsNotFoundPage = (db: Database): SQL =>
+const isChosenAs = (db: Pick<Database, 'select'>, setting: 'notFoundPage' | 'errorPage'): SQL =>
 	exists(
-		db
-			.select({ id: siteSettings.id })
-			.from(siteSettings)
-			.where(eq(siteSettings.notFoundPage, pages.id))
+		db.select({ id: siteSettings.id }).from(siteSettings).where(eq(siteSettings[setting], pages.id))
 	);
+
+/**
+ * Whether visitors get a page when something is wrong: for addresses that lead nowhere, or for other
+ * errors. Such a page has no address of its own.
+ */
+export const selectsErrorPage = (db: Pick<Database, 'select'>): SQL =>
+	sql`(${isChosenAs(db, 'notFoundPage')} or ${isChosenAs(db, 'errorPage')})`;
 
 /** A live page, and the address that search engines should list it with. */
 export interface PublishedPage extends PageContent {
@@ -155,14 +165,17 @@ export function createPageService(
 	config: CmsConfig,
 	media: Pick<MediaService, 'getFiles'>
 ) {
-	const isNotFoundPage = selectsNotFoundPage(db);
+	const isErrorPage = selectsErrorPage(db);
+
+	/** The last one that could be read, for when the database can't be reached. */
+	let keptErrorPage: PageContent | undefined;
+	let keptAt = 0;
 
 	return {
 		/**
 		 * The live page at a path, with the content of its layout and shared blocks, and its item if
 		 * it shows one. `number` is the page of its lists: there is nothing past their end. `params`
-		 * is what the visitor chose for them. The page for addresses that lead nowhere isn't found at
-		 * its own address either.
+		 * is what the visitor chose for them. The pages for errors aren't found at their own address.
 		 */
 		async getPublished(
 			path: string,
@@ -185,8 +198,8 @@ export function createPageService(
 
 		/**
 		 * What `getPublished` would return if every draft on the site were published. Checks no
-		 * permissions, and visitors must never get it. The page for addresses that lead nowhere is
-		 * found at its own address, as editors want to see it too.
+		 * permissions, and visitors must never get it. The pages for errors are found at their own
+		 * address, as editors want to see them too.
 		 */
 		async getPreview(
 			path: string,
@@ -206,8 +219,8 @@ export function createPageService(
 		},
 
 		/**
-		 * The live pages by their path, without those that show the items of a collection and the one for
-		 * addresses that lead nowhere. With a `path`, only the page there.
+		 * The live pages by their path, without those that show the items of a collection and those for
+		 * errors. With a `path`, only the page there.
 		 */
 		async listLive(path?: string): Promise<AppPage[]> {
 			return db
@@ -217,7 +230,7 @@ export function createPageService(
 					and(
 						isNotNull(pages.published),
 						isNull(pages.collection),
-						not(isNotFoundPage),
+						not(isErrorPage),
 						path === undefined ? undefined : eq(pages.path, normalizePath(path))
 					)
 				)
@@ -230,15 +243,35 @@ export function createPageService(
 				.select({ id: pages.id })
 				.from(pages)
 				.where(
-					and(eq(pages.path, normalizePath(path)), isNotNull(pages.published), not(isNotFoundPage))
+					and(eq(pages.path, normalizePath(path)), isNotNull(pages.published), not(isErrorPage))
 				);
 			return !!page;
 		},
 
 		/** The live page for addresses that lead nowhere, if there is one. */
 		async getNotFound(): Promise<PageContent | undefined> {
-			const found = await selectPage(and(isNotFoundPage, isNull(pages.collection)), 'published');
-			return found && (await load(found, 1, {}, 'published'))?.content;
+			return loadChosen('notFoundPage');
+		},
+
+		/**
+		 * The live page for other errors, if there is one. If the database can't be reached, it is the
+		 * last one that `keepErrorPage` found.
+		 */
+		async getErrorPage(): Promise<PageContent | undefined> {
+			try {
+				return await readErrorPage();
+			} catch (error) {
+				console.error("The CMS couldn't read the error page", error);
+				return keptErrorPage;
+			}
+		},
+
+		/** Remembers the page for errors, once a minute at most. Call it while everything works. */
+		async keepErrorPage(): Promise<void> {
+			if (Date.now() - keptAt < KEEP_ERROR_PAGE_MS) return;
+			keptAt = Date.now();
+			// Only a precaution: the page that is asked for says what is wrong.
+			await readErrorPage().catch(() => {});
 		},
 
 		/** The pages as their drafts describe them, by their path if there is no other order. Searches paths and titles. */
@@ -511,10 +544,10 @@ export function createPageService(
 			const [used] = await db
 				.select({ id: pages.id })
 				.from(pages)
-				.where(and(eq(pages.id, id), isNotFoundPage));
+				.where(and(eq(pages.id, id), isErrorPage));
 			if (used) {
 				throw new ContentError(
-					'Visitors get this page for addresses that lead nowhere. Choose another one in the site settings first'
+					'Visitors get this page when something is wrong. Choose another one in the site settings first'
 				);
 			}
 			const path = await getLivePath(id);
@@ -523,12 +556,28 @@ export function createPageService(
 		}
 	};
 
-	/** Where visitors find a page. The one for addresses that lead nowhere has none. */
+	async function loadChosen(
+		setting: 'notFoundPage' | 'errorPage'
+	): Promise<PageContent | undefined> {
+		const found = await selectPage(
+			and(isChosenAs(db, setting), isNull(pages.collection)),
+			'published'
+		);
+		return found && (await load(found, 1, {}, 'published'))?.content;
+	}
+
+	async function readErrorPage(): Promise<PageContent | undefined> {
+		keptErrorPage = await loadChosen('errorPage');
+		keptAt = Date.now();
+		return keptErrorPage;
+	}
+
+	/** Where visitors find a page. Those for errors have no address. */
 	async function getLivePath(id: string): Promise<string | undefined> {
 		const [page] = await db
 			.select({ path: pages.path })
 			.from(pages)
-			.where(and(eq(pages.id, id), isNotNull(pages.published), not(isNotFoundPage)));
+			.where(and(eq(pages.id, id), isNotNull(pages.published), not(isErrorPage)));
 		return page?.path;
 	}
 
@@ -618,7 +667,7 @@ export function createPageService(
 			and(
 				eq(pages.path, normalized),
 				isNull(pages.collection),
-				version === 'published' ? not(isNotFoundPage) : undefined
+				version === 'published' ? not(isErrorPage) : undefined
 			),
 			version
 		);

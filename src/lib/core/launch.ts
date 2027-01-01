@@ -16,7 +16,7 @@ interface LaunchInput {
 	origin: string;
 	settings: Pick<
 		SiteSettings,
-		'maintenance' | 'indexed' | 'notFoundPage' | 'favicon' | 'shareImage' | 'identity'
+		'maintenance' | 'indexed' | 'notFoundPage' | 'errorPage' | 'favicon' | 'shareImage' | 'identity'
 	>;
 	hasHomePage: boolean;
 }
@@ -35,7 +35,7 @@ export function findOriginProblem(origin: string): string | undefined {
 
 /** What to look at before a site goes live, in the order of how much it matters. */
 export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): LaunchCheck[] {
-	const { maintenance, indexed, notFoundPage, favicon, shareImage, identity } = settings;
+	const { maintenance, indexed, notFoundPage, errorPage, favicon, shareImage, identity } = settings;
 	const problem = findOriginProblem(origin);
 	const check = (
 		label: string,
@@ -81,7 +81,15 @@ export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): Lau
 			`Visitors get ${notFoundPage?.path} for addresses that lead nowhere`,
 			notFoundPage
 				? `${notFoundPage.path} isn't used until it is published`
-				: 'Visitors get a plain error for addresses that lead nowhere'
+				: 'Visitors get a simple built-in page for addresses that lead nowhere'
+		),
+		check(
+			'Error Page',
+			!!errorPage && errorPage.status !== 'draft',
+			`Visitors get ${errorPage?.path} when something goes wrong`,
+			errorPage
+				? `${errorPage.path} isn't used until it is published`
+				: 'Visitors get a simple built-in page when something goes wrong'
 		),
 		check(
 			'Favicon',

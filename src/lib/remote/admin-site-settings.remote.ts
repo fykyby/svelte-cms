@@ -5,7 +5,7 @@ import {
 	saveHomeLabelSchema,
 	saveIndexedSchema,
 	saveMaintenanceSchema,
-	saveNotFoundPageSchema,
+	savePageChoiceSchema,
 	saveAiTrainingSchema,
 	saveVerificationSchema,
 	type SiteStatus
@@ -134,9 +134,17 @@ export const saveAiTraining = form(saveAiTrainingSchema, async ({ blocked }) => 
 });
 
 /** Chooses the page for addresses that lead nowhere. Works at once. */
-export const saveNotFoundPage = form(saveNotFoundPageSchema, async ({ page }) => {
+export const saveNotFoundPage = form(savePageChoiceSchema, async ({ page }) => {
 	await requireAdmin();
 	await orInvalid((await getServices()).siteSettings.setNotFoundPage(page || null));
+	await Promise.all([getSiteSettings().refresh(), getLaunchChecks().refresh()]);
+	return { page };
+});
+
+/** Chooses the page for all other errors. Works at once. */
+export const saveErrorPage = form(savePageChoiceSchema, async ({ page }) => {
+	await requireAdmin();
+	await orInvalid((await getServices()).siteSettings.setErrorPage(page || null));
 	await Promise.all([getSiteSettings().refresh(), getLaunchChecks().refresh()]);
 	return { page };
 });
