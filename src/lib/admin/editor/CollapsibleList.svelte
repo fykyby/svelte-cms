@@ -155,7 +155,7 @@
 						}
 					>
 						<div class="flex h-12 items-center px-1">
-							<DragDrop.Handle />
+							<DragDrop.Handle size="icon" />
 							<Collapsible.Trigger
 								class="group flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control px-1 text-left text-subhead focus-ring"
 							>

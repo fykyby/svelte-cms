@@ -112,7 +112,7 @@
 						block.id === selected && 'lg:bg-sidebar-accent'
 					]}
 				>
-					<DragDrop.Handle />
+					<DragDrop.Handle size="icon" />
 					<button
 						type="button"
 						aria-current={block.id === selected}
