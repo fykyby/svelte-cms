@@ -1,7 +1,7 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"item": "Item",
-	"toggle_theme": "Toggle Theme",
+	"toggle_theme": "Toggle theme",
 	"account": "Account",
 	"log_out": "Log out",
 	"back_to_the_admin_panel": "Back to the admin panel",
