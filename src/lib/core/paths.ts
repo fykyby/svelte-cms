@@ -1,5 +1,14 @@
 import { writeItemListQuery, type ItemListQuery } from './item-lists.js';
 import { writePageListQuery, type PageListQuery } from './page-lists.js';
+import { normalizePath } from './path-rules.js';
+
+export {
+	findPathProblem,
+	isReservedPath,
+	normalizePath,
+	ROBOTS_PATH,
+	SITEMAP_PATH
+} from './path-rules.js';
 
 /** Where the admin panel lives, and its dashboard. The app has to add its route there. */
 export const ADMIN_PATH = '/_/admin';
@@ -18,8 +27,9 @@ export const PAGES_PATH = `${ADMIN_PATH}/pages`;
 export const SHARED_BLOCKS_PATH = `${ADMIN_PATH}/shared-blocks`;
 export const LAYOUTS_PATH = `${ADMIN_PATH}/layouts`;
 export const COLLECTIONS_PATH = `${ADMIN_PATH}/collections`;
+export const MEDIA_PATH = `${ADMIN_PATH}/media`;
 /** What visitors uploaded, a section of the Media page. */
-export const UPLOADS_PATH = `${ADMIN_PATH}/media/uploads`;
+export const UPLOADS_PATH = `${MEDIA_PATH}/uploads`;
 export const REDIRECTS_PATH = `${ADMIN_PATH}/redirects`;
 /** What could be better for search engines. */
 export const SEO_PATH = `${ADMIN_PATH}/seo`;
@@ -88,36 +98,3 @@ export function readPreviewPath(path: string): string | undefined {
 
 /** Goes after the address of the editor of a page or item, to open it with what is there for SEO. */
 export const SEO_HASH = '#seo';
-
-/** Where search engines look for these. They can't be under `/_`. */
-export const SITEMAP_PATH = '/sitemap.xml';
-export const ROBOTS_PATH = '/robots.txt';
-
-/** Turns `about/`, `/about` and `about` into `/about`. An empty path is the home page, `/`. */
-export function normalizePath(path: string): string {
-	return '/' + path.split('/').filter(Boolean).join('/');
-}
-
-/**
- * Paths starting with an underscore belong to the CMS (`/_`) and SvelteKit (`/_app`). The CMS also
- * answers at the ones for search engines.
- */
-export function isReservedPath(path: string): boolean {
-	const normalized = normalizePath(path);
-	return normalized.startsWith('/_') || normalized === SITEMAP_PATH || normalized === ROBOTS_PATH;
-}
-
-/** Why a page can't have this path, or undefined if it can. */
-export function findPathProblem(path: string): string | undefined {
-	const segments = normalizePath(path).split('/').slice(1);
-
-	if (isReservedPath(path)) {
-		return `Paths starting with "/_", "${SITEMAP_PATH}" and "${ROBOTS_PATH}" are reserved`;
-	}
-	if (segments.some((segment) => segment === '.' || segment === '..')) {
-		return 'A path can\'t contain "." or ".." on its own';
-	}
-	if (!segments.every((segment) => /^[\p{L}\p{N}._~-]*$/u.test(segment))) {
-		return 'Use only letters, numbers, dashes, dots and slashes';
-	}
-}

@@ -3,8 +3,8 @@
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { DEFAULT_MEDIA_VIEW, MEDIA_PATH, type MediaItem } from '../../core/media.js';
-	import { UPLOADS_PATH } from '../../core/paths.js';
+	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
+	import { MEDIA_PATH, UPLOADS_PATH } from '../../core/paths.js';
 	import { hasUploads } from '../../remote/admin-uploads.remote.js';
 	import AdminPage from '../AdminPage.svelte';
 	import AltsDialog from './AltsDialog.svelte';

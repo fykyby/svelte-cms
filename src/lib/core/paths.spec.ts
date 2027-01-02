@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { findPathProblem, previewPath, readPreviewPath } from './paths.js';
 
+// This file loads `paths.ts` first. Modules that it imports can't use its constants while they load.
+it('leaves no path undefined in the modules that it imports', async () => {
+	const modules = import.meta.glob<Record<string, unknown>>(['./*.ts', '!./*.spec.ts']);
+
+	for (const [file, load] of Object.entries(modules)) {
+		for (const [name, value] of Object.entries(await load())) {
+			if (typeof value === 'string') expect(value, `${name} in ${file}`).not.toContain('undefined');
+		}
+	}
+});
+
 describe('findPathProblem', () => {
 	it.each(['/', '/about', 'blog/2026/hello-world', '/o-nas/zażółć', '/file.html'])(
 		'accepts "%s"',

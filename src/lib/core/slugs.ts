@@ -1,4 +1,4 @@
-import { findPathProblem } from './paths.js';
+import { findPathProblem } from './path-rules.js';
 
 /** The end of the path of a page that shows every item of a collection. */
 export const SLUG_PLACEHOLDER = '[slug]';

@@ -15,11 +15,11 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import type { CmsConfig } from '../core/config.js';
-	import { MEDIA_PATH } from '../core/media.js';
 	import {
 		ADMIN_PATH,
 		COLLECTIONS_PATH,
 		LAYOUTS_PATH,
+		MEDIA_PATH,
 		PAGES_PATH,
 		REDIRECTS_PATH,
 		SEARCH_PERFORMANCE_PATH,

@@ -5,7 +5,7 @@
 		type ContentCount,
 		type UnpublishedStatus
 	} from '../../core/dashboard.js';
-	import { MEDIA_PATH } from '../../core/media.js';
+	import { MEDIA_PATH } from '../../core/paths.js';
 
 	interface Props {
 		counts: ContentCount[];

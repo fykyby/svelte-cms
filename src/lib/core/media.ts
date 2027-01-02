@@ -1,11 +1,9 @@
 import * as v from 'valibot';
 import { listSchema } from './pagination.js';
-import { ADMIN_PATH } from './paths.js';
 import { uploadedFile } from './uploaded-file.js';
 
 /** Where the CMS serves files. Images can also have a public address of their storage. */
 export const MEDIA_FILES_PATH = '/_/media';
-export const MEDIA_PATH = `${ADMIN_PATH}/media`;
 
 /**
  * Who can open a file: everyone, everyone who is logged in, or only those who can use the admin panel,
