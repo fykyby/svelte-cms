@@ -7,6 +7,7 @@
 	import { sharedBlockPath } from '../../core/paths.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
 	import { getSharedBlockDraft } from '../../remote/admin-shared-blocks.remote.js';
+	import { getAccess } from '../access.js';
 	import PreviewItem from '../preview/PreviewItem.svelte';
 	import SelectRow from '../bulk/SelectRow.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
@@ -16,13 +17,16 @@
 		/** What kind of block it is. */
 		type: string;
 		selected: boolean;
-		onselect: (selected: boolean) => void;
+		/** Left out if the role can do nothing with several rows. */
+		onselect?: (selected: boolean) => void;
 		onduplicate: () => void;
 		onrename: () => void;
 		ondelete: () => void;
 	}
 
 	let { block, type, selected, onselect, onduplicate, onrename, ondelete }: Props = $props();
+
+	const access = getAccess();
 </script>
 
 <Table.Row data-state={selected && 'selected'}>
@@ -49,12 +53,16 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
 				<PreviewItem draft={getSharedBlockDraft(block.id)} />
-				<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={onrename}><PencilIcon /> Rename</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-					<TrashIcon /> Delete
-				</DropdownMenu.Item>
+				{#if access.can('shared-blocks.edit')}
+					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onrename}><PencilIcon /> Rename</DropdownMenu.Item>
+				{/if}
+				{#if access.can('shared-blocks.delete')}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
+						<TrashIcon /> Delete
+					</DropdownMenu.Item>
+				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</Table.Cell>

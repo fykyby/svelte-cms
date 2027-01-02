@@ -4,6 +4,7 @@
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { SLUG_LABELS } from '../../core/slugs.js';
 	import { listItems, moveItem, redirectMovedItem } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import RedirectOffer from '../redirects/RedirectOffer.svelte';
 	import SlugField from './SlugField.svelte';
@@ -16,6 +17,7 @@
 
 	let { collection, item, onclose }: Props = $props();
 
+	const access = getAccess();
 	let open = $state(true);
 
 	const uid = $props.id();
@@ -40,7 +42,7 @@
 	});
 
 	function finish() {
-		if (moved) offering = true;
+		if (moved && access.can('redirects.edit')) offering = true;
 		else onclose();
 	}
 </script>

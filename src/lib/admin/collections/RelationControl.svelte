@@ -7,6 +7,7 @@
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
+	import { getAccess } from '../access.js';
 	import PickerField from '../editor/PickerField.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import { getEditedItem, getTakenFor } from './edited-item.js';
@@ -28,6 +29,9 @@
 	let { field, label, hideLabel = false, value = $bindable(), issues, path }: Props = $props();
 
 	const collection = $derived(field.collection);
+	const access = getAccess();
+	/** Without this, only what is chosen shows. */
+	const canChoose = $derived(access.canUseItems(collection, 'view'));
 	const noun = $derived(collection.itemLabel.toLowerCase());
 	const item = $derived(value ? await getItemSummary(value) : undefined);
 	const edited = getEditedItem();
@@ -38,19 +42,21 @@
 </script>
 
 {#snippet buttons()}
-	<Button.Root
-		variant="ghost"
-		size="sm"
-		aria-invalid={issues?.length ? 'true' : undefined}
-		aria-label={value ? `Edit ${label}` : `Choose ${label}`}
-		onclick={() => (dialog = 'pick')}
-	>
-		{#if value}
-			<PencilIcon data-icon="inline-start" /> Edit
-		{:else}
-			<PlusIcon data-icon="inline-start" /> Choose {noun}
-		{/if}
-	</Button.Root>
+	{#if canChoose}
+		<Button.Root
+			variant="ghost"
+			size="sm"
+			aria-invalid={issues?.length ? 'true' : undefined}
+			aria-label={value ? `Edit ${label}` : `Choose ${label}`}
+			onclick={() => (dialog = 'pick')}
+		>
+			{#if value}
+				<PencilIcon data-icon="inline-start" /> Edit
+			{:else}
+				<PlusIcon data-icon="inline-start" /> Choose {noun}
+			{/if}
+		</Button.Root>
+	{/if}
 	{#if value}
 		<Button.Root
 			variant="ghost"

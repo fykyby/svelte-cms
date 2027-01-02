@@ -72,7 +72,7 @@ import {
 	publishNewShared
 } from './shared-blocks.js';
 import { checkFiles } from './usable-files.js';
-import { findUsage } from './usage.js';
+import { findUsage, type IsVisible } from './usage.js';
 import type { ContentVersion } from './version.js';
 
 export type PageService = ReturnType<typeof createPageService>;
@@ -421,18 +421,29 @@ export function createPageService(
 			});
 		},
 
-		/** Everything but the path goes to the draft. A page has one path, so a new one is live at once. */
+		/**
+		 * Everything but the path goes to the draft. A page has one path, so a new one is live at once:
+		 * with `onlyDrafts`, that is refused for a live page.
+		 */
 		async updateSettings(
 			id: string,
-			{ path, title, description, index, loginRequired, skipCache, image, layout }: PageSettings
+			{ path, title, description, index, loginRequired, skipCache, image, layout }: PageSettings,
+			{ onlyDrafts = false } = {}
 		): Promise<void> {
 			validatePageSettings(config, { title, layout });
 			const [page] = await db
-				.select({ collection: pages.collection })
+				.select({
+					collection: pages.collection,
+					path: pages.path,
+					isLive: sql<boolean>`${pages.published} is not null`
+				})
 				.from(pages)
 				.where(eq(pages.id, id));
 			if (!page) throw gone();
 			const newPath = checkPath(config, path, page.collection);
+			if (onlyDrafts && page.isLive && newPath !== page.path) {
+				throw new PathError("Your role can't change the address of a page that is live");
+			}
 
 			try {
 				await updatePage(id, {
@@ -549,12 +560,16 @@ export function createPageService(
 		 * Makes the draft live, if nothing in it is wrong, along with its shared blocks that never were.
 		 * With a `revision`, only if no other blocks were saved since.
 		 */
-		async publish(id: string, revision?: number): Promise<DraftResult<PageBlock[]>> {
+		async publish(
+			id: string,
+			revision?: number,
+			{ withShared = true } = {}
+		): Promise<DraftResult<PageBlock[]>> {
 			return changeDraft(id, revision, async (saved, tx, collection) => {
 				const draft = validateDraft(config, saved, collection);
 				checkItemBlocks(config, draft.blocks, collection);
 				const sharedIds = findSharedIds(draft.blocks);
-				await publishNewShared(tx, config, sharedIds);
+				await publishNewShared(tx, config, sharedIds, withShared);
 				// Their settings are the page's.
 				const shared = await getSharedContents(tx, sharedIds, 'published');
 				const files = findInPage(config, insertShared(draft, shared), undefined, findMediaIds);
@@ -589,7 +604,8 @@ export function createPageService(
 		},
 
 		/** What links to these pages. */
-		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
+		findUsage: (ids: string[], isVisible?: IsVisible): Promise<Usage> =>
+			findUsage(db, config, ids, { isVisible }),
 
 		/** Removes a page for good, live version included. Returns the path where visitors found it, if they did. */
 		async delete(id: string): Promise<string | undefined> {

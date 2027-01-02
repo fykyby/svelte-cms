@@ -9,11 +9,11 @@ import {
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireEditor } from '../server/guard.js';
+import { requirePermission } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 export const listRedirects = query(listSchema, async (options) => {
-	await requireEditor();
+	await requirePermission('redirects.edit');
 	return (await getServices()).redirects.list(options);
 });
 
@@ -24,7 +24,7 @@ export const listRedirects = query(listSchema, async (options) => {
 
 /** Creates a redirect, or changes the one with the id. */
 export const saveRedirect = form(saveRedirectSchema, async (input, issue) => {
-	await requireEditor();
+	await requirePermission('redirects.edit');
 	const { redirects } = await getServices();
 
 	const id = await orInvalid(redirects.save(input), issue.from);
@@ -34,13 +34,13 @@ export const saveRedirect = form(saveRedirectSchema, async (input, issue) => {
 
 /** Redirects the path a page had before to the one it has now. */
 export const redirectMovedPage = form(redirectMovedPageSchema, async ({ id, from }) => {
-	await requireEditor();
+	await requirePermission('redirects.edit');
 	await orInvalid((await getServices()).redirects.followPage(id, from));
 	return { id };
 });
 
 export const deleteRedirect = form(redirectIdSchema, async ({ id }) => {
-	await requireEditor();
+	await requirePermission('redirects.edit');
 	await (await getServices()).redirects.delete(id);
 	await requested(listRedirects, MAX_REFRESHES).refreshAll();
 	return { id };
@@ -48,7 +48,7 @@ export const deleteRedirect = form(redirectIdSchema, async ({ id }) => {
 
 /** Deletes several. */
 export const deleteRedirects = form(bulkSchema, async ({ ids }) => {
-	await requireEditor();
+	await requirePermission('redirects.edit');
 	const { redirects } = await getServices();
 	const result = await changeEach(ids, (id) => redirects.delete(id));
 	await requested(listRedirects, MAX_REFRESHES).refreshAll();

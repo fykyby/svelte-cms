@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getContentOverview } from '../../remote/admin-dashboard.remote.js';
 	import { hasSearchConsole } from '../../remote/admin-search-performance.remote.js';
-	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import ContentCard from './ContentCard.svelte';
 	import DashboardActions from './DashboardActions.svelte';
@@ -11,7 +11,9 @@
 	import SeoCard from './SeoCard.svelte';
 	import Totals from './Totals.svelte';
 
-	const isAdmin = $derived((await getCurrentUser()).role === 'admin');
+	const access = getAccess();
+	const canLaunch = $derived(access.can('site-settings.edit'));
+	const canCheckSeo = $derived(access.can('seo-check.view'));
 	const isConnected = $derived(await hasSearchConsole());
 	const overview = $derived(await getContentOverview());
 </script>
@@ -24,11 +26,13 @@
 			<LatestCard latest={overview.latest} />
 			<ContentCard counts={overview.counts} files={overview.files} />
 		</div>
-		<div class={['grid grid-cols-1 gap-6', isAdmin && '@3xl:grid-cols-2']}>
-			<SeoCard />
-			{#if isAdmin}<LaunchCard />{/if}
-		</div>
-		<!-- Editors can't connect it, so they only see it once an admin did. -->
-		{#if isConnected || isAdmin}<SearchSummary {isConnected} />{/if}
+		{#if canCheckSeo || canLaunch}
+			<div class={['grid grid-cols-1 gap-6', canCheckSeo && canLaunch && '@3xl:grid-cols-2']}>
+				{#if canCheckSeo}<SeoCard />{/if}
+				{#if canLaunch}<LaunchCard />{/if}
+			</div>
+		{/if}
+		<!-- Those who can't connect it only see it once someone did. -->
+		{#if isConnected || access.can('seo-settings.edit')}<SearchSummary {isConnected} />{/if}
 	</div>
 </AdminPage>

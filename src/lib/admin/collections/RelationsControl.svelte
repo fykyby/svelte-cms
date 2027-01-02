@@ -5,6 +5,7 @@
 	import type { RelationsField } from '../../core/fields.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import PickerField from '../editor/PickerField.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import { getEditedItem, getTakenFor } from './edited-item.js';
@@ -24,6 +25,9 @@
 	let { field, label, value = $bindable(), issues, path }: Props = $props();
 
 	const collection = $derived(field.collection);
+	const access = getAccess();
+	/** Without this, only what is chosen shows. */
+	const canChoose = $derived(access.canUseItems(collection, 'view'));
 	const noun = $derived(collection.itemLabel.toLowerCase());
 	/** By id, as their order is another one while one is dragged. */
 	const items = $derived(
@@ -40,15 +44,17 @@
 </script>
 
 {#snippet buttons()}
-	<Button.Root
-		variant="ghost"
-		size="sm"
-		aria-invalid={issues?.length ? 'true' : undefined}
-		aria-label="Choose {label}"
-		onclick={() => (choosing = true)}
-	>
-		<PlusIcon data-icon="inline-start" /> Choose {collection.label.toLowerCase()}
-	</Button.Root>
+	{#if canChoose}
+		<Button.Root
+			variant="ghost"
+			size="sm"
+			aria-invalid={issues?.length ? 'true' : undefined}
+			aria-label="Choose {label}"
+			onclick={() => (choosing = true)}
+		>
+			<PlusIcon data-icon="inline-start" /> Choose {collection.label.toLowerCase()}
+		</Button.Root>
+	{/if}
 {/snippet}
 
 {#snippet chosen()}

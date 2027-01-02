@@ -18,6 +18,7 @@
 	import { parseSort } from '../../core/sorting.js';
 	import { collectionPath, COLLECTIONS_PATH } from '../../core/paths.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import type { BulkAction } from '../bulk/bulk-action.js';
 	import BulkActions from '../bulk/BulkActions.svelte';
@@ -41,6 +42,12 @@
 	import UnpublishItemDialog from './UnpublishItemDialog.svelte';
 
 	let { collection }: { collection: CollectionDefinition } = $props();
+
+	const access = getAccess();
+	const canCreate = $derived(!collection.readOnly && access.canUseItems(collection, 'edit'));
+	const canPublish = $derived(!collection.private && access.canUseItems(collection, 'publish'));
+	const canDelete = $derived(access.canUseItems(collection, 'delete'));
+	const canSelect = $derived(canPublish || canDelete);
 
 	/** The columns that someone chose in this browser. The server doesn't know them. */
 	let ownColumns = $state.raw<string[]>();
@@ -92,15 +99,17 @@
 	{#if selection.rows.length}
 		<BulkActions
 			{selection}
-			onpublish={collection.private
-				? undefined
-				: (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'publish', items })}
-			onunpublish={collection.private
-				? undefined
-				: (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'unpublish', items })}
-			ondelete={(items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'delete', items })}
+			onpublish={canPublish
+				? (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'publish', items })
+				: undefined}
+			onunpublish={canPublish
+				? (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'unpublish', items })
+				: undefined}
+			ondelete={canDelete
+				? (items: ItemSummary[]) => (dialog = { type: 'bulk', action: 'delete', items })
+				: undefined}
 		/>
-	{:else if !collection.readOnly}
+	{:else if canCreate}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
 			<PlusIcon data-icon="inline-start" /> New {noun}
 		</Button.Root>
@@ -132,7 +141,7 @@
 			/>
 		{/if}
 	</Toolbar>
-	{#if isListed && !collection.readOnly}
+	{#if isListed && canCreate}
 		<Toolbar actions={filters}>
 			{@render columnsMenu()}
 		</Toolbar>
@@ -142,7 +151,7 @@
 		<TablePanel>
 			<Table.Header>
 				<Table.Row>
-					<SelectAll {selection} />
+					{#if canSelect}<SelectAll {selection} />{/if}
 					<SortHead label="Title" column="title" {query} write={writeItemListQuery} />
 					{#each columns as key (key)}
 						{const label = $derived(getColumnLabel(collection, key))}
@@ -173,7 +182,7 @@
 						{columns}
 						list={latest}
 						selected={selection.has(item)}
-						onselect={(selected: boolean) => selection.set(item, selected)}
+						onselect={canSelect ? (selected: boolean) => selection.set(item, selected) : undefined}
 						onduplicate={() => (dialog = { type: 'duplicate', item })}
 						onmove={() => (dialog = { type: 'move', item })}
 						onpublish={() => (dialog = { type: 'publish', item })}
@@ -197,7 +206,9 @@
 				<EmptyState.Description>
 					{collection.readOnly
 						? `Each ${noun} that the site saves is listed here.`
-						: `Create the first ${noun}.`}
+						: canCreate
+							? `Create the first ${noun}.`
+							: `Nobody has created a ${noun} yet.`}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>

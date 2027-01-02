@@ -30,7 +30,10 @@
 		addButton: Snippet;
 		/** While the content for the copy of a shared block is loading. */
 		detaching: boolean;
-		onshare: (block: OwnBlock) => void;
+		/** Whether the role can only look at it. */
+		readOnly: boolean;
+		/** Left out if the role can't share blocks. */
+		onshare?: (block: OwnBlock) => void;
 		ondetach: (id: string, shared: string) => void;
 		onsettings: (block: EditorBlock) => void;
 		onduplicate: (index: number, label: string) => void;
@@ -46,6 +49,7 @@
 		onopen,
 		addButton,
 		detaching,
+		readOnly,
 		onshare,
 		ondetach,
 		onsettings,
@@ -98,6 +102,7 @@
 	<DragDrop.Root class="relative min-h-0 overflow-y-auto overscroll-contain rounded-inset">
 		<DragDrop.List
 			bind:items={editor.blocks}
+			disabled={readOnly}
 			getKey={(block: EditorBlock) => block.id}
 			getLabel={(block: EditorBlock) => describe(block).label}
 			class="gap-1"
@@ -112,7 +117,7 @@
 						block.id === selected && 'lg:bg-sidebar-accent'
 					]}
 				>
-					<DragDrop.Handle size="icon" />
+					{#if !readOnly}<DragDrop.Handle size="icon" />{/if}
 					<button
 						type="button"
 						aria-current={block.id === selected}
@@ -138,22 +143,24 @@
 							/>
 						{/if}
 					</button>
-					<BlockMenu
-						{label}
-						onshare={!isShared(block) && canShare(info.definition, block)
-							? () => onshare(block)
-							: undefined}
-						ondetach={isShared(block) && info.definition && !detaching
-							? () => ondetach(block.id, block.shared)
-							: undefined}
-						onsettings={info.definition && Object.keys(info.definition.settings).length
-							? () => onsettings(block)
-							: undefined}
-						onduplicate={info.definition
-							? () => onduplicate(editor.blocks.indexOf(block), label)
-							: undefined}
-						onremove={() => onremove(editor.blocks.indexOf(block), label)}
-					/>
+					{#if !readOnly}
+						<BlockMenu
+							{label}
+							onshare={onshare && !isShared(block) && canShare(info.definition, block)
+								? () => onshare(block)
+								: undefined}
+							ondetach={isShared(block) && info.definition && !detaching
+								? () => ondetach(block.id, block.shared)
+								: undefined}
+							onsettings={info.definition && Object.keys(info.definition.settings).length
+								? () => onsettings(block)
+								: undefined}
+							onduplicate={info.definition
+								? () => onduplicate(editor.blocks.indexOf(block), label)
+								: undefined}
+							onremove={() => onremove(editor.blocks.indexOf(block), label)}
+						/>
+					{/if}
 				</div>
 			{/snippet}
 		</DragDrop.List>

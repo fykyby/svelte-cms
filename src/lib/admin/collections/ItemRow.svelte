@@ -13,6 +13,7 @@
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getEditSlugLabel } from '../../core/slugs.js';
 	import { getItemDraft } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import VisitItem from '../pages/VisitItem.svelte';
 	import PreviewItem from '../preview/PreviewItem.svelte';
 	import SelectRow from '../bulk/SelectRow.svelte';
@@ -26,7 +27,8 @@
 		/** What the list shows, for the way back from the editor. */
 		list: ItemListQuery;
 		selected: boolean;
-		onselect: (selected: boolean) => void;
+		/** Left out if the role can do nothing with several rows. */
+		onselect?: (selected: boolean) => void;
 		onduplicate: () => void;
 		onmove: () => void;
 		onpublish: () => void;
@@ -47,6 +49,15 @@
 		onunpublish,
 		ondelete
 	}: Props = $props();
+
+	const access = getAccess();
+	const canEdit = $derived(!collection.readOnly && access.canUseItems(collection, 'edit'));
+	const canPublish = $derived(access.canUseItems(collection, 'publish'));
+	const canDelete = $derived(access.canUseItems(collection, 'delete'));
+	/** A new slug works at once, so it takes more than editing once the item is live. */
+	const canMove = $derived(
+		canEdit && !collection.private && (canPublish || item.status === 'draft')
+	);
 
 	/** A slug and the dates aren't fields. */
 	function describe(key: string): string {
@@ -105,39 +116,51 @@
 		{/if}
 	</Table.Cell>
 	<Table.Cell>
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button.Root {...props} variant="ghost" size="icon" aria-label="Actions for {item.title}">
-						<EllipsisIcon />
-					</Button.Root>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-48">
-				{#if !collection.private}
-					{#if item.status !== 'published'}
-						<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
+		<!-- Private items that can't be changed have nothing in it. -->
+		{#if canEdit || canDelete || !collection.private}
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button.Root
+							{...props}
+							variant="ghost"
+							size="icon"
+							aria-label="Actions for {item.title}"
+						>
+							<EllipsisIcon />
+						</Button.Root>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="w-48">
+					{#if !collection.private}
+						{#if canPublish && item.status !== 'published'}
+							<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
+						{/if}
+						{#if canPublish && item.status !== 'draft'}
+							<DropdownMenu.Item onSelect={onunpublish}>
+								<GlobeOffIcon /> Unpublish
+							</DropdownMenu.Item>
+						{/if}
+						<PreviewItem draft={getItemDraft(item.id)} />
+						{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
 					{/if}
-					{#if item.status !== 'draft'}
-						<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
+					{#if canEdit}
+						<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
 					{/if}
-					<PreviewItem draft={getItemDraft(item.id)} />
-					{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
-				{/if}
-				{#if !collection.readOnly}
-					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
-				{/if}
-				{#if !collection.private}
-					<DropdownMenu.Item onSelect={onmove}>
-						<LinkIcon />
-						{getEditSlugLabel(collection)}
-					</DropdownMenu.Item>
-				{/if}
-				{#if !collection.readOnly}<DropdownMenu.Separator />{/if}
-				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-					<TrashIcon /> Delete
-				</DropdownMenu.Item>
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
+					{#if canMove}
+						<DropdownMenu.Item onSelect={onmove}>
+							<LinkIcon />
+							{getEditSlugLabel(collection)}
+						</DropdownMenu.Item>
+					{/if}
+					{#if canDelete}
+						{#if canEdit || !collection.private}<DropdownMenu.Separator />{/if}
+						<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
+							<TrashIcon /> Delete
+						</DropdownMenu.Item>
+					{/if}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		{/if}
 	</Table.Cell>
 </Table.Row>

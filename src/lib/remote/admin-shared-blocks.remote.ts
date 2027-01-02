@@ -15,7 +15,7 @@ import {
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireEditor } from '../server/guard.js';
+import { requireEditor, requirePermission } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 export const listSharedBlocks = query(listSchema, async (options) => {
@@ -49,7 +49,7 @@ export const getSharedContent = query(sharedBlockIdSchema, async ({ id }) => {
 
 /** Creates a shared block, empty or with the content of a block on a page. */
 export const createSharedBlock = form(createSharedBlockSchema, async (input, issue) => {
-	await requireEditor();
+	await requirePermission('shared-blocks.edit');
 	const { sharedBlocks } = await getServices();
 
 	const block = await orInvalid(sharedBlocks.create(input), issue.name);
@@ -61,7 +61,7 @@ export const createSharedBlock = form(createSharedBlockSchema, async (input, iss
 export const duplicateSharedBlock = form(
 	duplicateSharedBlockSchema,
 	async ({ id, name }, issue) => {
-		await requireEditor();
+		await requirePermission('shared-blocks.edit');
 		const { sharedBlocks } = await getServices();
 
 		return { id: await orInvalid(sharedBlocks.duplicate(id, name), issue.name) };
@@ -69,7 +69,7 @@ export const duplicateSharedBlock = form(
 );
 
 export const renameSharedBlock = form(renameSharedBlockSchema, async ({ id, name }, issue) => {
-	await requireEditor();
+	await requirePermission('shared-blocks.edit');
 	await orInvalid((await getServices()).sharedBlocks.rename(id, name), issue.name);
 	await refreshSharedBlock(id);
 	return { id };
@@ -80,7 +80,7 @@ export const renameSharedBlock = form(renameSharedBlockSchema, async ({ id, name
  * in the meantime, nothing is saved, and it returns the `newer` one.
  */
 export const saveSharedBlock = form(saveSharedBlockSchema, async ({ id, data, revision }) => {
-	const user = await requireEditor();
+	const user = await requirePermission('shared-blocks.edit');
 	const result = await orInvalid(
 		(await getServices()).sharedBlocks.saveDraft(id, data, revision, user.id)
 	);
@@ -90,7 +90,7 @@ export const saveSharedBlock = form(saveSharedBlockSchema, async ({ id, data, re
 
 /** Puts the draft live on every page that has the block. Refused if any of its fields are wrong. */
 export const publishSharedBlock = form(publishSharedBlockSchema, async ({ id, revision }) => {
-	await requireEditor();
+	await requirePermission('shared-blocks.publish');
 	const result = await orInvalid((await getServices()).sharedBlocks.publish(id, revision));
 	await refreshSharedBlock(id);
 	return result;
@@ -100,7 +100,7 @@ export const publishSharedBlock = form(publishSharedBlockSchema, async ({ id, re
 export const discardSharedBlockDraft = form(
 	discardSharedBlockDraftSchema,
 	async ({ id, revision }) => {
-		const user = await requireEditor();
+		const user = await requirePermission('shared-blocks.edit');
 		const result = await orInvalid(
 			(await getServices()).sharedBlocks.discardDraft(id, revision, user.id)
 		);
@@ -111,7 +111,7 @@ export const discardSharedBlockDraft = form(
 
 /** Refused while a page still has the block. */
 export const deleteSharedBlock = form(sharedBlockIdSchema, async ({ id }) => {
-	await requireEditor();
+	await requirePermission('shared-blocks.delete');
 	await orInvalid((await getServices()).sharedBlocks.delete(id));
 	await requested(listSharedBlocks, MAX_REFRESHES).refreshAll();
 	return { id };
@@ -124,7 +124,7 @@ export const deleteSharedBlock = form(sharedBlockIdSchema, async ({ id }) => {
 
 /** Puts the drafts live on every page that has them. */
 export const publishSharedBlocks = form(bulkSchema, async ({ ids }) => {
-	await requireEditor();
+	await requirePermission('shared-blocks.publish');
 	const { sharedBlocks } = await getServices();
 	const result = await changeEach(ids, (id) => sharedBlocks.publish(id));
 	await refreshSharedBlock(...result.done);
@@ -133,7 +133,7 @@ export const publishSharedBlocks = form(bulkSchema, async ({ ids }) => {
 
 /** Those that a page still has are refused. */
 export const deleteSharedBlocks = form(bulkSchema, async ({ ids }) => {
-	await requireEditor();
+	await requirePermission('shared-blocks.delete');
 	const { sharedBlocks } = await getServices();
 	const result = await changeEach(ids, (id) => sharedBlocks.delete(id));
 	await requested(listSharedBlocks, MAX_REFRESHES).refreshAll();

@@ -2,10 +2,12 @@
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import type { ItemSummary } from '../../core/collections.js';
 	import { listItems, unpublishItem } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import GoneDialog from '../redirects/GoneDialog.svelte';
 
 	let { item, onclose }: { item: ItemSummary; onclose: () => void } = $props();
 
+	const access = getAccess();
 	let open = $state(true);
 	/** The path that leads nowhere now, to offer a redirect. */
 	let gone = $state.raw<string>();
@@ -23,7 +25,7 @@
 	});
 
 	function finish() {
-		if (gone) offering = true;
+		if (gone && access.can('redirects.edit')) offering = true;
 		else onclose();
 	}
 </script>

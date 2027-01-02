@@ -4,6 +4,7 @@
 	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import { getEditedItem } from '../collections/edited-item.js';
 	import { getConfig } from '../config-context.js';
+	import { getAccess } from '../access.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import MediaLibrary from './MediaLibrary.svelte';
 	import MediaUploader from './MediaUploader.svelte';
@@ -23,11 +24,15 @@
 	let open = $state(true);
 
 	const config = getConfig();
+	const access = getAccess();
+	const canUpload = access.can('media.edit');
 	const edited = getEditedItem();
 	/** Only the items of private collections can have private files. */
 	const isPrivate = !!(edited && findCollection(config, edited.collection)?.private);
 
-	const queue = new UploadQueue(isPrivate ? 'private' : 'public');
+	const queue = new UploadQueue(
+		isPrivate && access.can('private-media.view') ? 'private' : 'public'
+	);
 	let page = $state(1);
 	let view = $state.raw(DEFAULT_MEDIA_VIEW);
 	/** Waits for an answer. */
@@ -54,9 +59,13 @@
 	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
 			<Dialog.Title>Choose {imagesOnly ? 'an Image' : 'a File'}</Dialog.Title>
-			<Dialog.Description>Upload a new one, or click one from the library.</Dialog.Description>
+			<Dialog.Description>
+				{canUpload
+					? 'Upload a new one, or click one from the library.'
+					: 'Click one from the library.'}
+			</Dialog.Description>
 		</Dialog.Header>
-		<MediaUploader {queue} {imagesOnly} withAccess={isPrivate} />
+		{#if canUpload}<MediaUploader {queue} {imagesOnly} withAccess={isPrivate} />{/if}
 		<MediaLibrary
 			bind:page
 			bind:view

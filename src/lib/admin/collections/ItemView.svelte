@@ -9,6 +9,7 @@
 	import { readItemListQuery } from '../../core/item-lists.js';
 	import { collectionPath } from '../../core/paths.js';
 	import { findRelationSources } from '../../core/relations.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FormPanel from '../editor/FormPanel.svelte';
 	import Toolbar from '../Toolbar.svelte';
@@ -27,7 +28,12 @@
 	/** An item of a collection that is read-only. It takes the place of the editor. */
 	let { config, collection, item }: Props = $props();
 
-	const sources = $derived(findRelationSources(config, collection.name));
+	const access = getAccess();
+	const sources = $derived(
+		findRelationSources(config, collection.name).filter((source) =>
+			access.canUseItems(source.collection, 'view')
+		)
+	);
 	const listPath = $derived(collectionPath(collection.name, readItemListQuery(route.url)));
 	let deleting = $state(false);
 
@@ -40,7 +46,9 @@
 </script>
 
 {#snippet actions()}
-	<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (deleting = true)} />
+	{#if access.canUseItems(collection, 'delete')}
+		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (deleting = true)} />
+	{/if}
 {/snippet}
 
 <AdminPage

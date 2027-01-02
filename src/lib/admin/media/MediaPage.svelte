@@ -6,7 +6,9 @@
 	import { page } from '$app/state';
 	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import { MEDIA_PATH, UPLOADS_PATH } from '../../core/paths.js';
+	import { getUploadOptions } from '../../remote/admin-media.remote.js';
 	import { hasUploads } from '../../remote/admin-uploads.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import type { AccessAction } from '../bulk/bulk-action.js';
 	import BulkActions from '../bulk/BulkActions.svelte';
@@ -22,6 +24,16 @@
 	import UploadTasks from './UploadTasks.svelte';
 	import { UploadQueue } from './upload-queue.svelte.js';
 	import VisitorUploads from './VisitorUploads.svelte';
+
+	const access = getAccess();
+	const canEdit = $derived(access.can('media.edit'));
+	const canPublish = $derived(access.can('media.publish'));
+	const { hasVisitors } = $derived(await getUploadOptions());
+	const canDelete = $derived(access.can('media.delete'));
+
+	/** Images can only be public or private, so without the second there is nothing to choose. */
+	const canHide = (items: MediaItem[]) =>
+		access.can('private-media.view') || (hasVisitors && items.some(({ image }) => !image));
 
 	const showsUploads = $derived(page.url.pathname === UPLOADS_PATH);
 	/** For the switch, which shouldn't wait until the other section has loaded. */
@@ -70,28 +82,33 @@
 </script>
 
 {#snippet toolbar()}
-	<Button.Root onclick={() => (uploading = true)}>
-		{#if queue.unfinished.length}
-			<Spinner.Root label="" data-icon="inline-start" /> Uploading {queue.unfinished.length}
-		{:else}
-			<UploadIcon data-icon="inline-start" /> Upload files
-		{/if}
-	</Button.Root>
-	<Button.Root variant="outline" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
+	{#if canEdit}
+		<Button.Root onclick={() => (uploading = true)}>
+			{#if queue.unfinished.length}
+				<Spinner.Root label="" data-icon="inline-start" /> Uploading {queue.unfinished.length}
+			{:else}
+				<UploadIcon data-icon="inline-start" /> Upload files
+			{/if}
+		</Button.Root>
+		<Button.Root variant="outline" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
+	{/if}
 {/snippet}
 
 {#snippet bulkActions(selection: Selection<MediaItem>)}
 	<BulkActions
 		{selection}
-		ondelete={(items: MediaItem[]) =>
-			(dialog = { type: 'bulk', action: 'delete', items, selection })}
+		ondelete={canDelete
+			? (items: MediaItem[]) => (dialog = { type: 'bulk', action: 'delete', items, selection })
+			: undefined}
 	>
-		<ToolbarButton
-			label="Change access"
-			Icon={LockIcon}
-			onclick={() =>
-				(dialog = { type: 'bulk', action: 'access', items: selection.rows, selection })}
-		/>
+		{#if canPublish && canHide(selection.rows)}
+			<ToolbarButton
+				label="Change access"
+				Icon={LockIcon}
+				onclick={() =>
+					(dialog = { type: 'bulk', action: 'access', items: selection.rows, selection })}
+			/>
+		{/if}
 	</BulkActions>
 {/snippet}
 
@@ -112,7 +129,7 @@
 				bind:page={listPage}
 				bind:view
 				{toolbar}
-				{bulkActions}
+				bulkActions={canPublish || canDelete ? bulkActions : undefined}
 				onselect={(item: MediaItem) => (dialog = { type: 'edit', item })}
 			>
 				{#snippet actions(item: MediaItem)}

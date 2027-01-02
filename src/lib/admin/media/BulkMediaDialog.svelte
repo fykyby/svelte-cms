@@ -8,6 +8,7 @@
 		listMedia,
 		setMediaAccess
 	} from '../../remote/admin-media.remote.js';
+	import { getAccess } from '../access.js';
 	import type { AccessAction } from '../bulk/bulk-action.js';
 	import BulkDialog from '../bulk/BulkDialog.svelte';
 	import type { Selection } from '../bulk/selection.svelte.js';
@@ -26,7 +27,12 @@
 
 	/** Something that changes them, and nothing that shows private ones to everyone by mistake. */
 	let access = $state<MediaAccess>(
-		untrack(() => (items.every(({ access }) => access === 'private') ? 'public' : 'private'))
+		untrack(() => {
+			if (getAccess().can('private-media.view')) {
+				return items.every(({ access }) => access === 'private') ? 'public' : 'private';
+			}
+			return items.every(({ access }) => access === 'public') ? 'logged-in' : 'public';
+		})
 	);
 
 	const places = $derived(

@@ -24,6 +24,7 @@ import {
 } from './services/page-cache.js';
 import { createPageService, type PageService } from './services/pages.js';
 import { createRedirectService, type RedirectService } from './services/redirects.js';
+import { createRoleService, type RoleService } from './services/roles.js';
 import { createSearchEngineService, type SearchEngineService } from './services/search-engines.js';
 import { createSearchFocusService, type SearchFocusService } from './services/search-focus.js';
 import {
@@ -80,6 +81,7 @@ export interface Services {
 	links: LinkService;
 	media: MediaService;
 	redirects: RedirectService;
+	roles: RoleService;
 	searchConnection: SearchConnectionService;
 	searchEngines: SearchEngineService;
 	searchFocus: SearchFocusService;
@@ -163,6 +165,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 		links: createLinkService(db, options.config),
 		media,
 		redirects,
+		roles: createRoleService(db),
 		searchEngines: createSearchEngineService(
 			db,
 			options.config,

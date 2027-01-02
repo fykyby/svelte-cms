@@ -11,21 +11,15 @@ import {
 } from '../auth.js';
 import type { TwoFactorSetup } from '../../core/credentials.js';
 import type { Database } from '../db/index.js';
-import {
-	readRole,
-	VISITOR_ROLE,
-	type CmsUser,
-	type SiteUser,
-	type UserRole
-} from '../../core/users.js';
-import { session, user } from '../db/schema.js';
+import { ADMIN_ROLE, VISITOR_ROLE, type AdminUser, type SiteUser } from '../../core/users.js';
+import { roles, session, user } from '../db/schema.js';
 import { canUseAdmin, createAccount } from './users.js';
 
 /** Any fixed number works, as long as nothing else uses it. */
 const FIRST_ADMIN_LOCK_ID = 7_283_646;
 
 /** Without a role, they can't use the admin panel. */
-export type SignedInUser = Omit<CmsUser, 'role'> & { role?: UserRole };
+export type SignedInUser = Omit<AdminUser, 'role'> & { role?: string };
 
 export interface Credentials {
 	email: string;
@@ -73,19 +67,31 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
 
 	// Suspending ends all sessions, but someone may have logged in at the same moment.
-	const readUser = (session: Session) => (session?.user.suspended ? undefined : session?.user);
+	async function readUser(session: Session) {
+		if (!session || session.user.suspended) return;
+		const { id, name, email, role } = session.user;
+		return { id, name, email, role, permissions: await findPermissions(role) };
+	}
+
+	/**
+	 * What a role allows. Undefined for those who can't use the admin panel, such as visitors. Read for
+	 * each request, so that changes to a role work at once.
+	 */
+	async function findPermissions(role: unknown): Promise<readonly string[] | undefined> {
+		if (typeof role !== 'string' || role === VISITOR_ROLE) return;
+		if (role === ADMIN_ROLE) return [];
+		const [found] = await db
+			.select({ permissions: roles.permissions })
+			.from(roles)
+			.where(eq(roles.id, role));
+		return found?.permissions;
+	}
 
 	/** Who sent a request, as far as that is known. Never longer, as suspending works at once. */
-	const senders = new WeakMap<
-		Request,
-		{ token: string; user: Promise<ReturnType<typeof readUser>> }
-	>();
+	const senders = new WeakMap<Request, { token: string; user: ReturnType<typeof readUser> }>();
 
 	/** Only for requests that just read: others can change the user, and then show what is new. */
-	function rememberSender(
-		{ request, cookies }: Sender,
-		user: Promise<ReturnType<typeof readUser>>
-	) {
+	function rememberSender({ request, cookies }: Sender, user: ReturnType<typeof readUser>) {
 		const token = readSessionToken(cookies);
 		if (token && request.method === 'GET') senders.set(request, { token, user });
 	}
@@ -114,8 +120,14 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	async function getUser(sender: Sender): Promise<SignedInUser | undefined> {
 		const user = await findUser(sender);
 		if (!user) return;
-		const { id, name, email, role } = user;
-		return { id, name, email, role: readRole(role) };
+		const { id, name, email, role, permissions } = user;
+		return {
+			id,
+			name,
+			email,
+			role: permissions && role ? role : undefined,
+			permissions: permissions ?? []
+		};
 	}
 
 	/** Better Auth only limits the number of attempts for requests to its own endpoints. */
@@ -200,9 +212,9 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		async getSiteUser(sender: Sender): Promise<SiteUser | undefined> {
 			const user = await findUser(sender);
 			if (!user) return;
-			const { id, name, email } = user;
-			const role = user.role === VISITOR_ROLE ? VISITOR_ROLE : readRole(user.role);
-			return role && { id, name, email, role };
+			const { id, name, email, role, permissions } = user;
+			if (!role || (role !== VISITOR_ROLE && !permissions)) return;
+			return { id, name, email, role };
 		},
 
 		/** Extends the session of someone who is using the site or the admin panel. */
@@ -212,7 +224,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 				returnHeaders: true
 			});
 			setCookies(event.cookies, headers);
-			rememberSender(event, Promise.resolve(readUser(response)));
+			rememberSender(event, readUser(response));
 		},
 
 		/** Creates the first admin. Returns false if there is already a user. */
@@ -222,7 +234,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 				await tx.execute(sql`select pg_advisory_xact_lock(${FIRST_ADMIN_LOCK_ID})`);
 				if (await hasUsers(tx)) return false;
 
-				await createAccount(tx, options, input, 'admin');
+				await createAccount(tx, options, input, ADMIN_ROLE);
 				return true;
 			});
 		},

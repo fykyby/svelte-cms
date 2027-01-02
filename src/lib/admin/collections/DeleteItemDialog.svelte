@@ -3,6 +3,7 @@
 	import type { ItemSummary } from '../../core/collections.js';
 	import { describeUsage } from '../../core/usage.js';
 	import { deleteItem, getItemUsage, listItems } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import GoneDialog from '../redirects/GoneDialog.svelte';
 
 	interface Props {
@@ -13,6 +14,7 @@
 
 	let { item, onclose }: Props = $props();
 
+	const access = getAccess();
 	let open = $state(true);
 	/** The path that leads nowhere now, to offer a redirect. */
 	let gone = $state.raw<string>();
@@ -34,7 +36,7 @@
 	});
 
 	function finish() {
-		if (gone) offering = true;
+		if (gone && access.can('redirects.edit')) offering = true;
 		else onclose(deleted);
 	}
 </script>

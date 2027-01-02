@@ -44,11 +44,18 @@ export const ACCOUNT_PATH = `${ADMIN_PATH}/account`;
 export const USERS_PATH = `${ADMIN_PATH}/users`;
 /** The accounts of visitors, a section of the Users page. */
 export const VISITORS_PATH = `${USERS_PATH}/visitors`;
+/** What users can do, a section of the Users page. */
+export const ROLES_PATH = `${USERS_PATH}/roles`;
 export const SITE_SETTINGS_PATH = `${ADMIN_PATH}/settings`;
 
 /** Where a shared block is edited. */
 export function sharedBlockPath(id: string): string {
 	return `${SHARED_BLOCKS_PATH}/${id}`;
+}
+
+/** Where a role is edited. */
+export function rolePath(id: string): string {
+	return `${ROLES_PATH}/${encodeURIComponent(id)}`;
 }
 
 /** Where a layout is edited. */

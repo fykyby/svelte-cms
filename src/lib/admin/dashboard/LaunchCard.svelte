@@ -7,7 +7,7 @@
 
 	/** The list in the site settings has the rest. */
 	const MAX_CHECKS = 4;
-	/** What is still missing before visitors come. Only for admins. */
+	/** What is still missing before visitors come. Only for those who can change the site settings. */
 	const checks = $derived(await getLaunchChecks());
 	const missing = $derived(checks.filter(({ done }) => !done));
 </script>

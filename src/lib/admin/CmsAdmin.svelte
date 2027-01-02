@@ -28,6 +28,7 @@
 	import SharedBlockEditorPage from './shared-blocks/SharedBlockEditorPage.svelte';
 	import SharedBlocksPage from './shared-blocks/SharedBlocksPage.svelte';
 	import SiteSettingsPage from './site-settings/SiteSettingsPage.svelte';
+	import RoleEditorPage from './users/RoleEditorPage.svelte';
 	import UsersPage from './users/UsersPage.svelte';
 
 	interface Props {
@@ -45,6 +46,7 @@
 		/^collections\/([^/]+)(?:\/([^/]+))?$/.exec(path) ?? []
 	);
 	const collection = $derived(collectionName && findCollection(config, collectionName));
+	const roleId = $derived(/^users\/roles\/([^/]+)$/.exec(path)?.[1]);
 	const layoutName = $derived(/^layouts\/(.+)$/.exec(path)?.[1]);
 </script>
 
@@ -103,8 +105,10 @@
 	<AdminShell {config}><SearchPerformancePage /></AdminShell>
 {:else if path === 'seo/settings'}
 	<AdminShell {config}><SeoSettingsPage /></AdminShell>
-{:else if path === 'users' || path === 'users/visitors'}
+{:else if path === 'users' || path === 'users/visitors' || path === 'users/roles'}
 	<AdminShell {config}><UsersPage /></AdminShell>
+{:else if roleId}
+	<AdminShell {config}><RoleEditorPage id={roleId} /></AdminShell>
 {:else if path === 'settings'}
 	<AdminShell {config}><SiteSettingsPage /></AdminShell>
 {:else if path === 'account'}

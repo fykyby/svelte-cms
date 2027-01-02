@@ -246,6 +246,20 @@
       "when": 1798904005501,
       "tag": "0034_file-access",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798907541884,
+      "tag": "0035_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798909190215,
+      "tag": "0036_private-media-and-seo-check",
+      "breakpoints": true
     }
   ]
 }

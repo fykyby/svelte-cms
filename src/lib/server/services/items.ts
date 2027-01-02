@@ -40,6 +40,7 @@ import {
 import type { DraftResult } from '../../core/revisions.js';
 import { findSlugProblem } from '../../core/slugs.js';
 import type { Usage } from '../../core/usage.js';
+import type { GuardedCollection } from '../../core/permissions.js';
 import type { Database } from '../db/index.js';
 import { items, pages, user } from '../db/schema.js';
 import { paginate } from '../pagination.js';
@@ -52,7 +53,7 @@ import { checkItem, checkUnique, pointsToItself, preparePublished } from './item
 import type { MediaService } from './media.js';
 import { findItemPreview } from './preview-targets.js';
 import { getLinkTargets } from './links.js';
-import { findUsage } from './usage.js';
+import { findUsage, type IsVisible } from './usage.js';
 
 export type ItemService = ReturnType<typeof createItemService>;
 
@@ -118,9 +119,24 @@ export function createItemService(
 	config: CmsConfig,
 	media?: Pick<MediaService, 'deleteUploads'>
 ) {
+	/** What decides who can use a collection. One that isn't in the config counts as private. */
+	const getGuarded = (name: string): GuardedCollection =>
+		findCollection(config, name) ?? { name, private: true };
+
 	return {
-		/** The collections in the order of the config. */
-		async listCollections(): Promise<CollectionSummary[]> {
+		getGuarded,
+
+		/** The collections of these items. */
+		async findGuarded(ids: string[]): Promise<GuardedCollection[]> {
+			const rows = await db
+				.selectDistinct({ name: items.collection })
+				.from(items)
+				.where(inArray(items.id, ids));
+			return rows.map(({ name }) => getGuarded(name));
+		},
+
+		/** The collections in the order of the config, as far as someone can see them. */
+		async listCollections(isVisible: IsVisible): Promise<CollectionSummary[]> {
 			const [counts, templates] = await Promise.all([
 				db
 					.select({ name: items.collection, count: sql<number>`count(*)::int` })
@@ -130,13 +146,15 @@ export function createItemService(
 			]);
 			const byName = new Map(counts.map(({ name, count }) => [name, count]));
 
-			return (config.collections ?? []).map(({ name, label, private: isPrivate }) => ({
-				name,
-				label,
-				isPrivate,
-				items: byName.get(name) ?? 0,
-				path: templates.find((page) => page.name === name)?.path ?? null
-			}));
+			return (config.collections ?? [])
+				.filter(isVisible)
+				.map(({ name, label, private: isPrivate }) => ({
+					name,
+					label,
+					isPrivate,
+					items: byName.get(name) ?? 0,
+					path: templates.find((page) => page.name === name)?.path ?? null
+				}));
 		},
 
 		/**
@@ -244,7 +262,8 @@ export function createItemService(
 		},
 
 		/** What points to these items: other items, and pages that filter a list by them. */
-		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
+		findUsage: (ids: string[], isVisible?: IsVisible): Promise<Usage> =>
+			findUsage(db, config, ids, { isVisible }),
 
 		/** An item's draft, to edit it. */
 		async getDraft(id: string): Promise<ItemDraft | undefined> {
@@ -351,13 +370,20 @@ export function createItemService(
 		},
 
 		/** Changes the slug, and with it the path. Like a page's, it isn't part of the draft. */
-		async move(id: string, slug: string): Promise<void> {
+		async move(id: string, slug: string, { onlyDrafts = false } = {}): Promise<void> {
 			const [item] = await db
-				.select({ collection: items.collection })
+				.select({
+					collection: items.collection,
+					slug: items.slug,
+					isLive: sql<boolean>`${items.published} is not null`
+				})
 				.from(items)
 				.where(eq(items.id, id));
 			if (!item) throw gone();
 			requireEditable(config, item.collection);
+			if (onlyDrafts && item.isLive && slug !== item.slug) {
+				throw new SlugError("Your role can't change the address of an item that is live");
+			}
 			try {
 				await update(id, { slug: checkSlug(slug) });
 			} catch (error) {

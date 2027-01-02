@@ -4,14 +4,20 @@
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { CollectionDefinition } from '../../core/definitions.js';
+	import { getAccess } from '../access.js';
 	import CreateItemDialog from '../collections/CreateItemDialog.svelte';
 	import { getConfig } from '../config-context.js';
 	import CreatePageDialog from '../pages/CreatePageDialog.svelte';
 	import Toolbar from '../Toolbar.svelte';
 
 	const config = getConfig();
-	/** Nobody can add to the others here. */
-	const collections = (config.collections ?? []).filter(({ readOnly }) => !readOnly);
+	const access = getAccess();
+	/** Nobody can add to the others here, or not with this role. */
+	const collections = $derived(
+		(config.collections ?? []).filter(
+			(collection) => !collection.readOnly && access.canUseItems(collection, 'edit')
+		)
+	);
 
 	let dialog = $state.raw<
 		{ type: 'page' } | { type: 'item'; collection: CollectionDefinition } | undefined
@@ -20,9 +26,11 @@
 </script>
 
 {#snippet actions()}
-	<Button.Root onclick={() => (dialog = { type: 'page' })}>
-		<PlusIcon data-icon="inline-start" /> New page
-	</Button.Root>
+	{#if access.can('pages.edit')}
+		<Button.Root onclick={() => (dialog = { type: 'page' })}>
+			<PlusIcon data-icon="inline-start" /> New page
+		</Button.Root>
+	{/if}
 	{#if collections.length}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>

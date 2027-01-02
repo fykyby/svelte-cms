@@ -139,5 +139,13 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0034_file-access',
 		sql: 'ALTER TABLE "cms"."media" ADD COLUMN "access" text DEFAULT \'public\' NOT NULL;\nUPDATE "cms"."media" SET "access" = \'private\' WHERE "private";\n-- The update has set off a deferred trigger, and the table can only be altered once it ran.\nSET CONSTRAINTS ALL IMMEDIATE;\nALTER TABLE "cms"."media" DROP COLUMN "private";\n'
+	},
+	{
+		name: '0035_roles',
+		sql: 'CREATE TABLE "cms"."roles" (\n\t"id" text PRIMARY KEY NOT NULL,\n\t"name" text NOT NULL,\n\t"permissions" jsonb NOT NULL,\n\t"created_at" timestamp with time zone DEFAULT now() NOT NULL,\n\tCONSTRAINT "roles_name_unique" UNIQUE("name")\n);\n\n-- What editors could do until now. Admins can change it.\nINSERT INTO "cms"."roles" ("id", "name", "permissions") VALUES (\'editor\', \'Editor\', \'["collections/*.delete", "collections/*.edit", "collections/*.publish", "collections/*.view", "layouts.edit", "layouts.publish", "media.delete", "media.edit", "media.publish", "pages.delete", "pages.edit", "pages.publish", "redirects.edit", "search-performance.view", "shared-blocks.delete", "shared-blocks.edit", "shared-blocks.publish", "uploads.delete", "uploads.view"]\');\n'
+	},
+	{
+		name: '0036_private-media-and-seo-check',
+		sql: '-- Every role could do this until now. Admins can change it.\nUPDATE "cms"."roles" SET "permissions" = "permissions" || \'["private-media.view", "seo-check.view"]\'::jsonb;\n'
 	}
 ];

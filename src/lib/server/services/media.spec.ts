@@ -84,10 +84,11 @@ afterAll(async () => {
 	await rm(directory, { recursive: true, force: true });
 });
 
-const editor = { id: 'ada', role: 'editor' as const };
+const editor = { id: 'ada', role: 'editor' as const, permissions: ['private-media.view'] };
+const writer = { id: 'linus', role: 'writer' as const, permissions: ['media.edit'] };
 const visitor = { id: 'grace', role: 'visitor' as const };
 
-const open = (url = '', who?: typeof editor | typeof visitor, signInUrl?: string) =>
+const open = (url = '', who?: typeof editor | typeof writer | typeof visitor, signInUrl?: string) =>
 	serveMedia({ method: 'GET', url: new URL(url, 'https://site.test') }, media, {
 		findUser: () => Promise.resolve(who),
 		signInUrl
@@ -106,7 +107,7 @@ const setAccess = async (id: string, access: MediaAccess) =>
 const toKey = (url = '') => url.replace('https://cdn.test/', '');
 
 describe('a private file of the library', () => {
-	it('is only sent to those who can use the admin panel, through the app', async () => {
+	it('is only sent to those whose role allows it, through the app', async () => {
 		const download = (await find(await media.upload(pdf(), 'private'))).url;
 		const { image: picture, url } = await find(await media.upload(photo(), 'private'));
 		expect(picture?.src).toMatch(/^\/_\/media\/private\/[\da-f-]+\/400\.webp$/);
@@ -114,6 +115,7 @@ describe('a private file of the library', () => {
 		for (const address of [download, url, picture?.src]) {
 			expect((await open(address)).status).toBe(404);
 			expect((await open(address, visitor)).status).toBe(404);
+			expect((await open(address, writer)).status).toBe(404);
 			const response = await open(address, editor);
 			expect(response.status).toBe(200);
 			expect(response.headers.get('cache-control')).toBe('private, no-store');

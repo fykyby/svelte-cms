@@ -331,7 +331,8 @@ export async function holdShared(tx: Reader, ids: string[]): Promise<Map<string,
 export async function publishNewShared(
 	tx: Pick<Database, 'select' | 'update'>,
 	config: CmsConfig,
-	ids: string[]
+	ids: string[],
+	isAllowed: boolean
 ): Promise<void> {
 	if (!ids.length) return;
 	const blocks = await tx
@@ -349,6 +350,11 @@ export async function publishNewShared(
 	for (const { id, name, draft: saved, published } of blocks) {
 		// Pages can go live with blocks that are no longer in the config. Visitors don't see those.
 		if (published || !findBlock(config, saved.type)) continue;
+		if (!isAllowed) {
+			throw new ContentError(
+				`The shared block “${name}” was never published, and your role can't publish it`
+			);
+		}
 
 		const draft = validateShared(config, name, saved);
 		await checkFiles(tx, findFiles(config, draft));

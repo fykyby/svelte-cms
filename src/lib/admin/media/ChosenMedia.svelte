@@ -2,15 +2,17 @@
 	import type { MediaItem } from '../../core/media.js';
 	import MediaDetails from './MediaDetails.svelte';
 	import MediaThumbnail from './MediaThumbnail.svelte';
+	import MissingMedia from './MissingMedia.svelte';
 
 	interface Props {
-		/** Missing if it was deleted. */
+		id: string;
+		/** Missing if it was deleted, or the role doesn't let someone see it. */
 		item: MediaItem | null | undefined;
 		kind: 'image' | 'file';
 	}
 
 	/** The file that a field has, in its box. */
-	let { item, kind }: Props = $props();
+	let { id, item, kind }: Props = $props();
 </script>
 
 {#if item}
@@ -22,5 +24,5 @@
 		</div>
 	</div>
 {:else}
-	<p class="p-4 text-subhead text-muted-foreground">This {kind} was deleted.</p>
+	<p class="p-4 text-subhead text-muted-foreground"><MissingMedia {id} {kind} /></p>
 {/if}

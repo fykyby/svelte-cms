@@ -6,6 +6,7 @@
 	import type { UserSummary } from '../../core/users.js';
 	import { listUsers } from '../../remote/admin-users.remote.js';
 	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import { getAccess } from '../access.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import SortHead from '../table/SortHead.svelte';
@@ -28,6 +29,9 @@
 	const list = $derived(await listUsers(query));
 	const current = $derived(await getCurrentUser());
 
+	/** Others can only look. */
+	const isAdmin = $derived(getAccess().isAdmin);
+
 	let dialog = $state.raw<
 		| { type: 'invite' }
 		| {
@@ -45,7 +49,7 @@
 	</Button.Root>
 {/snippet}
 
-<Toolbar {actions}><ListSearch label="Search users" /></Toolbar>
+<Toolbar actions={isAdmin ? actions : undefined}><ListSearch label="Search users" /></Toolbar>
 
 {#if list.total}
 	<TablePanel>
@@ -55,13 +59,16 @@
 				<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
 				<SortHead label="Role" column="role" {query} class="max-sm:hidden" />
 				<SortHead label="2FA" column="two-factor" {query} class="max-sm:hidden" />
-				<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				{#if isAdmin}
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				{/if}
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
 			{#each list.items as user (user.id)}
 				<UserRow
 					{user}
+					canManage={isAdmin}
 					isSelf={user.id === current.id}
 					onedit={() => (dialog = { type: 'edit', user })}
 					onchangepassword={() => (dialog = { type: 'password', user })}

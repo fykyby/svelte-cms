@@ -9,11 +9,12 @@
 	import ShieldOffIcon from '@lucide/svelte/icons/shield-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import type { UserSummary } from '../../core/users.js';
-	import { roles } from './roles.js';
 	import TwoFactorState from './TwoFactorState.svelte';
 
 	interface Props {
 		user: UserSummary;
+		/** Whether there is a menu to change it. */
+		canManage: boolean;
 		/** Whether this is who is signed in. They can't lock themselves out. */
 		isSelf: boolean;
 		onedit: () => void;
@@ -29,6 +30,7 @@
 
 	let {
 		user,
+		canManage,
 		isSelf,
 		onedit,
 		onchangepassword,
@@ -58,62 +60,64 @@
 		{/if}
 		<!-- Small screens have no room for the other columns. -->
 		<div class="truncate text-muted-foreground sm:hidden">{user.email}</div>
-		<div class="text-muted-foreground sm:hidden">{roles[user.role].label}</div>
+		<div class="text-muted-foreground sm:hidden">{user.roleName}</div>
 	</Table.Cell>
 	<Table.Cell class="w-1/2 max-w-0 max-sm:hidden">
 		<div class="truncate">{user.email}</div>
 	</Table.Cell>
-	<Table.Cell class="max-sm:hidden">{roles[user.role].label}</Table.Cell>
+	<Table.Cell class="max-sm:hidden">{user.roleName}</Table.Cell>
 	<Table.Cell class="max-sm:hidden">
 		{#if !user.invitation}<TwoFactorState on={user.twoFactor} />{/if}
 	</Table.Cell>
-	<Table.Cell>
-		{#if !isSelf}
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
-					{#snippet child({ props })}
-						<Button.Root
-							{...props}
-							variant="ghost"
-							size="icon"
-							aria-label="Actions for {user.email}"
-						>
-							<EllipsisIcon />
-						</Button.Root>
-					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-52">
-					{#if user.invitation}
-						<DropdownMenu.Item onSelect={onrenew}><SendIcon /> Send new link</DropdownMenu.Item>
-						<DropdownMenu.Separator />
-						<DropdownMenu.Item variant="destructive" onSelect={oncancel}>
-							<TrashIcon /> Cancel invitation
-						</DropdownMenu.Item>
-					{:else}
-						<DropdownMenu.Item onSelect={onedit}>
-							<PencilIcon /> Edit
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={onchangepassword}>
-							<KeyIcon /> Change password
-						</DropdownMenu.Item>
-						{#if user.twoFactor}
-							<DropdownMenu.Item onSelect={onremovetwofactor}>
-								<ShieldOffIcon /> Turn off 2FA
+	{#if canManage}
+		<Table.Cell>
+			{#if !isSelf}
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button.Root
+								{...props}
+								variant="ghost"
+								size="icon"
+								aria-label="Actions for {user.email}"
+							>
+								<EllipsisIcon />
+							</Button.Root>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" class="w-52">
+						{#if user.invitation}
+							<DropdownMenu.Item onSelect={onrenew}><SendIcon /> Send new link</DropdownMenu.Item>
+							<DropdownMenu.Separator />
+							<DropdownMenu.Item variant="destructive" onSelect={oncancel}>
+								<TrashIcon /> Cancel invitation
+							</DropdownMenu.Item>
+						{:else}
+							<DropdownMenu.Item onSelect={onedit}>
+								<PencilIcon /> Edit
+							</DropdownMenu.Item>
+							<DropdownMenu.Item onSelect={onchangepassword}>
+								<KeyIcon /> Change password
+							</DropdownMenu.Item>
+							{#if user.twoFactor}
+								<DropdownMenu.Item onSelect={onremovetwofactor}>
+									<ShieldOffIcon /> Turn off 2FA
+								</DropdownMenu.Item>
+							{/if}
+							<DropdownMenu.Item onSelect={onsuspend}>
+								{#if user.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
+							</DropdownMenu.Item>
+							<DropdownMenu.Separator />
+							<DropdownMenu.Item variant="destructive" onSelect={onremove}>
+								<TrashIcon /> Remove
 							</DropdownMenu.Item>
 						{/if}
-						<DropdownMenu.Item onSelect={onsuspend}>
-							{#if user.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
-						</DropdownMenu.Item>
-						<DropdownMenu.Separator />
-						<DropdownMenu.Item variant="destructive" onSelect={onremove}>
-							<TrashIcon /> Remove
-						</DropdownMenu.Item>
-					{/if}
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		{:else}
-			<!-- As high as the button, so that all rows have the same height. -->
-			<div class="h-10"></div>
-		{/if}
-	</Table.Cell>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{:else}
+				<!-- As high as the button, so that all rows have the same height. -->
+				<div class="h-10"></div>
+			{/if}
+		</Table.Cell>
+	{/if}
 </Table.Row>

@@ -5,6 +5,7 @@
 	import { readListQuery } from '../../core/pagination.js';
 	import type { VisitorSummary } from '../../core/users.js';
 	import { listVisitors } from '../../remote/admin-users.remote.js';
+	import { getAccess } from '../access.js';
 	import ListPagination from '../ListPagination.svelte';
 	import ListSearch from '../ListSearch.svelte';
 	import SortHead from '../table/SortHead.svelte';
@@ -22,6 +23,9 @@
 	/** For links, which must not lead to the last search while the results of the next one load. */
 	const latest = $derived(readListQuery($state.eager(page.url)));
 	const list = $derived(await listVisitors(query));
+
+	/** Others can only look. */
+	const isAdmin = $derived(getAccess().isAdmin);
 
 	let dialog = $state.raw<{
 		type: 'edit' | 'password' | 'suspend' | 'two-factor' | 'remove';
@@ -43,13 +47,16 @@
 				<SortHead label="2FA" column="two-factor" {query} class="max-sm:hidden" />
 				<SortHead label="Uploads" column="uploads" {query} class="max-sm:hidden" />
 				<SortHead label="Joined" column="created" {query} class="max-sm:hidden" />
-				<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				{#if isAdmin}
+					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				{/if}
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
 			{#each list.items as visitor (visitor.id)}
 				<VisitorRow
 					{visitor}
+					canManage={isAdmin}
 					onedit={() => (dialog = { type: 'edit', visitor })}
 					onchangepassword={() => (dialog = { type: 'password', visitor })}
 					onsuspend={() => (dialog = { type: 'suspend', visitor })}

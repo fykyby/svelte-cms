@@ -54,7 +54,7 @@
 {/snippet}
 
 {#snippet chosen()}
-	<ChosenMedia {item} {kind} />
+	<ChosenMedia id={value} {item} {kind} />
 {/snippet}
 
 <PickerField {label} {hideLabel} {issues} {buttons} value={value ? chosen : undefined} />

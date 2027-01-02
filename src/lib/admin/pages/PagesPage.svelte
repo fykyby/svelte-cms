@@ -16,6 +16,7 @@
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { pageListPath } from '../../core/paths.js';
 	import { listPages } from '../../remote/admin-pages.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import type { BulkAction, SearchAction } from '../bulk/bulk-action.js';
 	import BulkActions from '../bulk/BulkActions.svelte';
@@ -39,6 +40,12 @@
 	import UnpublishDialog from './UnpublishDialog.svelte';
 
 	let { config }: { config: CmsConfig } = $props();
+
+	const access = getAccess();
+	const canEdit = $derived(access.can('pages.edit'));
+	const canPublish = $derived(access.can('pages.publish'));
+	const canDelete = $derived(access.can('pages.delete'));
+	const canSelect = $derived(canEdit || canPublish || canDelete);
 
 	const query = $derived(readPageListQuery(page.url));
 	/** For links, which must not lead to the last search while the results of the next one load. */
@@ -75,25 +82,32 @@
 	{#if selection.rows.length}
 		<BulkActions
 			{selection}
-			onpublish={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'publish', pages })}
-			onunpublish={(pages: PageSummary[]) =>
-				(dialog = { type: 'bulk', action: 'unpublish', pages })}
-			ondelete={(pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'delete', pages })}
+			onpublish={canPublish
+				? (pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'publish', pages })
+				: undefined}
+			onunpublish={canPublish
+				? (pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'unpublish', pages })
+				: undefined}
+			ondelete={canDelete
+				? (pages: PageSummary[]) => (dialog = { type: 'bulk', action: 'delete', pages })
+				: undefined}
 		>
-			<ToolbarButton
-				label="Edit titles and descriptions"
-				Icon={PencilLineIcon}
-				onclick={() => (dialog = { type: 'heads', ids: selection.rows.map(({ id }) => id) })}
-			/>
-			<!-- Only those that change something, as there are many buttons already. -->
-			{#if hidden.length}
+			{#if canEdit}
+				<ToolbarButton
+					label="Edit titles and descriptions"
+					Icon={PencilLineIcon}
+					onclick={() => (dialog = { type: 'heads', ids: selection.rows.map(({ id }) => id) })}
+				/>
+				<!-- Only those that change something, as there are many buttons already. -->
+			{/if}
+			{#if canEdit && hidden.length}
 				<ToolbarButton
 					label="Show in search"
 					Icon={SearchCheckIcon}
 					onclick={() => (dialog = { type: 'bulk', action: 'show', pages: hidden })}
 				/>
 			{/if}
-			{#if shown.length}
+			{#if canEdit && shown.length}
 				<ToolbarButton
 					label="Hide from search"
 					Icon={SearchXIcon}
@@ -101,7 +115,7 @@
 				/>
 			{/if}
 		</BulkActions>
-	{:else}
+	{:else if canEdit}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
 			<PlusIcon data-icon="inline-start" /> New page
 		</Button.Root>
@@ -127,7 +141,7 @@
 		<TablePanel>
 			<Table.Header>
 				<Table.Row>
-					<SelectAll {selection} />
+					{#if canSelect}<SelectAll {selection} />{/if}
 					<SortHead label="Path" column="path" {query} write={writePageListQuery} start="path" />
 					<SortHead
 						label="Title"
@@ -170,7 +184,7 @@
 						page={item}
 						list={latest}
 						selected={selection.has(item)}
-						onselect={(selected: boolean) => selection.set(item, selected)}
+						onselect={canSelect ? (selected: boolean) => selection.set(item, selected) : undefined}
 						onduplicate={() => (dialog = { type: 'duplicate', page: item })}
 						onedit={() => (dialog = { type: 'edit', page: item })}
 						onpublish={() => (dialog = { type: 'publish', page: item })}

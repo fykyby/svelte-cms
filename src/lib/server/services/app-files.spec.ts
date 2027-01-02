@@ -72,22 +72,23 @@ afterAll(async () => {
 });
 
 /** Opens a file's link as someone. */
-async function open(id: string, who?: { id: string; role: 'visitor' | 'editor' }) {
-	const url = (await files.get(id))?.url ?? '';
+async function open(id: string, who?: { id: string; role: string; permissions?: string[] }) {
+	const url = (await media.get(id))?.url ?? '';
 	return serveMedia({ method: 'GET', url: new URL(url, 'https://site.test') }, media, {
 		findUser: () => Promise.resolve(who)
 	});
 }
 
 describe('a private file', () => {
-	it('is only sent to its owner and to editors', async () => {
+	it('is only sent to its owner, and to those whose role can see uploads', async () => {
 		const id = await files.upload(pdf(), { owner: 'grace' });
 
 		expect((await open(id)).status).toBe(404);
 		expect((await open(id, { id: 'joan', role: 'visitor' })).status).toBe(404);
 		for (const who of [
-			{ id: 'grace', role: 'visitor' as const },
-			{ id: 'ada', role: 'editor' as const }
+			{ id: 'grace', role: 'visitor' },
+			{ id: 'ada', role: 'admin' },
+			{ id: 'linus', role: 'editor', permissions: ['uploads.view'] }
 		]) {
 			const response = await open(id, who);
 			expect(response.status).toBe(200);
@@ -125,7 +126,37 @@ describe('a private file', () => {
 	it('is not sent to visitors if nobody owns it', async () => {
 		const id = await files.upload(pdf());
 		expect((await open(id, { id: 'grace', role: 'visitor' })).status).toBe(404);
-		expect((await open(id, { id: 'ada', role: 'editor' })).status).toBe(200);
+		expect((await open(id, { id: 'ada', role: 'admin' })).status).toBe(200);
+	});
+
+	it('needs a role that can see uploads, or a private item that has the file', async () => {
+		const id = await files.upload(pdf('Application.pdf'), { owner: 'grace' });
+		const openWith = async (...permissions: string[]) =>
+			(await open(id, { id: 'linus', role: 'editor', permissions })).status;
+
+		expect(await openWith('media.edit', 'uploads.delete')).toBe(404);
+		// Nothing has the file yet.
+		expect(await openWith('collections/messages.view')).toBe(404);
+		await items.putDraft('messages', 'application', { name: 'Grace', attachment: id });
+		expect(await openWith('collections/messages.view')).toBe(200);
+		expect(await openWith('collections/*.view')).toBe(200);
+		expect(await openWith('collections/messages.delete')).toBe(404);
+	});
+
+	it('of the library needs a permission of its own', async () => {
+		const id = await media.upload(pdf('Contract.pdf'), 'private');
+		await items.putDraft('messages', 'contract', { name: 'Grace', attachment: id });
+		const openWith = async (...permissions: string[]) =>
+			(await open(id, { id: 'linus', role: 'editor', permissions })).status;
+
+		expect(await openWith('private-media.view')).toBe(200);
+		expect(await openWith('media.edit', 'uploads.view', 'collections/*.view')).toBe(404);
+		expect((await open(id, { id: 'joan', role: 'visitor' })).status).toBe(404);
+
+		const uploaded = await files.upload(pdf());
+		const shown = await media.upload(pdf());
+		expect(await media.hasPrivate([shown, id])).toBe(true);
+		expect(await media.hasPrivate([shown, uploaded])).toBe(false);
 	});
 });
 
@@ -184,7 +215,7 @@ describe('an upload', () => {
 		const unused = await files.upload(pdf('listed too.pdf'), { public: true });
 		const holder = await items.putDraft('messages', 'holder', { name: 'Joan', attachment: id });
 		const list = async (search: string, usage?: 'used' | 'unused') =>
-			(await uploads.list({ search, page: 1, usage })).items;
+			(await uploads.list({ search, page: 1, usage }, () => true)).items;
 
 		expect(await list('listed', 'used')).toEqual([
 			expect.objectContaining({
@@ -200,6 +231,9 @@ describe('an upload', () => {
 			expect.objectContaining({ id: unused, isPublic: true, owner: null, items: [] })
 		]);
 		expect((await list('joan@example')).map(({ id }) => id)).toEqual([id]);
+		// The list doesn't tell what is in a collection that someone can't see.
+		const hidden = await uploads.list({ search: 'listed.pdf', page: 1 }, () => false);
+		expect(hidden.items[0]?.items.map(({ title }) => title)).not.toContain('Joan');
 
 		await expect(uploads.delete(id)).rejects.toThrow('It belongs to the Message “Joan”');
 		expect(await files.get(id)).toBeDefined();

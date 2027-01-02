@@ -2,6 +2,7 @@ import { and, inArray, notInArray, or, sql, type Column, type SQL } from 'drizzl
 import { findCollection, findPublicCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { findMediaIds, summarize } from '../../core/fields.js';
+import type { GuardedCollection } from '../../core/permissions.js';
 import type { UploadHolder } from '../../core/uploads.js';
 import type { Usage } from '../../core/usage.js';
 import type { Database } from '../db/index.js';
@@ -12,15 +13,22 @@ const SEO_IMAGES = [siteSettings.logo, siteSettings.shareImage];
 /** Those of the whole site. */
 const SITE_IMAGES = [siteSettings.favicon, ...SEO_IMAGES];
 
+/** Whether someone can see the items of a collection. */
+export type IsVisible = (collection: GuardedCollection) => boolean;
+
 /**
  * Where files, items or pages are used, apart from links between them. Their ids are unique, so they
- * can be searched for as text. With `publicOnly`, private items are left out.
+ * can be searched for as text. With `publicOnly`, private items are left out. Those that aren't
+ * `isVisible` to who asks are only mentioned.
  */
 export async function findUsage(
 	db: Pick<Database, 'select' | '$count'>,
 	config: CmsConfig,
 	ids: string[],
-	{ publicOnly = false } = {}
+	{
+		publicOnly = false,
+		isVisible = () => true
+	}: { publicOnly?: boolean; isVisible?: IsVisible } = {}
 ): Promise<Usage> {
 	const find = publicOnly ? findPublicCollection : findCollection;
 	const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items) =>
@@ -60,9 +68,15 @@ export async function findUsage(
 			.filter(({ definition }) => names.has(definition.name))
 			.map(({ definition }) => definition.label),
 		sharedBlocks: usedShared.map(({ name }) => name),
-		items: usedItems
-			.filter(({ collection }) => find(config, collection))
-			.map((item) => describeItem(config, item)),
+		items: [
+			...new Set(
+				usedItems.flatMap((item) => {
+					const collection = find(config, item.collection);
+					if (!collection) return [];
+					return isVisible(collection) ? describeItem(config, item) : 'Private item';
+				})
+			)
+		],
 		siteSettings: usedSettings > 0,
 		seoSettings: usedSeoSettings > 0
 	};
@@ -85,11 +99,12 @@ export function isMentioned(id: Column): SQL {
 	return sql`(${id}::text in (${sql.join([...mentions, ...siteImages], sql` union all `)}))`;
 }
 
-/** The items that have each of these files, drafts included. */
+/** The items that have each of these files, drafts included, as far as someone can see them. */
 export async function findHolders(
 	db: Database,
 	config: CmsConfig,
-	ids: string[]
+	ids: string[],
+	isVisible: IsVisible
 ): Promise<Map<string, UploadHolder[]>> {
 	const holders = new Map<string, UploadHolder[]>();
 	if (!ids.length) return holders;
@@ -100,8 +115,9 @@ export async function findHolders(
 		.orderBy(items.createdAt);
 
 	for (const { id, collection, slug, draft, published } of rows) {
-		const fields = findCollection(config, collection)?.fields;
-		if (!fields) continue;
+		const definition = findCollection(config, collection);
+		if (!definition || !isVisible(definition)) continue;
+		const { fields } = definition;
 		const title = summarize(fields, draft.data) ?? slug;
 		const files = [draft, published].flatMap((content) =>
 			content ? findMediaIds(fields, content.data) : []

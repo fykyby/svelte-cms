@@ -5,6 +5,7 @@
 	import type { PageHead } from '../../core/page-settings.js';
 	import { DESCRIPTION_LENGTH, TITLE_LENGTH } from '../../core/seo.js';
 	import { getPageHeads, savePageHeads } from '../../remote/admin-pages.remote.js';
+	import { getAccess } from '../access.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
 
@@ -20,6 +21,8 @@
 	/** Changes the titles and descriptions of several pages at once. */
 	let { ids, list, mode = 'ask', onclose }: Props = $props();
 
+	const access = getAccess();
+	const canPublish = $derived(access.can('pages.publish'));
 	let open = $state(true);
 	/** The switch, if there is one. */
 	let chosen = $state(false);
@@ -105,9 +108,11 @@
 								<p class="text-subhead text-warning-text">
 									Saved, but not published: visitors still get the old ones.
 								</p>
-								<Button.Root variant="outline" size="sm" onclick={() => putLive(page)}>
-									Put live
-								</Button.Root>
+								{#if canPublish}
+									<Button.Root variant="outline" size="sm" onclick={() => putLive(page)}>
+										Put live
+									</Button.Root>
+								{/if}
 							{/if}
 						</div>
 					{/if}
@@ -145,7 +150,7 @@
 			/>
 			{#if mode === 'live'}
 				<input type="hidden" name={save.fields.live.as('checkbox').name} value="on" />
-			{:else if mode === 'ask' && isLive}
+			{:else if mode === 'ask' && isLive && canPublish}
 				<Field.Root>
 					<div class="flex items-center gap-3">
 						<Switch.Root name={save.fields.live.as('checkbox').name} bind:checked={chosen} />

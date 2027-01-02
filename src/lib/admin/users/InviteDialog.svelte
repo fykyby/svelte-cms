@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
-	import { inviteUserSchema, type UserRole } from '../../core/users.js';
+	import { inviteUserSchema } from '../../core/users.js';
 	import { inviteUser, listUsers } from '../../remote/admin-users.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import FormField from '../FormField.svelte';
@@ -10,7 +10,7 @@
 	let { onclose }: { onclose: () => void } = $props();
 
 	let open = $state(true);
-	let role = $state<UserRole>('editor');
+	let role = $state('');
 
 	const uid = $props.id();
 	const invite = inviteUser.for(uid);

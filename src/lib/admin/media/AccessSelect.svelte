@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Field, Select } from '@fykyby/svelte-ui';
 	import { MEDIA_ACCESS, type MediaAccess } from '../../core/media.js';
+	import { getAccess } from '../access.js';
 	import { getUploadOptions } from '../../remote/admin-media.remote.js';
 
 	interface Props {
@@ -20,11 +21,13 @@
 			'Visitors have to log in to download it, but pages still show its name. Not for images.',
 		private: "Only for the admin panel. Visitors can't see it, so no page can use it."
 	};
+	const seesPrivate = getAccess().can('private-media.view');
 	const { hasVisitors } = $derived(await getUploadOptions());
 	const canLogIn = $derived(!isImage && hasVisitors);
 	const levels = $derived(
 		(Object.keys(MEDIA_ACCESS) as MediaAccess[]).filter(
-			(level) => level !== 'logged-in' || canLogIn || value === level
+			(level) =>
+				value === level || (level === 'logged-in' ? canLogIn : level !== 'private' || seesPrivate)
 		)
 	);
 </script>

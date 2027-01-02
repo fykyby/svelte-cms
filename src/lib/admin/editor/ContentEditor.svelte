@@ -22,9 +22,11 @@
 	import SeoPanel from '../seo/SeoPanel.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import Toolbar from '../Toolbar.svelte';
+	import FieldValues from '../values/FieldValues.svelte';
 	import EditorActions from './EditorActions.svelte';
 	import FieldsForm from './FieldsForm.svelte';
 	import FormPanel from './FormPanel.svelte';
+	import ReadOnlyNote from './ReadOnlyNote.svelte';
 	import {
 		showMistakes,
 		submitDraft,
@@ -70,6 +72,10 @@
 		/** Left out if no page can show it. */
 		preview?: PreviewTarget;
 		save: SaveForm;
+		/** Whether the role can change the draft. */
+		canSave: boolean;
+		/** Whether the role can change what is live. */
+		canPublish: boolean;
 		/** The hidden input that says what is saved. */
 		identity: Snippet;
 		/** Shown above the fields, for what isn't part of the draft. */
@@ -110,6 +116,8 @@
 		status: savedStatus,
 		preview,
 		save,
+		canSave,
+		canPublish,
 		identity,
 		intro,
 		aside,
@@ -225,20 +233,20 @@
 
 {#snippet actions()}
 	<EditorActions
-		form={uid}
+		form={canSave ? uid : undefined}
 		saving={!!save.pending}
 		{unsaved}
 		publishable={savedStatus !== 'published' && savedStatus !== 'empty'}
-		onpublish={publishDialog && askToPublish}
-		ondiscard={discardDialog && savedStatus !== 'draft' && savedStatus !== 'empty'
+		onpublish={publishDialog && canPublish ? askToPublish : undefined}
+		ondiscard={canSave && discardDialog && savedStatus !== 'draft' && savedStatus !== 'empty'
 			? () => (discarding = true)
 			: undefined}
-		{onunpublish}
+		onunpublish={canPublish ? onunpublish : undefined}
 		{preview}
 		{livePath}
-		onseo={seoTarget && preview && seo.toggle}
+		onseo={seo.allowed && seoTarget && preview ? seo.toggle : undefined}
 		{seoOpen}
-		{onduplicate}
+		onduplicate={canSave ? onduplicate : undefined}
 		children={moreActions}
 	/>
 {/snippet}
@@ -254,6 +262,7 @@
 
 <AdminPage {title} {back} {status} fill>
 	<Toolbar {actions} docked />
+	{#if !canSave}<ReadOnlyNote />{/if}
 	<NewerAlert
 		activity={watch.activity}
 		{revision}
@@ -275,12 +284,14 @@
 		>
 			<FormPanel {label}>
 				{#if intro}<div class="mb-6 grid grid-cols-1 gap-6">{@render intro()}</div>{/if}
-				{#if Object.keys(fields).length}
+				{#if !Object.keys(fields).length}
+					<p class="text-muted-foreground">{empty}</p>
+				{:else if canSave}
 					{#key merges}
 						<FieldsForm {fields} bind:values={data} issues={showIssues ? issues : {}} />
 					{/key}
 				{:else}
-					<p class="text-muted-foreground">{empty}</p>
+					<FieldValues {fields} values={data} />
 				{/if}
 			</FormPanel>
 		</div>

@@ -16,6 +16,7 @@
 		getItemDraft,
 		saveItem
 	} from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import DiscardDialog from '../editor/DiscardDialog.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
@@ -36,8 +37,15 @@
 
 	let { config, collection, item }: Props = $props();
 
-	/** What can point to this item. */
-	const sources = $derived(findRelationSources(config, collection.name));
+	const access = getAccess();
+	const canEdit = $derived(access.canUseItems(collection, 'edit'));
+	const canPublish = $derived(access.canUseItems(collection, 'publish'));
+	/** What can point to this item, as far as the role can see it. */
+	const sources = $derived(
+		findRelationSources(config, collection.name).filter((source) =>
+			access.canUseItems(source.collection, 'view')
+		)
+	);
 
 	setEditedItem({
 		get id() {
@@ -98,6 +106,8 @@
 	seo={item.hasPage && !collection.private ? { kind: 'item', id: item.id } : undefined}
 	onduplicate={() => (dialog = 'duplicate')}
 	{save}
+	canSave={canEdit}
+	{canPublish}
 	{deleted}
 	aside={sources.length ? related : undefined}
 	empty="This collection has no fields."
@@ -118,14 +128,17 @@
 				<Field.Label>{SLUG_LABELS[collection.slug]}</Field.Label>
 				<InputGroup.Root>
 					<InputGroup.Input value={item.slug} readonly />
-					<Button.Root
-						variant="ghost"
-						size="sm"
-						aria-label={getEditSlugLabel(collection)}
-						onclick={() => (dialog = 'move')}
-					>
-						Edit
-					</Button.Root>
+					<!-- A new one works at once, so it takes more than editing once the item is live. -->
+					{#if canEdit && (canPublish || item.status === 'draft')}
+						<Button.Root
+							variant="ghost"
+							size="sm"
+							aria-label={getEditSlugLabel(collection)}
+							onclick={() => (dialog = 'move')}
+						>
+							Edit
+						</Button.Root>
+					{/if}
 				</InputGroup.Root>
 				{#if item.path}<Field.Description>Address: {item.path}</Field.Description>{/if}
 			</Field.Root>
@@ -136,7 +149,9 @@
 		<input {...save.fields.id.as('hidden', item.id)} />
 	{/snippet}
 	{#snippet actions()}
-		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
+		{#if access.canUseItems(collection, 'delete')}
+			<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
+		{/if}
 	{/snippet}
 	{#snippet discardDialog(options)}
 		<DiscardDialog name={item.title} {discard} {...options}>

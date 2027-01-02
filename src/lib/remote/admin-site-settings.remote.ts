@@ -15,17 +15,17 @@ import { saveLocationsSchema } from '../core/locations.js';
 import { readProfiles, saveIdentitySchema } from '../core/site-identity.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireAdmin, requireEditor } from '../server/guard.js';
+import { requireEditor, requirePermission } from '../server/guard.js';
 import { getLocations, getSiteIcons } from './pages.remote.js';
 
 export const getSiteSettings = query(async () => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit', 'seo-settings.edit');
 	return (await getServices()).siteSettings.get();
 });
 
 /** What to look at before the site goes live. */
 export const getLaunchChecks = query(async () => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	const { pages, searchEngines, siteSettings } = await getServices();
 	const [settings, hasHomePage] = await Promise.all([siteSettings.get(), pages.isLive('/')]);
 	return checkLaunch({ origin: new URL(searchEngines.toUrl('/')).origin, settings, hasHomePage });
@@ -33,7 +33,7 @@ export const getLaunchChecks = query(async () => {
 
 /** What this server keeps of pages, or null if the app turned that off. */
 export const getPageCacheInfo = query(async (): Promise<PageCacheInfo | null> => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	const { pageCache } = await getServices();
 	return pageCache.isAvailable ? pageCache.getInfo() : null;
 });
@@ -46,7 +46,7 @@ export const hasPageCache = query(async () => {
 
 /** Turns the page cache on or off, and says how long it can keep a page. Works at once. */
 export const savePageCache = form(savePageCacheSchema, async (settings) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await (await getServices()).pageCache.save(settings);
 	await Promise.all([getSiteSettings().refresh(), getPageCacheInfo().refresh()]);
 	return settings;
@@ -54,7 +54,7 @@ export const savePageCache = form(savePageCacheSchema, async (settings) => {
 
 /** Throws out every page that is kept, on all servers. */
 export const clearPageCache = form(async () => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await (await getServices()).pageCache.clear();
 	await getPageCacheInfo().refresh();
 	return { cleared: true };
@@ -78,7 +78,7 @@ export const getSharing = query(async () => {
 
 /** Changes the maintenance message, and turns it on or off. Works at once. */
 export const saveMaintenance = form(saveMaintenanceSchema, async (maintenance) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await (await getServices()).siteSettings.setMaintenance(maintenance);
 	await Promise.all([
 		getSiteSettings().refresh(),
@@ -90,7 +90,7 @@ export const saveMaintenance = form(saveMaintenanceSchema, async (maintenance) =
 
 /** Lets search engines list the site, or hides all of it from them. Works at once. */
 export const saveIndexed = form(saveIndexedSchema, async ({ indexed }) => {
-	await requireAdmin();
+	await requirePermission('seo-settings.edit');
 	await (await getServices()).siteSettings.setIndexed(indexed);
 	await Promise.all([getSiteSettings().refresh(), getSiteStatus().refresh()]);
 	return { indexed };
@@ -98,7 +98,7 @@ export const saveIndexed = form(saveIndexedSchema, async ({ indexed }) => {
 
 /** Chooses the image that the icons of the site are made from. */
 export const saveFavicon = form(saveSiteImageSchema, async ({ image }) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await orInvalid((await getServices()).siteSettings.setFavicon(image || null));
 	await Promise.all([
 		getSiteSettings().refresh(),
@@ -110,7 +110,7 @@ export const saveFavicon = form(saveSiteImageSchema, async ({ image }) => {
 
 /** Chooses what shared links show for pages without an image of their own. */
 export const saveShareImage = form(saveSiteImageSchema, async ({ image }) => {
-	await requireAdmin();
+	await requirePermission('seo-settings.edit');
 	await orInvalid((await getServices()).siteSettings.setShareImage(image || null));
 	await Promise.all([getSiteSettings().refresh(), getSharing().refresh()]);
 	return { image };
@@ -118,7 +118,7 @@ export const saveShareImage = form(saveSiteImageSchema, async ({ image }) => {
 
 /** Says who runs the site. */
 export const saveIdentity = form(saveIdentitySchema, async ({ logo, profiles, ...identity }) => {
-	await requireAdmin();
+	await requirePermission('seo-settings.edit');
 	const { siteSettings } = await getServices();
 	await orInvalid(
 		siteSettings.setIdentity({ ...identity, profiles: readProfiles(profiles) }, logo || null)
@@ -133,7 +133,7 @@ export const saveIdentity = form(saveIdentitySchema, async ({ logo, profiles, ..
 
 /** Says where customers can come, and when. */
 export const saveLocations = form(saveLocationsSchema, async ({ locations }) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await (await getServices()).siteSettings.setLocations(locations);
 	await Promise.all([getSiteSettings().refresh(), getLocations().refresh()]);
 	return { count: locations.length };
@@ -141,7 +141,7 @@ export const saveLocations = form(saveLocationsSchema, async ({ locations }) => 
 
 /** Changes what breadcrumbs call the home page. */
 export const saveHomeLabel = form(saveHomeLabelSchema, async ({ label }) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await (await getServices()).siteSettings.setHomeLabel(label);
 	await getSiteSettings().refresh();
 	return { label };
@@ -149,7 +149,7 @@ export const saveHomeLabel = form(saveHomeLabelSchema, async ({ label }) => {
 
 /** Saves the codes that show search engines whose site it is. */
 export const saveVerification = form(saveVerificationSchema, async (codes) => {
-	await requireAdmin();
+	await requirePermission('seo-settings.edit');
 	await (await getServices()).siteSettings.setVerification(codes);
 	await getSiteSettings().refresh();
 	return codes;
@@ -157,7 +157,7 @@ export const saveVerification = form(saveVerificationSchema, async (codes) => {
 
 /** Asks crawlers that collect texts to train AI models to stay away, or lets them in. */
 export const saveAiTraining = form(saveAiTrainingSchema, async ({ blocked }) => {
-	await requireAdmin();
+	await requirePermission('seo-settings.edit');
 	await (await getServices()).siteSettings.setAiTrainingBlocked(blocked);
 	await getSiteSettings().refresh();
 	return { blocked };
@@ -165,7 +165,7 @@ export const saveAiTraining = form(saveAiTrainingSchema, async ({ blocked }) => 
 
 /** Chooses the page for addresses that lead nowhere. Works at once. */
 export const saveNotFoundPage = form(savePageChoiceSchema, async ({ page }) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await orInvalid((await getServices()).siteSettings.setNotFoundPage(page || null));
 	await Promise.all([getSiteSettings().refresh(), getLaunchChecks().refresh()]);
 	return { page };
@@ -173,7 +173,7 @@ export const saveNotFoundPage = form(savePageChoiceSchema, async ({ page }) => {
 
 /** Chooses the page for all other errors. Works at once. */
 export const saveErrorPage = form(savePageChoiceSchema, async ({ page }) => {
-	await requireAdmin();
+	await requirePermission('site-settings.edit');
 	await orInvalid((await getServices()).siteSettings.setErrorPage(page || null));
 	await Promise.all([getSiteSettings().refresh(), getLaunchChecks().refresh()]);
 	return { page };

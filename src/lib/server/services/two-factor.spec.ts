@@ -255,14 +255,22 @@ it('looks for who sent a request once, unless it can change them', async () => {
 	expect(await auth.getSiteUser(reading)).toMatchObject({ name: 'Newer' });
 });
 
-it('gets a session and its user with one query', async () => {
+it('gets a session and its user with one query, and what a role allows with another', async () => {
 	const browser = openBrowser();
 	await signIn(browser);
 	const { db } = connection;
 	const [joined, single] = [vi.spyOn(db.query.session, 'findFirst'), vi.spyOn(db, 'select')];
 	try {
 		expect(await auth.getUser(browser.request())).toMatchObject({ name: 'Grace', role: 'editor' });
-		expect([joined.mock.calls.length, single.mock.calls.length]).toEqual([1, 0]);
+		expect([joined.mock.calls.length, single.mock.calls.length]).toEqual([1, 1]);
+		// Visitors and admins have no such role.
+		for (const role of ['visitor', 'admin']) {
+			await db.update(user).set({ role });
+			joined.mockClear();
+			single.mockClear();
+			expect(await auth.getSiteUser(browser.request())).toMatchObject({ role });
+			expect([joined.mock.calls.length, single.mock.calls.length]).toEqual([1, 0]);
+		}
 	} finally {
 		joined.mockRestore();
 		single.mockRestore();

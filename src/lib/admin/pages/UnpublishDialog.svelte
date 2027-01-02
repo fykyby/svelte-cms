@@ -3,10 +3,12 @@
 	import { untrack } from 'svelte';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { listPages, unpublishPage } from '../../remote/admin-pages.remote.js';
+	import { getAccess } from '../access.js';
 	import GoneDialog from '../redirects/GoneDialog.svelte';
 
 	let { page, onclose }: { page: PageSummary; onclose: () => void } = $props();
 
+	const access = getAccess();
 	let open = $state(true);
 	/** The path that leads nowhere now, to offer a redirect. */
 	let gone = $state.raw<string>();
@@ -23,7 +25,7 @@
 	});
 
 	function finish() {
-		if (gone) offering = true;
+		if (gone && access.can('redirects.edit')) offering = true;
 		else onclose();
 	}
 </script>

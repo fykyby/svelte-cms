@@ -19,6 +19,8 @@
 		settings: Record<string, unknown>;
 		/** While the content for the copy is loading. */
 		detaching: boolean;
+		/** Whether the role can only look at it. */
+		readOnly: boolean;
 		onsettings: () => void;
 		ondetach: () => void;
 		/** Adds the same shared block again. */
@@ -32,6 +34,7 @@
 		definition,
 		settings,
 		detaching,
+		readOnly,
 		onsettings,
 		ondetach,
 		onduplicate,
@@ -44,43 +47,45 @@
 <FormPanel {label}>
 	{#snippet header()}
 		<Heading.Root level={2} class="min-w-0 truncate text-headline">{label}</Heading.Root>
-		<div class="flex flex-wrap gap-3">
-			{#if shared && definition}
+		{#if !readOnly}
+			<div class="flex flex-wrap gap-3">
+				{#if shared && definition}
+					<Button.Root
+						variant="outline"
+						size="sm"
+						aria-label="Detach {label}"
+						class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
+						loading={detaching}
+						onclick={ondetach}
+					>
+						<UnlinkIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Detach</span>
+					</Button.Root>
+				{/if}
+				{#if definition}
+					<BlockSettingsButton {label} {definition} {settings} onclick={onsettings} />
+				{/if}
+				{#if shared && definition}
+					<Button.Root
+						variant="outline"
+						size="sm"
+						aria-label="Duplicate {label}"
+						class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
+						onclick={() => onduplicate(label)}
+					>
+						<CopyIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Duplicate</span>
+					</Button.Root>
+				{/if}
 				<Button.Root
 					variant="outline"
 					size="sm"
-					aria-label="Detach {label}"
+					aria-label="Remove {label}"
 					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
-					loading={detaching}
-					onclick={ondetach}
+					onclick={() => onremove(label)}
 				>
-					<UnlinkIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Detach</span>
+					<TrashIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Remove</span>
 				</Button.Root>
-			{/if}
-			{#if definition}
-				<BlockSettingsButton {label} {definition} {settings} onclick={onsettings} />
-			{/if}
-			{#if shared && definition}
-				<Button.Root
-					variant="outline"
-					size="sm"
-					aria-label="Duplicate {label}"
-					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
-					onclick={() => onduplicate(label)}
-				>
-					<CopyIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Duplicate</span>
-				</Button.Root>
-			{/if}
-			<Button.Root
-				variant="outline"
-				size="sm"
-				aria-label="Remove {label}"
-				class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
-				onclick={() => onremove(label)}
-			>
-				<TrashIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Remove</span>
-			</Button.Root>
-		</div>
+			</div>
+		{/if}
 	{/snippet}
 	<div class="grid justify-items-start gap-4">
 		{#if !shared}

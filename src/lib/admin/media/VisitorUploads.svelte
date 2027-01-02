@@ -14,6 +14,7 @@
 		type UploadSummary
 	} from '../../core/uploads.js';
 	import { deleteUploads, listUploads } from '../../remote/admin-uploads.remote.js';
+	import { getAccess } from '../access.js';
 	import BulkActions from '../bulk/BulkActions.svelte';
 	import BulkDialog from '../bulk/BulkDialog.svelte';
 	import SelectAll from '../bulk/SelectAll.svelte';
@@ -37,6 +38,8 @@
 		value,
 		label: MEDIA_USAGES[value]
 	}));
+
+	const canDelete = getAccess().can('uploads.delete');
 
 	const selection = new Selection(
 		() => list.items,
@@ -91,7 +94,7 @@
 	<TablePanel>
 		<Table.Header>
 			<Table.Row>
-				<SelectAll {selection} />
+				{#if canDelete}<SelectAll {selection} />{/if}
 				<SortHead label="Name" column="name" {query} write={writeUploadListQuery} />
 				<SortHead
 					label="Uploaded by"
@@ -125,7 +128,7 @@
 					<SelectRow
 						{name}
 						selected={selection.has(file)}
-						onselect={(selected: boolean) => selection.set(file, selected)}
+						onselect={canDelete ? (selected: boolean) => selection.set(file, selected) : undefined}
 					/>
 					<!-- `max-w-0` lets long text be cut off instead of widening the table. -->
 					<Table.Cell class="w-full max-w-0 sm:w-1/2">
@@ -158,15 +161,17 @@
 						{showMoment(createdAt)}
 					</Table.Cell>
 					<Table.Cell>
-						<Button.Root
-							variant="ghost"
-							size="icon"
-							aria-label="Delete {name}"
-							title="Delete"
-							onclick={() => (deleted = [file])}
-						>
-							<TrashIcon />
-						</Button.Root>
+						{#if canDelete}
+							<Button.Root
+								variant="ghost"
+								size="icon"
+								aria-label="Delete {name}"
+								title="Delete"
+								onclick={() => (deleted = [file])}
+							>
+								<TrashIcon />
+							</Button.Root>
+						{/if}
 					</Table.Cell>
 				</Table.Row>
 			{/each}

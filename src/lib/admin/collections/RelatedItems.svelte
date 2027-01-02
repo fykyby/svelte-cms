@@ -4,6 +4,7 @@
 	import { collectionPath, itemEditorPath } from '../../core/paths.js';
 	import type { RelationSource } from '../../core/relations.js';
 	import { listItems } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import StatusBadge from '../StatusBadge.svelte';
 	import RelateDialog from './RelateDialog.svelte';
 
@@ -20,6 +21,7 @@
 	/** The items whose relation points to an item, such as the posts of a category. */
 	let { item, source }: Props = $props();
 
+	const access = getAccess();
 	const collection = $derived(source.collection);
 	const filters = $derived({ [source.path]: item.id });
 	const list = $derived(
@@ -29,7 +31,9 @@
 		source.field.unique ? collection.itemLabel.toLowerCase() : collection.label.toLowerCase()
 	);
 	/** An entry in a list has other fields, which can only be filled in there. */
-	const canChoose = $derived(!source.path.includes('.') && !collection.readOnly);
+	const canChoose = $derived(
+		!source.path.includes('.') && !collection.readOnly && access.canUseItems(collection, 'edit')
+	);
 
 	let choosing = $state(false);
 </script>

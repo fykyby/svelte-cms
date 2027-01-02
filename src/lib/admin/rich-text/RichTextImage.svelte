@@ -9,6 +9,7 @@
 	import { flushSync, type Component } from 'svelte';
 	import { MAX_ROW_IMAGES } from '../../core/rich-text.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
+	import MissingMedia from '../media/MissingMedia.svelte';
 
 	interface Props {
 		/** The id of the image. */
@@ -45,10 +46,11 @@
 	}
 </script>
 
-{#snippet placeholder(text: string)}
+<!-- Without a text, it says why there is no image. -->
+{#snippet placeholder(text?: string)}
 	<div class="flex flex-col items-center gap-2 p-4 text-center text-subhead text-muted-foreground">
 		<ImageIcon class="size-6" />
-		{text}
+		{#if text}{text}{:else}<span><MissingMedia {id} kind="image" /></span>{/if}
 	</div>
 {/snippet}
 
@@ -76,7 +78,7 @@
 					class="h-auto max-h-full w-auto max-w-full rounded-item"
 				/>
 			{:else}
-				{@render placeholder('This image was deleted.')}
+				{@render placeholder()}
 			{/if}
 			{#snippet pending()}{@render placeholder('Loading…')}{/snippet}
 			{#snippet failed()}{@render placeholder('This image could not be loaded.')}{/snippet}

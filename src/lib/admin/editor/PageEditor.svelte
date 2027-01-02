@@ -20,6 +20,7 @@
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { discardPageDraft, getPageDraft, savePage } from '../../remote/admin-pages.remote.js';
 	import { getSharedContent } from '../../remote/admin-shared-blocks.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import { announceMerge } from '../conflicts/announce-merge.js';
 	import ConflictDialog from '../conflicts/ConflictDialog.svelte';
@@ -53,6 +54,7 @@
 		type EditorBlock,
 		type OwnBlock
 	} from './editor-state.svelte.js';
+	import ReadOnlyNote from './ReadOnlyNote.svelte';
 	import SharedBlockPanel from './SharedBlockPanel.svelte';
 	import { showMistakes, submitDraft } from './submit-draft.js';
 	import UnsavedGuard from './UnsavedGuard.svelte';
@@ -67,6 +69,11 @@
 	const save = savePage.for(untrack(() => page.id));
 	const discard = discardPageDraft.for(untrack(() => page.id));
 	const watch = untrack(() => new DraftWatch({ kind: 'page', id: page.id }));
+
+	const access = getAccess();
+	const canEdit = $derived(access.can('pages.edit'));
+	const canPublish = $derived(access.can('pages.publish'));
+	const canShare = $derived(access.can('shared-blocks.edit'));
 
 	const uid = $props.id();
 	const listPath = $derived(pageListPath(readPageListQuery(route.url)));
@@ -269,25 +276,37 @@
 {#snippet actions()}
 	<!-- A page for the items of a collection has no address of its own. -->
 	<EditorActions
-		form={uid}
+		form={canEdit ? uid : undefined}
 		saving={!!save.pending}
 		unsaved={editor.unsaved}
 		publishable={page.status !== 'published'}
-		onpublish={askToPublish}
-		ondiscard={page.status === 'draft' ? undefined : () => (dialog = { type: 'discard' })}
-		onunpublish={page.status === 'draft' ? undefined : () => (dialog = { type: 'unpublish' })}
+		onpublish={canPublish ? askToPublish : undefined}
+		ondiscard={!canEdit || page.status === 'draft'
+			? undefined
+			: () => (dialog = { type: 'discard' })}
+		onunpublish={!canPublish || page.status === 'draft'
+			? undefined
+			: () => (dialog = { type: 'unpublish' })}
 		preview={page.preview}
 		livePath={page.status === 'draft' || page.collection ? undefined : page.path}
-		onseo={page.collection ? undefined : seo.toggle}
+		onseo={page.collection || !seo.allowed ? undefined : seo.toggle}
 		{seoOpen}
-		onduplicate={page.collection ? undefined : () => (dialog = { type: 'duplicate' })}
+		onduplicate={!canEdit || page.collection ? undefined : () => (dialog = { type: 'duplicate' })}
 	>
-		<ToolbarButton
-			label="Settings"
-			Icon={SettingsIcon}
-			onclick={() => (dialog = { type: 'settings' })}
-		/>
-		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = { type: 'delete' })} />
+		{#if canEdit}
+			<ToolbarButton
+				label="Settings"
+				Icon={SettingsIcon}
+				onclick={() => (dialog = { type: 'settings' })}
+			/>
+		{/if}
+		{#if access.can('pages.delete')}
+			<ToolbarButton
+				label="Delete"
+				Icon={TrashIcon}
+				onclick={() => (dialog = { type: 'delete' })}
+			/>
+		{/if}
 	</EditorActions>
 {/snippet}
 
@@ -297,13 +316,15 @@
 {/snippet}
 
 {#snippet addButton()}
-	<AddBlock
-		{config}
-		collection={page.collection}
-		class={current && 'w-full'}
-		onadd={add}
-		onaddshared={addShared}
-	/>
+	{#if canEdit}
+		<AddBlock
+			{config}
+			collection={page.collection}
+			class={current && 'w-full'}
+			onadd={add}
+			onaddshared={addShared}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet emptyPage()}
@@ -311,7 +332,9 @@
 		<EmptyState.Icon><LayersIcon /></EmptyState.Icon>
 		<EmptyState.Header>
 			<EmptyState.Title level={2}>This page is empty</EmptyState.Title>
-			<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
+			{#if canEdit}
+				<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
+			{/if}
 		</EmptyState.Header>
 		<EmptyState.Actions>{@render addButton()}</EmptyState.Actions>
 	</EmptyState.Root>
@@ -324,6 +347,7 @@
 	fill
 >
 	<Toolbar {actions} docked />
+	{#if !canEdit}<ReadOnlyNote />{/if}
 	<NewerAlert
 		activity={watch.activity}
 		revision={editor.revision}
@@ -366,7 +390,10 @@
 						{addButton}
 						onopen={openForm}
 						{detaching}
-						onshare={(block: OwnBlock) => (dialog = { type: 'share', block })}
+						readOnly={!canEdit}
+						onshare={canShare
+							? (block: OwnBlock) => (dialog = { type: 'share', block })
+							: undefined}
 						ondetach={detach}
 						onsettings={openSettings}
 						onduplicate={duplicate}
@@ -391,6 +418,7 @@
 								definition={currentShared && editor.definition(currentShared.type)}
 								settings={current.settings}
 								{detaching}
+								readOnly={!canEdit}
 								onsettings={() => openSettings(current)}
 								ondetach={() => detach(current.id, current.shared)}
 								onduplicate={duplicateCurrent}
@@ -404,7 +432,8 @@
 								{collection}
 								issues={(showIssues && editor.issues[current.id]) || {}}
 								onsettings={() => openSettings(current)}
-								onshare={() => (dialog = { type: 'share', block: current })}
+								readOnly={!canEdit}
+								onshare={canShare ? () => (dialog = { type: 'share', block: current }) : undefined}
 								onduplicate={duplicateCurrent}
 								onremove={askToRemoveCurrent}
 							/>

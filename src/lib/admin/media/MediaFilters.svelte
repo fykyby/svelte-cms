@@ -8,6 +8,7 @@
 		type MediaType,
 		type MediaView
 	} from '../../core/media.js';
+	import { getAccess } from '../access.js';
 	import FilterMenu from '../FilterMenu.svelte';
 
 	interface Props {
@@ -20,6 +21,7 @@
 	/** One menu for each thing that files can be filtered by. */
 	let { view, typeOnly = false, onchange }: Props = $props();
 
+	const access = getAccess();
 	const toOptions = <T extends string>(labels: Record<T, string>) =>
 		(Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 </script>
@@ -40,7 +42,9 @@
 	<FilterMenu
 		label="Access"
 		value={view.access}
-		options={toOptions(MEDIA_ACCESS)}
+		options={toOptions(MEDIA_ACCESS).filter(
+			({ value }) => value !== 'private' || access.can('private-media.view')
+		)}
 		onchange={(access: MediaView['access']) => onchange({ access })}
 	/>
 	<FilterMenu

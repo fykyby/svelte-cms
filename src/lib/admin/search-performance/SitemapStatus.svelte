@@ -3,11 +3,11 @@
 	import { showDate } from '../../core/admin-dates.js';
 	import { SITEMAP_PATH } from '../../core/paths.js';
 	import { getSitemapStatus, submitSitemap } from '../../remote/admin-search-performance.remote.js';
-	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import { getAccess } from '../access.js';
 
 	/** Whether Google knows the sitemap. */
 	const status = getSitemapStatus();
-	const user = $derived(await getCurrentUser());
+	const access = getAccess();
 
 	const form = submitSitemap.enhance(async (form) => {
 		if (!(await form.submit().updates()) || !submitSitemap.result) return;
@@ -34,7 +34,7 @@
 		<h2 class="text-subhead font-medium">Sitemap</h2>
 		<p class="text-subhead text-muted-foreground">{SITEMAP_PATH}: {text}</p>
 	</div>
-	{#if user?.role === 'admin'}
+	{#if access.can('seo-settings.edit')}
 		<form {...form}>
 			<Button.Root type="submit" variant="outline" loading={!!submitSitemap.pending}>
 				{status.current?.data ? 'Submit again' : 'Submit to Google'}

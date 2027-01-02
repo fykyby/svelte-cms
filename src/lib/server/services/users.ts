@@ -6,12 +6,11 @@ import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { INVITATION_PATH } from '../../core/paths.js';
 import {
 	INVITATION_DAYS,
-	USER_ROLES,
+	ADMIN_ROLE,
 	VISITOR_ROLE,
 	type CmsUser,
 	type SiteUser,
 	type SentInvitation,
-	type UserRole,
 	type UserSummary
 } from '../../core/users.js';
 import { createAuth, type AuthOptions } from '../auth.js';
@@ -19,6 +18,7 @@ import type { Database } from '../db/index.js';
 import {
 	account,
 	invitations,
+	roles,
 	session,
 	signUps,
 	twoFactor,
@@ -30,11 +30,12 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy } from '../sorting.js';
 import { FieldError, isUniqueViolation } from './errors.js';
+import { requireRole } from './roles.js';
 
 export type UserService = ReturnType<typeof createUserService>;
 
 /** Other users have nothing to do with the admin panel, so it doesn't show or change them. */
-export const canUseAdmin = inArray(user.role, [...USER_ROLES]);
+export const canUseAdmin = sql`(${user.role} = ${ADMIN_ROLE} or ${user.role} in (select ${roles.id} from ${roles}))`;
 
 /** Those who can use the admin panel, and visitors. */
 const hasAccount = or(canUseAdmin, eq(user.role, VISITOR_ROLE));
@@ -68,7 +69,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 						id: sql<string>`${user.id}`.as('id'),
 						name: sql<string | null>`${user.name}`.as('name'),
 						email: sql<string>`${user.email}`.as('email'),
-						role: sql<UserRole>`${user.role}`.as('role'),
+						role: sql<string>`${user.role}`.as('role'),
 						suspended: sql<boolean>`${user.suspended}`.as('suspended'),
 						twoFactor: sql<boolean>`${user.twoFactorEnabled} is true`.as('two_factor'),
 						invitation: sql<UserSummary['invitation'] | null>`null::text`.as('invitation')
@@ -80,7 +81,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 						id: sql<string>`${invitations.id}::text`.as('id'),
 						name: sql<string | null>`null::text`.as('name'),
 						email: sql<string>`${invitations.email}`.as('email'),
-						role: sql<UserRole>`${invitations.role}`.as('role'),
+						role: sql<string>`${invitations.role}`.as('role'),
 						suspended: sql<boolean>`false`.as('suspended'),
 						twoFactor: sql<boolean>`false`.as('two_factor'),
 						invitation: sql<
@@ -92,16 +93,35 @@ export function createUserService(db: Database, options: AuthOptions) {
 					.from(invitations)
 					.where(contains(search, invitations.email))
 			).as('people');
+			// With names of their own, as `people` has an `id` and a `name` too.
+			const names = db
+				.select({
+					roleId: sql<string>`${roles.id}`.as('role_id'),
+					name: sql<string>`${roles.name}`.as('role_name')
+				})
+				.from(roles)
+				.as('names');
+			const roleName = sql<string>`coalesce(${names.name}, 'Admin')`;
 
 			const list = await paginate(page, db.$count(people), ({ limit, offset }) =>
 				db
-					.select()
+					.select({
+						id: people.id,
+						name: people.name,
+						email: people.email,
+						role: people.role,
+						roleName,
+						suspended: people.suspended,
+						twoFactor: people.twoFactor,
+						invitation: people.invitation
+					})
 					.from(people)
+					.leftJoin(names, eq(names.roleId, people.role))
 					.orderBy(
 						...sortBy(sort, {
 							name: sql`lower(${people.name})`,
 							email: sql`${people.email}`,
-							role: sql`${people.role}`,
+							role: sql`lower(${roleName})`,
 							'two-factor': sql`${people.twoFactor}`
 						}),
 						sql`${people.name} is not null`,
@@ -125,7 +145,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 		 * Lets someone create an account. Emails them the link, or returns it if that isn't possible. A
 		 * visitor who has one can use the admin panel with it at once.
 		 */
-		async invite({ email, role }: { email: string; role: UserRole }): Promise<SentInvitation> {
+		async invite({ email, role }: { email: string; role: string }): Promise<SentInvitation> {
 			const [taken] = await db
 				.select({ id: user.id, role: user.role, suspended: user.suspended })
 				.from(user)
@@ -137,18 +157,24 @@ export function createUserService(db: Database, options: AuthOptions) {
 			}
 			// They already proved that they read these emails, and have a password.
 			if (taken?.role === VISITOR_ROLE) {
-				await db.update(user).set({ role }).where(eq(user.id, taken.id));
-				await db.delete(invitations).where(eq(invitations.email, email));
+				await db.transaction(async (tx) => {
+					await requireRole(tx, role);
+					await tx.update(user).set({ role }).where(eq(user.id, taken.id));
+					await tx.delete(invitations).where(eq(invitations.email, email));
+				});
 				return { email, upgraded: true };
 			}
 			if (taken) throw new FieldError('There is already a user with this email');
 
 			const { token, values } = createToken();
-			const saved = await db
-				.insert(invitations)
-				.values({ email, role, ...values })
-				.onConflictDoNothing()
-				.returning({ id: invitations.id });
+			const saved = await db.transaction(async (tx) => {
+				await requireRole(tx, role);
+				return tx
+					.insert(invitations)
+					.values({ email, role, ...values })
+					.onConflictDoNothing()
+					.returning({ id: invitations.id });
+			});
 			if (!saved.length) throw new FieldError('This person has already been invited');
 
 			return send(email, token);
@@ -210,7 +236,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 		 */
 		async update(
 			id: string,
-			{ name, email, role }: { name: string; email: string; role: UserRole },
+			{ name, email, role }: { name: string; email: string; role: string },
 			by: CmsUser
 		): Promise<void> {
 			if (id === by.id) throw new ContentError('Change your own account on the account page');
@@ -310,16 +336,12 @@ export function createUserService(db: Database, options: AuthOptions) {
  * admins who remove or suspend each other at the same moment: they take turns here, as this locks the
  * rows of all admins.
  */
-async function keepAnAdmin(
-	tx: Pick<Database, 'select'>,
-	id: string,
-	role?: UserRole
-): Promise<void> {
-	if (role === 'admin') return;
+async function keepAnAdmin(tx: Pick<Database, 'select'>, id: string, role?: string): Promise<void> {
+	if (role === ADMIN_ROLE) return;
 	const admins = await tx
 		.select({ id: user.id })
 		.from(user)
-		.where(and(eq(user.role, 'admin'), eq(user.suspended, false)))
+		.where(and(eq(user.role, ADMIN_ROLE), eq(user.suspended, false)))
 		.orderBy(user.id)
 		.for('update');
 	if (!admins.some((admin) => admin.id !== id)) {
@@ -335,11 +357,14 @@ export async function changeAccount(
 	db: Database,
 	id: string,
 	allowed: SQL,
-	values: { name: string; email: string; role?: UserRole }
+	values: { name: string; email: string; role?: string }
 ): Promise<void> {
 	try {
 		await db.transaction(async (tx) => {
-			if (values.role) await keepAnAdmin(tx, id, values.role);
+			if (values.role) {
+				await requireRole(tx, values.role);
+				await keepAnAdmin(tx, id, values.role);
+			}
 			const [current] = await tx
 				.select({ email: user.email })
 				.from(user)

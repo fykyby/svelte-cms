@@ -5,6 +5,7 @@
 	import type { RelatedTitle } from '../../core/item-lists.js';
 	import type { RelationSource } from '../../core/relations.js';
 	import { listItems, relateItems } from '../../remote/admin-collections.remote.js';
+	import { getAccess } from '../access.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import ItemChooser from './ItemChooser.svelte';
 
@@ -21,6 +22,7 @@
 	/** Chooses many items at once that point to one, such as the posts of a category. */
 	let { item, source, holders, onclose }: Props = $props();
 
+	const access = getAccess();
 	let open = $state(true);
 	let live = $state(false);
 	/** What differs from now, by the id of the item. */
@@ -112,7 +114,7 @@
 					JSON.stringify({ add: added, remove: removed, live })
 				)}
 			/>
-			{#if !collection.private}
+			{#if !collection.private && access.canUseItems(collection, 'publish')}
 				<Field.Root>
 					<div class="flex items-center gap-3">
 						<Switch.Root bind:checked={live} />

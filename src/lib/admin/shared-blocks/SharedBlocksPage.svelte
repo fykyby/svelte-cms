@@ -8,6 +8,7 @@
 	import { readListQuery } from '../../core/pagination.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
 	import { listSharedBlocks } from '../../remote/admin-shared-blocks.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import BulkActions from '../bulk/BulkActions.svelte';
 	import SelectAll from '../bulk/SelectAll.svelte';
@@ -26,6 +27,11 @@
 	import SharedBlockRow from './SharedBlockRow.svelte';
 
 	let { config }: { config: CmsConfig } = $props();
+
+	const access = getAccess();
+	const canPublish = $derived(access.can('shared-blocks.publish'));
+	const canDelete = $derived(access.can('shared-blocks.delete'));
+	const canSelect = $derived(canPublish || canDelete);
 
 	const query = $derived(readListQuery(page.url));
 	/** For links, which must not lead to the last search while the results of the next one load. */
@@ -56,12 +62,14 @@
 	{#if selection.rows.length}
 		<BulkActions
 			{selection}
-			onpublish={(blocks: SharedBlockSummary[]) =>
-				(dialog = { type: 'bulk', action: 'publish', blocks })}
-			ondelete={(blocks: SharedBlockSummary[]) =>
-				(dialog = { type: 'bulk', action: 'delete', blocks })}
+			onpublish={canPublish
+				? (blocks: SharedBlockSummary[]) => (dialog = { type: 'bulk', action: 'publish', blocks })
+				: undefined}
+			ondelete={canDelete
+				? (blocks: SharedBlockSummary[]) => (dialog = { type: 'bulk', action: 'delete', blocks })
+				: undefined}
 		/>
-	{:else}
+	{:else if access.can('shared-blocks.edit')}
 		<Button.Root onclick={() => (choosing = true)}>
 			<PlusIcon data-icon="inline-start" /> New shared block
 		</Button.Root>
@@ -77,7 +85,7 @@
 		<TablePanel>
 			<Table.Header>
 				<Table.Row>
-					<SelectAll {selection} />
+					{#if canSelect}<SelectAll {selection} />{/if}
 					<SortHead label="Name" column="name" {query} start="name" />
 					<SortHead label="Block" column="type" {query} start="name" class="max-sm:hidden" />
 					<SortHead
@@ -97,7 +105,7 @@
 						{block}
 						type={findBlock(config, block.type)?.definition.label ?? block.type}
 						selected={selection.has(block)}
-						onselect={(selected: boolean) => selection.set(block, selected)}
+						onselect={canSelect ? (selected: boolean) => selection.set(block, selected) : undefined}
 						onduplicate={() => (dialog = { type: 'duplicate', block })}
 						onrename={() => (dialog = { type: 'rename', block })}
 						ondelete={() => (dialog = { type: 'delete', block })}

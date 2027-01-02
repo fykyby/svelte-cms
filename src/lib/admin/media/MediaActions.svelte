@@ -7,10 +7,12 @@
 	import { page } from '$app/state';
 	import { describeUploadLimit, IMAGE_TYPES, type MediaItem } from '../../core/media.js';
 	import { getUploadOptions } from '../../remote/admin-media.remote.js';
+	import { getAccess } from '../access.js';
 	import UploadTask from './UploadTask.svelte';
 
 	let { item, ondelete }: { item: MediaItem; ondelete: () => void } = $props();
 
+	const access = getAccess();
 	const { limit } = $derived(await getUploadOptions());
 	let input: HTMLInputElement;
 	let replacement = $state.raw<File>();
@@ -70,11 +72,15 @@
 		</Tooltip.Trigger>
 		<Tooltip.Content>Copy link</Tooltip.Content>
 	</Tooltip.Root>
-	{@render action('Replace', ReplaceIcon, {
-		loading: !!replacement,
-		onclick: () => input.click()
-	})}
-	{@render action('Delete', TrashIcon, { onclick: ondelete })}
+	{#if access.can('media.publish')}
+		{@render action('Replace', ReplaceIcon, {
+			loading: !!replacement,
+			onclick: () => input.click()
+		})}
+	{/if}
+	{#if access.can('media.delete')}
+		{@render action('Delete', TrashIcon, { onclick: ondelete })}
+	{/if}
 </div>
 
 <input

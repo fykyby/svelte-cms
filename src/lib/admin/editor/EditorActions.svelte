@@ -12,13 +12,13 @@
 	import ToolbarButton from '../ToolbarButton.svelte';
 
 	interface Props {
-		/** The id of the form that saves the draft. */
-		form: string;
+		/** The id of the form that saves the draft. Left out if the role can't change it. */
+		form?: string;
 		saving: boolean;
 		unsaved: boolean;
 		/** Whether what is saved can go live. */
 		publishable: boolean;
-		/** Left out if there are no drafts. */
+		/** Left out if there are no drafts, or the role can't publish. */
 		onpublish?: () => void;
 		/** Goes back to what is live. Left out if nothing is. */
 		ondiscard?: () => void;
@@ -55,15 +55,17 @@
 	}: Props = $props();
 </script>
 
-<ToolbarButton
-	label="Save"
-	Icon={SaveIcon}
-	type="submit"
-	variant={onpublish ? undefined : 'default'}
-	{form}
-	loading={saving}
-	disabled={!unsaved}
-/>
+{#if form}
+	<ToolbarButton
+		label="Save"
+		Icon={SaveIcon}
+		type="submit"
+		variant={onpublish ? undefined : 'default'}
+		{form}
+		loading={saving}
+		disabled={!unsaved}
+	/>
+{/if}
 {#if onpublish}
 	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
 	<ToolbarButton

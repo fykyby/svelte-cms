@@ -1,3 +1,4 @@
+import { error } from '@sveltejs/kit';
 import { match } from '$app/paths';
 import { command, query } from '$app/server';
 import { findHeadingProblems } from '../core/headings.js';
@@ -7,7 +8,8 @@ import { checkMoreSeoSchema, listSeoSchema } from '../core/seo.js';
 import type { DraftText } from '../core/text/check.js';
 import { readPageText } from '../core/text/page-text.js';
 import { getServices } from '../server/context.js';
-import { findEditor, requireEditor } from '../server/guard.js';
+import { can } from '../core/permissions.js';
+import { findEditor, requirePermission } from '../server/guard.js';
 import { openPage } from '../server/open-page.js';
 import type { SeoSite } from '../server/services/seo.js';
 
@@ -16,13 +18,13 @@ import type { SeoSite } from '../server/services/seo.js';
  * more to find out with `checkMoreSeo`.
  */
 export const checkSeo = query(listSeoSchema, async (options) => {
-	await requireEditor();
+	await requirePermission('seo-check.view');
 	return (await getServices()).seo.check(options, await getSite(options.drafts));
 });
 
 /** Opens more of the pages, for a few seconds. The browser calls it until all of them are checked. */
 export const checkMoreSeo = command(checkMoreSeoSchema, async ({ drafts }) => {
-	await findEditor();
+	if (!can(await findEditor(), 'seo-check.view')) error(403, "Your role doesn't allow this");
 	await (await getServices()).seo.checkMore(await getSite(drafts), drafts);
 });
 
@@ -33,7 +35,7 @@ export const checkMoreSeo = command(checkMoreSeoSchema, async ({ drafts }) => {
 export const getDraftText = query(
 	addressSchema.entries.path,
 	async (path): Promise<DraftText | null> => {
-		await requireEditor();
+		await requirePermission('seo-check.view');
 		const preview = await (await getServices()).pages.getPreview(path);
 		// The texts come from the app's components, so the page has to be rendered.
 		const { status, html } = await openPage(previewPath(path), 'editor');

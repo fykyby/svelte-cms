@@ -10,7 +10,7 @@ import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { sortBy } from '../sorting.js';
 import type { MediaService } from './media.js';
-import { findHolders, isMentioned } from './usage.js';
+import { findHolders, isMentioned, type IsVisible } from './usage.js';
 
 export type UploadService = ReturnType<typeof createUploadService>;
 
@@ -32,7 +32,10 @@ export function createUploadService(
 		},
 
 		/** By default the newest first. Searches their names and those of their owners. */
-		list({ search, page, sort, usage }: UploadListQuery): Promise<Paginated<UploadSummary>> {
+		list(
+			{ search, page, sort, usage }: UploadListQuery,
+			isVisible: IsVisible
+		): Promise<Paginated<UploadSummary>> {
 			const isUsed = isMentioned(media.id);
 			const filter = and(
 				eq(media.upload, true),
@@ -73,7 +76,7 @@ export function createUploadService(
 				const ids = rows.map(({ id }) => id);
 				const [found, holders] = await Promise.all([
 					files.getFiles(ids),
-					findHolders(db, config, ids)
+					findHolders(db, config, ids, isVisible)
 				]);
 				return rows.flatMap(({ id, access, createdAt, owner }) => {
 					const file = found.get(id);
@@ -90,11 +93,11 @@ export function createUploadService(
 		 * Removes a file for good. Not while something has it: that would change what someone sent, also
 		 * where nobody can edit it.
 		 */
-		async delete(id: string): Promise<void> {
+		async delete(id: string, isVisible?: IsVisible): Promise<void> {
 			await files.deleteUploads([id], { unused: true });
 			const isLeft = await db.$count(media, and(eq(media.id, id), eq(media.upload, true)));
 			if (!isLeft) return;
-			const places = describeUsage(await files.findUsage([id]));
+			const places = describeUsage(await files.findUsage([id], isVisible));
 			throw new ContentError(`It belongs to ${places}. Delete that instead`);
 		}
 	};

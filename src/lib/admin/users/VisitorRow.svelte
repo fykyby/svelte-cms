@@ -10,10 +10,13 @@
 	import { showDate } from '../../core/admin-dates.js';
 	import { uploadListPath } from '../../core/uploads.js';
 	import type { VisitorSummary } from '../../core/users.js';
+	import { getAccess } from '../access.js';
 	import TwoFactorState from './TwoFactorState.svelte';
 
 	interface Props {
 		visitor: VisitorSummary;
+		/** Whether there is a menu to change it. */
+		canManage: boolean;
 		onedit: () => void;
 		onchangepassword: () => void;
 		/** Suspends the account, or ends that. */
@@ -23,8 +26,17 @@
 		onremove: () => void;
 	}
 
-	let { visitor, onedit, onchangepassword, onsuspend, onremovetwofactor, onremove }: Props =
-		$props();
+	let {
+		visitor,
+		canManage,
+		onedit,
+		onchangepassword,
+		onsuspend,
+		onremovetwofactor,
+		onremove
+	}: Props = $props();
+
+	const access = getAccess();
 </script>
 
 <Table.Row>
@@ -42,7 +54,7 @@
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden"><TwoFactorState on={visitor.twoFactor} /></Table.Cell>
 	<Table.Cell class="tabular-nums max-sm:hidden">
-		{#if visitor.uploads}
+		{#if visitor.uploads && access.can('uploads.view')}
 			<Link.Root
 				href={uploadListPath(visitor.email)}
 				variant="subtle"
@@ -51,42 +63,44 @@
 				{visitor.uploads}
 			</Link.Root>
 		{:else}
-			0
+			{visitor.uploads}
 		{/if}
 	</Table.Cell>
 	<Table.Cell class="tabular-nums max-sm:hidden">{showDate(visitor.createdAt)}</Table.Cell>
-	<Table.Cell>
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button.Root
-						{...props}
-						variant="ghost"
-						size="icon"
-						aria-label="Actions for {visitor.email}"
-					>
-						<EllipsisIcon />
-					</Button.Root>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-52">
-				<DropdownMenu.Item onSelect={onedit}><PencilIcon /> Edit</DropdownMenu.Item>
-				<DropdownMenu.Item onSelect={onchangepassword}>
-					<KeyIcon /> Change password
-				</DropdownMenu.Item>
-				{#if visitor.twoFactor}
-					<DropdownMenu.Item onSelect={onremovetwofactor}>
-						<ShieldOffIcon /> Turn off 2FA
+	{#if canManage}
+		<Table.Cell>
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button.Root
+							{...props}
+							variant="ghost"
+							size="icon"
+							aria-label="Actions for {visitor.email}"
+						>
+							<EllipsisIcon />
+						</Button.Root>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="w-52">
+					<DropdownMenu.Item onSelect={onedit}><PencilIcon /> Edit</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onchangepassword}>
+						<KeyIcon /> Change password
 					</DropdownMenu.Item>
-				{/if}
-				<DropdownMenu.Item onSelect={onsuspend}>
-					{#if visitor.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
-				</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item variant="destructive" onSelect={onremove}>
-					<TrashIcon /> Delete
-				</DropdownMenu.Item>
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
-	</Table.Cell>
+					{#if visitor.twoFactor}
+						<DropdownMenu.Item onSelect={onremovetwofactor}>
+							<ShieldOffIcon /> Turn off 2FA
+						</DropdownMenu.Item>
+					{/if}
+					<DropdownMenu.Item onSelect={onsuspend}>
+						{#if visitor.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onSelect={onremove}>
+						<TrashIcon /> Delete
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		</Table.Cell>
+	{/if}
 </Table.Row>

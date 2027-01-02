@@ -11,10 +11,12 @@ import {
 	pageIdSchema,
 	savePageHeadsSchema
 } from '../core/page-settings.js';
+import type { AdminUser } from '../core/users.js';
+import { can } from '../core/permissions.js';
 import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireEditor } from '../server/guard.js';
+import { requireEditor, requirePermission, seesItems } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 import { checkSeo } from './admin-seo.remote.js';
 
@@ -42,8 +44,8 @@ export const getPageHeads = query(idsSchema, async (ids) => {
 
 /** What links to these pages. */
 export const getPageUsage = query(idsSchema, async (ids) => {
-	await requireEditor();
-	return (await getServices()).pages.findUsage(ids);
+	const user = await requireEditor();
+	return (await getServices()).pages.findUsage(ids, seesItems(user));
 });
 
 /*
@@ -55,7 +57,7 @@ export const getPageUsage = query(idsSchema, async (ids) => {
  */
 
 export const createPage = form(createPageSchema, async (settings, issue) => {
-	await requireEditor();
+	await requirePermission('pages.edit');
 	const { pages } = await getServices();
 
 	return { id: await orInvalid(pages.create(settings), issue.path) };
@@ -63,17 +65,20 @@ export const createPage = form(createPageSchema, async (settings, issue) => {
 
 /** Creates a draft with the blocks of another page. */
 export const duplicatePage = form(duplicatePageSchema, async ({ id, ...settings }, issue) => {
-	await requireEditor();
+	await requirePermission('pages.edit');
 	const { pages } = await getServices();
 
 	return { id: await orInvalid(pages.duplicate(id, settings), issue.path) };
 });
 
 export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) => {
-	await requireEditor();
+	const user = await requirePermission('pages.edit');
 	const { pages } = await getServices();
 
-	await orInvalid(pages.updateSettings(id, settings), issue.path);
+	await orInvalid(
+		pages.updateSettings(id, settings, { onlyDrafts: !can(user, 'pages.publish') }),
+		issue.path
+	);
 	await refreshPage(id);
 	return { id, path: settings.path };
 });
@@ -83,7 +88,7 @@ export const editPage = form(editPageSchema, async ({ id, ...settings }, issue) 
  * some in the meantime, nothing is saved, and it returns the `newer` ones.
  */
 export const savePage = form(savePageSchema, async ({ id, blocks, revision }) => {
-	const user = await requireEditor();
+	const user = await requirePermission('pages.edit');
 	const { pages } = await getServices();
 
 	const result = await orInvalid(pages.saveBlocks(id, blocks, revision, user.id));
@@ -93,7 +98,7 @@ export const savePage = form(savePageSchema, async ({ id, blocks, revision }) =>
 
 /** Returns `gone`, like `unpublishPage`. */
 export const deletePage = form(pageIdSchema, async ({ id }) => {
-	await requireEditor();
+	await requirePermission('pages.delete');
 	const { pages, redirects } = await getServices();
 	const path = await orInvalid(pages.delete(id));
 	await requested(listPages, MAX_REFRESHES).refreshAll();
@@ -102,15 +107,17 @@ export const deletePage = form(pageIdSchema, async ({ id }) => {
 
 /** Puts the draft live. Refused if any of its fields are wrong. Returns `newer` ones, like `savePage`. */
 export const publishPage = form(publishPageSchema, async ({ id, revision }) => {
-	await requireEditor();
-	const result = await orInvalid((await getServices()).pages.publish(id, revision));
+	const user = await requirePermission('pages.publish');
+	const result = await orInvalid(
+		(await getServices()).pages.publish(id, revision, publishOptions(user))
+	);
 	await refreshPage(id);
 	return result;
 });
 
 /** Makes the draft what is live again. If someone else saved another one, it returns that, like `savePage`. */
 export const discardPageDraft = form(discardPageDraftSchema, async ({ id, revision }) => {
-	const user = await requireEditor();
+	const user = await requirePermission('pages.edit');
 	const result = await orInvalid((await getServices()).pages.discardDraft(id, revision, user.id));
 	await refreshPage(id);
 	return result;
@@ -118,7 +125,7 @@ export const discardPageDraft = form(discardPageDraftSchema, async ({ id, revisi
 
 /** Takes the page offline. Its draft stays. `gone` is its path, if a redirect would help there. */
 export const unpublishPage = form(pageIdSchema, async ({ id }) => {
-	await requireEditor();
+	await requirePermission('pages.publish');
 	const { pages, redirects } = await getServices();
 	const path = await orInvalid(pages.unpublish(id));
 	await refreshPage(id);
@@ -132,16 +139,16 @@ export const unpublishPage = form(pageIdSchema, async ({ id }) => {
 
 /** Puts the drafts live. */
 export const publishPages = form(bulkSchema, async ({ ids }) => {
-	await requireEditor();
+	const user = await requirePermission('pages.publish');
 	const { pages } = await getServices();
-	const result = await changeEach(ids, (id) => pages.publish(id));
+	const result = await changeEach(ids, (id) => pages.publish(id, undefined, publishOptions(user)));
 	await refreshPage(...result.done);
 	return result;
 });
 
 /** Takes pages offline. Their drafts stay. */
 export const unpublishPages = form(bulkSchema, async ({ ids }) => {
-	await requireEditor();
+	await requirePermission('pages.publish');
 	const { pages } = await getServices();
 	const result = await changeEach(ids, (id) => pages.unpublish(id));
 	await refreshPage(...result.done);
@@ -156,7 +163,8 @@ export const hidePages = form(bulkSchema, async ({ ids }) => setIndex(ids, false
 
 /** Changes titles and descriptions. */
 export const savePageHeads = form(savePageHeadsSchema, async ({ changes, live }) => {
-	await requireEditor();
+	await requirePermission('pages.edit');
+	if (live) await requirePermission('pages.publish');
 	const { pages } = await getServices();
 	const heads = new Map(changes.map((change) => [change.id, change]));
 	const result = await changeEach([...heads.keys()], async (id) => {
@@ -168,15 +176,18 @@ export const savePageHeads = form(savePageHeadsSchema, async ({ changes, live })
 });
 
 export const deletePages = form(bulkSchema, async ({ ids }) => {
-	await requireEditor();
+	await requirePermission('pages.delete');
 	const { pages } = await getServices();
 	const result = await changeEach(ids, (id) => pages.delete(id));
 	await requested(listPages, MAX_REFRESHES).refreshAll();
 	return result;
 });
 
+/** A page takes its new shared blocks live with it, if the role allows that. */
+const publishOptions = (user: AdminUser) => ({ withShared: can(user, 'shared-blocks.publish') });
+
 async function setIndex(ids: string[], index: boolean) {
-	await requireEditor();
+	await requirePermission('pages.edit');
 	const { pages } = await getServices();
 	const result = await changeEach(ids, (id) => pages.setIndex(id, index));
 	await refreshPage(...result.done);

@@ -15,7 +15,7 @@
 		getSearchPerformance,
 		hasSearchConsole
 	} from '../../remote/admin-search-performance.remote.js';
-	import { getCurrentUser } from '../../remote/auth.remote.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import Toolbar from '../Toolbar.svelte';
 	import IndexStatus from './IndexStatus.svelte';
@@ -25,7 +25,8 @@
 	import SearchTable from './SearchTable.svelte';
 	import SitemapStatus from './SitemapStatus.svelte';
 
-	const isAdmin = $derived((await getCurrentUser()).role === 'admin');
+	const access = getAccess();
+	const canConnect = $derived(access.can('seo-settings.edit'));
 	const isConnected = $derived(await hasSearchConsole());
 	let showsConnection = $state(false);
 	const query = $derived(readSearchQuery(page.url));
@@ -78,7 +79,7 @@
 		Google needs a few days to count.
 	</p>
 	<Toolbar {actions}>
-		{#if isAdmin}
+		{#if canConnect}
 			<Button.Root variant="outline" onclick={() => (showsConnection = true)}>
 				Google connection
 			</Button.Root>
@@ -133,10 +134,10 @@
 				<EmptyState.Title level={2}>Google isn't connected</EmptyState.Title>
 				<EmptyState.Description>
 					With Google Search Console, this page shows how people find the site in Google.
-					{isAdmin ? '' : 'An admin can connect it.'}
+					{canConnect ? '' : 'An admin can connect it.'}
 				</EmptyState.Description>
 			</EmptyState.Header>
-			{#if isAdmin}
+			{#if canConnect}
 				<EmptyState.Actions>
 					<Button.Root onclick={() => (showsConnection = true)}>Connect Google</Button.Root>
 				</EmptyState.Actions>
@@ -145,6 +146,6 @@
 	{/if}
 </AdminPage>
 
-{#if showsConnection && isAdmin}
+{#if showsConnection && canConnect}
 	<SearchConnectionDialog onclose={closeConnection} />
 {/if}

@@ -31,12 +31,14 @@
 	} from '../core/paths.js';
 	import { hasSearchConsole } from '../remote/admin-search-performance.remote.js';
 	import { getCurrentUser } from '../remote/auth.remote.js';
+	import { provideAccess } from './access.js';
 	import AccountMenu from './AccountMenu.svelte';
 
 	let { config, children }: { config: CmsConfig; children: Snippet } = $props();
 
+	// Before the user is loaded, as a context can't be set after that. The page waits for it below.
+	const access = provideAccess(() => user);
 	const user = $derived(await getCurrentUser());
-	const isAdmin = $derived(user.role === 'admin');
 
 	const path = $derived(page.url.pathname);
 	const dashboardLinks = $derived([
@@ -54,7 +56,7 @@
 			icon: FileTextIcon,
 			isActive: path.startsWith(PAGES_PATH)
 		},
-		...(config.collections?.length
+		...(user && config.collections?.some((collection) => access.canUseItems(collection, 'view'))
 			? [
 					{
 						label: 'Collections',
@@ -82,23 +84,31 @@
 			icon: ImagesIcon,
 			isActive: path.startsWith(MEDIA_PATH)
 		},
-		{
-			label: 'Redirects',
-			href: REDIRECTS_PATH,
-			icon: SignpostIcon,
-			isActive: path === REDIRECTS_PATH
-		}
+		...(user && access.can('redirects.edit')
+			? [
+					{
+						label: 'Redirects',
+						href: REDIRECTS_PATH,
+						icon: SignpostIcon,
+						isActive: path === REDIRECTS_PATH
+					}
+				]
+			: [])
 	]);
-	// Links that are left out are only hidden: the server refuses what editors can't do.
+	// Links that are left out are only hidden: the server refuses what a role doesn't allow.
 	const seoLinks = $derived([
-		{
-			label: 'SEO Check',
-			href: SEO_PATH,
-			icon: SearchCheckIcon,
-			isActive: path === SEO_PATH
-		},
-		// Without a connection, it is only where admins make one.
-		...(isAdmin || (await hasSearchConsole())
+		...(user && access.can('seo-check.view')
+			? [
+					{
+						label: 'SEO Check',
+						href: SEO_PATH,
+						icon: SearchCheckIcon,
+						isActive: path === SEO_PATH
+					}
+				]
+			: []),
+		// Without a connection, it is only where someone makes one.
+		...((user && access.can('seo-settings.edit')) || (await hasSearchConsole())
 			? [
 					{
 						label: 'Search Performance',
@@ -108,7 +118,7 @@
 					}
 				]
 			: []),
-		...(isAdmin
+		...(user && access.can('seo-settings.edit')
 			? [
 					{
 						label: 'SEO Settings',
@@ -120,18 +130,26 @@
 			: [])
 	]);
 	const siteLinks = $derived([
-		{
-			label: 'Users',
-			href: USERS_PATH,
-			icon: UsersIcon,
-			isActive: path.startsWith(USERS_PATH)
-		},
-		{
-			label: 'Site Settings',
-			href: SITE_SETTINGS_PATH,
-			icon: SettingsIcon,
-			isActive: path === SITE_SETTINGS_PATH
-		}
+		...(user && access.can('users.view')
+			? [
+					{
+						label: 'Users',
+						href: USERS_PATH,
+						icon: UsersIcon,
+						isActive: path.startsWith(USERS_PATH)
+					}
+				]
+			: []),
+		...(user && access.can('site-settings.edit')
+			? [
+					{
+						label: 'Site Settings',
+						href: SITE_SETTINGS_PATH,
+						icon: SettingsIcon,
+						isActive: path === SITE_SETTINGS_PATH
+					}
+				]
+			: [])
 	]);
 </script>
 
@@ -167,8 +185,8 @@
 		>
 			{@render group(undefined, dashboardLinks)}
 			{@render group('Content', contentLinks)}
-			{@render group('SEO', seoLinks)}
-			{#if isAdmin}{@render group('Site', siteLinks)}{/if}
+			{#if seoLinks.length}{@render group('SEO', seoLinks)}{/if}
+			{#if siteLinks.length}{@render group('Site', siteLinks)}{/if}
 		</Sidebar.Content>
 
 		<Sidebar.Footer>
@@ -177,6 +195,6 @@
 	</Sidebar.Root>
 
 	<Sidebar.Inset>
-		{@render children()}
+		{#if user}{@render children()}{/if}
 	</Sidebar.Inset>
 </Sidebar.Provider>

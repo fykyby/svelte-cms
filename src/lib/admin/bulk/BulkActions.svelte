@@ -11,11 +11,12 @@
 
 	interface Props {
 		selection: Selection<Row>;
-		/** Gets those that aren't live as they are. Left out if the rows can't be published. */
+		/** Gets those that aren't live as they are. Left out if nobody, or not this role, can publish them. */
 		onpublish?: (rows: Row[]) => void;
 		/** Gets those that are live. */
 		onunpublish?: (rows: Row[]) => void;
-		ondelete: (rows: Row[]) => void;
+		/** Left out if the role can't delete them. */
+		ondelete?: (rows: Row[]) => void;
 		/** More buttons, before the one to delete. */
 		children?: Snippet;
 	}
@@ -44,12 +45,14 @@
 	/>
 {/if}
 {@render children?.()}
-<ToolbarButton
-	label="Delete"
-	Icon={TrashIcon}
-	variant="destructive"
-	onclick={() => ondelete(selection.rows)}
-/>
+{#if ondelete}
+	<ToolbarButton
+		label="Delete"
+		Icon={TrashIcon}
+		variant="destructive"
+		onclick={() => ondelete(selection.rows)}
+	/>
+{/if}
 <div class="flex items-center gap-2">
 	<Button.Root
 		variant="ghost"

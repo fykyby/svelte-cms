@@ -27,6 +27,7 @@
 	import AltsDialog from '../media/AltsDialog.svelte';
 	import HeadsDialog from '../pages/HeadsDialog.svelte';
 	import { getConfig } from '../config-context.js';
+	import { getAccess } from '../access.js';
 	import AdminPage from '../AdminPage.svelte';
 	import FilterMenu from '../FilterMenu.svelte';
 	import ListPagination from '../ListPagination.svelte';
@@ -34,6 +35,7 @@
 	import Toolbar from '../Toolbar.svelte';
 
 	const config = getConfig();
+	const access = getAccess();
 	/** The problems of texts, which need rules for the language of the site. */
 	const isTextProblem = (kind: SeoProblemKind) => kind === 'readability' || kind === 'phrases';
 	const canCheckTexts = $derived(!!findLanguage(config.locale));
@@ -57,6 +59,10 @@
 			: []
 	);
 	const lacksAlts = $derived((!query.problem || query.problem === 'alt') && report.counts.alt > 0);
+	/** From here, they change what the check shows, so live pages have to be published as well. */
+	const canEditHeads = $derived(
+		access.can('pages.edit') && (query.drafts || access.can('pages.publish'))
+	);
 	/** The pages when the dialog was opened, as they leave the list once they are saved. */
 	let editedPages = $state.raw<string[]>();
 	let addingAlts = $state(false);
@@ -160,12 +166,12 @@
 <AdminPage title="SEO Check" fill>
 	<Toolbar actions={filters}>
 		<div class="flex flex-wrap gap-3">
-			{#if pageIds.length}
+			{#if pageIds.length && canEditHeads}
 				<Button.Root variant="outline" onclick={() => (editedPages = pageIds)}>
 					Edit titles and descriptions
 				</Button.Root>
 			{/if}
-			{#if lacksAlts}
+			{#if lacksAlts && access.can('media.edit')}
 				<Button.Root variant="outline" onclick={() => (addingAlts = true)}>
 					Add alt texts
 				</Button.Root>

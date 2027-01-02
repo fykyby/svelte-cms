@@ -164,7 +164,8 @@ export function createCms(options: CmsOptions): Cms {
 					findUser: async () => {
 						const user = await auth.getSiteUser(event);
 						// Visitors who logged in before the app turned accounts off don't count.
-						return options.visitors || user?.role !== VISITOR_ROLE ? user : undefined;
+						if (!options.visitors && user?.role === VISITOR_ROLE) return;
+						return user && { ...user, permissions: (await auth.getUser(event))?.permissions };
 					},
 					isSigned: isSigned(options.secret, event.url),
 					signInUrl: options.visitors && findSignIn(event, options.visitors.signInPath)

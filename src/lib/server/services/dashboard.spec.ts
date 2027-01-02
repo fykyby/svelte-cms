@@ -45,7 +45,7 @@ it('counts all content, and lists what was last changed', async () => {
 		label: 'Messages',
 		isPrivate: true
 	};
-	expect(await dashboard.getOverview()).toEqual({
+	expect(await dashboard.getOverview(() => true, { privateFiles: true })).toEqual({
 		counts: [
 			{ ...empty, kind: 'page', label: 'Pages' },
 			posts,
@@ -79,7 +79,7 @@ it('counts all content, and lists what was last changed', async () => {
 	const file = { folder: crypto.randomUUID(), name: 'File', size: 1 };
 	await db.insert(media).values([file, { ...file, upload: true }]);
 
-	const { counts, files, latest } = await dashboard.getOverview();
+	const { counts, files, latest } = await dashboard.getOverview(() => true, { privateFiles: true });
 	expect(files).toBe(1);
 	expect(counts).toEqual([
 		{ ...empty, kind: 'page', label: 'Pages', total: 3, draft: 1, changed: 1 },
@@ -89,6 +89,11 @@ it('counts all content, and lists what was last changed', async () => {
 		{ ...empty, kind: 'sharedBlock', label: 'Shared Blocks', total: 1, draft: 1 },
 		{ ...empty, kind: 'layout', label: 'Layouts', total: 1, draft: 1 }
 	]);
+	const visible = await dashboard.getOverview((collection) => !collection.private, {
+		privateFiles: false
+	});
+	expect(visible.counts.map(({ label }) => label)).not.toContain('Messages');
+	expect(visible.counts).toHaveLength(counts.length - 1);
 	expect(latest.map(({ label, title, status }) => [label, title, status])).toEqual([
 		['Layout', 'Main', 'draft'],
 		['Shared block', 'Join', 'draft'],
@@ -104,7 +109,9 @@ it('only lists the last changes', async () => {
 	for (let number = 1; number <= 9; number++) {
 		await itemService.putDraft('tags', `tag-${number}`, { title: `Tag ${number}` });
 	}
-	const { latest } = await createDashboardService(db, config).getOverview();
+	const { latest } = await createDashboardService(db, config).getOverview(() => true, {
+		privateFiles: true
+	});
 	expect(latest).toHaveLength(6);
 	expect(latest[0]?.title).toBe('Tag 9');
 });

@@ -13,6 +13,7 @@
 	import { showMoment } from '../../core/admin-dates.js';
 	import { updateMediaSchema, type MediaItem } from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
+	import { getAccess } from '../access.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import FormField from '../FormField.svelte';
 	import AccessSelect from './AccessSelect.svelte';
@@ -27,6 +28,9 @@
 	}
 
 	let { item, onclose, ondelete }: Props = $props();
+
+	const userAccess = getAccess();
+	const canEdit = $derived(userAccess.can('media.edit'));
 
 	let open = $state(true);
 	let deleting = false;
@@ -87,43 +91,50 @@
 						/>
 					</button>
 				{/if}
-				<FormField
-					label="Name"
-					description={item.image
-						? 'Only shown here, to find the image.'
-						: 'Can be shown on the site, next to the link.'}
-					{...update.fields.name.as('text', item.name)}
-					issues={update.fields.name.issues()}
-				/>
-				{#if item.image}
-					<Field.Root>
-						<div class="flex items-center gap-3">
-							<Switch.Root
-								name={update.fields.decorative.as('checkbox').name}
-								bind:checked={decorative}
-							/>
-							<Field.Label>Only decoration</Field.Label>
-						</div>
-						<Field.Description>
-							For images that say nothing, such as a pattern. Screen readers skip them.
-						</Field.Description>
-					</Field.Root>
-				{/if}
-				{#if item.image && !decorative}
-					<Field.Root>
-						<Field.Label>Alt text</Field.Label>
-						<Textarea.Root {...update.fields.alt.as('text', item.image.alt)} />
-						<Field.Description>
-							Describes the image to people who can't see it, and to search engines.
-						</Field.Description>
-						<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
-					</Field.Root>
-				{/if}
-				<AccessSelect
-					name={update.fields.access.as('text').name}
-					isImage={!!item.image}
-					bind:value={access}
-				/>
+				<!-- Turns the inputs off for those who can only look at it. -->
+				<fieldset disabled={!canEdit} class="contents">
+					<FormField
+						label="Name"
+						description={item.image
+							? 'Only shown here, to find the image.'
+							: 'Can be shown on the site, next to the link.'}
+						{...update.fields.name.as('text', item.name)}
+						issues={update.fields.name.issues()}
+					/>
+					{#if item.image}
+						<Field.Root>
+							<div class="flex items-center gap-3">
+								<Switch.Root
+									name={update.fields.decorative.as('checkbox').name}
+									bind:checked={decorative}
+								/>
+								<Field.Label>Only decoration</Field.Label>
+							</div>
+							<Field.Description>
+								For images that say nothing, such as a pattern. Screen readers skip them.
+							</Field.Description>
+						</Field.Root>
+					{/if}
+					{#if item.image && !decorative}
+						<Field.Root>
+							<Field.Label>Alt text</Field.Label>
+							<Textarea.Root {...update.fields.alt.as('text', item.image.alt)} />
+							<Field.Description>
+								Describes the image to people who can't see it, and to search engines.
+							</Field.Description>
+							<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
+						</Field.Root>
+					{/if}
+					{#if userAccess.can('media.publish')}
+						<AccessSelect
+							name={update.fields.access.as('text').name}
+							isImage={!!item.image}
+							bind:value={access}
+						/>
+					{:else}
+						<input {...update.fields.access.as('hidden', item.access)} />
+					{/if}
+				</fieldset>
 				{#if access !== 'public' && item.access === 'public'}
 					<p class="text-footnote text-muted-foreground">
 						Its old addresses stop working. Browsers and other sites can still have copies from
@@ -136,10 +147,16 @@
 					</DescriptionList.Item>
 				</DescriptionList.Root>
 			</DialogScroll>
-			<Dialog.Footer>
-				<Button.Root variant="outline" onclick={askToDelete}>Delete</Button.Root>
-				<Button.Root type="submit" loading={!!update.pending}>Save</Button.Root>
-			</Dialog.Footer>
+			{#if canEdit || userAccess.can('media.delete')}
+				<Dialog.Footer>
+					{#if userAccess.can('media.delete')}
+						<Button.Root variant="outline" onclick={askToDelete}>Delete</Button.Root>
+					{/if}
+					{#if canEdit}
+						<Button.Root type="submit" loading={!!update.pending}>Save</Button.Root>
+					{/if}
+				</Dialog.Footer>
+			{/if}
 		</form>
 	</Dialog.Content>
 </Dialog.Root>

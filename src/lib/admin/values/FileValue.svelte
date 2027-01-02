@@ -16,6 +16,6 @@
 	</Button.Root>
 {/snippet}
 
-{#snippet value()}<ChosenMedia {item} {kind} />{/snippet}
+{#snippet value()}<ChosenMedia {id} {item} {kind} />{/snippet}
 
 <PickerField {label} buttons={item && kind === 'file' ? download : undefined} {value} />

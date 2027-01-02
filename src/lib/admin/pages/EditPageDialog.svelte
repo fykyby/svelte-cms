@@ -5,6 +5,7 @@
 	import { editPageSchema, type PageSummary } from '../../core/page-settings.js';
 	import { editPage, listPages } from '../../remote/admin-pages.remote.js';
 	import { redirectMovedPage } from '../../remote/admin-redirects.remote.js';
+	import { getAccess } from '../access.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import RedirectOffer from '../redirects/RedirectOffer.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -19,6 +20,7 @@
 
 	let { config, page, onclose }: Props = $props();
 
+	const access = getAccess();
 	let open = $state(true);
 
 	const uid = $props.id();
@@ -43,7 +45,7 @@
 	});
 
 	function finish() {
-		if (moved) offering = true;
+		if (moved && access.can('redirects.edit')) offering = true;
 		else onclose();
 	}
 </script>

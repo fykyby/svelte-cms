@@ -1,6 +1,7 @@
 import { toast } from '@fykyby/svelte-ui';
 import { getContext, onMount, setContext, tick } from 'svelte';
 import { SEO_HASH } from '../../core/paths.js';
+import { getAccess } from '../access.js';
 import { markPassage, showPassage } from './passages.js';
 
 /** A new object each time that one is chosen, so that the same one can be shown again. */
@@ -20,6 +21,8 @@ export const getShownPassage = (): (() => ShownPassage | undefined) | undefined 
 /** The panel for SEO in an editor. Create it in the component of the editor. */
 export class SeoView {
 	open = $state(false);
+	/** Whether the role lets someone open it. */
+	readonly allowed = getAccess().can('seo-check.view');
 	/** The one that was chosen last. */
 	passage = $state.raw<ShownPassage>();
 
@@ -27,7 +30,7 @@ export class SeoView {
 		setContext(KEY, () => this.passage);
 		onMount(() => {
 			// The server doesn't know this part of an address.
-			if (location.hash === SEO_HASH) this.open = true;
+			if (this.allowed && location.hash === SEO_HASH) this.open = true;
 			return () => markPassage(undefined);
 		});
 	}

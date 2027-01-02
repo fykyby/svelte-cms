@@ -1,4 +1,4 @@
-import { desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { findCollection, type CmsConfig } from '../../core/config.js';
 import type {
 	ChangedContent,
@@ -15,6 +15,7 @@ import { itemStatus } from './items.js';
 import { layoutStatus } from './layouts.js';
 import { pageStatus } from './pages.js';
 import { sharedBlockStatus } from './shared-blocks.js';
+import type { IsVisible } from './usage.js';
 
 export type DashboardService = ReturnType<typeof createDashboardService>;
 
@@ -35,17 +36,23 @@ export function createDashboardService(db: Database, config: CmsConfig) {
 
 	return {
 		/** How much content there is, what visitors don't see of it yet, and what was last changed. */
-		async getOverview(): Promise<ContentOverview> {
+		async getOverview(
+			isVisible: IsVisible,
+			{ privateFiles }: { privateFiles: boolean }
+		): Promise<ContentOverview> {
 			const [counts, files, latest] = await Promise.all([
-				countAll(),
-				db.$count(media, eq(media.upload, false)),
+				countAll(isVisible),
+				db.$count(
+					media,
+					and(eq(media.upload, false), privateFiles ? undefined : ne(media.access, 'private'))
+				),
 				findLatest()
 			]);
 			return { counts, files, latest };
 		}
 	};
 
-	async function countAll(): Promise<ContentCount[]> {
+	async function countAll(isVisible: IsVisible): Promise<ContentCount[]> {
 		const [ofPages, ofItems, ofSharedBlocks, ofLayouts] = await Promise.all([
 			db.select(countBy(pageStatus)).from(pages),
 			db
@@ -71,7 +78,7 @@ export function createDashboardService(db: Database, config: CmsConfig) {
 
 		return [
 			toCount({ kind: 'page' }, 'Pages', ofPages[0]),
-			...collections.map(({ name, label, private: isPrivate }) =>
+			...collections.filter(isVisible).map(({ name, label, private: isPrivate }) =>
 				toCount(
 					{ kind: 'item', collection: name },
 					label,

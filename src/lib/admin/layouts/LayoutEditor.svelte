@@ -7,6 +7,7 @@
 		getLayoutDraft,
 		saveLayout
 	} from '../../remote/admin-layouts.remote.js';
+	import { getAccess } from '../access.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import DiscardDialog from '../editor/DiscardDialog.svelte';
 	import PublishLayoutDialog from './PublishLayoutDialog.svelte';
@@ -18,6 +19,7 @@
 		return getLayoutDraft(layout.name);
 	}
 
+	const access = getAccess();
 	const uid = $props.id();
 	const save = saveLayout.for(uid);
 	const discard = discardLayoutDraft.for(uid);
@@ -38,6 +40,8 @@
 	status={layout.status}
 	preview={layout.preview}
 	{save}
+	canSave={access.can('layouts.edit')}
+	canPublish={access.can('layouts.publish')}
 	empty="This layout has nothing to edit."
 >
 	{#snippet identity()}

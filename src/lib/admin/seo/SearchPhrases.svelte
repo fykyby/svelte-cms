@@ -2,6 +2,10 @@
 	import { Button } from '@fykyby/svelte-ui';
 	import type { Snippet } from 'svelte';
 	import { INTENTS, type FocusTarget, type SearchFocus } from '../../core/search-focus.js';
+	import { findCollection } from '../../core/config.js';
+	import { getAccess } from '../access.js';
+	import { getEditedItem } from '../collections/edited-item.js';
+	import { getConfig } from '../config-context.js';
 	import FocusDialog from './FocusDialog.svelte';
 
 	interface Props {
@@ -14,15 +18,26 @@
 	/** What a page or an item should be found for, with a button to change it. */
 	let { target, focus, children }: Props = $props();
 
+	const config = getConfig();
+	const access = getAccess();
+	const edited = getEditedItem();
+	const canEdit = $derived.by(() => {
+		if (target.kind === 'page') return access.can('pages.edit');
+		const collection = edited && findCollection(config, edited.collection);
+		return !!collection && access.canUseItems(collection, 'edit');
+	});
+
 	let editing = $state(false);
 </script>
 
 <section class="grid grid-cols-1 gap-3">
 	<div class="flex items-center justify-between gap-3">
 		<h3 class="text-headline">Search Phrases</h3>
-		<Button.Root variant="outline" size="sm" onclick={() => (editing = true)}>
-			{focus.phrase ? 'Edit' : 'Add'}
-		</Button.Root>
+		{#if canEdit}
+			<Button.Root variant="outline" size="sm" onclick={() => (editing = true)}>
+				{focus.phrase ? 'Edit' : 'Add'}
+			</Button.Root>
+		{/if}
 	</div>
 	{#if focus.phrase}
 		<p class="font-medium break-words">{focus.phrase}</p>

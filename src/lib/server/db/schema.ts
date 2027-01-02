@@ -17,18 +17,29 @@ import type { SiteIdentity } from '../../core/site-identity.js';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import type { DraftTarget } from '../../core/presence.js';
 import type { SearchFocus } from '../../core/search-focus.js';
-import type { UserRole } from '../../core/users.js';
 import { user } from './auth.schema.js';
 import { cmsSchema } from './cms-schema.js';
 
 export { cmsSchema };
 export * from './auth.schema.js';
 
+/**
+ * What users can do in the admin panel, apart from admins. `user.role` has the id, without a reference,
+ * as it can also be `admin` or `visitor`.
+ */
+export const roles = cmsSchema.table('roles', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull().unique(),
+	/** As in `core/permissions.ts`. Can have some for collections that are no longer in the config. */
+	permissions: jsonb('permissions').$type<string[]>().notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
+
 /** People who can create an account. They are deleted once they do. */
 export const invitations = cmsSchema.table('invitations', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	email: text('email').notNull().unique(),
-	role: text('role').$type<UserRole>().notNull(),
+	role: text('role').notNull(),
 	/** Not the token itself: whoever reads the database could use it to get in. */
 	tokenHash: text('token_hash').notNull().unique(),
 	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

@@ -10,6 +10,7 @@
 		getSharedBlockDraft,
 		saveSharedBlock
 	} from '../../remote/admin-shared-blocks.remote.js';
+	import { getAccess } from '../access.js';
 	import ContentEditor from '../editor/ContentEditor.svelte';
 	import DiscardDialog from '../editor/DiscardDialog.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
@@ -25,6 +26,8 @@
 		return getSharedBlockDraft(block.id);
 	}
 
+	const access = getAccess();
+	const canEdit = $derived(access.can('shared-blocks.edit'));
 	const uid = $props.id();
 	const save = saveSharedBlock.for(uid);
 	const discard = discardSharedBlockDraft.for(uid);
@@ -58,6 +61,8 @@
 	preview={block.preview}
 	onduplicate={() => (dialog = 'duplicate')}
 	{save}
+	canSave={canEdit}
+	canPublish={access.can('shared-blocks.publish')}
 	{deleted}
 	empty={definition
 		? 'This block has nothing to edit.'
@@ -67,8 +72,12 @@
 		<input {...save.fields.id.as('hidden', block.id)} />
 	{/snippet}
 	{#snippet actions()}
-		<ToolbarButton label="Rename" Icon={PencilIcon} onclick={() => (dialog = 'rename')} />
-		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
+		{#if canEdit}
+			<ToolbarButton label="Rename" Icon={PencilIcon} onclick={() => (dialog = 'rename')} />
+		{/if}
+		{#if access.can('shared-blocks.delete')}
+			<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
+		{/if}
 	{/snippet}
 	{#snippet publishDialog(options)}
 		<PublishSharedBlockDialog {block} {...options} />

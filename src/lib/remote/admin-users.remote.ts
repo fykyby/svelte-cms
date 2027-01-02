@@ -11,12 +11,12 @@ import {
 } from '../core/users.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
-import { requireAdmin, requireEditor } from '../server/guard.js';
+import { requireAdmin, requireEditor, requirePermission } from '../server/guard.js';
 import { MAX_REFRESHES } from '../server/pagination.js';
 
 /** The users, and those who were invited. */
 export const listUsers = query(listSchema, async (options) => {
-	await requireAdmin();
+	await requirePermission('users.view');
 	return (await getServices()).users.list(options);
 });
 
@@ -103,7 +103,7 @@ export const hasVisitors = query(async () => {
 
 /** The visitors with an account. */
 export const listVisitors = query(listSchema, async (options) => {
-	await requireAdmin();
+	await requirePermission('users.view');
 	const { visitors } = await getServices();
 	if (!visitors.options) error(404, 'Page not found');
 	return visitors.list(options);

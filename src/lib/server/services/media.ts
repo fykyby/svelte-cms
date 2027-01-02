@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, not, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
@@ -19,6 +19,7 @@ import type { Paginated } from '../../core/pagination.js';
 import { SITE_ICONS, type SiteIcon } from '../../core/site-icons.js';
 import { describeUsage, type Usage } from '../../core/usage.js';
 import { VISITOR_ROLE, type SiteUser } from '../../core/users.js';
+import { can, canUseItems } from '../../core/permissions.js';
 import type { Database } from '../db/index.js';
 import { media, siteSettings } from '../db/schema.js';
 import { convertIcon, convertImage, convertShareImage } from '../media/convert.js';
@@ -26,7 +27,7 @@ import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
 import { isPrivateKey, type FileHeaders, type MediaStorage } from '../media/storage.js';
-import { findUsage, isMentioned } from './usage.js';
+import { findHolders, findUsage, isMentioned, type IsVisible } from './usage.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
 
@@ -75,7 +76,7 @@ const isInLibrary = eq(media.upload, false);
  * What can be part of something that visitors see. What they uploaded themselves can: only its owner can
  * open it.
  */
-const isUsable = or(eq(media.upload, true), ne(media.access, 'private'));
+const isUsable = sql`(${media.upload} or ${ne(media.access, 'private')})`;
 
 const lowerName = sql`lower(${media.name})`;
 
@@ -231,6 +232,12 @@ export function createMediaService(
 			return new Map(rows.map((row) => [row.id, toFile(row)]));
 		},
 
+		/** Whether any of these is a private file of the library. What visitors uploaded isn't in it. */
+		async hasPrivate(ids: string[]): Promise<boolean> {
+			if (!ids.length) return false;
+			return !!(await db.$count(media, and(inArray(media.id, ids), not(isUsable))));
+		},
+
 		/** The names of those images that need an alt text, by their id. */
 		async findWithoutAlt(ids: string[]): Promise<Map<string, string>> {
 			if (!ids.length) return new Map();
@@ -299,7 +306,8 @@ export function createMediaService(
 		},
 
 		/** Where these files are used. */
-		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
+		findUsage: (ids: string[], isVisible?: IsVisible): Promise<Usage> =>
+			findUsage(db, config, ids, { isVisible }),
 
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {
@@ -348,14 +356,14 @@ export function createMediaService(
 		 */
 		async read(
 			path: string,
-			findUser?: () => Promise<Pick<SiteUser, 'id' | 'role'> | undefined>,
+			findUser?: () => Promise<FileReader | undefined>,
 			isSigned = false
 		): Promise<FoundFile | undefined> {
 			const [, folder, name] = STORED_KEY.exec(path) ?? [];
 			if (folder && name) {
 				// The path says enough about images, which pages can have many of.
 				const isPrivate = isPrivateKey(path);
-				if (isPrivate && !isEditor(await findUser?.())) return;
+				if (isPrivate && !seesPrivate(await findUser?.())) return;
 				if (IMAGE_NAME.test(name)) {
 					const body = await storage.get(path);
 					return body && { body, contentType: WEBP, immutable: !isPrivate, private: isPrivate };
@@ -379,7 +387,7 @@ export function createMediaService(
 			const [row] = await db.select().from(media).where(eq(media.id, id));
 			if (!row) return;
 			const isPrivate = row.access !== 'public';
-			if (isPrivate && !isSigned && !canOpen(row, await findUser?.())) {
+			if (isPrivate && !isSigned && !(await canOpen(row, await findUser?.()))) {
 				return row.access === 'logged-in' ? { loginRequired: true } : undefined;
 			}
 
@@ -462,6 +470,27 @@ export function createMediaService(
 		};
 	}
 
+	/**
+	 * Visitors only get their own private files. What they sent is often personal, so other users need a
+	 * role that lets them see all uploads, or an item that has it. Private files of the library have a
+	 * permission of their own.
+	 */
+	async function canOpen(
+		{ id, access, owner, upload }: Pick<MediaRow, 'id' | 'access' | 'owner' | 'upload'>,
+		user: FileReader | undefined
+	): Promise<boolean> {
+		if (!user) return false;
+		if (access === 'logged-in' || user.id === owner) return true;
+		if (!isEditor(user)) return false;
+		if (!upload) return seesPrivate(user);
+		const holder = toHolder(user);
+		if (can(holder, 'uploads.view')) return true;
+		const holders = await findHolders(db, config, [id], (collection) =>
+			canUseItems(holder, collection, 'view')
+		);
+		return holders.has(id);
+	}
+
 	/** Refuses to hide a file from visitors that something they see has, drafts included. */
 	async function requireHidden(db: Pick<Database, 'select' | '$count'>, id: string): Promise<void> {
 		const places = describeUsage(await findUsage(db, config, [id], { publicOnly: true }));
@@ -539,15 +568,16 @@ function prepare(upload: Upload): Promise<Prepared> {
 	return isImage(upload) ? prepareImage(upload) : prepareFile(upload);
 }
 
-type Visitor = Pick<SiteUser, 'id' | 'role'>;
+/** Someone who asks for a file. Those who can use the admin panel have `permissions`. */
+export type FileReader = Pick<SiteUser, 'id' | 'role'> & { permissions?: readonly string[] };
 
-const isEditor = (user: Visitor | undefined): boolean => !!user && user.role !== VISITOR_ROLE;
+const isEditor = (user: FileReader | undefined): boolean => !!user && user.role !== VISITOR_ROLE;
 
-/** Visitors only get their own private files. */
-const canOpen = (
-	{ access, owner }: Pick<MediaRow, 'access' | 'owner'>,
-	user: Visitor | undefined
-): boolean => isEditor(user) || (!!user && (access === 'logged-in' || user.id === owner));
+const toHolder = ({ role, permissions = [] }: FileReader) => ({ role, permissions });
+
+/** Whether someone can open the private files of the library. */
+const seesPrivate = (user: FileReader | undefined): boolean =>
+	!!user && isEditor(user) && can(toHolder(user), 'private-media.view');
 
 /** The addresses of images only say if they are private, and pages with them are for everyone. */
 function checkAccess(access: MediaAccess, isImage: boolean): void {

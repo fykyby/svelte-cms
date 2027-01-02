@@ -1,18 +1,15 @@
 import * as v from 'valibot';
 import { newPassword } from './credentials.js';
 
-/** Admins also manage the users, the site settings and the SEO settings. Everything else is open to both. */
-export const USER_ROLES = ['editor', 'admin'] as const;
-
-export type UserRole = (typeof USER_ROLES)[number];
-
-/** Undefined for users without one of these roles, who have no access to the admin panel. */
-export const readRole = (role: unknown): UserRole | undefined =>
-	USER_ROLES.find((known) => known === role);
+/**
+ * The role that can do everything, and the only one that manages users and roles. It isn't in the
+ * database, so that nobody can change or delete it. The others are, and have an id.
+ */
+export const ADMIN_ROLE = 'admin';
 
 /**
- * The role of people with an account on the site. It isn't one of the above, so that they can never
- * use the admin panel.
+ * The role of people with an account on the site. It isn't in the database either, so that they can
+ * never use the admin panel.
  */
 export const VISITOR_ROLE = 'visitor';
 
@@ -21,7 +18,8 @@ export interface SiteUser {
 	id: string;
 	name: string;
 	email: string;
-	role: UserRole | typeof VISITOR_ROLE;
+	/** `admin`, `visitor`, or the id of a role that admins made. That of the first one is `editor`. */
+	role: string;
 }
 
 /** A row in the list of visitors. */
@@ -43,7 +41,14 @@ export interface CmsUser {
 	id: string;
 	name: string;
 	email: string;
-	role: UserRole;
+	/** `admin`, or the id of another role. */
+	role: string;
+}
+
+/** Someone who uses the admin panel, and what they can do there: see `can` in `permissions.ts`. */
+export interface AdminUser extends CmsUser {
+	/** Empty for admins, who need none. */
+	permissions: readonly string[];
 }
 
 /** A row in the list of users: one of them, or someone who was invited. */
@@ -52,7 +57,9 @@ export interface UserSummary {
 	/** Missing until someone who was invited creates their account. */
 	name?: string;
 	email: string;
-	role: UserRole;
+	/** `admin`, or the id of another role. */
+	role: string;
+	roleName: string;
 	/** Whether an admin keeps them from logging in. */
 	suspended: boolean;
 	/** Whether they log in with a code from an app, too. */
@@ -81,7 +88,8 @@ const email = v.pipe(
 	v.toLowerCase()
 );
 
-const role = v.picklist(USER_ROLES, 'Choose a role');
+/** The server checks that there is such a role. */
+const role = v.pipe(v.string('Choose a role'), v.nonEmpty('Choose a role'), v.maxLength(100));
 
 export const inviteUserSchema = v.object({ email, role });
 

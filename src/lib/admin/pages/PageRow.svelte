@@ -13,6 +13,7 @@
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { editorPath } from '../../core/paths.js';
 	import { getPageDraft } from '../../remote/admin-pages.remote.js';
+	import { getAccess } from '../access.js';
 	import PreviewItem from '../preview/PreviewItem.svelte';
 	import StatusBadge from '../StatusBadge.svelte';
 	import SelectRow from '../bulk/SelectRow.svelte';
@@ -23,7 +24,8 @@
 		/** What the list shows, for the way back from the editor. */
 		list: PageListQuery;
 		selected: boolean;
-		onselect: (selected: boolean) => void;
+		/** Left out if the role can do nothing with several rows. */
+		onselect?: (selected: boolean) => void;
 		onduplicate: () => void;
 		onedit: () => void;
 		onpublish: () => void;
@@ -42,6 +44,10 @@
 		onunpublish,
 		ondelete
 	}: Props = $props();
+
+	const access = getAccess();
+	const canEdit = $derived(access.can('pages.edit'));
+	const canPublish = $derived(access.can('pages.publish'));
 </script>
 
 {#snippet date(value: Date)}
@@ -97,12 +103,12 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
-				{#if page.status !== 'published'}
+				{#if canPublish && page.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}>
 						<GlobeIcon /> Publish
 					</DropdownMenu.Item>
 				{/if}
-				{#if page.status !== 'draft'}
+				{#if canPublish && page.status !== 'draft'}
 					<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
 				{/if}
 				<!-- Only the page of a collection has to look for something to show. -->
@@ -113,14 +119,18 @@
 				/>
 				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
 				<!-- A collection can only have one page. -->
-				{#if !page.collection}
+				{#if canEdit && !page.collection}
 					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
 				{/if}
-				<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-					<TrashIcon /> Delete
-				</DropdownMenu.Item>
+				{#if canEdit}
+					<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
+				{/if}
+				{#if access.can('pages.delete')}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
+						<TrashIcon /> Delete
+					</DropdownMenu.Item>
+				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</Table.Cell>
