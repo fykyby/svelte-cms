@@ -12,10 +12,14 @@ type PageRequest = Pick<
 	'request' | 'url' | 'cookies' | 'isRemoteRequest' | 'isDataRequest' | 'locals'
 >;
 
+/** How the browser asks for the content of a page, after a click on a link: with `getPage`. */
+const PAGE_DATA = /\/remote\/[^/]+\/getPage$/;
+
 /**
- * Answers with the page that was kept for this address, or keeps the one that `respond` makes. Only
- * for visitors who aren't logged in, as all of them get the same. Everyone else still gets the content
- * of pages from memory, which `getPage` takes care of, as it does for links inside the site.
+ * Answers with the page that was kept for this address, or keeps the one that `respond` makes. The
+ * same goes for the answers of `getPage`, for links inside the site. Only for visitors who aren't
+ * logged in, as all of them get the same. Everyone else still gets the content of pages from memory,
+ * which `getPage` takes care of.
  */
 export async function serveCached(
 	event: PageRequest,
@@ -37,7 +41,10 @@ export async function serveCached(
 	if (!state) return respond();
 
 	// With the origin, as that can come from a header that anyone can set.
-	const { origin, pathname, search } = event.url;
+	// The one of the request also says which remote function it is for, which that of the event doesn't.
+	const { origin, pathname, search } = event.isRemoteRequest
+		? new URL(event.request.url)
+		: event.url;
 	const key = origin + pathname + search;
 	const kept = cache.memory.find(key, state.version, state.maxAge);
 	if (kept) return toResponse(kept);
@@ -45,9 +52,11 @@ export async function serveCached(
 	const response = await respond();
 	if (!isCacheable(event.locals) || response.status !== 200) return response;
 	if (response.headers.has('set-cookie')) return response;
-	if (!isWholePage(response)) return response;
-	// Browsers ask each time if it is still the same, and nobody else keeps it.
-	response.headers.set('cache-control', 'private, no-cache');
+	if (!event.isRemoteRequest) {
+		if (!isWholePage(response)) return response;
+		// Browsers ask each time if it is still the same, and nobody else keeps it.
+		response.headers.set('cache-control', 'private, no-cache');
+	}
 	const page: KeptPage = {
 		body: new Uint8Array(await response.arrayBuffer()),
 		headers: [...response.headers]
@@ -62,8 +71,8 @@ function canBeCached(
 	{ request, url, cookies, isRemoteRequest, isDataRequest }: PageRequest,
 	config: CmsConfig
 ): boolean {
-	if (request.method !== 'GET' || isRemoteRequest || isDataRequest) return false;
-	if (hasAuthCookie(cookies)) return false;
+	if (request.method !== 'GET' || isDataRequest || hasAuthCookie(cookies)) return false;
+	if (isRemoteRequest) return PAGE_DATA.test(new URL(request.url).pathname);
 	if (isReservedPath(url.pathname)) return false;
 	// Others end up in the links of the page, such as what newsletters add. Few people search for the same.
 	const names = getListParamNames(config);

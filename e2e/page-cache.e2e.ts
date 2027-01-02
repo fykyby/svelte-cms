@@ -62,8 +62,8 @@ test('keeps finished pages until something changes', async ({ page, playwright, 
 	await guest.getByRole('link', { name: 'About this page' }).click();
 	await expect(guest.getByRole('heading', { level: 1 })).toHaveText('About the showcase');
 	await openSettings();
-	// The home page and its content, and the content of the other one.
-	await expect(setting).toContainText('On: 3 entries');
+	// The home page and its content, and the content of the other one with the answer that has it.
+	await expect(setting).toContainText('On: 4 entries');
 	await guest.context().close();
 
 	// A page can be left out. Its settings wait until it is published.

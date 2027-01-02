@@ -130,8 +130,25 @@ describe('serveCached', () => {
 		expect((await visit('/h', own)).response.headers.get('cache-control')).toBe('no-store');
 	});
 
-	it('leaves out remote functions', async () => {
-		expect(await isKept('/', { remote: '/_app/remote/abc/getPage?payload=about' })).toBe(false);
+	it('keeps the data of pages for links, but of nothing else', async () => {
+		const ask = (name: string, payload: string): Visit => ({
+			remote: `/_app/remote/abc/${name}?payload=${payload}`,
+			headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' }
+		});
+		expect(await isKept('/', ask('getPage', 'about'))).toBe(true);
+		// From another page, it is the same.
+		const again = await visit('/posts', ask('getPage', 'about'));
+		expect(again.isNew).toBe(false);
+		expect(again.response.headers.get('cache-control')).toBe('private, no-store');
+		expect((await visit('/', ask('getPage', 'posts'))).isNew).toBe(true);
+		expect((await visit('/')).isNew).toBe(true);
+
+		const member = { ...ask('getPage', 'about'), cookies: ['cms.session_token'] };
+		expect((await visit('/', member)).isNew).toBe(true);
+		expect(await isKept('/', ask('getAccount', ''))).toBe(false);
+		expect(await isKept('/', { ...ask('getPage', 'members'), cacheable: false })).toBe(false);
+		version = 2;
+		expect((await visit('/', ask('getPage', 'about'))).isNew).toBe(true);
 	});
 
 	it('makes every page anew while it is off or the database fails', async () => {

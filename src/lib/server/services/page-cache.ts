@@ -24,7 +24,7 @@ export type PageCacheService = ReturnType<typeof createPageCacheService>;
 
 /**
  * Keeps the content of pages in the memory of this server, if the site settings allow it. Finished
- * pages are in the same memory, if the app allows that (`cached-pages.ts`).
+ * pages and answers are in the same memory, if the app allows that (`cached-pages.ts`).
  */
 export function createPageCacheService(db: Database, options: boolean | PageCacheOptions = false) {
 	const { maxMemory = '50M' } = typeof options === 'object' ? options : {};
