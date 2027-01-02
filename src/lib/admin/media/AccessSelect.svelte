@@ -1,21 +1,32 @@
 <script lang="ts">
 	import { Field, Select } from '@fykyby/svelte-ui';
 	import { MEDIA_ACCESS, type MediaAccess } from '../../core/media.js';
+	import { getUploadOptions } from '../../remote/admin-media.remote.js';
 
 	interface Props {
 		value: MediaAccess;
 		/** In a form. */
 		name?: string;
+		/** Images can't be only for visitors who are logged in. */
+		isImage?: boolean;
 	}
 
 	/** Chooses who can open a file. */
-	let { value = $bindable(), name }: Props = $props();
+	let { value = $bindable(), name, isImage = false }: Props = $props();
 
 	const DESCRIPTIONS: Record<MediaAccess, string> = {
 		public: 'Everyone who has its address can open it.',
+		'logged-in':
+			'Visitors have to log in to download it, but pages still show its name. Not for images.',
 		private: "Only for the admin panel. Visitors can't see it, so no page can use it."
 	};
-	const levels = Object.keys(MEDIA_ACCESS) as MediaAccess[];
+	const { hasVisitors } = $derived(await getUploadOptions());
+	const canLogIn = $derived(!isImage && hasVisitors);
+	const levels = $derived(
+		(Object.keys(MEDIA_ACCESS) as MediaAccess[]).filter(
+			(level) => level !== 'logged-in' || canLogIn || value === level
+		)
+	);
 </script>
 
 <Field.Root>

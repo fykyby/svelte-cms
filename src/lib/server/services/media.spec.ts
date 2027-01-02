@@ -87,10 +87,11 @@ afterAll(async () => {
 const editor = { id: 'ada', role: 'editor' as const };
 const visitor = { id: 'grace', role: 'visitor' as const };
 
-const open = (url = '', who?: typeof editor | typeof visitor) =>
-	serveMedia({ method: 'GET', url: new URL(url, 'https://site.test') }, media, () =>
-		Promise.resolve(who)
-	);
+const open = (url = '', who?: typeof editor | typeof visitor, signInUrl?: string) =>
+	serveMedia({ method: 'GET', url: new URL(url, 'https://site.test') }, media, {
+		findUser: () => Promise.resolve(who),
+		signInUrl
+	});
 
 async function find(id: string) {
 	const item = await media.get(id);
@@ -183,6 +184,45 @@ describe('a private file of the library', () => {
 
 		expect([...(await media.getFiles([id, other])).keys()]).toEqual([other]);
 		expect((await media.getFiles([id], { includePrivate: true })).size).toBe(1);
+	});
+});
+
+describe('a file for everyone who is logged in', () => {
+	it('is sent to visitors with an account, and leads others to log in', async () => {
+		const { url } = await find(await media.upload(pdf(), 'logged-in'));
+		for (const who of [visitor, editor]) {
+			const response = await open(url, who, '/login');
+			expect(await response.text()).toBe('secret');
+			expect(response.headers.get('cache-control')).toBe('private, no-store');
+		}
+		const response = await open(url, undefined, '/login');
+		expect(response.status).toBe(302);
+		expect(response.headers.get('location')).toBe('/login');
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+		// Where visitors can't have accounts.
+		expect((await open(url)).status).toBe(404);
+	});
+
+	it('can be on a page, unlike a private one', async () => {
+		const attachment = await media.upload(pdf(), 'logged-in');
+		const post = await items.putDraft('posts', 'members', { title: 'Members', attachment });
+		await items.publish(post);
+		expect((await appItems.get(posts, post))?.attachment?.name).toBe('Prices.pdf');
+		await expect(setAccess(attachment, 'private')).rejects.toThrow(
+			'while the Post “Members” has it'
+		);
+		await setAccess(attachment, 'public');
+		await setAccess(attachment, 'logged-in');
+		expect((await open((await find(attachment)).url)).status).toBe(404);
+	});
+
+	it('is never an image', async () => {
+		const REFUSED = 'Images can only be public or private';
+		await expect(media.upload(photo(), 'logged-in')).rejects.toThrow(REFUSED);
+		const picture = await media.upload(photo());
+		await expect(setAccess(picture, 'logged-in')).rejects.toThrow(REFUSED);
+		const text = await media.upload(pdf(), 'logged-in');
+		await expect(media.replace(text, photo())).rejects.toThrow(REFUSED);
 	});
 });
 

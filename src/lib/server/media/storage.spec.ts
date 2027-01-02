@@ -156,7 +156,7 @@ describe('serveMedia', () => {
 				: undefined
 		)
 	);
-	const nobody = () => Promise.resolve(undefined);
+	const nobody = { findUser: () => Promise.resolve(undefined) };
 	const open = (path: string, method = 'GET') =>
 		serveMedia({ method, url: new URL(`http://site.test/_/media/${path}`) }, { read }, nobody);
 

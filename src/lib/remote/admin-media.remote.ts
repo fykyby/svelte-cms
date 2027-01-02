@@ -19,10 +19,11 @@ export const listMedia = query(listMediaSchema, async (options) => {
 	return (await getServices()).media.list(options);
 });
 
-/** How many bytes a file can have. The app decides. */
-export const getUploadLimit = query(async () => {
+/** How many bytes a file can have, and whether visitors can log in to download it. The app decides. */
+export const getUploadOptions = query(async () => {
 	await requireEditor();
-	return (await getServices()).media.maxUploadBytes;
+	const { media, visitors } = await getServices();
+	return { limit: media.maxUploadBytes, hasVisitors: !!visitors.options };
 });
 
 /** A file, or null if it was deleted: blocks can still have its id. */

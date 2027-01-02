@@ -119,7 +119,11 @@
 						<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
 					</Field.Root>
 				{/if}
-				<AccessSelect name={update.fields.access.as('text').name} bind:value={access} />
+				<AccessSelect
+					name={update.fields.access.as('text').name}
+					isImage={!!item.image}
+					bind:value={access}
+				/>
 				{#if access !== 'public' && item.access === 'public'}
 					<p class="text-footnote text-muted-foreground">
 						Its old addresses stop working. Browsers and other sites can still have copies from

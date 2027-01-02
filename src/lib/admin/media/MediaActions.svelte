@@ -6,12 +6,12 @@
 	import type { Component } from 'svelte';
 	import { page } from '$app/state';
 	import { describeUploadLimit, IMAGE_TYPES, type MediaItem } from '../../core/media.js';
-	import { getUploadLimit } from '../../remote/admin-media.remote.js';
+	import { getUploadOptions } from '../../remote/admin-media.remote.js';
 	import UploadTask from './UploadTask.svelte';
 
 	let { item, ondelete }: { item: MediaItem; ondelete: () => void } = $props();
 
-	const limit = $derived(await getUploadLimit());
+	const { limit } = $derived(await getUploadOptions());
 	let input: HTMLInputElement;
 	let replacement = $state.raw<File>();
 

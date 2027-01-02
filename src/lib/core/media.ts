@@ -8,10 +8,10 @@ export const MEDIA_FILES_PATH = '/_/media';
 export const MEDIA_PATH = `${ADMIN_PATH}/media`;
 
 /**
- * Who can open a file. A private one is only for those who can use the admin panel, and the user it
- * belongs to if a visitor uploaded it.
+ * Who can open a file: everyone, everyone who is logged in, or only those who can use the admin panel,
+ * and the user it belongs to if a visitor uploaded it.
  */
-export const MEDIA_ACCESS = { public: 'Public', private: 'Private' };
+export const MEDIA_ACCESS = { public: 'Public', 'logged-in': 'Logged in', private: 'Private' };
 
 export type MediaAccess = keyof typeof MEDIA_ACCESS;
 
@@ -34,7 +34,8 @@ export interface CmsImage {
 export interface CmsFile {
 	/**
 	 * Downloads the file. For an image, this is its largest size. It stays the same when the file is
-	 * replaced.
+	 * replaced. Don't add `download` to a link with it: if visitors have to log in first, they would
+	 * download the login page.
 	 */
 	url: string;
 	/** As set in the media library. */

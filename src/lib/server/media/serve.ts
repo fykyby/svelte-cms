@@ -10,14 +10,18 @@ export function isMediaRequest(url: URL): boolean {
 	return url.pathname.startsWith(`${MEDIA_FILES_PATH}/`);
 }
 
-/**
- * Answers a request for a file. Public, like the pages that link to them, except for private files:
- * `findUser` says who asks for one.
- */
+interface Visit {
+	/** Says who asks, for a file that isn't public. */
+	findUser: Parameters<MediaService['read']>[1];
+	/** Where to log in, for a file that needs it. Undefined if visitors can't. */
+	signInUrl?: string;
+}
+
+/** Answers a request for a file. Most are public, like the pages that link to them. */
 export async function serveMedia(
 	{ method, url }: { method: string; url: URL },
 	media: Pick<MediaService, 'read'>,
-	findUser: Parameters<MediaService['read']>[1]
+	{ findUser, signInUrl }: Visit
 ): Promise<Response> {
 	if (method !== 'GET' && method !== 'HEAD') {
 		return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
@@ -25,7 +29,15 @@ export async function serveMedia(
 
 	const path = url.pathname.slice(MEDIA_FILES_PATH.length + 1);
 	const file = PATH.test(path) ? await media.read(path, findUser) : undefined;
-	if (!file) return new Response('File not found', { status: 404 });
+	if (!file || ('loginRequired' in file && !signInUrl)) {
+		return new Response('File not found', { status: 404 });
+	}
+	if ('loginRequired' in file) {
+		return new Response(null, {
+			status: 302,
+			headers: { location: signInUrl ?? '', 'cache-control': 'private, no-store' }
+		});
+	}
 	if ('redirect' in file) {
 		return new Response(null, {
 			status: 302,

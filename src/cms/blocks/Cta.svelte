@@ -12,7 +12,7 @@
 {#snippet actions()}
 	<ActionButtons {buttons} />
 	{#if download}
-		<Button.Root size="lg" variant="outline" href={download.url} download>
+		<Button.Root size="lg" variant="outline" href={download.url}>
 			<DownloadIcon data-icon="inline-start" />
 			{download.name}
 		</Button.Root>

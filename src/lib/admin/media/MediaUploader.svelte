@@ -3,7 +3,7 @@
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { describeUploadLimit, formatBytes, IMAGE_TYPES } from '../../core/media.js';
-	import { getUploadLimit } from '../../remote/admin-media.remote.js';
+	import { getUploadOptions } from '../../remote/admin-media.remote.js';
 	import AccessSelect from './AccessSelect.svelte';
 	import type { UploadQueue } from './upload-queue.svelte.js';
 
@@ -17,7 +17,7 @@
 	/** Where files are dropped or chosen, and the list of those that are on their way. */
 	let { queue, imagesOnly = false, withAccess = false }: Props = $props();
 
-	const limit = $derived(await getUploadLimit());
+	const { limit } = $derived(await getUploadOptions());
 
 	/** Only for the drop area, which would list them a second time. */
 	let chosen = $state.raw<File[]>([]);

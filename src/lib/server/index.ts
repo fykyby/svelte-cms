@@ -3,7 +3,9 @@ import '$app/server';
 import { dev } from '$app/env';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { readReferrer, withNext } from '../core/next-path.js';
 import { ADMIN_PATH, isReservedPath, readPreviewPath } from '../core/paths.js';
+import { VISITOR_ROLE } from '../core/users.js';
 import { isPageRequest, serveCached } from './cached-pages.js';
 import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
@@ -157,9 +159,14 @@ export function createCms(options: CmsOptions): Cms {
 		handle: async ({ event, resolve }) => {
 			if (isMediaRequest(event.url)) {
 				const { auth, media } = await services();
-				return serveMedia({ method: event.request.method, url: event.url }, media, () =>
-					auth.getSiteUser(event)
-				);
+				return serveMedia({ method: event.request.method, url: event.url }, media, {
+					findUser: async () => {
+						const user = await auth.getSiteUser(event);
+						// Visitors who logged in before the app turned accounts off don't count.
+						return options.visitors || user?.role !== VISITOR_ROLE ? user : undefined;
+					},
+					signInUrl: options.visitors && findSignIn(event, options.visitors.signInPath)
+				});
 			}
 
 			if (isLeaveRequest(event.url)) return serveLeave(event, await services());
@@ -199,6 +206,16 @@ export function createCms(options: CmsOptions): Cms {
 			await closeConnection(options.databaseUrl);
 		}
 	};
+}
+
+/**
+ * Where to log in for a file, which leads back to the page that links to it. Without one, such as from
+ * an email, it leads to the file.
+ */
+function findSignIn({ request, url }: RequestEvent, signInPath: string): string {
+	const page = readReferrer(request.headers.get('referer'), url.origin);
+	const isPage = page && !isReservedPath(page) && page.split('?')[0] !== signInPath;
+	return withNext(signInPath, isPage ? page : url.pathname);
 }
 
 /** Whether a response is one that search engines could list. */

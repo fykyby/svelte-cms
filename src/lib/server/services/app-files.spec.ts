@@ -70,9 +70,9 @@ afterAll(async () => {
 /** Opens a file's link as someone. */
 async function open(id: string, who?: { id: string; role: 'visitor' | 'editor' }) {
 	const url = (await files.get(id))?.url ?? '';
-	return serveMedia({ method: 'GET', url: new URL(url, 'https://site.test') }, media, () =>
-		Promise.resolve(who)
-	);
+	return serveMedia({ method: 'GET', url: new URL(url, 'https://site.test') }, media, {
+		findUser: () => Promise.resolve(who)
+	});
 }
 
 describe('a private file', () => {

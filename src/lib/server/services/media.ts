@@ -54,6 +54,9 @@ export interface ServedFile extends FileHeaders {
 	private?: boolean;
 }
 
+/** What the CMS answers at the address of a file: the file, where it is, or that someone has to log in. */
+export type FoundFile = ServedFile | { redirect: string } | { loginRequired: true };
+
 const WEBP = 'image/webp';
 const PNG = 'image/png';
 const JPEG = 'image/jpeg';
@@ -121,6 +124,7 @@ export function createMediaService(
 		 */
 		async upload(upload: Upload, access: MediaAccess = 'public'): Promise<string> {
 			checkSize(upload);
+			checkAccess(access, isImage(upload));
 			const id = crypto.randomUUID();
 			await store(await prepare(upload), access, async (values) => {
 				await db.insert(media).values({ id, ...values, access });
@@ -153,6 +157,7 @@ export function createMediaService(
 				// Blocks that show it would have no image anymore.
 				throw new ContentError('Replace it with a JPEG, PNG, WebP, AVIF or TIFF image');
 			}
+			checkAccess(old.access, isImage(upload));
 
 			await store(await prepare(upload), old.access, async (values) => {
 				// A name that was chosen in the library stays. That of the old file doesn't.
@@ -255,6 +260,7 @@ export function createMediaService(
 				.where(and(eq(media.id, id), isInLibrary));
 			if (!old) throw new ContentError('This file no longer exists');
 			const access = newAccess ?? old.access;
+			checkAccess(access, !!old.widths);
 			const isHiding = access === 'private' && old.access !== 'private';
 
 			const save = (changes: Partial<MediaRow> = {}) =>
@@ -336,12 +342,13 @@ export function createMediaService(
 
 		/**
 		 * What the CMS serves at a path: a size of an image, one made from it, or the download of a file.
-		 * `findUser` says who asks, for a private file. Others don't find out that there is one.
+		 * `findUser` says who asks, for a file that isn't public. Others don't find out that there is a
+		 * private one.
 		 */
 		async read(
 			path: string,
 			findUser?: () => Promise<Pick<SiteUser, 'id' | 'role'> | undefined>
-		): Promise<ServedFile | { redirect: string } | undefined> {
+		): Promise<FoundFile | undefined> {
 			const [, folder, name] = STORED_KEY.exec(path) ?? [];
 			if (folder && name) {
 				// The path says enough about images, which pages can have many of.
@@ -370,7 +377,9 @@ export function createMediaService(
 			const [row] = await db.select().from(media).where(eq(media.id, id));
 			if (!row) return;
 			const isPrivate = row.access !== 'public';
-			if (isPrivate && !canOpen(row, await findUser?.())) return;
+			if (isPrivate && !canOpen(row, await findUser?.())) {
+				return row.access === 'logged-in' ? { loginRequired: true } : undefined;
+			}
 
 			const key = largestKey(row);
 			// Images are stored without the header that makes them a download.
@@ -532,9 +541,18 @@ type Visitor = Pick<SiteUser, 'id' | 'role'>;
 
 const isEditor = (user: Visitor | undefined): boolean => !!user && user.role !== VISITOR_ROLE;
 
-/** Visitors only get their own files. */
-const canOpen = ({ owner }: Pick<MediaRow, 'owner'>, user: Visitor | undefined): boolean =>
-	isEditor(user) || (!!user && user.id === owner);
+/** Visitors only get their own private files. */
+const canOpen = (
+	{ access, owner }: Pick<MediaRow, 'access' | 'owner'>,
+	user: Visitor | undefined
+): boolean => isEditor(user) || (!!user && (access === 'logged-in' || user.id === owner));
+
+/** The addresses of images only say if they are private, and pages with them are for everyone. */
+function checkAccess(access: MediaAccess, isImage: boolean): void {
+	if (isImage && access === 'logged-in') {
+		throw new ContentError('Images can only be public or private');
+	}
+}
 
 const changedMeanwhile = () => new ContentError('Someone else just changed this file. Try again');
 

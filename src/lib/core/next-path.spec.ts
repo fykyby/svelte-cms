@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readNext, withNext } from './next-path.js';
+import { readNext, readReferrer, withNext } from './next-path.js';
 
 it('leads back to the page after logging in', () => {
 	const address = withNext('/login', '/orders?page=2');
@@ -26,4 +26,12 @@ it('never leads to another site', () => {
 		expect(readNext(wrong, '/account')).toBe('/account');
 	}
 	expect(readNext('/a?b=//c#d')).toBe('/a?b=//c#d');
+});
+
+it('only reads what sent someone from the same site', () => {
+	const read = (value: string | null) => readReferrer(value, 'https://site.test');
+	expect(read('https://site.test/posts?page=2#top')).toBe('/posts?page=2');
+	for (const other of [null, '', 'nonsense', 'https://else.test/posts', 'http://site.test/']) {
+		expect(read(other)).toBeUndefined();
+	}
 });

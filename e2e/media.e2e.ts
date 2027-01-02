@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { typeLink } from './link.js';
+import { admin } from './login.js';
 
 /** Noise doesn't compress, so this is also a large upload. */
 const photo = (width: number, height: number) =>
@@ -538,6 +539,64 @@ test('keeps private files away from pages and visitors', async ({ page, request,
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog.getByRole('alert')).toContainText('while /hidden-files has it');
 	await visitor.dispose();
+});
+
+test('asks visitors to log in for a file', async ({ page, browser }) => {
+	test.setTimeout(60_000);
+	await openMedia(page);
+	const dialog = page.getByRole('dialog');
+	await page.getByRole('button', { name: 'Upload files' }).click();
+	await dialog.getByRole('combobox', { name: 'Access' }).click();
+	await page.getByRole('option', { name: 'Logged in' }).click();
+	await page
+		.getByLabel(/Drop files here/)
+		.setInputFiles([{ name: 'members.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
+	await expect(thumbnail(page, 'members.txt')).toContainText('Logged in');
+
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Members');
+	await page.getByLabel('Path').fill('/members-file');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Call to action', exact: true }).click();
+	const cta = page.getByRole('region', { name: 'Call to action', exact: true });
+	await cta.getByLabel('Title').fill('For members');
+	await cta.getByRole('button', { name: 'Choose file' }).click();
+	await thumbnail(page, 'members.txt').click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await page.getByRole('button', { name: 'Publish', exact: true }).click();
+	await page.getByRole('button', { name: 'Publish page' }).click();
+	await expect(page.getByText('Published', { exact: true })).toBeVisible();
+
+	// Logged out, and back on the same page after logging in.
+	const empty = { cookies: [], origins: [] };
+	const site = await (await browser.newContext({ storageState: empty })).newPage();
+	await site.goto('/members-file', { waitUntil: 'networkidle' });
+	const link = site.getByRole('main').getByRole('link', { name: 'members.txt' });
+	const url = (await link.getAttribute('href')) ?? '';
+	await link.click();
+	await expect(site).toHaveURL('/login?next=%2Fmembers-file');
+	const logIn = async () => {
+		await site.getByLabel('Email').fill(admin.email);
+		await site.getByLabel('Password').fill(admin.password);
+		await site.getByRole('main').getByRole('button', { name: 'Log in' }).click();
+	};
+	await site.waitForLoadState('networkidle');
+	await logIn();
+	await expect(site).toHaveURL('/members-file');
+	const [download] = await Promise.all([site.waitForEvent('download'), link.click()]);
+	expect(download.suggestedFilename()).toBe('members.txt');
+	await expect(site).toHaveURL('/members-file');
+
+	// Without a page that it was opened from, such as from an email, they get the file.
+	await site.context().clearCookies();
+	await site.goto(url, { waitUntil: 'networkidle' });
+	await expect(site).toHaveURL(`/login?next=${encodeURIComponent(url)}`);
+	const [direct] = await Promise.all([site.waitForEvent('download'), logIn()]);
+	expect(direct.suggestedFilename()).toBe('members.txt');
+	await site.context().close();
 });
 
 test('keeps uploading after the dialog is closed', async ({ page }) => {
