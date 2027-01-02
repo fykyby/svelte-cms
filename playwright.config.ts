@@ -47,6 +47,12 @@ export default defineConfig({
 		},
 		{ name: 'auth', testMatch: 'auth.e2e.ts', dependencies: ['setup'], use: from('10.0.0.7') },
 		{
+			name: 'language',
+			testMatch: 'language.e2e.ts',
+			dependencies: ['setup'],
+			use: from('10.0.0.8')
+		},
+		{
 			name: 'admin',
 			testMatch: [
 				'bulk.e2e.ts',
@@ -95,7 +101,14 @@ export default defineConfig({
 			// It takes the whole site away from visitors, so nothing else can run at the same time.
 			name: 'maintenance',
 			testMatch: 'maintenance.e2e.ts',
-			dependencies: ['site settings', 'collection page', 'visitors', 'two-factor', 'auth'],
+			dependencies: [
+				'site settings',
+				'collection page',
+				'visitors',
+				'two-factor',
+				'auth',
+				'language'
+			],
 			use: { storageState: adminSession }
 		},
 		{
