@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Card } from '@fykyby/svelte-ui';
+	import { Button, Card, Checkbox } from '@fykyby/svelte-ui';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize-2';
 	import type { Snippet } from 'svelte';
 	import {
@@ -10,6 +10,8 @@
 		type MediaView
 	} from '../../core/media.js';
 	import { listMedia } from '../../remote/admin-media.remote.js';
+	import { Selection } from '../bulk/selection.svelte.js';
+	import SelectAllCheckbox from '../bulk/SelectAllCheckbox.svelte';
 	import DialogScroll from '../DialogScroll.svelte';
 	import ListPagination from '../ListPagination.svelte';
 	import SearchInput from '../SearchInput.svelte';
@@ -33,6 +35,8 @@
 		onselect: (item: MediaItem) => void;
 		/** Buttons next to the search. */
 		toolbar?: Snippet;
+		/** Takes the place of `toolbar` while files are selected. Without it, they can't be. */
+		bulkActions?: Snippet<[Selection<MediaItem>]>;
 		/** Buttons on the card of each file. */
 		actions?: Snippet<[MediaItem]>;
 	}
@@ -46,6 +50,7 @@
 		view = $bindable(DEFAULT_MEDIA_VIEW),
 		onselect,
 		toolbar,
+		bulkActions,
 		actions
 	}: Props = $props();
 
@@ -59,6 +64,11 @@
 
 	const list = $derived(await listMedia({ search, imagesOnly, usableOnly, page, ...view }));
 	const isNarrowed = $derived(!!(search || view.type || view.usage || view.access || view.alt));
+
+	const selection = new Selection(
+		() => list.items,
+		() => [search, page, view]
+	);
 
 	const centered = $derived(!list.items.length && 'flex flex-col justify-center');
 
@@ -82,6 +92,14 @@
 	}
 </script>
 
+{#snippet buttons()}
+	{#if bulkActions && selection.rows.length}
+		{@render bulkActions(selection)}
+	{:else}
+		{@render toolbar?.()}
+	{/if}
+{/snippet}
+
 {#snippet files()}
 	{#if list.items.length}
 		<ul
@@ -91,7 +109,12 @@
 			{#each list.items as item (item.id)}
 				<li class="relative">
 					<!-- The button has the card's corners, as the card would cut off its focus ring. -->
-					<Card.Root class="h-full gap-0 overflow-visible rounded-item py-0">
+					<Card.Root
+						class={[
+							'h-full gap-0 overflow-visible rounded-item py-0',
+							bulkActions && selection.has(item) && 'outline-2 outline-primary'
+						]}
+					>
 						<button
 							type="button"
 							class={[
@@ -113,6 +136,20 @@
 							<div class="border-t p-2">{@render actions(item)}</div>
 						{/if}
 					</Card.Root>
+					{#if bulkActions}
+						<!-- A label, so that a click just beside the checkbox doesn't open the file. Checkboxes are
+						     see-through, but this one is on an image. -->
+						<label
+							class="absolute top-2 left-2 grid size-8 place-items-center [--glass-bg-thin:var(--glass-bg-thick)]"
+						>
+							<Checkbox.Root
+								aria-label="Select {item.name}"
+								bind:checked={
+									() => selection.has(item), (selected) => selection.set(item, selected)
+								}
+							/>
+						</label>
+					{/if}
 					{#if item.image}
 						<Button.Root
 							variant="ghost"
@@ -146,7 +183,7 @@
 >
 	{#if list.total || isNarrowed || toolbar}
 		<div class={['flex flex-col', inDialog ? 'gap-4' : 'gap-6']}>
-			<Toolbar actions={toolbar}>
+			<Toolbar actions={toolbar && buttons}>
 				{#if list.total || isNarrowed}
 					<!-- As wide as the files, unless it shares its row with buttons. -->
 					<SearchInput
@@ -167,7 +204,10 @@
 							{list.total === 1 ? 'image' : 'images'}
 						</p>
 					{:else}
-						<div class="flex flex-wrap gap-3 max-sm:gap-2">
+						<div class="flex flex-wrap items-center gap-3 max-sm:gap-2">
+							{#if bulkActions && list.items.length}
+								<SelectAllCheckbox {selection} />
+							{/if}
 							<MediaFilters {view} typeOnly={inDialog} onchange={change} />
 						</div>
 					{/if}

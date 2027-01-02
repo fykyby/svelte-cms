@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Spinner, toast, ToggleGroup, Tooltip } from '@fykyby/svelte-ui';
+	import LockIcon from '@lucide/svelte/icons/lock';
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -7,7 +8,12 @@
 	import { MEDIA_PATH, UPLOADS_PATH } from '../../core/paths.js';
 	import { hasUploads } from '../../remote/admin-uploads.remote.js';
 	import AdminPage from '../AdminPage.svelte';
+	import type { AccessAction } from '../bulk/bulk-action.js';
+	import BulkActions from '../bulk/BulkActions.svelte';
+	import type { Selection } from '../bulk/selection.svelte.js';
+	import ToolbarButton from '../ToolbarButton.svelte';
 	import AltsDialog from './AltsDialog.svelte';
+	import BulkMediaDialog from './BulkMediaDialog.svelte';
 	import DeleteMediaDialog from './DeleteMediaDialog.svelte';
 	import MediaActions from './MediaActions.svelte';
 	import MediaDialog from './MediaDialog.svelte';
@@ -27,7 +33,15 @@
 		void goto(section === 'uploads' ? UPLOADS_PATH : MEDIA_PATH);
 	}
 
-	let dialog = $state.raw<{ type: 'edit' | 'delete'; item: MediaItem }>();
+	let dialog = $state.raw<
+		| { type: 'edit' | 'delete'; item: MediaItem }
+		| {
+				type: 'bulk';
+				action: 'delete' | AccessAction;
+				items: MediaItem[];
+				selection: Selection<MediaItem>;
+		  }
+	>();
 	const close = () => (dialog = undefined);
 	let uploading = $state(false);
 	let addingAlts = $state(false);
@@ -66,6 +80,21 @@
 	<Button.Root variant="outline" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
 {/snippet}
 
+{#snippet bulkActions(selection: Selection<MediaItem>)}
+	<BulkActions
+		{selection}
+		ondelete={(items: MediaItem[]) =>
+			(dialog = { type: 'bulk', action: 'delete', items, selection })}
+	>
+		<ToolbarButton
+			label="Change access"
+			Icon={LockIcon}
+			onclick={() =>
+				(dialog = { type: 'bulk', action: 'access', items: selection.rows, selection })}
+		/>
+	</BulkActions>
+{/snippet}
+
 {#snippet sections()}
 	<ToggleGroup.Root type="single" required aria-label="Section" bind:value={() => chosen, show}>
 		<ToggleGroup.Item value="library">Library</ToggleGroup.Item>
@@ -83,6 +112,7 @@
 				bind:page={listPage}
 				bind:view
 				{toolbar}
+				{bulkActions}
 				onselect={(item: MediaItem) => (dialog = { type: 'edit', item })}
 			>
 				{#snippet actions(item: MediaItem)}
@@ -101,4 +131,11 @@
 	<MediaDialog item={dialog.item} onclose={close} ondelete={askToDelete} />
 {:else if dialog?.type === 'delete'}
 	<DeleteMediaDialog item={dialog.item} onclose={close} />
+{:else if dialog?.type === 'bulk'}
+	<BulkMediaDialog
+		action={dialog.action}
+		items={dialog.items}
+		selection={dialog.selection}
+		onclose={close}
+	/>
 {/if}

@@ -8,7 +8,7 @@
 
 	let open = $state(true);
 
-	const places = $derived(describeUsage(await getMediaUsage(item.id)));
+	const places = $derived(describeUsage(await getMediaUsage([item.id])));
 	const noun = $derived(item.image ? 'image' : 'file');
 
 	const uid = $props.id();

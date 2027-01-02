@@ -3,34 +3,44 @@
 	import type { RemoteForm, RemoteQueryUpdate } from '$app/server';
 	import { untrack, type Snippet } from 'svelte';
 	import type { BulkFailure, BulkResult } from '../../core/bulk.js';
+	import type { MediaAccess } from '../../core/media.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import FormAlerts from '../FormAlerts.svelte';
-	import { count, type BulkAction, type Noun, type SearchAction } from './bulk-action.js';
+	import {
+		count,
+		type AccessAction,
+		type BulkAction,
+		type Noun,
+		type SearchAction
+	} from './bulk-action.js';
 	import type { Selection } from './selection.svelte.js';
 
 	interface Props {
-		action: BulkAction | SearchAction;
+		action: BulkAction | SearchAction | AccessAction;
 		/** The rows to change. */
 		rows: { id: string; name: string }[];
 		noun: Noun;
-		remote: RemoteForm<{ ids: string }, BulkResult>;
+		remote: RemoteForm<{ ids: string; access?: MediaAccess }, BulkResult>;
 		/** The query of the table. */
 		list: RemoteQueryUpdate;
 		/** Afterwards, only the rows that were refused are still selected. */
 		selection: Selection<{ id: string }>;
 		/** What will happen. */
 		children: Snippet;
+		/** Chooses who can open them. Gets the name of its field. */
+		access?: Snippet<[name: string]>;
 		onclose: () => void;
 	}
 
 	/** Asks before several rows are changed at once, and says what is wrong with those that weren't. */
-	let { action, rows, noun, remote, list, selection, children, onclose }: Props = $props();
+	let { action, rows, noun, remote, list, selection, children, access, onclose }: Props = $props();
 
 	const LABELS = {
 		publish: 'Publish',
 		unpublish: 'Unpublish',
 		show: 'Show',
 		hide: 'Hide',
+		access: 'Change access of',
 		delete: 'Delete'
 	};
 	const DONE = {
@@ -38,6 +48,7 @@
 		unpublish: 'unpublished',
 		show: 'shown in search engines',
 		hide: 'hidden from search engines',
+		access: 'changed',
 		delete: 'deleted'
 	};
 	/** What goes after the rows in the title. */
@@ -106,6 +117,7 @@
 		<form {...form} class="grid gap-6">
 			<FormAlerts issues={change.fields.allIssues()} />
 			<input {...change.fields.ids.as('hidden', JSON.stringify(rows.map(({ id }) => id)))} />
+			{#if !failed.length}{@render access?.(change.fields.access.as('text').name)}{/if}
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel bind:ref={cancel} disabled={!!change.pending}>
 					{failed.length ? 'Close' : 'Cancel'}

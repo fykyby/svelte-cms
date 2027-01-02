@@ -94,7 +94,7 @@ export function createUploadService(
 			await files.deleteUploads([id], { unused: true });
 			const isLeft = await db.$count(media, and(eq(media.id, id), eq(media.upload, true)));
 			if (!isLeft) return;
-			const places = describeUsage(await files.findUsage(id));
+			const places = describeUsage(await files.findUsage([id]));
 			throw new ContentError(`It belongs to ${places}. Delete that instead`);
 		}
 	};

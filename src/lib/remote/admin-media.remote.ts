@@ -1,12 +1,15 @@
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { bulkSchema, idsSchema } from '../core/bulk.js';
 import {
 	listMediaSchema,
 	mediaIdSchema,
 	saveAltsSchema,
+	setMediaAccessSchema,
 	updateMediaSchema,
 	uploadMediaSchema
 } from '../core/media.js';
+import { changeEach } from '../server/bulk.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
@@ -33,9 +36,10 @@ export const getMedia = query(v.string(), async (id) => {
 	return (v.is(mediaIdSchema, { id }) ? await media.get(id) : undefined) ?? null;
 });
 
-export const getMediaUsage = query(mediaIdSchema.entries.id, async (id) => {
+/** What has these files. */
+export const getMediaUsage = query(idsSchema, async (ids) => {
 	await requireEditor();
-	return (await getServices()).media.findUsage(id);
+	return (await getServices()).media.findUsage(ids);
 });
 
 /*
@@ -86,3 +90,32 @@ export const deleteMedia = form(mediaIdSchema, async ({ id }) => {
 	]);
 	return { id };
 });
+
+/*
+ * The ones below change several files. Each says which of them were changed, and what is wrong with the
+ * others.
+ */
+
+/** Changes who can open files. */
+export const setMediaAccess = form(setMediaAccessSchema, async ({ ids, access }) => {
+	await requireEditor();
+	const { media } = await getServices();
+	const result = await changeEach(ids, (id) => media.update(id, { access }));
+	await refreshMedia(result.done);
+	return result;
+});
+
+export const deleteMediaFiles = form(bulkSchema, async ({ ids }) => {
+	await requireEditor();
+	const { media } = await getServices();
+	const result = await changeEach(ids, (id) => media.delete(id));
+	await Promise.all([refreshMedia(result.done), getSiteIcons().refresh()]);
+	return result;
+});
+
+async function refreshMedia(ids: string[]): Promise<void> {
+	await Promise.all([
+		requested(listMedia, MAX_REFRESHES).refreshAll(),
+		...ids.map((id) => getMedia(id).refresh())
+	]);
+}

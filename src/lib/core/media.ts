@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { bulkSchema } from './bulk.js';
 import { listSchema } from './pagination.js';
 import { uploadedFile } from './uploaded-file.js';
 
@@ -156,6 +157,9 @@ export const updateMediaSchema = v.object({
 	/** Stays as it is without it. */
 	access: v.optional(accessSchema)
 });
+
+/** Who can open several files. */
+export const setMediaAccessSchema = v.object({ ...bulkSchema.entries, access: accessSchema });
 
 /** The alt texts of several images. */
 export const saveAltsSchema = v.object({

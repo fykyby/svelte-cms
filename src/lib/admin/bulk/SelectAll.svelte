@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Checkbox, Table } from '@fykyby/svelte-ui';
+	import { Table } from '@fykyby/svelte-ui';
+	import SelectAllCheckbox from './SelectAllCheckbox.svelte';
 	import type { Selection } from './selection.svelte.js';
 
 	/** The heading above the checkboxes of a table. */
@@ -7,9 +8,5 @@
 </script>
 
 <Table.Head class="w-0">
-	<Checkbox.Root
-		aria-label="Select all on this page"
-		bind:checked={() => selection.isAll, (selected) => selection.setAll(selected)}
-		indeterminate={selection.rows.length > 0 && !selection.isAll}
-	/>
+	<SelectAllCheckbox {selection} />
 </Table.Head>

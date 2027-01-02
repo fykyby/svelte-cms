@@ -703,3 +703,56 @@ test('shows a whole image in the library, the picker and its dialog', async ({ p
 	await expect(preview).toBeHidden();
 	await expect(picker).toBeVisible();
 });
+
+test('changes the access of several files, and deletes them', async ({ page }) => {
+	const question = page.getByRole('alertdialog');
+	const button = (name: string) => page.getByRole('button', { name, exact: true });
+	const select = (name: string) =>
+		page.getByRole('checkbox', { name: `Select ${name}`, exact: true });
+	const files = page.getByRole('list', { name: 'Library' }).getByRole('listitem');
+	const file = (name: string) => files.filter({ has: select(name) });
+
+	await openMedia(page);
+	await upload(page, [
+		{ name: 'several-photo.jpg', mimeType: 'image/jpeg', buffer: await photo(60, 40) },
+		{ name: 'several-a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') },
+		{ name: 'several-b.txt', mimeType: 'text/plain', buffer: Buffer.from('b') }
+	]);
+	await expect(page.getByText('Upload finished')).toBeVisible();
+	await page.getByRole('searchbox').fill('several-');
+	await expect(files).toHaveCount(3);
+
+	await select('several-a.txt').click();
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(page.getByText('1 selected')).toBeVisible();
+	await expect(button('Upload files')).toBeHidden();
+	await expect(select('all on this page')).toHaveAttribute('aria-checked', 'mixed');
+
+	// Files that are no longer on the screen must not be changed.
+	await page.getByRole('searchbox').fill('several');
+	await expect(button('Upload files')).toBeVisible();
+	await expect(select('several-a.txt')).not.toBeChecked();
+
+	// An image can't have this level, which doesn't keep the others from it.
+	await select('all on this page').click();
+	await button('Change access').click();
+	await question.getByRole('combobox', { name: 'Access' }).click();
+	await page.getByRole('option', { name: 'Logged in' }).click();
+	await question.getByRole('button', { name: 'Change access of 3 files' }).click();
+	await expect(question).toContainText("1 file wasn't changed");
+	await expect(question.getByRole('listitem')).toContainText('several-photo');
+	await button('Close').click();
+	await expect(question).toBeHidden();
+	await expect(select('several-photo')).toBeChecked();
+	await expect(file('several-a.txt')).toContainText('Logged in');
+	await expect(file('several-b.txt')).toContainText('Logged in');
+
+	await select('several-a.txt').click();
+	await button('Delete').click();
+	await expect(question).toContainText("They aren't used anywhere");
+	await question.getByRole('button', { name: 'Delete 2 files' }).click();
+	await expect(question).toBeHidden();
+	await expect(files).toHaveCount(1);
+	await expect(file('several-b.txt')).toBeVisible();
+	await expect(button('Upload files')).toBeVisible();
+});

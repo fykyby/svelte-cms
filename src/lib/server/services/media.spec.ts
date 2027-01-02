@@ -154,6 +154,18 @@ describe('a private file of the library', () => {
 		);
 	});
 
+	it('keeps its name and alt text when only its access changes', async () => {
+		const id = await media.upload(photo());
+		await media.update(id, { name: 'Harbour', alt: 'Boats' });
+		await media.update(id, { access: 'private' });
+		const { name, image, access } = await find(id);
+		expect([name, image?.alt, access]).toEqual(['Harbour', 'Boats', 'private']);
+
+		await media.update(id, { decorative: true });
+		await media.update(id, { access: 'public' });
+		expect((await find(id)).decorative).toBe(true);
+	});
+
 	it('stays private when it is replaced or renamed', async () => {
 		const id = await media.upload(pdf(), 'private');
 		await media.replace(id, pdf('New.pdf'));

@@ -242,17 +242,18 @@ export function createMediaService(
 		},
 
 		/**
-		 * An image that is only decoration has no alt text, so that screen readers skip it. A file can't
-		 * become private while something that visitors see has it. Its old addresses stop working then.
+		 * Changes only what is given. An image that is only decoration has no alt text, so that screen
+		 * readers skip it. A file can't become private while something that visitors see has it. Its old
+		 * addresses stop working then.
 		 */
 		async update(
 			id: string,
 			{
 				name,
 				alt,
-				decorative = false,
+				decorative,
 				access: newAccess
-			}: { name: string; alt: string; decorative?: boolean; access?: MediaAccess }
+			}: { name?: string; alt?: string; decorative?: boolean; access?: MediaAccess }
 		): Promise<void> {
 			const [old] = await db
 				.select()
@@ -297,8 +298,8 @@ export function createMediaService(
 				.where(eq(media.id, id));
 		},
 
-		/** Where a file is used. */
-		findUsage: (id: string): Promise<Usage> => findUsage(db, config, [id]),
+		/** Where these files are used. */
+		findUsage: (ids: string[]): Promise<Usage> => findUsage(db, config, ids),
 
 		/** Removes a file from the library and the storage. Blocks that use it are shown without it. */
 		async delete(id: string): Promise<void> {
