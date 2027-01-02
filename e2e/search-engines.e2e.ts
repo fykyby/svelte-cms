@@ -180,7 +180,7 @@ test('describes the site for shared links and search engines', async ({ page, re
 	expect((await open(request, '/nope')).text).not.toContain('og:title');
 
 	const address = /<meta property="og:image" content="([^"]+)"/.exec(home)?.[1] ?? '';
-	expect(address).toMatch(/^http:\/\/localhost:4173\/_\/media\/[\da-f-]+\/share\.jpg$/);
+	expect(address).toMatch(/^http:\/\/localhost:4173\/_\/media\/public\/[\da-f-]+\/share\.jpg$/);
 	// The second time, it is only read from the storage.
 	for (let time = 0; time < 2; time++) {
 		const image = await request.get(address);

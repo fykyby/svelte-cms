@@ -561,7 +561,7 @@ test('asks visitors to log in for a file', async ({ page, browser }) => {
 	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
 	await page.getByRole('button', { name: 'New page' }).click();
 	await page.getByLabel('Title').fill('Members');
-	await page.getByLabel('Path').fill('/members-file');
+	await page.getByLabel('Path').fill('/file-to-log-in');
 	await page.getByRole('button', { name: 'Create page' }).click();
 	await page.getByRole('button', { name: 'Add block' }).click();
 	await page.getByRole('option', { name: 'Call to action', exact: true }).click();
@@ -578,11 +578,11 @@ test('asks visitors to log in for a file', async ({ page, browser }) => {
 	// Logged out, and back on the same page after logging in.
 	const empty = { cookies: [], origins: [] };
 	const site = await (await browser.newContext({ storageState: empty })).newPage();
-	await site.goto('/members-file', { waitUntil: 'networkidle' });
+	await site.goto('/file-to-log-in', { waitUntil: 'networkidle' });
 	const link = site.getByRole('main').getByRole('link', { name: 'members.txt' });
 	const url = (await link.getAttribute('href')) ?? '';
 	await link.click();
-	await expect(site).toHaveURL('/login?next=%2Fmembers-file');
+	await expect(site).toHaveURL('/login?next=%2Ffile-to-log-in');
 	const logIn = async () => {
 		await site.getByLabel('Email').fill(admin.email);
 		await site.getByLabel('Password').fill(admin.password);
@@ -590,10 +590,10 @@ test('asks visitors to log in for a file', async ({ page, browser }) => {
 	};
 	await site.waitForLoadState('networkidle');
 	await logIn();
-	await expect(site).toHaveURL('/members-file');
+	await expect(site).toHaveURL('/file-to-log-in');
 	const [download] = await Promise.all([site.waitForEvent('download'), link.click()]);
 	expect(download.suggestedFilename()).toBe('members.txt');
-	await expect(site).toHaveURL('/members-file');
+	await expect(site).toHaveURL('/file-to-log-in');
 
 	// Without a page that it was opened from, such as from an email, they get the file.
 	await site.context().clearCookies();
