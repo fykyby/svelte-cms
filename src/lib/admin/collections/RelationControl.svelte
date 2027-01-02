@@ -3,6 +3,8 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun } from '../../core/labels.js';
 	import type { RelationField } from '../../core/fields.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
@@ -32,7 +34,7 @@
 	const access = getAccess();
 	/** Without this, only what is chosen shows. */
 	const canChoose = $derived(access.canUseItems(collection, 'view'));
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	const item = $derived(value ? await getItemSummary(value) : undefined);
 	const edited = getEditedItem();
 	const takenFor = $derived(getTakenFor(field, path, edited));
@@ -47,13 +49,13 @@
 			variant="ghost"
 			size="sm"
 			aria-invalid={issues?.length ? 'true' : undefined}
-			aria-label={value ? `Edit ${label}` : `Choose ${label}`}
+			aria-label={value ? m.edit_label({ label }) : m.choose_label({ label })}
 			onclick={() => (dialog = 'pick')}
 		>
 			{#if value}
-				<PencilIcon data-icon="inline-start" /> Edit
+				<PencilIcon data-icon="inline-start" /> {m.edit()}
 			{:else}
-				<PlusIcon data-icon="inline-start" /> Choose {noun}
+				<PlusIcon data-icon="inline-start" /> {m.choose_noun({ noun })}
 			{/if}
 		</Button.Root>
 	{/if}
@@ -61,10 +63,11 @@
 		<Button.Root
 			variant="ghost"
 			size="sm"
-			aria-label="Remove {label}"
+			aria-label={m.remove_named({ label })}
 			onclick={() => (dialog = 'remove')}
 		>
-			<TrashIcon data-icon="inline-start" /> Remove
+			<TrashIcon data-icon="inline-start" />
+			{m.remove()}
 		</Button.Root>
 	{/if}
 {/snippet}
@@ -82,7 +85,7 @@
 			<!-- Visitors don't see it until it is published itself. -->
 			{#if item.status === 'draft' && !collection.private}<StatusBadge status={item.status} />{/if}
 		{:else}
-			<span class="text-muted-foreground">This {noun} was deleted.</span>
+			<span class="text-muted-foreground">{m.this_item_was_deleted({ itemNoun: noun })}</span>
 		{/if}
 	</div>
 {/snippet}
@@ -100,9 +103,9 @@
 	/>
 {:else if dialog === 'remove'}
 	<ConfirmDialog
-		title="Remove the {noun}?"
-		description="This only empties the field. The {noun} itself doesn't change."
-		action="Remove {noun}"
+		title={m.remove_the_item({ noun })}
+		description={m.this_only_empties_the_field_item({ noun })}
+		action={m.remove_item({ noun })}
 		destructive
 		onconfirm={() => (value = '')}
 		onclose={close}

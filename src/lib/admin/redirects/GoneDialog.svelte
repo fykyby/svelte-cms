@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import MarkedText from '../MarkedText.svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { saveRedirectSchema, type RedirectType } from '../../core/redirects.js';
 	import { listRedirects, saveRedirect } from '../../remote/admin-redirects.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -23,14 +25,14 @@
 
 	const form = save.preflight(saveRedirectSchema).enhance(async (form) => {
 		if (!(await form.submit().updates(listRedirects)) || !save.result) return;
-		toast.success('Redirect created');
+		toast.success(m.redirect_created());
 		open = false;
 	});
 
 	const mark = saveRedirect.for(`${uid}-gone`);
 	const markForm = mark.preflight(saveRedirectSchema).enhance(async (form) => {
 		if (!(await form.submit().updates(listRedirects)) || !mark.result) return;
-		toast.success('Marked as gone');
+		toast.success(m.marked_as_gone());
 		open = false;
 	});
 </script>
@@ -38,14 +40,15 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class={type === 'permanent' ? 'sm:max-w-lg' : 'sm:max-w-md'}>
 		<Dialog.Header>
-			<Dialog.Title>Redirect the old path?</Dialog.Title>
+			<Dialog.Title>{m.redirect_the_old_path()}</Dialog.Title>
 			<Dialog.Description>
-				<strong class="break-words">{from}</strong> leads nowhere now. A redirect sends visitors
-				from old links and search results to another page.
+				<MarkedText text={m.path_leads_nowhere_now({ from })}>
+					{#snippet children(part: string)}<strong class="break-words">{part}</strong>{/snippet}
+				</MarkedText>
 				{#if type === 'temporary'}
-					It stops working once something is live there again.
+					{m.it_stops_working_once_something_is_live()}
 				{:else}
-					If nothing takes its place, mark it as gone, so that search engines forget it sooner.
+					{m.if_nothing_takes_its_place_mark_it()}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -60,14 +63,14 @@
 			<input {...save.fields.from.as('hidden', from)} />
 			<input {...save.fields.type.as('hidden', type)} />
 			<FormField
-				label="To"
-				description="A path such as /about, or a full address such as https://example.com."
+				label={m.to()}
+				description={m.a_path_such_as_about_or_a()}
 				{...save.fields.to.as('text')}
 				issues={save.fields.to.issues()}
 			/>
 			<Dialog.Footer>
 				<Button.Root variant="outline" disabled={!!save.pending} onclick={() => (open = false)}>
-					No redirect
+					{m.no_redirect()}
 				</Button.Root>
 				{#if type === 'permanent'}
 					<Button.Root
@@ -77,10 +80,10 @@
 						loading={!!mark.pending}
 						disabled={!!save.pending}
 					>
-						Mark as gone
+						{m.mark_as_gone()}
 					</Button.Root>
 				{/if}
-				<Button.Root type="submit" loading={!!save.pending}>Create redirect</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.create_redirect()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 		<form {...markForm} id="{uid}-gone" hidden>

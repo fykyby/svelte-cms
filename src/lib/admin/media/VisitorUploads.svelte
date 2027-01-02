@@ -2,6 +2,7 @@
 	import { Badge, Button, EmptyState, Link, Table } from '@fykyby/svelte-ui';
 	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import { showMoment } from '../../core/admin-dates.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -36,7 +37,7 @@
 
 	const usages = (Object.keys(MEDIA_USAGES) as (keyof typeof MEDIA_USAGES)[]).map((value) => ({
 		value,
-		label: MEDIA_USAGES[value]
+		label: MEDIA_USAGES[value]()
 	}));
 
 	const canDelete = getAccess().can('uploads.delete');
@@ -57,7 +58,7 @@
 	{#if selection.rows.length}
 		<BulkActions {selection} ondelete={(files: UploadSummary[]) => (deleted = files)} />
 	{:else}
-		<FilterMenu label="Usage" value={query.usage} options={usages} onchange={filter} />
+		<FilterMenu label={m.usage()} value={query.usage} options={usages} onchange={filter} />
 	{/if}
 {/snippet}
 
@@ -77,14 +78,14 @@
 			{/if}
 		</div>
 	{:else}
-		<span class="text-muted-foreground">Not used</span>
+		<span class="text-muted-foreground">{m.not_used()}</span>
 	{/if}
 {/snippet}
 
 {#if list.total || isNarrowed}
 	<Toolbar {actions}>
 		<ListSearch
-			label="Search uploads"
+			label={m.search_uploads()}
 			write={(search: string) => writeUploadListQuery({ ...query, search, page: 1 })}
 		/>
 	</Toolbar>
@@ -95,30 +96,30 @@
 		<Table.Header>
 			<Table.Row>
 				{#if canDelete}<SelectAll {selection} />{/if}
-				<SortHead label="Name" column="name" {query} write={writeUploadListQuery} />
+				<SortHead label={m.name()} column="name" {query} write={writeUploadListQuery} />
 				<SortHead
-					label="Uploaded by"
+					label={m.uploaded_by()}
 					column="owner"
 					{query}
 					write={writeUploadListQuery}
 					class="max-sm:hidden"
 				/>
-				<Table.Head class="max-sm:hidden">Used in</Table.Head>
+				<Table.Head class="max-sm:hidden">{m.used_in()}</Table.Head>
 				<SortHead
-					label="Size"
+					label={m.size()}
 					column="size"
 					{query}
 					write={writeUploadListQuery}
 					class="max-lg:hidden"
 				/>
 				<SortHead
-					label="Uploaded"
+					label={m.uploaded()}
 					column="created"
 					{query}
 					write={writeUploadListQuery}
 					class="max-lg:hidden"
 				/>
-				<Table.Head><span class="sr-only">Actions</span></Table.Head>
+				<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
@@ -141,7 +142,7 @@
 							>
 								{name}
 							</Link.Root>
-							{#if isPublic}<Badge.Root variant="secondary">Public</Badge.Root>{/if}
+							{#if isPublic}<Badge.Root variant="secondary">{m.public_access()}</Badge.Root>{/if}
 						</div>
 						<!-- Small screens have no room for the other columns. -->
 						<div class="truncate text-footnote text-muted-foreground sm:hidden">
@@ -152,7 +153,7 @@
 						{#if owner}
 							<div class="truncate" title={owner.email}>{owner.name}</div>
 						{:else}
-							<span class="text-muted-foreground">Unknown</span>
+							<span class="text-muted-foreground">{m.unknown()}</span>
 						{/if}
 					</Table.Cell>
 					<Table.Cell class="w-1/4 max-w-0 max-sm:hidden">{@render holders(file)}</Table.Cell>
@@ -165,8 +166,8 @@
 							<Button.Root
 								variant="ghost"
 								size="icon"
-								aria-label="Delete {name}"
-								title="Delete"
+								aria-label={m.delete_named_label({ name })}
+								title={m.delete_()}
 								onclick={() => (deleted = [file])}
 							>
 								<TrashIcon />
@@ -182,14 +183,14 @@
 		write={(number: number) => writeUploadListQuery({ ...latest, page: number })}
 	/>
 {:else if isNarrowed}
-	<p class="text-center text-subhead text-muted-foreground">Nothing found.</p>
+	<p class="text-center text-subhead text-muted-foreground">{m.nothing_found()}</p>
 {:else}
 	<EmptyState.Root>
 		<EmptyState.Icon><FileUpIcon /></EmptyState.Icon>
 		<EmptyState.Header>
-			<EmptyState.Title level={2}>No uploads yet</EmptyState.Title>
+			<EmptyState.Title level={2}>{m.no_uploads_yet()}</EmptyState.Title>
 			<EmptyState.Description>
-				Files that visitors send with a form on the site are listed here.
+				{m.files_that_visitors_send_with_a_form()}
 			</EmptyState.Description>
 		</EmptyState.Header>
 	</EmptyState.Root>
@@ -199,13 +200,12 @@
 	<BulkDialog
 		action="delete"
 		rows={deleted}
-		noun={{ one: 'file', many: 'files' }}
+		noun={{ one: m.noun_file(), many: m.noun_files() }}
 		remote={deleteUploads}
 		list={listUploads}
 		{selection}
 		onclose={() => (deleted = undefined)}
 	>
-		Only files that nothing uses can be deleted. Others go together with the item that has them. You
-		can't undo this.
+		{m.only_files_that_nothing_uses_can_be()}
 	</BulkDialog>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { getContentOverview } from '../../remote/admin-dashboard.remote.js';
 	import { hasSearchConsole } from '../../remote/admin-search-performance.remote.js';
 	import { getAccess } from '../access.js';
@@ -18,7 +19,7 @@
 	const overview = $derived(await getContentOverview());
 </script>
 
-<AdminPage title="Dashboard">
+<AdminPage title={m.dashboard()}>
 	<DashboardActions />
 	<div class="@container grid grid-cols-1 gap-6">
 		<Totals counts={overview.counts} />

@@ -2,6 +2,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
 	import { findBlock, type CmsConfig } from '../../core/config.js';
 	import { SHARED_BLOCKS_PATH } from '../../core/paths.js';
 	import type { SharedBlockDraft } from '../../core/shared-blocks.js';
@@ -51,8 +52,8 @@
 	{config}
 	target={{ kind: 'sharedBlock', id: block.id }}
 	{reload}
-	title="Shared Block: {block.name}"
-	back={{ href: SHARED_BLOCKS_PATH, label: 'Back to shared blocks' }}
+	title={m.shared_block_title({ name: block.name })}
+	back={{ href: SHARED_BLOCKS_PATH, label: m.back_to_shared_blocks() }}
 	label={block.name}
 	fields={definition?.fields ?? {}}
 	data={block.data}
@@ -64,19 +65,17 @@
 	canSave={canEdit}
 	canPublish={access.can('shared-blocks.publish')}
 	{deleted}
-	empty={definition
-		? 'This block has nothing to edit.'
-		: "The site no longer has this kind of block, so visitors don't see it. Its content is kept."}
+	empty={definition ? m.this_block_has_nothing_to_edit() : m.the_site_no_longer_has_this_kind_of()}
 >
 	{#snippet identity()}
 		<input {...save.fields.id.as('hidden', block.id)} />
 	{/snippet}
 	{#snippet actions()}
 		{#if canEdit}
-			<ToolbarButton label="Rename" Icon={PencilIcon} onclick={() => (dialog = 'rename')} />
+			<ToolbarButton label={m.rename()} Icon={PencilIcon} onclick={() => (dialog = 'rename')} />
 		{/if}
 		{#if access.can('shared-blocks.delete')}
-			<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
+			<ToolbarButton label={m.delete_()} Icon={TrashIcon} onclick={() => (dialog = 'delete')} />
 		{/if}
 	{/snippet}
 	{#snippet publishDialog(options)}

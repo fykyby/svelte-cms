@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, Button, Dialog, Field, Label, RadioGroup, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		REDIRECT_LABELS,
 		REDIRECT_TYPES,
@@ -24,9 +25,9 @@
 	let type = $state<RedirectType>(untrack(() => redirect?.type ?? 'permanent'));
 
 	const HELP: Record<RedirectType, string> = {
-		permanent: 'The old path is gone for good. Search engines show the new one instead.',
-		temporary: 'The old path will be back. Search engines keep showing it.',
-		gone: 'The old path is gone for good, and nothing takes its place. Search engines forget it.'
+		permanent: m.the_old_path_is_gone_for_good(),
+		temporary: m.the_old_path_will_be_back_search(),
+		gone: m.the_old_path_is_gone_for_good_and()
 	};
 
 	// Each time the dialog opens, it gets a form without old values or errors.
@@ -35,7 +36,7 @@
 
 	const form = save.preflight(saveRedirectSchema).enhance(async (form) => {
 		if (!(await form.submit().updates(listRedirects)) || !save.result) return;
-		toast.success(redirect ? 'Redirect saved' : 'Redirect created');
+		toast.success(redirect ? m.redirect_saved() : m.redirect_created());
 		open = false;
 	});
 </script>
@@ -43,8 +44,8 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{redirect ? 'Edit Redirect' : 'New Redirect'}</Dialog.Title>
-			<Dialog.Description>It works as soon as you save it.</Dialog.Description>
+			<Dialog.Title>{redirect ? m.edit_redirect() : m.new_redirect_title()}</Dialog.Title>
+			<Dialog.Description>{m.it_works_as_soon_as_you_save()}</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			{#each save.fields.issues() ?? [] as { message } (message)}
@@ -55,12 +56,12 @@
 			{#if redirect}<input {...save.fields.redirectId.as('hidden', redirect.id)} />{/if}
 			<DialogScroll>
 				<Field.Root>
-					<Field.Label>Type</Field.Label>
+					<Field.Label>{m.type()}</Field.Label>
 					<RadioGroup.Root name={save.fields.type.as('text').name} bind:value={type}>
 						{#each REDIRECT_TYPES as value (value)}
 							<div class="flex items-center gap-2">
 								<RadioGroup.Item {value} id="{uid}-{value}" />
-								<Label.Root for="{uid}-{value}">{REDIRECT_LABELS[value]}</Label.Root>
+								<Label.Root for="{uid}-{value}">{REDIRECT_LABELS[value]()}</Label.Root>
 							</div>
 						{/each}
 					</RadioGroup.Root>
@@ -70,15 +71,15 @@
 					<Field.Error errors={save.fields.type.issues()?.map(({ message }) => message)} />
 				</Field.Root>
 				<FormField
-					label="From"
-					description="A path on this site without a live page, such as /old-page. End it with /* for everything below it, or with something like ?p=123 for old addresses that have it."
+					label={m.from_path()}
+					description={m.a_path_on_this_site_without_a()}
 					{...save.fields.from.as('text', redirect?.from)}
 					issues={save.fields.from.issues()}
 				/>
 				{#if type !== 'gone'}
 					<FormField
-						label="To"
-						description="A path such as /about, or a full address such as https://example.com. If both end with /*, the rest of the path stays."
+						label={m.to()}
+						description={m.a_path_such_as_about_or_a_full()}
 						{...save.fields.to.as('text', redirect?.to ?? undefined)}
 						issues={save.fields.to.issues()}
 					/>
@@ -86,7 +87,7 @@
 			</DialogScroll>
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!save.pending}>
-					{redirect ? 'Save' : 'Create redirect'}
+					{redirect ? m.save() : m.create_redirect()}
 				</Button.Root>
 			</Dialog.Footer>
 		</form>

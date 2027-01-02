@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { EmptyState, Link, Table } from '@fykyby/svelte-ui';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
+	import { m } from '../../paraglide/messages.js';
 	import { collectionPath } from '../../core/paths.js';
 	import { listCollections } from '../../remote/admin-collections.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -9,14 +10,14 @@
 	const collections = $derived(await listCollections());
 </script>
 
-<AdminPage title="Collections" fill>
+<AdminPage title={m.collections()} fill>
 	{#if collections.length}
 		<TablePanel>
 			<Table.Header>
 				<Table.Row>
-					<Table.Head>Name</Table.Head>
-					<Table.Head class="max-sm:hidden">Page</Table.Head>
-					<Table.Head class="text-right">Items</Table.Head>
+					<Table.Head>{m.name()}</Table.Head>
+					<Table.Head class="max-sm:hidden">{m.page()}</Table.Head>
+					<Table.Head class="text-right">{m.items_title()}</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -35,7 +36,7 @@
 							</div>
 						</Table.Cell>
 						<Table.Cell class="max-sm:hidden">
-							{isPrivate ? 'Private' : (path ?? 'None')}
+							{isPrivate ? m.private_badge() : (path ?? m.none_page())}
 						</Table.Cell>
 						<Table.Cell class="text-right tabular-nums">{items}</Table.Cell>
 					</Table.Row>
@@ -46,9 +47,9 @@
 		<EmptyState.Root>
 			<EmptyState.Icon><DatabaseIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>No collections</EmptyState.Title>
+				<EmptyState.Title level={2}>{m.no_collections()}</EmptyState.Title>
 				<EmptyState.Description>
-					Collections, such as posts, are defined in the site's code.
+					{m.collections_such_as_posts_are_defined_in()}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>

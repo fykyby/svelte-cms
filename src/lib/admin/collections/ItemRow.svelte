@@ -6,6 +6,7 @@
 	import GlobeOffIcon from '@lucide/svelte/icons/globe-off';
 	import LinkIcon from '@lucide/svelte/icons/link';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import { showDate, showMoment } from '../../core/admin-dates.js';
 	import type { ItemRow } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
@@ -125,7 +126,7 @@
 							{...props}
 							variant="ghost"
 							size="icon"
-							aria-label="Actions for {item.title}"
+							aria-label={m.actions_for({ path: item.title })}
 						>
 							<EllipsisIcon />
 						</Button.Root>
@@ -134,18 +135,25 @@
 				<DropdownMenu.Content align="end" class="w-48">
 					{#if !collection.private}
 						{#if canPublish && item.status !== 'published'}
-							<DropdownMenu.Item onSelect={onpublish}><GlobeIcon /> Publish</DropdownMenu.Item>
+							<DropdownMenu.Item onSelect={onpublish}>
+								<GlobeIcon />
+								{m.publish()}
+							</DropdownMenu.Item>
 						{/if}
 						{#if canPublish && item.status !== 'draft'}
 							<DropdownMenu.Item onSelect={onunpublish}>
-								<GlobeOffIcon /> Unpublish
+								<GlobeOffIcon />
+								{m.unpublish()}
 							</DropdownMenu.Item>
 						{/if}
 						<PreviewItem draft={getItemDraft(item.id)} />
 						{#if item.status !== 'draft' && item.path}<VisitItem path={item.path} />{/if}
 					{/if}
 					{#if canEdit}
-						<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={onduplicate}>
+							<CopyIcon />
+							{m.duplicate_label()}
+						</DropdownMenu.Item>
 					{/if}
 					{#if canMove}
 						<DropdownMenu.Item onSelect={onmove}>
@@ -156,7 +164,8 @@
 					{#if canDelete}
 						{#if canEdit || !collection.private}<DropdownMenu.Separator />{/if}
 						<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-							<TrashIcon /> Delete
+							<TrashIcon />
+							{m.delete_()}
 						</DropdownMenu.Item>
 					{/if}
 				</DropdownMenu.Content>

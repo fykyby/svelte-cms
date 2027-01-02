@@ -21,12 +21,7 @@ export default defineConfig({
 			experimental: { remoteFunctions: true }
 		}),
 
-		paraglideVitePlugin({
-			project: './project.inlang',
-			outdir: './src/lib/paraglide',
-			strategy: ['cookie', 'baseLocale'],
-			emitTsDeclarations: true
-		})
+		paraglideVitePlugin({ project: './project.inlang' })
 	],
 	test: {
 		expect: { requireAssertions: true },

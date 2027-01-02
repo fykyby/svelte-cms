@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import type { CmsConfig } from '../../core/config.js';
 import type { PreviewTarget } from '../../core/preview.js';
 import type { Database } from '../db/index.js';
@@ -22,12 +23,10 @@ export async function findItemPreview(
 	item: AddressedItem
 ): Promise<PreviewTarget> {
 	const templates = await getTemplates(db, [item.collection], 'draft');
-	if (!templates.size) return { problem: 'There is no page to show the items of this collection' };
+	if (!templates.size) return { problem: m.there_is_no_page_to_show_the() };
 
 	const [path] = await getItemPaths(db, config, [item], templates, 'draft');
-	return path === undefined
-		? { problem: 'Its address needs items that it does not point to yet' }
-		: { path };
+	return path === undefined ? { problem: m.its_address_needs_items_that_it_does() } : { path };
 }
 
 /** Where the draft of a page is shown. The page of a collection shows its newest item. */
@@ -52,9 +51,7 @@ export async function findPagePreview(
 		'draft'
 	);
 	const found = paths.find((path) => path !== undefined);
-	return found === undefined
-		? { problem: 'There is no item to show on this page yet' }
-		: { path: found };
+	return found === undefined ? { problem: m.there_is_no_item_to_show_on() } : { path: found };
 }
 
 /**

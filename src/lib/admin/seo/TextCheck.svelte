@@ -3,6 +3,8 @@
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import CircleDashedIcon from '@lucide/svelte/icons/circle-dashed';
 	import { untrack } from 'svelte';
+	import { showNumber } from '../../core/admin-numbers.js';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { FocusTarget, SearchFocus } from '../../core/search-focus.js';
 	import { checkText } from '../../core/text/check.js';
@@ -56,7 +58,7 @@
 
 <SearchPhrases {target} {focus}>
 	{#if check?.placements.length}
-		<ul class="grid grid-cols-1 gap-2" aria-label="Where the main phrase is">
+		<ul class="grid grid-cols-1 gap-2" aria-label={m.where_the_main_phrase_is()}>
 			{#each check.placements as { place, found } (place)}
 				<li class="flex items-center gap-2">
 					{#if found}
@@ -65,7 +67,7 @@
 						<CircleDashedIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 					{/if}
 					<span class={[!found && 'text-muted-foreground']}>
-						{found ? 'In' : 'Not in'} the {place}
+						{found ? m.in_the_place({ place }) : m.not_in_the_place({ place })}
 					</span>
 				</li>
 			{/each}
@@ -73,30 +75,29 @@
 	{/if}
 </SearchPhrases>
 
-<section class="grid grid-cols-1 gap-3" aria-label="Text Check">
+<section class="grid grid-cols-1 gap-3" aria-label={m.text_check()}>
 	<div class="flex items-center justify-between gap-3">
-		<h3 class="text-headline">Text Check</h3>
+		<h3 class="text-headline">{m.text_check()}</h3>
 		<!-- Only while the text is read again. The first time, there is room for it below. -->
-		{#if page && saved?.loading}<Spinner.Root label="Checking the text" />{/if}
+		{#if page && saved?.loading}<Spinner.Root label={m.checking_the_text()} />{/if}
 	</div>
 	{#if problem}
-		<p class="text-muted-foreground">The text can't be checked yet. {problem}.</p>
+		<p class="text-muted-foreground">{m.the_text_cant_be_checked_yet({ problem })}</p>
 	{:else if saved?.error || page === null}
 		<p class="text-destructive-text" role="alert">
-			The text couldn't be checked, as the page doesn't open.
+			{m.the_text_couldnt_be_checked_as_the()}
 		</p>
 	{:else if page}
 		<p class="text-footnote text-muted-foreground">
-			Hints for what is saved, not a score. Google doesn't rate texts like this, so follow only
-			those that make it better for readers.
+			{m.hints_for_what_is_saved_not_a()}
 		</p>
 		{#if unsaved}
-			<p class="text-footnote text-warning-text">Save your changes to check them too.</p>
+			<p class="text-footnote text-warning-text">{m.save_your_changes_to_check_them_too()}</p>
 		{/if}
 		<div class="grid grid-cols-1 gap-6 pt-2">
 			{#if check?.phrases.length}
 				<TextFindings
-					title="Use of the phrases"
+					title={m.use_of_the_phrases()}
 					findings={check.phrases}
 					none=""
 					chosen={passage}
@@ -105,31 +106,30 @@
 			{/if}
 			{#if check}
 				<TextFindings
-					title="Easy to read"
+					title={m.easy_to_read()}
 					findings={check.readability}
-					none="Nothing to improve."
+					none={m.nothing_to_improve()}
 					chosen={passage}
 					{onchoose}
 				/>
 			{:else}
 				<p class="text-muted-foreground">
-					Texts in the language of this site can't be checked yet.
+					{m.texts_in_the_language_of_this_site()}
 				</p>
 			{/if}
 			<TextFindings
-				title="Headings"
+				title={m.headings()}
 				findings={page.headings.map((text) => ({ text, excerpts: [] }))}
-				none="They are in order."
+				none={m.they_are_in_order()}
 				{onchoose}
 			/>
 			{#if check}
 				<p class="text-footnote text-muted-foreground">
-					{check.words.toLocaleString('en')}
-					{check.words === 1 ? 'word' : 'words'}, without menus, the header and the footer.
+					{m.words_without_menus({ count: check.words, number: showNumber(check.words) })}
 				</p>
 			{/if}
 		</div>
 	{:else if saved}
-		<Spinner.Root label="Checking the text" class="my-8 size-6 justify-self-center" />
+		<Spinner.Root label={m.checking_the_text()} class="my-8 size-6 justify-self-center" />
 	{/if}
 </section>

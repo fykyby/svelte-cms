@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { DescriptionList } from '@fykyby/svelte-ui';
 	import type { Snippet } from 'svelte';
+	import { m } from '../paraglide/messages.js';
 	import { showMoment } from '../core/admin-dates.js';
 
 	interface Props {
@@ -18,10 +19,10 @@
 </script>
 
 <DescriptionList.Root variant="grid">
-	<DescriptionList.Item term="Created">{showMoment(createdAt)}</DescriptionList.Item>
-	<DescriptionList.Item term="Updated">{showMoment(updatedAt)}</DescriptionList.Item>
+	<DescriptionList.Item term={m.created()}>{showMoment(createdAt)}</DescriptionList.Item>
+	<DescriptionList.Item term={m.updated()}>{showMoment(updatedAt)}</DescriptionList.Item>
 	{#if liveUpdatedAt}
-		<DescriptionList.Item term="Live version updated">
+		<DescriptionList.Item term={m.live_version_updated()}>
 			{showMoment(liveUpdatedAt)}
 		</DescriptionList.Item>
 	{/if}

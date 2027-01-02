@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Command } from '@fykyby/svelte-ui';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 
 	interface Props {
@@ -26,20 +28,20 @@
 
 <!-- Where editors choose which block to make, with a search. -->
 <Command.Dialog bind:open {label}>
-	<Command.Input placeholder="Search blocks" bind:value={search} />
+	<Command.Input placeholder={m.search_blocks()} bind:value={search} />
 	<Command.List>
-		<Command.Empty>No blocks found.</Command.Empty>
+		<Command.Empty>{m.no_blocks_found()}</Command.Empty>
 		<Command.Group {heading}>
 			{#each blocks as block (block.name)}
 				<Command.Item
 					value={block.name}
-					keywords={[block.label]}
+					keywords={[getLabel(block)]}
 					onSelect={() => {
 						open = false;
 						onselect(block);
 					}}
 				>
-					{block.label}
+					{getLabel(block)}
 				</Command.Item>
 			{/each}
 		</Command.Group>

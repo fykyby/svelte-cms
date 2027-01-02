@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Field, Select } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { getPublicCollections, type CmsConfig } from '../../core/config.js';
+	import { getLabel } from '../../core/labels.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
 
 	interface Props {
@@ -13,13 +15,13 @@
 	/** Chooses between a normal page and one that shows the items of a collection. */
 	let { field, config, collection = $bindable() }: Props = $props();
 
-	const NONE = { value: 'page', label: 'One page' };
+	const NONE = { value: 'page', label: m.one_page() };
 	// Prefixed, so that no collection can have the same value as a normal page.
 	const options = $derived([
 		NONE,
-		...getPublicCollections(config).map(({ name, label }) => ({
-			value: `collection:${name}`,
-			label: `A page for every item of ${label}`
+		...getPublicCollections(config).map((definition) => ({
+			value: `collection:${definition.name}`,
+			label: m.a_page_for_every_item_of({ label: getLabel(definition) })
 		}))
 	]);
 
@@ -35,7 +37,7 @@
 
 <input {...field.as('hidden', collection ?? '')} />
 <Field.Root>
-	<Field.Label>Kind</Field.Label>
+	<Field.Label>{m.kind()}</Field.Label>
 	<Select.Root type="single" bind:value={selected.value}>
 		<Select.Trigger class="w-full">
 			{options.find(({ value }) => value === selected.value)?.label}

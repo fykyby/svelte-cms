@@ -3,6 +3,8 @@
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import Share2Icon from '@lucide/svelte/icons/share-2';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import { omitConnected } from '../../core/connections.js';
 	import type { BlockDefinition, CollectionDefinition } from '../../core/definitions.js';
@@ -43,7 +45,7 @@
 		onremove
 	}: Props = $props();
 
-	const label = $derived(definition?.label ?? block.type);
+	const label = $derived(definition ? getLabel(definition) : block.type);
 </script>
 
 <FormPanel {label}>
@@ -55,11 +57,12 @@
 					<Button.Root
 						variant="outline"
 						size="sm"
-						aria-label="Share {label}"
+						aria-label={m.share({ label })}
 						class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
 						onclick={onshare}
 					>
-						<Share2Icon data-icon="inline-start" /> <span class="max-sm:sr-only">Share</span>
+						<Share2Icon data-icon="inline-start" />
+						<span class="max-sm:sr-only">{m.share_block()}</span>
 					</Button.Root>
 				{/if}
 				{#if definition}
@@ -72,21 +75,22 @@
 					<Button.Root
 						variant="outline"
 						size="sm"
-						aria-label="Duplicate {label}"
+						aria-label={m.duplicate_label_4({ label })}
 						class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
 						onclick={() => onduplicate(label)}
 					>
-						<CopyIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Duplicate</span>
+						<CopyIcon data-icon="inline-start" />
+						<span class="max-sm:sr-only">{m.duplicate_label()}</span>
 					</Button.Root>
 				{/if}
 				<Button.Root
 					variant="outline"
 					size="sm"
-					aria-label="Remove {label}"
+					aria-label={m.remove_named({ label })}
 					class="max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
 					onclick={() => onremove(label)}
 				>
-					<TrashIcon data-icon="inline-start" /> <span class="max-sm:sr-only">Remove</span>
+					<TrashIcon data-icon="inline-start" /> <span class="max-sm:sr-only">{m.remove()}</span>
 				</Button.Root>
 			</div>
 		{/if}
@@ -108,8 +112,7 @@
 		/>
 	{:else}
 		<p class="text-muted-foreground">
-			The site no longer has this block, so visitors don't see it. Its content is kept until you
-			remove it.
+			{m.the_site_no_longer_has_this_block()}
 		</p>
 	{/if}
 </FormPanel>

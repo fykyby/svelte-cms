@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, EmptyState } from '@fykyby/svelte-ui';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { m } from '../paraglide/messages.js';
 	import { describeError } from '../core/errors.js';
 	import { ADMIN_PATH } from '../core/paths.js';
 
@@ -30,6 +31,6 @@
 		<EmptyState.Description>{details}</EmptyState.Description>
 	</EmptyState.Header>
 	<EmptyState.Actions>
-		<Button.Root href={ADMIN_PATH}>Back to the admin panel</Button.Root>
+		<Button.Root href={ADMIN_PATH}>{m.back_to_the_admin_panel()}</Button.Root>
 	</EmptyState.Actions>
 </EmptyState.Root>

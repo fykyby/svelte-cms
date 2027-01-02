@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import { findTemplatePathProblem, isTemplatePath, matchTemplatePath } from './item-paths.js';
 import type { PathValues } from './item-paths.js';
 import { findPathProblem, normalizePath } from './paths.js';
@@ -38,14 +39,14 @@ export function normalizeRedirectPath(from: string): string {
 export function findRedirectPathProblem(from: string): string | undefined {
 	const { path, suffix } = splitAddress(from);
 	if (suffix) {
-		if (suffix.includes('#')) return 'Leave out the # and what follows: browsers never send it';
-		if (!new URLSearchParams(suffix).size) return 'Add a parameter after the ?, such as ?p=123';
+		if (suffix.includes('#')) return m.leave_out_the_and_what_follows_browsers();
+		if (!new URLSearchParams(suffix).size) return m.add_a_parameter_after_the_such_as();
 		return findPathProblem(path);
 	}
 	const normalized = normalizePath(path);
 	if (!isWildcardPath(normalized)) {
 		return normalized.includes(WILDCARD)
-			? 'Only the last part can be *, such as /blog/*'
+			? m.only_the_last_part_can_be_such()
 			: findTemplatePathProblem(normalized);
 	}
 	return findPathProblem(normalized.slice(0, -WILDCARD_END.length));

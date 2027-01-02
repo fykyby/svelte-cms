@@ -5,6 +5,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getLabel } from '../../core/labels.js';
 	import type { ItemSummary } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import {
@@ -63,7 +65,7 @@
 	);
 	/** Whether there is anything to search, filter or show in columns. */
 	const isListed = $derived(list.total > 0 || isNarrowed);
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 
 	const selection = new Selection(
 		() => list.items,
@@ -111,7 +113,8 @@
 		/>
 	{:else if canCreate}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
-			<PlusIcon data-icon="inline-start" /> New {noun}
+			<PlusIcon data-icon="inline-start" />
+			{m.new_item_noun({ noun })}
 		</Button.Root>
 	{:else if isListed}
 		<!-- With nothing else to do here, these don't need a row of their own. -->
@@ -129,14 +132,14 @@
 {/snippet}
 
 <AdminPage
-	title={collection.label}
-	back={{ href: COLLECTIONS_PATH, label: 'Back to collections' }}
+	title={getLabel(collection)}
+	back={{ href: COLLECTIONS_PATH, label: m.back_to_collections() }}
 	fill
 >
 	<Toolbar {actions}>
 		{#if isListed}
 			<ListSearch
-				label="Search {collection.label}"
+				label={m.search({ label: getLabel(collection) })}
 				write={(search: string) => writeItemListQuery({ ...query, search, page: 1 })}
 			/>
 		{/if}
@@ -152,7 +155,7 @@
 			<Table.Header>
 				<Table.Row>
 					{#if canSelect}<SelectAll {selection} />{/if}
-					<SortHead label="Title" column="title" {query} write={writeItemListQuery} />
+					<SortHead label={m.title()} column="title" {query} write={writeItemListQuery} />
 					{#each columns as key (key)}
 						{const label = $derived(getColumnLabel(collection, key))}
 						{const sort = $derived(getColumnSort(collection, key))}
@@ -165,13 +168,13 @@
 							/>{:else}<Table.Head class="max-sm:hidden">{label}</Table.Head>{/if}
 					{/each}
 					<SortHead
-						label={collection.private ? 'Created' : 'Status'}
+						label={collection.private ? m.created() : m.status()}
 						column={collection.private ? 'created' : 'status'}
 						{query}
 						write={writeItemListQuery}
 						class="max-sm:hidden"
 					/>
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -197,18 +200,18 @@
 			write={(number: number) => writeItemListQuery({ ...latest, page: number })}
 		/>
 	{:else if isNarrowed}
-		<p class="text-center text-subhead text-muted-foreground">Nothing found.</p>
+		<p class="text-center text-subhead text-muted-foreground">{m.nothing_found()}</p>
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><DatabaseIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>Nothing here yet</EmptyState.Title>
+				<EmptyState.Title level={2}>{m.nothing_here_yet_title()}</EmptyState.Title>
 				<EmptyState.Description>
 					{collection.readOnly
-						? `Each ${noun} that the site saves is listed here.`
+						? m.each_that_the_site_saves_is_listed({ noun })
 						: canCreate
-							? `Create the first ${noun}.`
-							: `Nobody has created a ${noun} yet.`}
+							? m.create_the_first({ noun })
+							: m.nobody_has_created_a_yet({ noun })}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>

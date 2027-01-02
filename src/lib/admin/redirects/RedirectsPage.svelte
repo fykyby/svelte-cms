@@ -3,6 +3,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SignpostIcon from '@lucide/svelte/icons/signpost';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import type { RedirectSummary } from '../../core/redirects.js';
 	import { listRedirects } from '../../remote/admin-redirects.remote.js';
@@ -47,14 +48,15 @@
 		/>
 	{:else}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
-			<PlusIcon data-icon="inline-start" /> New redirect
+			<PlusIcon data-icon="inline-start" />
+			{m.new_redirect()}
 		</Button.Root>
 	{/if}
 {/snippet}
 
-<AdminPage title="Redirects" fill>
+<AdminPage title={m.redirects()} fill>
 	<Toolbar {actions}>
-		{#if list.total || query.search}<ListSearch label="Search redirects" />{/if}
+		{#if list.total || query.search}<ListSearch label={m.search_redirects()} />{/if}
 	</Toolbar>
 
 	{#if list.total}
@@ -62,10 +64,10 @@
 			<Table.Header>
 				<Table.Row>
 					<SelectAll {selection} />
-					<SortHead label="From" column="from" {query} start="from" />
-					<SortHead label="To" column="to" {query} start="from" class="max-sm:hidden" />
-					<SortHead label="Type" column="type" {query} start="from" class="max-sm:hidden" />
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					<SortHead label={m.from_path()} column="from" {query} start="from" />
+					<SortHead label={m.to()} column="to" {query} start="from" class="max-sm:hidden" />
+					<SortHead label={m.type()} column="type" {query} start="from" class="max-sm:hidden" />
+					<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -82,14 +84,14 @@
 		</TablePanel>
 		<ListPagination {list} query={latest} />
 	{:else if query.search}
-		<p class="text-center text-subhead text-muted-foreground">No redirects found.</p>
+		<p class="text-center text-subhead text-muted-foreground">{m.no_redirects_found()}</p>
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><SignpostIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>No redirects yet</EmptyState.Title>
+				<EmptyState.Title level={2}>{m.no_redirects_yet()}</EmptyState.Title>
 				<EmptyState.Description>
-					Send visitors from an old path to a page that exists.
+					{m.send_visitors_from_an_old_path_to()}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>

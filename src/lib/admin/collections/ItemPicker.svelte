@@ -2,6 +2,8 @@
 	import { Button, Dialog } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemLabel, getLabel } from '../../core/labels.js';
 	import type { ItemRow, ListItemsQuery } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -34,7 +36,7 @@
 	}: Props = $props();
 
 	let open = $state(true);
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	const edited = getEditedItem();
 	const chosen = new SvelteSet<string>(untrack(() => current));
 	const first = untrack(() =>
@@ -69,10 +71,12 @@
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
-				Choose {multiple ? collection.label : `a ${collection.itemLabel}`}
+				{multiple
+					? m.choose_items_title({ label: getLabel(collection) })
+					: m.choose_an_item_title({ itemLabel: getItemLabel(collection) })}
 			</Dialog.Title>
 			<Dialog.Description>
-				{multiple ? 'You can choose any number of them.' : 'Click the one to use.'}
+				{multiple ? m.you_can_choose_any_number_of_them() : m.click_the_one_to_use()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<ItemChooser
@@ -84,12 +88,14 @@
 			isChosen={({ id }: ItemRow) => chosen.has(id)}
 			isDisabled={isTaken}
 			describe={(item: ItemRow) =>
-				isTaken(item) ? `Already used by “${item.takenBy?.title}”` : undefined}
+				isTaken(item) ? m.already_used_by({ title: item.takenBy?.title ?? '' }) : undefined}
 			onchoose={choose}
 		/>
 		{#if multiple}
 			<Dialog.Footer>
-				<Button.Root onclick={() => use([...chosen])}>Use {chosen.size} chosen</Button.Root>
+				<Button.Root onclick={() => use([...chosen])}>
+					{m.use_chosen({ size: chosen.size })}
+				</Button.Root>
 			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>
@@ -97,9 +103,9 @@
 
 {#if waiting}
 	<ConfirmDialog
-		title="Change the {noun}?"
-		description="“{waiting.title}” will be used here instead once you save."
-		action="Change {noun}"
+		title={m.change_the_item({ noun })}
+		description={m.will_be_used_here_instead_once_you({ title: waiting.title })}
+		action={m.change_item({ noun })}
 		onconfirm={() => waiting && use([waiting.id])}
 		onclose={() => (waiting = undefined)}
 	/>

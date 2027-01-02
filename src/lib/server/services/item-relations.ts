@@ -1,4 +1,6 @@
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
+import { getItemNoun, getLabel } from '../../core/labels.js';
 import type { CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
@@ -23,7 +25,10 @@ type Reader = Pick<Database, 'select'>;
 
 export const pointsToItself = ({ path, field }: FoundRelation) =>
 	new ContentError(
-		`${getRelationLabel(path, field)}: a ${field.collection.itemLabel.toLowerCase()} can't point to itself`
+		m.a_cant_point_to_itself({
+			relationLabel: getRelationLabel(path, field),
+			itemNoun: getItemNoun(field.collection)
+		})
 	);
 
 /**
@@ -60,9 +65,9 @@ export async function checkUnique(
 	if (!other) return;
 
 	const label = getRelationLabel(path, field);
-	const live = version === 'published' ? 'The live version of the' : 'The';
+	const say = version === 'published' ? m.unique_taken_live : m.unique_taken;
 	throw new ContentError(
-		`${label}: ${live} ${describeItem(config, other)} already has this ${field.collection.itemLabel.toLowerCase()}`
+		say({ label, item: describeItem(config, other), itemNoun: getItemNoun(field.collection) })
 	);
 }
 
@@ -110,8 +115,13 @@ export async function preparePublished(
 	item: { id: string; collection: string; draft: StoredItem; publishedAt: Date | null }
 ): Promise<PublishedValues> {
 	const { id, collection, publishedAt } = item;
-	const { label, fields, private: isPrivate } = requireCollection(config, collection);
-	if (isPrivate) throw new ContentError(`${label} are private, so they can't be published`);
+	const definition = requireCollection(config, collection);
+	const { fields } = definition;
+	if (definition.private) {
+		throw new ContentError(
+			m.are_private_so_they_cant_be_published({ label: getLabel(definition) })
+		);
+	}
 	const draft = await checkItem(tx, config, { id, collection, content: item.draft }, 'published');
 	await checkFiles(tx, findMediaIds(fields, draft.data));
 	// Lists show the newest first, and correcting an old item doesn't make it new.

@@ -2,6 +2,7 @@
 	import { Button, Table } from '@fykyby/svelte-ui';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import type { UserSummary } from '../../core/users.js';
 	import { listUsers } from '../../remote/admin-users.remote.js';
@@ -45,22 +46,23 @@
 
 {#snippet actions()}
 	<Button.Root onclick={() => (dialog = { type: 'invite' })}>
-		<PlusIcon data-icon="inline-start" /> Invite user
+		<PlusIcon data-icon="inline-start" />
+		{m.invite_user_action()}
 	</Button.Root>
 {/snippet}
 
-<Toolbar actions={isAdmin ? actions : undefined}><ListSearch label="Search users" /></Toolbar>
+<Toolbar actions={isAdmin ? actions : undefined}><ListSearch label={m.search_users()} /></Toolbar>
 
 {#if list.total}
 	<TablePanel>
 		<Table.Header>
 			<Table.Row>
-				<SortHead label="Name" column="name" {query} />
-				<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
-				<SortHead label="Role" column="role" {query} class="max-sm:hidden" />
+				<SortHead label={m.your_name()} column="name" {query} />
+				<SortHead label={m.email()} column="email" {query} class="max-sm:hidden" />
+				<SortHead label={m.role()} column="role" {query} class="max-sm:hidden" />
 				<SortHead label="2FA" column="two-factor" {query} class="max-sm:hidden" />
 				{#if isAdmin}
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 				{/if}
 			</Table.Row>
 		</Table.Header>
@@ -83,7 +85,7 @@
 	</TablePanel>
 	<ListPagination {list} query={latest} />
 {:else}
-	<p class="text-center text-subhead text-muted-foreground">No users found.</p>
+	<p class="text-center text-subhead text-muted-foreground">{m.no_users_found()}</p>
 {/if}
 
 {#if dialog?.type === 'invite'}

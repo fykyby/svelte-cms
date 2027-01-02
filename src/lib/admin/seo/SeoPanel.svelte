@@ -2,6 +2,7 @@
 	import { Button, Heading, Spinner } from '@fykyby/svelte-ui';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { PreviewTarget } from '../../core/preview.js';
 	import type { FocusTarget } from '../../core/search-focus.js';
@@ -58,13 +59,13 @@
 	role="group"
 	class="relative flex min-h-0 flex-col outline-none"
 >
-	<FormPanel label="SEO">
+	<FormPanel label={m.seo()}>
 		{#snippet header()}
-			<Heading.Root level={2} id={uid} class="text-headline">SEO</Heading.Root>
+			<Heading.Root level={2} id={uid} class="text-headline">{m.seo()}</Heading.Root>
 			<Button.Root
 				variant="ghost"
 				size="icon-sm"
-				aria-label="Close the SEO panel"
+				aria-label={m.close_the_seo_panel()}
 				onclick={onclose}
 			>
 				<XIcon />
@@ -84,13 +85,13 @@
 					{onchoose}
 				/>
 			{:else if focus.error}
-				<p class="text-destructive-text" role="alert">The phrases couldn't be loaded.</p>
+				<p class="text-destructive-text" role="alert">{m.the_phrases_couldnt_be_loaded()}</p>
 			{:else}
 				<Spinner.Root class="my-8 size-6 justify-self-center" />
 			{/if}
 			{#if livePath && isConnected.current}
 				<section class="grid grid-cols-1 gap-3">
-					<h3 class="text-headline">In Google</h3>
+					<h3 class="text-headline">{m.in_google()}</h3>
 					<PageNumbers path={livePath} />
 				</section>
 			{/if}

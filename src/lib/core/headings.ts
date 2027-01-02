@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import { ATTRIBUTES, collapseSpace, decodeEntities, findMain, removeHidden } from './html.js';
 import { nameSome, shorten } from './seo.js';
 
@@ -13,35 +14,49 @@ const TAG = new RegExp(String.raw`</?[a-z][^\s/>]*${ATTRIBUTES}/?>`, 'gi');
 const readText = (html: string) => collapseSpace(decodeEntities(html.replace(TAG, ' ')));
 
 /** The headings in HTML that Svelte rendered, in their order. */
-function findHeadings(html: string): Heading[] {
+function readHeadings(html: string): Heading[] {
 	return [...html.matchAll(HEADING)].map(([, level, content = '']) => ({
 		level: Number(level),
 		text: readText(content)
 	}));
 }
 
-/** What is wrong with the headings of a whole page. */
-export function findHeadingProblems(page: string): string[] {
-	const html = removeHidden(page);
-	const all = findHeadings(html);
-	// Those of a header or footer are the same on every page, and not part of its outline.
-	const main = findMain(html);
-	const outline = main === undefined ? all : findHeadings(main);
+/** The headings of a whole page. */
+export interface PageHeadings {
+	all: Heading[];
+	/** Those of a header or footer are the same on every page, and not part of its outline. */
+	outline: Heading[];
+}
 
+export function findHeadings(page: string): PageHeadings {
+	const html = removeHidden(page);
+	const all = readHeadings(html);
+	const main = findMain(html);
+	return { all, outline: main === undefined ? all : readHeadings(main) };
+}
+
+/** What is wrong with them. */
+export function findHeadingProblems({ all, outline }: PageHeadings): string[] {
 	const titles = all.filter(({ level }) => level === 1);
 	const skipping = outline.flatMap(({ level, text }, index) => {
 		const before = outline[index - 1]?.level;
 		return before !== undefined && level > before + 1
-			? [`${quote(text)} (H${level} after H${before})`]
+			? [m.h_after_h({ quote: quote(text), level, before })]
 			: [];
 	});
 	return [
-		...(titles.length ? [] : ['No main heading (H1)']),
+		...(titles.length ? [] : [m.no_main_heading_h1()]),
 		...(titles.length > 1
-			? [`${titles.length} main headings (H1): ${nameSome(titles.map(({ text }) => quote(text)))}`]
+			? [
+					m.main_headings_h1({
+						count: titles.length,
+						names: nameSome(titles.map(({ text }) => quote(text)))
+					})
+				]
 			: []),
-		...(skipping.length ? [`Headings that skip a level: ${nameSome(skipping)}`] : [])
+		...(skipping.length ? [m.headings_that_skip_a_level({ names: nameSome(skipping) })] : [])
 	];
 }
 
-const quote = (text: string) => (text ? `“${shorten(text, 60)}”` : 'one without text');
+const quote = (text: string) =>
+	text ? m.quoted({ text: shorten(text, 60) }) : m.one_without_text();

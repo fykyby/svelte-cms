@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { error } from '@sveltejs/kit';
+	import { m } from '../paraglide/messages.js';
 	import SiteIcons from '../site/SiteIcons.svelte';
 	import { findCollection, type CmsConfig } from '../core/config.js';
 	import AccountPage from './account/AccountPage.svelte';
 	import AdminShell from './AdminShell.svelte';
+	import LanguageProvider from './LanguageProvider.svelte';
 	import { provideConfig } from './config-context.js';
 	import ConfirmEmailPage from './auth/ConfirmEmailPage.svelte';
 	import ForgotPasswordPage from './auth/ForgotPasswordPage.svelte';
@@ -56,63 +58,65 @@
 
 <SiteIcons />
 
-{#if path === 'login'}
-	<LoginPage />
-{:else if path === 'login/code'}
-	<LoginCodePage />
-{:else if path === 'sign-up'}
-	<SignUpPage />
-{:else if path === 'forgot-password'}
-	<ForgotPasswordPage />
-{:else if path === 'reset-password'}
-	<ResetPasswordPage />
-{:else if path === 'confirm-email'}
-	<ConfirmEmailPage />
-{:else if path === 'invitation'}
-	<InvitationPage />
-{:else if path === ''}
-	<AdminShell {config}><DashboardPage /></AdminShell>
-{:else if path === 'pages'}
-	<AdminShell {config}><PagesPage {config} /></AdminShell>
-{:else if pageId}
-	<AdminShell {config}><EditorPage {config} id={pageId} /></AdminShell>
-{:else if path === 'shared-blocks'}
-	<AdminShell {config}><SharedBlocksPage {config} /></AdminShell>
-{:else if sharedBlockId}
-	<AdminShell {config}><SharedBlockEditorPage {config} id={sharedBlockId} /></AdminShell>
-{:else if path === 'collections'}
-	<AdminShell {config}><CollectionsPage /></AdminShell>
-{:else if collection && itemId}
-	<AdminShell {config}>
-		<!-- Links lead from one item to another, and the old one isn't in the new collection. -->
-		{#key itemId}<ItemEditorPage {config} {collection} id={itemId} />{/key}
-	</AdminShell>
-{:else if collection}
-	<AdminShell {config}>
-		{#key collection}<ItemsPage {collection} />{/key}
-	</AdminShell>
-{:else if path === 'layouts'}
-	<AdminShell {config}><LayoutsPage /></AdminShell>
-{:else if layoutName}
-	<AdminShell {config}><LayoutEditorPage {config} name={layoutName} /></AdminShell>
-{:else if path === 'media' || path === 'media/uploads'}
-	<AdminShell {config}><MediaPage /></AdminShell>
-{:else if path === 'redirects'}
-	<AdminShell {config}><RedirectsPage /></AdminShell>
-{:else if path === 'seo'}
-	<AdminShell {config}><SeoPage /></AdminShell>
-{:else if path === 'seo/performance'}
-	<AdminShell {config}><SearchPerformancePage /></AdminShell>
-{:else if path === 'seo/settings'}
-	<AdminShell {config}><SeoSettingsPage /></AdminShell>
-{:else if path === 'users' || path === 'users/visitors' || path === 'users/roles'}
-	<AdminShell {config}><UsersPage /></AdminShell>
-{:else if roleId}
-	<AdminShell {config}><RoleEditorPage id={roleId} /></AdminShell>
-{:else if path === 'settings'}
-	<AdminShell {config}><SiteSettingsPage /></AdminShell>
-{:else if path === 'account'}
-	<AdminShell {config}><AccountPage /></AdminShell>
-{:else}
-	{error(404, 'Page not found')}
-{/if}
+<LanguageProvider>
+	{#if path === 'login'}
+		<LoginPage />
+	{:else if path === 'login/code'}
+		<LoginCodePage />
+	{:else if path === 'sign-up'}
+		<SignUpPage />
+	{:else if path === 'forgot-password'}
+		<ForgotPasswordPage />
+	{:else if path === 'reset-password'}
+		<ResetPasswordPage />
+	{:else if path === 'confirm-email'}
+		<ConfirmEmailPage />
+	{:else if path === 'invitation'}
+		<InvitationPage />
+	{:else if path === ''}
+		<AdminShell {config}><DashboardPage /></AdminShell>
+	{:else if path === 'pages'}
+		<AdminShell {config}><PagesPage {config} /></AdminShell>
+	{:else if pageId}
+		<AdminShell {config}><EditorPage {config} id={pageId} /></AdminShell>
+	{:else if path === 'shared-blocks'}
+		<AdminShell {config}><SharedBlocksPage {config} /></AdminShell>
+	{:else if sharedBlockId}
+		<AdminShell {config}><SharedBlockEditorPage {config} id={sharedBlockId} /></AdminShell>
+	{:else if path === 'collections'}
+		<AdminShell {config}><CollectionsPage /></AdminShell>
+	{:else if collection && itemId}
+		<AdminShell {config}>
+			<!-- Links lead from one item to another, and the old one isn't in the new collection. -->
+			{#key itemId}<ItemEditorPage {config} {collection} id={itemId} />{/key}
+		</AdminShell>
+	{:else if collection}
+		<AdminShell {config}>
+			{#key collection}<ItemsPage {collection} />{/key}
+		</AdminShell>
+	{:else if path === 'layouts'}
+		<AdminShell {config}><LayoutsPage /></AdminShell>
+	{:else if layoutName}
+		<AdminShell {config}><LayoutEditorPage {config} name={layoutName} /></AdminShell>
+	{:else if path === 'media' || path === 'media/uploads'}
+		<AdminShell {config}><MediaPage /></AdminShell>
+	{:else if path === 'redirects'}
+		<AdminShell {config}><RedirectsPage /></AdminShell>
+	{:else if path === 'seo'}
+		<AdminShell {config}><SeoPage /></AdminShell>
+	{:else if path === 'seo/performance'}
+		<AdminShell {config}><SearchPerformancePage /></AdminShell>
+	{:else if path === 'seo/settings'}
+		<AdminShell {config}><SeoSettingsPage /></AdminShell>
+	{:else if path === 'users' || path === 'users/visitors' || path === 'users/roles'}
+		<AdminShell {config}><UsersPage /></AdminShell>
+	{:else if roleId}
+		<AdminShell {config}><RoleEditorPage id={roleId} /></AdminShell>
+	{:else if path === 'settings'}
+		<AdminShell {config}><SiteSettingsPage /></AdminShell>
+	{:else if path === 'account'}
+		<AdminShell {config}><AccountPage /></AdminShell>
+	{:else}
+		{error(404, m.page_not_found())}
+	{/if}
+</LanguageProvider>

@@ -7,6 +7,7 @@
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import {
 		readPageListQuery,
@@ -94,7 +95,7 @@
 		>
 			{#if canEdit}
 				<ToolbarButton
-					label="Edit titles and descriptions"
+					label={m.edit_titles_and_descriptions()}
 					Icon={PencilLineIcon}
 					onclick={() => (dialog = { type: 'heads', ids: selection.rows.map(({ id }) => id) })}
 				/>
@@ -102,14 +103,14 @@
 			{/if}
 			{#if canEdit && hidden.length}
 				<ToolbarButton
-					label="Show in search"
+					label={m.show_in_search()}
 					Icon={SearchCheckIcon}
 					onclick={() => (dialog = { type: 'bulk', action: 'show', pages: hidden })}
 				/>
 			{/if}
 			{#if canEdit && shown.length}
 				<ToolbarButton
-					label="Hide from search"
+					label={m.hide_from_search()}
 					Icon={SearchXIcon}
 					onclick={() => (dialog = { type: 'bulk', action: 'hide', pages: shown })}
 				/>
@@ -117,7 +118,8 @@
 		</BulkActions>
 	{:else if canEdit}
 		<Button.Root onclick={() => (dialog = { type: 'create' })}>
-			<PlusIcon data-icon="inline-start" /> New page
+			<PlusIcon data-icon="inline-start" />
+			{m.new_page()}
 		</Button.Root>
 	{/if}
 {/snippet}
@@ -126,11 +128,11 @@
 	<PageFilters {config} filters={query} onchange={filter} />
 {/snippet}
 
-<AdminPage title="Pages" fill>
+<AdminPage title={m.pages()} fill>
 	<Toolbar {actions}>
 		{#if list.total || isNarrowed}
 			<ListSearch
-				label="Search pages"
+				label={m.search_pages()}
 				write={(search: string) => writePageListQuery({ ...query, search, page: 1 })}
 			/>
 		{/if}
@@ -142,9 +144,15 @@
 			<Table.Header>
 				<Table.Row>
 					{#if canSelect}<SelectAll {selection} />{/if}
-					<SortHead label="Path" column="path" {query} write={writePageListQuery} start="path" />
 					<SortHead
-						label="Title"
+						label={m.path()}
+						column="path"
+						{query}
+						write={writePageListQuery}
+						start="path"
+					/>
+					<SortHead
+						label={m.title()}
 						column="title"
 						{query}
 						write={writePageListQuery}
@@ -152,7 +160,7 @@
 						class="max-sm:hidden"
 					/>
 					<SortHead
-						label="Status"
+						label={m.status()}
 						column="status"
 						{query}
 						write={writePageListQuery}
@@ -160,7 +168,7 @@
 						class="max-sm:hidden"
 					/>
 					<SortHead
-						label="Created"
+						label={m.created()}
 						column="created"
 						{query}
 						write={writePageListQuery}
@@ -168,14 +176,14 @@
 						class="max-lg:hidden"
 					/>
 					<SortHead
-						label="Updated"
+						label={m.updated()}
 						column="updated"
 						{query}
 						write={writePageListQuery}
 						start="path"
 						class="max-md:hidden"
 					/>
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -199,13 +207,13 @@
 			write={(number: number) => writePageListQuery({ ...latest, page: number })}
 		/>
 	{:else if isNarrowed}
-		<p class="text-center text-subhead text-muted-foreground">No pages found.</p>
+		<p class="text-center text-subhead text-muted-foreground">{m.no_pages_found()}</p>
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><FileTextIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>No pages yet</EmptyState.Title>
-				<EmptyState.Description>Create the first page of your site.</EmptyState.Description>
+				<EmptyState.Title level={2}>{m.no_pages_yet_label()}</EmptyState.Title>
+				<EmptyState.Description>{m.create_the_first_page_of_your_site()}</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>
 	{/if}

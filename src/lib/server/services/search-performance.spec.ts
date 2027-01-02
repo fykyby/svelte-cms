@@ -235,7 +235,8 @@ it('says whether Google shows a page', async () => {
 	});
 	expect(sent.at(-1)?.body).toEqual({
 		inspectionUrl: 'https://site.test/about',
-		siteUrl: 'https://site.test/'
+		siteUrl: 'https://site.test/',
+		languageCode: 'en'
 	});
 });
 

@@ -147,5 +147,9 @@ export const migrations: { name: string; sql: string }[] = [
 	{
 		name: '0036_private-media-and-seo-check',
 		sql: '-- Every role could do this until now. Admins can change it.\nUPDATE "cms"."roles" SET "permissions" = "permissions" || \'["private-media.view", "seo-check.view"]\'::jsonb;\n'
+	},
+	{
+		name: '0037_user-language',
+		sql: 'ALTER TABLE "cms"."user" ADD COLUMN "language" text;'
 	}
 ];

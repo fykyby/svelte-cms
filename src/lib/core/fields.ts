@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
+import { type Label } from './labels.js';
 import type { CollectionDefinition } from './definitions.js';
 import type { ItemList, ItemsQuery, LoadedItems } from './items.js';
 import { isRecord } from './guards.js';
@@ -18,7 +20,7 @@ import {
 
 interface FieldOptions {
 	/** Shown above the field in the admin panel. Defaults to one made from the field's key. */
-	label?: string;
+	label?: Label;
 }
 
 /** Files of the media library by their id, for the fields that show them. */
@@ -26,7 +28,7 @@ export type MediaFiles = ReadonlyMap<string, CmsFile>;
 
 /** `Value` is what is saved and edited, `Shown` is what components get. */
 interface BaseField<Value, Shown = Value> {
-	label?: string;
+	label?: Label;
 	/** Strict check of content that goes live. */
 	schema: v.GenericSchema<unknown, Value>;
 	/**
@@ -62,6 +64,8 @@ export interface DateField extends BaseField<string> {
 export interface SelectField<Option extends string = string> extends BaseField<Option> {
 	kind: 'select';
 	options: readonly Option[];
+	/** What editors see instead of the options, which are saved. */
+	labels?: Partial<Record<Option, Label>>;
 }
 
 /** Saves the id of a file, which is in the media library unless a visitor uploaded it. */
@@ -151,8 +155,8 @@ function textField(
 ): TextField {
 	const schema = v.pipe(
 		v.string(),
-		v.check((value) => !required || value.trim() !== '', 'This field is required'),
-		v.check((value) => value === '' || isAllowed(value), 'This value is not allowed')
+		v.check((value) => !required || value.trim() !== '', m.this_field_is_required),
+		v.check((value) => value === '' || isAllowed(value), m.this_value_is_not_allowed)
 	);
 
 	const read = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -203,7 +207,7 @@ export function number({ label, required = false }: TextOptions = {}): NumberFie
 		typeof value === 'number' && Number.isFinite(value) ? value : null;
 	const schema = v.pipe(
 		v.nullable(v.pipe(v.number(), v.finite())),
-		v.check((value) => !required || value !== null, 'This field is required')
+		v.check((value) => !required || value !== null, m.this_field_is_required)
 	);
 
 	return {
@@ -247,10 +251,15 @@ export function time(options: TextOptions = {}): DateField {
 	return dateField('time', options, (value) => TIME.test(value));
 }
 
+interface SelectOptions<Option extends string> extends FieldOptions {
+	/** What editors see instead of an option. Defaults to a text made from it. Visitors never see it. */
+	labels?: Partial<Record<Option, Label>>;
+}
+
 /** One of a fixed list of options. The first one is the default. */
 export function select<const Option extends string>(
 	options: readonly [Option, ...Option[]],
-	{ label }: FieldOptions = {}
+	{ label, labels }: SelectOptions<Option> = {}
 ): SelectField<Option> {
 	const [fallback] = options;
 	const read = (value: unknown) => options.find((option) => option === value) ?? fallback;
@@ -259,6 +268,7 @@ export function select<const Option extends string>(
 		kind: 'select',
 		label,
 		options,
+		labels,
 		schema: v.optional(v.picklist(options), () => fallback),
 		read,
 		show: read
@@ -272,7 +282,7 @@ export const isId = (value: unknown): value is string => v.is(ID, value);
 /** Strict check of a field that saves the id of something else. */
 export function createIdSchema(
 	required: boolean,
-	message: string
+	message: () => string
 ): v.GenericSchema<unknown, string> {
 	const schema = v.pipe(
 		v.string(),
@@ -285,7 +295,7 @@ export function createIdSchema(
 function mediaField<Kind extends string, Shown>(
 	kind: Kind,
 	{ label, required = false }: TextOptions,
-	message: string,
+	message: () => string,
 	pick: (file: CmsFile | undefined) => Shown | undefined
 ): MediaField<Kind, Shown> {
 	const read = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -305,7 +315,7 @@ function mediaField<Kind extends string, Shown>(
  * works. It is undefined if none is chosen, and also when it was deleted, even if it is required.
  */
 export function image(options: TextOptions = {}): ImageField {
-	return mediaField('image', options, 'Choose an image', (file) => file?.image);
+	return mediaField('image', options, m.choose_an_image, (file) => file?.image);
 }
 
 /**
@@ -313,7 +323,7 @@ export function image(options: TextOptions = {}): ImageField {
  * `url`, `name`, `type` and `size`. Like an image, it can always be undefined.
  */
 export function file(options: TextOptions = {}): FileField {
-	return mediaField('file', options, 'Choose a file', (file) => file);
+	return mediaField('file', options, m.choose_a_file, (file) => file);
 }
 
 interface RichTextOptions extends TextOptions {
@@ -333,12 +343,9 @@ export function richText({
 	const read = (value: unknown) => readRichText(value, { images });
 	const schema = v.pipe(
 		v.unknown(),
-		v.check(
-			(value) => isRichText(value, { images }),
-			'This text has something that is not allowed'
-		),
+		v.check((value) => isRichText(value, { images }), m.this_text_has_something_that_is_not),
 		v.transform(read),
-		v.check((document) => !required || hasContent(document), 'This field is required')
+		v.check((document) => !required || hasContent(document), m.this_field_is_required)
 	);
 
 	return {
@@ -364,8 +371,6 @@ interface ArrayOptions extends FieldOptions {
 	paginate?: boolean;
 }
 
-const countItems = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
-
 /**
  * A list of items that all have the same fields. `min` and `max` are checked when it is published,
  * so components can still get fewer or more from content that is older than the limits.
@@ -386,8 +391,8 @@ export function array<F extends Fields>(
 ): ArrayField<StoredValues<F>> {
 	const schema = v.pipe(
 		v.array(fieldsSchema(fields)),
-		v.minLength(min, `Add at least ${countItems(min)}`),
-		v.maxLength(max ?? Infinity, `Use at most ${countItems(max ?? Infinity)}`)
+		v.minLength(min, () => m.add_at_least_items({ count: min })),
+		v.maxLength(max ?? Infinity, () => m.use_at_most_items({ count: max ?? Infinity }))
 	);
 
 	const showItems = (value: unknown, files: MediaFiles, loaded?: LoadedItems) =>

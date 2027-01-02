@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { MediaAccess, MediaItem } from '../../core/media.js';
 	import { describeUsage } from '../../core/usage.js';
 	import {
@@ -50,7 +51,7 @@
 <BulkDialog
 	{action}
 	rows={items}
-	noun={{ one: 'file', many: 'files' }}
+	noun={{ one: m.noun_file(), many: m.noun_files() }}
 	remote={REMOTES[action]}
 	list={listMedia}
 	{selection}
@@ -58,14 +59,13 @@
 	{onclose}
 >
 	{#if action === 'access'}
-		This works at once.
+		{m.this_works_at_once()}
 		{#if losesAddress}
-			The old addresses of public files stop working. Browsers and other sites can still have copies
-			from before.
+			{m.the_old_addresses_of_public_files_stop()}
 		{/if}
 	{:else if places}
-		They will disappear from {places} at once. You can't undo this.
+		{m.they_will_disappear_from_at_once_you({ places })}
 	{:else}
-		They aren't used anywhere. You can't undo this.
+		{m.they_arent_used_anywhere_you_cant_undo()}
 	{/if}
 </BulkDialog>

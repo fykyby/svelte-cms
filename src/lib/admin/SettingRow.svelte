@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../paraglide/messages.js';
 	import { Button, ItemList } from '@fykyby/svelte-ui';
 
 	interface Props {
@@ -22,8 +23,8 @@
 		<ItemList.Description class="break-words">{value}</ItemList.Description>
 	</ItemList.Content>
 	<ItemList.Actions>
-		<Button.Root variant="outline" aria-label="Edit {name}" {disabled} onclick={onchange}>
-			Edit
+		<Button.Root variant="outline" aria-label={m.edit_name({ name })} {disabled} onclick={onchange}>
+			{m.edit()}
 		</Button.Root>
 	</ItemList.Actions>
 </ItemList.Item>

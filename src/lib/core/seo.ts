@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import { findLayout, type CmsConfig } from './config.js';
 import { showFields } from './fields.js';
 import { listSchema, type Paginated } from './pagination.js';
@@ -9,18 +10,18 @@ export const DESCRIPTION_LENGTH = 160;
 
 /** What the SEO check looks for, in the order of its filter. */
 export const SEO_PROBLEMS = {
-	errors: 'Pages that fail',
-	title: 'Titles',
-	description: 'Descriptions',
-	links: 'Broken links',
-	redirects: 'Redirects',
-	headings: 'Headings',
-	readability: 'Hard to read',
-	phrases: 'Phrases',
-	overlap: 'Same phrases',
-	alt: 'Missing alt texts',
-	unlinked: 'Not linked',
-	hidden: 'Hidden from search'
+	errors: m.pages_that_fail,
+	title: m.titles,
+	description: m.descriptions,
+	links: m.broken_links,
+	redirects: m.redirects,
+	headings: m.headings,
+	readability: m.hard_to_read,
+	phrases: m.phrases,
+	overlap: m.same_phrases,
+	alt: m.missing_alt_texts,
+	unlinked: m.not_linked,
+	hidden: m.hidden_from_search
 };
 
 export type SeoProblemKind = keyof typeof SEO_PROBLEMS;
@@ -141,5 +142,5 @@ export function nameOthers(names: ReadonlySet<string>, own: string, most = 3): s
 
 function nameFirst(first: string[], total: number): string {
 	const more = total - first.length;
-	return first.join(', ') + (more > 0 ? ` and ${more} more` : '');
+	return first.join(', ') + (more > 0 ? ` ${m.and_more({ count: more })}` : '');
 }

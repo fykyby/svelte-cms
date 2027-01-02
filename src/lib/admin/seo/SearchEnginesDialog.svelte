@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, Field, Switch, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { saveIndexedSchema } from '../../core/site-settings.js';
 	import { saveIndexed } from '../../remote/admin-site-settings.remote.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -27,8 +28,8 @@
 
 		toast.success(
 			save.result.indexed
-				? 'Search engines can list the site'
-				: 'The site is hidden from search engines'
+				? m.search_engines_can_list_the_site()
+				: m.the_site_is_hidden_from_search_engines()
 		);
 		open = false;
 	});
@@ -42,10 +43,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Search Engines</Dialog.Title>
+			<Dialog.Title>{m.search_engines()}</Dialog.Title>
 			<Dialog.Description>
-				While this is off, search engines are asked not to list any page, whatever its own settings
-				say. Visitors can still open the site.
+				{m.while_this_is_off_search_engines_are()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} bind:this={element} class="grid gap-6" novalidate>
@@ -53,11 +53,11 @@
 			<Field.Root>
 				<div class="flex items-center gap-3">
 					<Switch.Root name={save.fields.indexed.as('checkbox').name} bind:checked={indexed} />
-					<Field.Label>Show the site in search engines</Field.Label>
+					<Field.Label>{m.show_the_site_in_search_engines()}</Field.Label>
 				</div>
 			</Field.Root>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.save()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
@@ -65,9 +65,9 @@
 
 {#if confirming}
 	<ConfirmDialog
-		title="Hide the site from search engines?"
-		description="They will remove its pages from their results over time. Getting them back can take weeks."
-		action="Hide site"
+		title={m.hide_the_site_from_search_engines()}
+		description={m.they_will_remove_its_pages_from_their()}
+		action={m.hide_site()}
 		destructive
 		onconfirm={hide}
 		onclose={() => (confirming = false)}

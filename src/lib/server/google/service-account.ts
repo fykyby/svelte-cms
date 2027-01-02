@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
 import * as v from 'valibot';
+import { m } from '../../paraglide/messages.js';
 import { openSearchConsole } from './api.js';
 import type { SearchConsole } from './search-console.js';
 import { report, SearchConsoleError, send } from './send.js';
@@ -39,7 +40,7 @@ export function openWithKey(key: string, endpoint?: string): Omit<SearchConsole,
 		});
 		if (!response.ok) {
 			await report(response);
-			throw new SearchConsoleError('Google refused the key of the service account.');
+			throw new SearchConsoleError(m.google_refused_the_key_of_the_service());
 		}
 		const { access_token: value } = v.parse(
 			v.object({ access_token: v.string() }),

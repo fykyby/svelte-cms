@@ -1,10 +1,11 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
+import { getFieldLabel, getOptionLabel } from './labels.js';
 import type { CollectionDefinition } from './definitions.js';
 import { findTargetLinks, isId, type Field } from './fields.js';
 import type { ItemFilter } from './filters.js';
 import { applyFormat, getFormats } from './formats.js';
 import { findTitleField, type ItemDate } from './items.js';
-import { toLabel } from './labels.js';
 import { readLinkTarget, showLink, type LinkPaths } from './links.js';
 import type { PageStatus } from './page-settings.js';
 import { listSchema, readListQuery, writeListQuery, type ListQuery } from './pagination.js';
@@ -56,7 +57,7 @@ export function getDefaultColumns(collection: CollectionDefinition): string[] {
 }
 
 export const getColumnLabel = (collection: CollectionDefinition, key: string): string =>
-	key === SLUG ? SLUG_LABELS[collection.slug] : getSourceLabel(collection, key);
+	key === SLUG ? SLUG_LABELS[collection.slug]() : getSourceLabel(collection, key);
 
 /**
  * What an address calls a column to sort by. Fields have a prefix, as they can be named like the title
@@ -82,18 +83,18 @@ const MAX_FILTERS = 20;
 
 export const statusSchema = v.picklist(['draft', 'changed', 'published']);
 
-export const STATUS_LABELS: Record<PageStatus, string> = {
-	draft: 'Draft',
-	changed: 'Unpublished changes',
-	published: 'Published'
+export const STATUS_LABELS: Record<PageStatus, () => string> = {
+	draft: m.draft,
+	changed: m.unpublished_changes,
+	published: m.published
 };
 
 /** The orders of a list in the admin. New items have no other date yet than when they were added. */
 export const ITEM_ORDERS = {
-	newest: 'Newest first',
-	oldest: 'Oldest first',
-	title: 'Title: A to Z',
-	'title-desc': 'Title: Z to A'
+	newest: m.newest_first,
+	oldest: m.oldest_first,
+	title: m.title_a_to_z,
+	'title-desc': m.title_z_to_a
 };
 
 export type ItemOrder = keyof typeof ITEM_ORDERS;
@@ -159,7 +160,7 @@ export function findListFilters(collection: CollectionDefinition): ListFilterFie
 	const relations = findRelations(collection.fields);
 
 	return Object.entries(collection.fields).flatMap(([key, field]): ListFilterField[] => {
-		const label = field.label ?? toLabel(key);
+		const label = getFieldLabel(key, field);
 		if (field.kind === 'select' || field.kind === 'bool') return [{ path: key, label, field }];
 		if (isRelation(field)) return [{ path: key, label, field }];
 		return relations
@@ -251,8 +252,7 @@ export function readColumns(
 /** The formats for the values that aren't text yet. */
 const FORMATS: Partial<Record<Field['kind'], string>> = {
 	time: 'time',
-	number: 'number',
-	select: 'option'
+	number: 'number'
 };
 
 /**
@@ -267,7 +267,9 @@ export function describeColumn(
 ): string {
 	if (!field || value === undefined) return '';
 	if (isRelation(field)) return (value as RelatedTitle[]).map(({ title }) => title).join(', ');
-	if (field.kind === 'bool') return value ? 'Yes' : 'No';
+	if (field.kind === 'bool') return value ? m.yes() : m.no();
+
+	if (field.kind === 'select') return typeof value === 'string' ? getOptionLabel(field, value) : '';
 
 	const format = getFormats({ locale }).find(({ name }) => name === FORMATS[field.kind]);
 	if (format) return applyFormat(format, field, value);

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Alert, Button, Link } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { signInSchema } from '../../core/credentials.js';
 	import { FORGOT_PASSWORD_PATH } from '../../core/paths.js';
 	import { canSendEmail, checkAuthPage, signIn } from '../../remote/auth.remote.js';
@@ -14,7 +15,7 @@
 	const formIssues = $derived(signIn.fields.issues() ?? []);
 </script>
 
-<AuthCard title="Log In" description="Log in to manage this site.">
+<AuthCard title={m.log_in_title()} description={m.log_in_to_manage_this_site()}>
 	<form {...signIn.preflight(signInSchema)} class="grid gap-6" novalidate>
 		{#each formIssues as { message } (message)}
 			<Alert.Root variant="destructive" role="alert">
@@ -22,21 +23,21 @@
 			</Alert.Root>
 		{/each}
 		<FormField
-			label="Email"
+			label={m.email()}
 			autocomplete="username"
 			{...email.as('email')}
 			issues={email.issues()}
 		/>
 		<FormField
-			label="Password"
+			label={m.password()}
 			autocomplete="current-password"
 			{..._password.as('password')}
 			issues={_password.issues()}
 		/>
-		<Button.Root type="submit" loading={!!signIn.pending}>Log in</Button.Root>
+		<Button.Root type="submit" loading={!!signIn.pending}>{m.log_in()}</Button.Root>
 		{#if offersReset}
 			<Link.Root href={FORGOT_PASSWORD_PATH} class="justify-self-center text-subhead">
-				Forgot your password?
+				{m.forgot_your_password()}
 			</Link.Root>
 		{/if}
 	</form>

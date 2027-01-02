@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
 	import { sharedBlockPath } from '../../core/paths.js';
 	import { duplicateSharedBlockSchema, type SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { duplicateSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
@@ -19,7 +20,7 @@
 
 	const form = duplicate.preflight(duplicateSharedBlockSchema).enhance(async (form) => {
 		if (!(await form.submit().updates()) || !duplicate.result) return;
-		toast.success('Shared block duplicated');
+		toast.success(m.shared_block_duplicated());
 		created = duplicate.result.id;
 		open = false;
 	});
@@ -34,21 +35,21 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Duplicate “{block.name}”</Dialog.Title>
+			<Dialog.Title>{m.duplicate_label_2({ title: block.name })}</Dialog.Title>
 			<Dialog.Description>
-				The new shared block gets a copy of the saved draft. Pages keep the one they have.
+				{m.the_new_shared_block_gets_a_copy()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={duplicate.fields.issues()} />
 			<input {...duplicate.fields.id.as('hidden', block.id)} />
 			<FormField
-				label="Name"
-				{...duplicate.fields.name.as('text', `${block.name} (copy)`)}
+				label={m.name()}
+				{...duplicate.fields.name.as('text', m.copy_of({ name: block.name }))}
 				issues={duplicate.fields.name.issues()}
 			/>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!duplicate.pending}>Duplicate block</Button.Root>
+				<Button.Root type="submit" loading={!!duplicate.pending}>{m.duplicate_block()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

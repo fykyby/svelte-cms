@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Card, Chart, Skeleton } from '@fykyby/svelte-ui';
+	import { showNumber } from '../../core/admin-numbers.js';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		groupDays,
 		type SearchPerformance,
@@ -17,13 +19,16 @@
 	/** One of the numbers over the days of a period. */
 	let { report, period, show }: Props = $props();
 
-	const LABELS = { clicks: 'Clicks', impressions: 'Impressions' };
+	const LABELS = { clicks: m.clicks(), impressions: m.impressions() };
 	/** How many days a bar stands for, and what that is called. */
-	const BARS: Record<SearchPeriod, { size: number; label: string }> = {
-		'7': { size: 1, label: 'per Day' },
-		'28': { size: 1, label: 'per Day' },
-		'91': { size: 7, label: 'per Week' },
-		'364': { size: 28, label: 'per 4 Weeks' }
+	const BARS: Record<
+		SearchPeriod,
+		{ size: number; label: (inputs: { numbers: string }) => string }
+	> = {
+		'7': { size: 1, label: m.per_day },
+		'28': { size: 1, label: m.per_day },
+		'91': { size: 7, label: m.per_week },
+		'364': { size: 28, label: m.per_4_weeks }
 	};
 	const bars = $derived(BARS[period]);
 	const days = $derived(groupDays(report?.days ?? [], bars.size));
@@ -36,7 +41,7 @@
 </script>
 
 <Card.Root>
-	<Card.Header><Card.Title>{LABELS[show]} {bars.label}</Card.Title></Card.Header>
+	<Card.Header><Card.Title>{bars.label({ numbers: LABELS[show] })}</Card.Title></Card.Header>
 	<Card.Content>
 		<FadeWhileLoading value={report}>
 			<Chart.Root
@@ -47,7 +52,7 @@
 				yAxis
 				formatX={(date: string) => (labelled.has(date) ? date : '')}
 				formatLabel={(date: string) => date}
-				formatValue={(value: number) => value.toLocaleString()}
+				formatValue={(value: number) => showNumber(value)}
 			/>
 			{#snippet placeholder()}
 				<Skeleton.Root class="h-64 w-full" />

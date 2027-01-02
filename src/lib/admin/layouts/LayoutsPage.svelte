@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Link, Table } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { layoutEditorPath } from '../../core/paths.js';
 	import { listLayouts } from '../../remote/admin-layouts.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -9,12 +10,12 @@
 	const layouts = $derived(await listLayouts());
 </script>
 
-<AdminPage title="Layouts" fill>
+<AdminPage title={m.layouts()} fill>
 	<TablePanel>
 		<Table.Header>
 			<Table.Row>
-				<Table.Head>Name</Table.Head>
-				<Table.Head class="text-right">Status</Table.Head>
+				<Table.Head>{m.name()}</Table.Head>
+				<Table.Head class="text-right">{m.status()}</Table.Head>
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>

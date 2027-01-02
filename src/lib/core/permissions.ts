@@ -1,3 +1,5 @@
+import { m } from '../paraglide/messages.js';
+import { getLabel } from './labels.js';
 import type { CollectionDefinition } from './definitions.js';
 import { ADMIN_ROLE, type AdminUser } from './users.js';
 
@@ -95,10 +97,10 @@ export function listPermissionAreas(
 ): { label: string; areas: PermissionArea[] }[] {
 	return [
 		{
-			label: 'Content',
+			label: m.content(),
 			areas: [
 				{
-					label: 'Pages',
+					label: m.pages(),
 					permissions: {
 						edit: 'pages.edit',
 						publish: 'pages.publish',
@@ -106,7 +108,7 @@ export function listPermissionAreas(
 					}
 				},
 				{
-					label: 'Shared Blocks',
+					label: m.shared_blocks(),
 					permissions: {
 						edit: 'shared-blocks.edit',
 						publish: 'shared-blocks.publish',
@@ -114,7 +116,7 @@ export function listPermissionAreas(
 					}
 				},
 				{
-					label: 'Layouts',
+					label: m.layouts(),
 					permissions: { edit: 'layouts.edit', publish: 'layouts.publish' }
 				}
 			]
@@ -122,16 +124,16 @@ export function listPermissionAreas(
 		...(collections.length
 			? [
 					{
-						label: 'Collections',
+						label: m.collections(),
 						areas: [
 							{
-								label: 'All Collections',
-								description: 'Also those that are added later. View is for private ones.',
+								label: m.all_collections(),
+								description: m.also_those_that_are_added_later_view(),
 								permissions: collectionPermissions(ALL_COLLECTIONS, ACTIONS)
 							},
 							...collections.map((collection) => ({
-								label: collection.label,
-								...(collection.private && { description: 'Private' }),
+								label: getLabel(collection),
+								...(collection.private && { description: m.private_collection() }),
 								permissions: collectionPermissions(collection.name, getActions(collection)),
 								collection
 							}))
@@ -140,11 +142,11 @@ export function listPermissionAreas(
 				]
 			: []),
 		{
-			label: 'Files',
+			label: m.files(),
 			areas: [
 				{
-					label: 'Media',
-					description: 'Publish is for replacing files and changing who can open them.',
+					label: m.media(),
+					description: m.publish_is_for_replacing_files_and_changing(),
 					permissions: {
 						edit: 'media.edit',
 						publish: 'media.publish',
@@ -152,48 +154,48 @@ export function listPermissionAreas(
 					}
 				},
 				{
-					label: 'Private Media',
-					description: 'Without this, private files are left out everywhere.',
+					label: m.private_media(),
+					description: m.without_this_private_files_are_left_out(),
 					permissions: { view: 'private-media.view' }
 				},
 				{
-					label: 'Uploads',
-					description: 'What visitors sent',
+					label: m.uploads(),
+					description: m.what_visitors_sent(),
 					permissions: { view: 'uploads.view', delete: 'uploads.delete' }
 				}
 			]
 		},
 		{
-			label: 'Site',
+			label: m.site(),
 			areas: [
 				{
-					label: 'Redirects',
-					description: 'Changes work at once.',
+					label: m.redirects(),
+					description: m.changes_work_at_once(),
 					permissions: { edit: 'redirects.edit' }
 				},
 				{
-					label: 'SEO Check',
-					description: 'Also the SEO panel of pages and items',
+					label: m.seo_check(),
+					description: m.also_the_seo_panel_of_pages_and(),
 					permissions: { view: 'seo-check.view' }
 				},
 				{
-					label: 'Search Performance',
-					description: 'The numbers of Google',
+					label: m.search_performance(),
+					description: m.the_numbers_of_google(),
 					permissions: { view: 'search-performance.view' }
 				},
 				{
-					label: 'SEO Settings',
-					description: 'Also the connection to Google. Changes work at once.',
+					label: m.seo_settings(),
+					description: m.also_the_connection_to_google_changes_work(),
 					permissions: { edit: 'seo-settings.edit' }
 				},
 				{
-					label: 'Site Settings',
-					description: 'Changes work at once.',
+					label: m.site_settings(),
+					description: m.changes_work_at_once(),
 					permissions: { edit: 'site-settings.edit' }
 				},
 				{
-					label: 'Users',
-					description: 'Also visitors with an account. Only admins can change them.',
+					label: m.users(),
+					description: m.also_visitors_with_an_account_only_admins(),
 					permissions: { view: 'users.view' }
 				}
 			]

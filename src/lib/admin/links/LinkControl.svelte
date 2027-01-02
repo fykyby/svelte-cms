@@ -4,6 +4,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { readLinkTarget, toLink } from '../../core/links.js';
 	import { editorPath, itemEditorPath } from '../../core/paths.js';
 	import { getLinkTarget } from '../../remote/admin-links.remote.js';
@@ -58,32 +59,34 @@
 		variant="ghost"
 		size="sm"
 		aria-invalid={issues?.length && !isTyped && !target ? 'true' : undefined}
-		aria-label={target ? `Edit ${label}` : `Choose page for ${label}`}
+		aria-label={target ? m.edit_label({ label }) : m.choose_page_for({ label })}
 		onclick={() => (dialog = 'pick')}
 	>
 		{#if target}
-			<PencilIcon data-icon="inline-start" /> Edit
+			<PencilIcon data-icon="inline-start" /> {m.edit()}
 		{:else}
-			<FileTextIcon data-icon="inline-start" /> Choose page
+			<FileTextIcon data-icon="inline-start" /> {m.choose_page()}
 		{/if}
 	</Button.Root>
 	{#if target}
 		<Button.Root
 			variant="ghost"
 			size="sm"
-			aria-label="Remove {label}"
+			aria-label={m.remove_named({ label })}
 			onclick={() => (dialog = 'remove')}
 		>
-			<TrashIcon data-icon="inline-start" /> Remove
+			<TrashIcon data-icon="inline-start" />
+			{m.remove()}
 		</Button.Root>
 	{:else if !isTyped}
 		<Button.Root
 			variant="ghost"
 			size="sm"
-			aria-label="Enter address for {label}"
+			aria-label={m.enter_address_for({ label })}
 			onclick={typeAddress}
 		>
-			<PencilIcon data-icon="inline-start" /> Enter address
+			<PencilIcon data-icon="inline-start" />
+			{m.enter_address()}
 		</Button.Root>
 	{/if}
 {/snippet}
@@ -102,13 +105,13 @@
 					{summary.title}
 				</Link.Root>
 				<span class="truncate text-footnote text-muted-foreground">
-					{summary.path ?? "Visitors can't open it yet"}
+					{summary.path ?? m.visitors_cant_open_it_yet()}
 				</span>
 			</span>
 			<!-- Visitors don't get the link until it leads somewhere. -->
 			{#if !summary.isLive}<StatusBadge status="draft" />{/if}
 		{:else}
-			<span class="text-muted-foreground">This {noun} was deleted.</span>
+			<span class="text-muted-foreground">{m.this_target_was_deleted({ noun })}</span>
 		{/if}
 	</div>
 {/snippet}
@@ -118,9 +121,9 @@
 		bind:ref={input}
 		bind:value
 		oninput={() => (typing = true)}
-		aria-label="{label}: address"
+		aria-label={m.address_label({ label })}
 		aria-invalid={issues?.length ? 'true' : undefined}
-		placeholder="/about or https://example.com"
+		placeholder={m.address_example()}
 	/>
 {/snippet}
 
@@ -130,9 +133,9 @@
 			() => target?.suffix ?? '',
 			(suffix) => target && (value = toLink({ ...target, suffix: suffix.trim() }))
 		}
-		aria-label="{label}: end of the address"
+		aria-label={m.end_of_the_address({ label })}
 		aria-invalid={issues?.length ? 'true' : undefined}
-		placeholder="Optional: #team or ?category=news"
+		placeholder={m.address_end_example()}
 	/>
 {/snippet}
 
@@ -149,9 +152,9 @@
 	<LinkPicker current={value} onselect={use} onclose={close} />
 {:else if dialog === 'remove'}
 	<ConfirmDialog
-		title="Remove the link?"
-		description="This only empties the field. The {noun} itself doesn't change."
-		action="Remove link"
+		title={m.remove_the_link()}
+		description={m.this_only_empties_the_field_target({ noun })}
+		action={m.remove_link()}
 		destructive
 		onconfirm={() => (value = '')}
 		onclose={close}

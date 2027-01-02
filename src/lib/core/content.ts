@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
+import { getItemLabel, getLabel } from './labels.js';
 import {
 	fillConnections,
 	findConnectedLists,
@@ -232,9 +234,9 @@ export function validatePageSettings(
 	config: CmsConfig,
 	{ title, layout }: Pick<PageInput, 'title' | 'layout'>
 ): void {
-	if (!title.trim()) throw new ContentError('The page needs a title');
+	if (!title.trim()) throw new ContentError(m.the_page_needs_a_title());
 	if (!findLayout(config, layout)) {
-		throw new ContentError(`There is no layout named "${layout}"`);
+		throw new ContentError(m.there_is_no_layout_named({ layout }));
 	}
 }
 
@@ -277,8 +279,9 @@ export function validatePage(
 		input.blocks,
 		saved,
 		collection,
-		({ fields, label }, data, index, connections) => {
-			const subject = `Block ${index + 1} (${label})`;
+		(definition, data, index, connections) => {
+			const subject = m.block_number({ number: index + 1, label: getLabel(definition) });
+			const { fields } = definition;
 			const problems = Object.entries(findConnectionIssues(fields, connections));
 			if (problems.length) {
 				throw invalid(
@@ -300,8 +303,12 @@ export function validatePage(
 	for (const [index, block] of blocks.entries()) {
 		const definition = isShared(block) ? undefined : findBlock(config, block.type)?.definition;
 		if (!definition) continue;
-		const { settings: fields, label } = definition;
-		validateFields(fields, readFields(fields, block.settings), `Block ${index + 1} (${label})`);
+		const { settings: fields } = definition;
+		validateFields(
+			fields,
+			readFields(fields, block.settings),
+			m.block_number({ number: index + 1, label: getLabel(definition) })
+		);
 	}
 	return { title, description, index, loginRequired, skipCache, image, layout, blocks };
 }
@@ -355,7 +362,7 @@ function storeBlocks(
 				(block) => !isShared(block) && block.id === id && block.type === type
 			);
 			if (unchanged) return unchanged;
-			throw new ContentError(`There is no block named "${type}"`);
+			throw new ContentError(m.there_is_no_block_named({ type }));
 		}
 
 		const connections = readConnections(config, definition.fields, collection, block.connections);
@@ -370,7 +377,7 @@ function storeBlocks(
 	});
 
 	if (new Set(blocks.map(({ id }) => id)).size !== blocks.length) {
-		throw new ContentError('Two blocks on the page have the same id');
+		throw new ContentError(m.two_blocks_on_the_page_have_the());
 	}
 	return blocks;
 }
@@ -387,14 +394,19 @@ export function readDraftLayout(
 
 /** Checks if a layout's draft can go live. Throws a `ContentError` that says what is wrong. */
 export function validateLayout(config: CmsConfig, name: string, draft: StoredLayout): StoredLayout {
-	const { version, fields, label } = requireLayout(config, name);
-	const data = validateFields(fields, readFields(fields, draft.data), `Layout (${label})`);
+	const definition = requireLayout(config, name);
+	const { version, fields } = definition;
+	const data = validateFields(
+		fields,
+		readFields(fields, draft.data),
+		m.layout({ label: getLabel(definition) })
+	);
 	return { version, data };
 }
 
 function requireLayout(config: CmsConfig, name: string): LayoutDefinition {
 	const definition = findLayout(config, name)?.definition;
-	if (!definition) throw new ContentError(`There is no layout named "${name}"`);
+	if (!definition) throw new ContentError(m.there_is_no_layout_named_name({ name }));
 	return definition;
 }
 
@@ -415,15 +427,15 @@ export function validateShared(
 	{ type, data }: SharedContent
 ): SharedContent {
 	const { version, fields } = requireBlock(config, type);
-	const subject = `Shared block “${name}”`;
+	const subject = m.shared_block({ name });
 	return { type, version, data: validateFields(fields, readFields(fields, data), subject) };
 }
 
 /** The block of shared content. One that needs an item only works on a page that has one. */
 function requireBlock(config: CmsConfig, type: string): BlockDefinition {
 	const definition = findBlock(config, type)?.definition;
-	if (!definition) throw new ContentError(`There is no block named "${type}"`);
-	if (definition.item) throw new ContentError(`“${definition.label}” can't be shared`);
+	if (!definition) throw new ContentError(m.there_is_no_block_named({ type }));
+	if (definition.item) throw new ContentError(m.cant_be_shared({ label: getLabel(definition) }));
 	return definition;
 }
 
@@ -443,13 +455,15 @@ export function validateItem(
 	collection: string,
 	{ data }: StoredItem
 ): StoredItem {
-	const { version, fields, itemLabel } = requireCollection(config, collection);
-	return { version, data: validateFields(fields, readFields(fields, data), itemLabel) };
+	const definition = requireCollection(config, collection);
+	const { version, fields } = definition;
+	const label = getItemLabel(definition);
+	return { version, data: validateFields(fields, readFields(fields, data), label) };
 }
 
 export function requireCollection(config: CmsConfig, name: string): CollectionDefinition {
 	const definition = findCollection(config, name);
-	if (!definition) throw new ContentError(`There is no collection named "${name}"`);
+	if (!definition) throw new ContentError(m.there_is_no_collection_named({ name }));
 	return definition;
 }
 
@@ -469,9 +483,12 @@ export function checkItemBlocks(
 ): void {
 	for (const block of blocks) {
 		const definition = isShared(block) ? undefined : findBlock(config, block.type)?.definition;
-		if (definition && !fitsPage(definition, collection)) {
+		if (definition?.item && !fitsPage(definition, collection)) {
 			throw new ContentError(
-				`“${definition.label}” only works on the page for the items of “${definition.item?.label}”`
+				m.only_works_on_the_page_for_the({
+					label: getLabel(definition),
+					label2: getLabel(definition.item)
+				})
 			);
 		}
 	}
@@ -615,4 +632,4 @@ function validateFields(fields: Fields, data: unknown, subject: string): Record<
 }
 
 const invalid = (subject: string, problems: string[]) =>
-	new ContentError(`${subject} is not valid. ${problems.join('; ')}`);
+	new ContentError(m.is_not_valid({ subject, problems: problems.join('; ') }));

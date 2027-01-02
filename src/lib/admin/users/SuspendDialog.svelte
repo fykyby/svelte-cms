@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		listUsers,
 		listVisitors,
@@ -28,7 +29,7 @@
 
 	const form = change.enhance(async (form) => {
 		if (!(await form.submit().updates(list)) || !change.result) return;
-		toast.success(suspended ? 'Account unsuspended' : 'Account suspended');
+		toast.success(suspended ? m.account_unsuspended() : m.account_suspended());
 		open = false;
 	});
 </script>
@@ -36,12 +37,12 @@
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>{suspended ? 'Unsuspend' : 'Suspend'} {name}?</AlertDialog.Title>
+			<AlertDialog.Title>{suspended ? m.unsuspend() : m.suspend()} {name}?</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if suspended}
-					{email} can log in again, with the same password as before.
+					{m.can_log_in_again_with_the_same({ email })}
 				{:else}
-					{email} is logged out at once and can't log in until you unsuspend the account. Nothing is deleted.
+					{m.is_logged_out_at_once_and_cant_log({ email })}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
@@ -49,13 +50,13 @@
 			<FormAlerts issues={change.fields.issues()} />
 			<input {...change.fields.id.as('hidden', id)} />
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!change.pending}>Cancel</AlertDialog.Cancel>
+				<AlertDialog.Cancel disabled={!!change.pending}>{m.cancel()}</AlertDialog.Cancel>
 				<Button.Root
 					type="submit"
 					variant={suspended ? 'default' : 'destructive'}
 					loading={!!change.pending}
 				>
-					{suspended ? 'Unsuspend account' : 'Suspend account'}
+					{suspended ? m.unsuspend_account() : m.suspend_account()}
 				</Button.Root>
 			</AlertDialog.Footer>
 		</form>

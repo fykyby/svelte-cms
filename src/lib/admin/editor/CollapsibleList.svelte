@@ -6,6 +6,7 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { m } from '../../paraglide/messages.js';
 	import { hasPassage } from '../../core/text/passages.js';
 	import { getShownPassage } from '../seo/seo-view.svelte.js';
 	import CollapsibleSection from './CollapsibleSection.svelte';
@@ -43,7 +44,7 @@
 		isWrong,
 		errors,
 		onadd,
-		empty = 'Nothing here yet.',
+		empty = m.nothing_here_yet(),
 		actions,
 		form,
 		footer
@@ -116,17 +117,18 @@
 	<Button.Root
 		variant="outline"
 		size="sm"
-		aria-label="Add to {label}"
+		aria-label={m.add_to({ label })}
 		disabled={full}
 		onclick={add}
 	>
-		<PlusIcon data-icon="inline-start" /> Add
+		<PlusIcon data-icon="inline-start" />
+		{m.add()}
 	</Button.Root>
 {/snippet}
 
 <CollapsibleSection
 	{label}
-	details="{items.length}{max === undefined ? '' : ` of ${max}`}"
+	details={max === undefined ? String(items.length) : m.of_max({ count: items.length, max })}
 	bind:open
 	wrong={items.some((_, index) => isWrong(index))}
 	{errors}
@@ -160,7 +162,7 @@
 								class="group flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control px-1 text-left text-subhead focus-ring"
 							>
 								<span class={['truncate', !summary && 'text-muted-foreground']}>
-									{summary ?? 'Empty'}
+									{summary ?? m.empty()}
 								</span>
 								<ChevronRightIcon
 									class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-glass group-data-[state=open]:rotate-90"
@@ -169,7 +171,7 @@
 							<Button.Root
 								variant="ghost"
 								size="icon"
-								aria-label="Duplicate {name}"
+								aria-label={m.duplicate_named({ name })}
 								disabled={full}
 								onclick={() => duplicate(index)}
 							>
@@ -178,7 +180,7 @@
 							<Button.Root
 								variant="ghost"
 								size="icon"
-								aria-label="Remove {name}"
+								aria-label={m.remove_named({ label: name })}
 								onclick={() => items.splice(index, 1)}
 							>
 								<TrashIcon />

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, CopyButton, Dialog, Field, InputGroup, QrCode } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { passwordSchema, signInCodeSchema } from '../../core/credentials.js';
 	import { confirmTwoFactor, hasTwoFactor, setUpTwoFactor } from '../../remote/auth.remote.js';
 	import CodeField from '../auth/CodeField.svelte';
@@ -37,15 +38,15 @@
 	<Dialog.Content class="flex flex-col sm:max-w-md">
 		{#if setUp.result && confirm.result}
 			<BackupCodes
-				title="Two-Factor Authentication Is On"
+				title={m.two_factor_authentication_is_on()}
 				codes={setUp.result.backupCodes}
 				ondone={() => (open = false)}
 			/>
 		{:else if setUp.result}
 			<Dialog.Header>
-				<Dialog.Title>Add Your Account to the App</Dialog.Title>
+				<Dialog.Title>{m.add_your_account_to_the_app()}</Dialog.Title>
 				<Dialog.Description>
-					Scan this with your authenticator app, and enter the code that it shows.
+					{m.scan_this_with_your_authenticator_app_and()}
 				</Dialog.Description>
 			</Dialog.Header>
 			<form {...confirmForm} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
@@ -53,48 +54,47 @@
 					<FormAlerts issues={confirm.fields.issues()} />
 					<QrCode.Root
 						value={setUp.result.uri}
-						label="QR code for your authenticator app"
+						label={m.qr_code_for_your_authenticator_app()}
 						class="justify-self-center"
 					/>
 					<Field.Root>
-						<Field.Label>Key</Field.Label>
+						<Field.Label>{m.key()}</Field.Label>
 						<InputGroup.Root>
 							<InputGroup.Input readonly value={setUp.result.secret} />
 							<CopyButton.Root value={setUp.result.secret} size="icon-sm" />
 						</InputGroup.Root>
 						<Field.Description>
-							If you can't scan the code, type this into the app.
+							{m.if_you_cant_scan_the_code_type()}
 						</Field.Description>
 					</Field.Root>
 					<CodeField
 						name={_code.as('text').name}
 						bind:value={code}
-						description="It changes every 30 seconds."
+						description={m.it_changes_every_30_seconds()}
 						issues={_code.issues()}
 					/>
 				</DialogScroll>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!confirm.pending}>Turn on</Button.Root>
+					<Button.Root type="submit" loading={!!confirm.pending}>{m.turn_on()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Turn On Two-Factor Authentication</Dialog.Title>
+				<Dialog.Title>{m.turn_on_two_factor_authentication()}</Dialog.Title>
 				<Dialog.Description>
-					You'll need a code from an authenticator app on your phone each time you log in, and not
-					only your password.
+					{m.youll_need_a_code_from_an_authenticator()}
 				</Dialog.Description>
 			</Dialog.Header>
 			<form {...setUpForm} class="grid gap-6" novalidate>
 				<FormAlerts issues={setUp.fields.issues()} />
 				<FormField
-					label="Current password"
+					label={m.current_password()}
 					autocomplete="current-password"
 					{..._password.as('password')}
 					issues={_password.issues()}
 				/>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!setUp.pending}>Continue</Button.Root>
+					<Button.Root type="submit" loading={!!setUp.pending}>{m.continue()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		{/if}

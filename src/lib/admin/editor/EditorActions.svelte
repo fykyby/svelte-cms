@@ -7,6 +7,7 @@
 	import SearchCheckIcon from '@lucide/svelte/icons/search-check';
 	import UndoIcon from '@lucide/svelte/icons/undo-2';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { PreviewTarget } from '../../core/preview.js';
 	import PreviewButton from '../preview/PreviewButton.svelte';
 	import ToolbarButton from '../ToolbarButton.svelte';
@@ -57,7 +58,7 @@
 
 {#if form}
 	<ToolbarButton
-		label="Save"
+		label={m.save()}
 		Icon={SaveIcon}
 		type="submit"
 		variant={onpublish ? undefined : 'default'}
@@ -69,7 +70,7 @@
 {#if onpublish}
 	<!-- Publishes what is saved, so that it never puts something live by surprise. -->
 	<ToolbarButton
-		label="Publish"
+		label={m.publish()}
 		Icon={GlobeIcon}
 		variant="default"
 		disabled={unsaved || !publishable}
@@ -78,25 +79,25 @@
 {/if}
 {#if ondiscard}
 	<ToolbarButton
-		label="Discard draft"
+		label={m.discard_draft()}
 		Icon={UndoIcon}
 		disabled={saving || (!unsaved && !publishable)}
 		onclick={ondiscard}
 	/>
 {/if}
 {#if onunpublish}
-	<ToolbarButton label="Unpublish" Icon={GlobeOffIcon} onclick={onunpublish} />
+	<ToolbarButton label={m.unpublish()} Icon={GlobeOffIcon} onclick={onunpublish} />
 {/if}
 {#if preview}<PreviewButton target={preview} {unsaved} />{/if}
 {#if livePath}
 	<!-- Phones have little room for buttons, and the menus in the lists have this one too. -->
 	<span class="inline-flex max-sm:hidden">
-		<ToolbarButton label="Visit page" Icon={ExternalLinkIcon} href={livePath} target="_blank" />
+		<ToolbarButton label={m.visit_page()} Icon={ExternalLinkIcon} href={livePath} target="_blank" />
 	</span>
 {/if}
 {#if onseo}
 	<ToolbarButton
-		label="SEO"
+		label={m.seo()}
 		Icon={SearchCheckIcon}
 		variant={seoOpen ? 'secondary' : undefined}
 		aria-pressed={seoOpen}
@@ -106,7 +107,12 @@
 {#if onduplicate}
 	<!-- Copies what is saved. On phones, it is only in the menus of the lists, like the one before. -->
 	<span class="inline-flex max-sm:hidden">
-		<ToolbarButton label="Duplicate" Icon={CopyIcon} disabled={unsaved} onclick={onduplicate} />
+		<ToolbarButton
+			label={m.duplicate_label()}
+			Icon={CopyIcon}
+			disabled={unsaved}
+			onclick={onduplicate}
+		/>
 	</span>
 {/if}
 {@render children?.()}

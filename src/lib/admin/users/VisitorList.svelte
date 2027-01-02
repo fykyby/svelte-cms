@@ -2,6 +2,7 @@
 	import { EmptyState, Table } from '@fykyby/svelte-ui';
 	import ContactIcon from '@lucide/svelte/icons/contact';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import type { VisitorSummary } from '../../core/users.js';
 	import { listVisitors } from '../../remote/admin-users.remote.js';
@@ -35,20 +36,20 @@
 </script>
 
 {#if list.total || query.search}
-	<Toolbar><ListSearch label="Search visitors" /></Toolbar>
+	<Toolbar><ListSearch label={m.search_visitors()} /></Toolbar>
 {/if}
 
 {#if list.total}
 	<TablePanel>
 		<Table.Header>
 			<Table.Row>
-				<SortHead label="Name" column="name" {query} />
-				<SortHead label="Email" column="email" {query} class="max-sm:hidden" />
+				<SortHead label={m.your_name()} column="name" {query} />
+				<SortHead label={m.email()} column="email" {query} class="max-sm:hidden" />
 				<SortHead label="2FA" column="two-factor" {query} class="max-sm:hidden" />
-				<SortHead label="Uploads" column="uploads" {query} class="max-sm:hidden" />
-				<SortHead label="Joined" column="created" {query} class="max-sm:hidden" />
+				<SortHead label={m.uploads()} column="uploads" {query} class="max-sm:hidden" />
+				<SortHead label={m.joined()} column="created" {query} class="max-sm:hidden" />
 				{#if isAdmin}
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 				{/if}
 			</Table.Row>
 		</Table.Header>
@@ -68,14 +69,14 @@
 	</TablePanel>
 	<ListPagination {list} query={latest} />
 {:else if query.search}
-	<p class="text-center text-subhead text-muted-foreground">Nothing found.</p>
+	<p class="text-center text-subhead text-muted-foreground">{m.nothing_found()}</p>
 {:else}
 	<EmptyState.Root>
 		<EmptyState.Icon><ContactIcon /></EmptyState.Icon>
 		<EmptyState.Header>
-			<EmptyState.Title level={2}>No visitors yet</EmptyState.Title>
+			<EmptyState.Title level={2}>{m.no_visitors_yet()}</EmptyState.Title>
 			<EmptyState.Description>
-				Those who create an account on the site are listed here.
+				{m.those_who_create_an_account_on_the()}
 			</EmptyState.Description>
 		</EmptyState.Header>
 	</EmptyState.Root>

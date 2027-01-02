@@ -1,10 +1,11 @@
 import { toast } from '@fykyby/svelte-ui';
+import { m } from '../../paraglide/messages.js';
 
 /** Says that the editor now has what someone else saved. `unsaved` is whether it has more than that. */
 export function announceMerge(unsaved: boolean): void {
-	toast.info('Someone else saved changes too', {
+	toast.info(m.someone_else_saved_changes_too(), {
 		description: unsaved
-			? 'They are combined with yours now. Check the result, then save again.'
-			: 'They are in the editor now. Check them before you publish.'
+			? m.they_are_combined_with_yours_now_check()
+			: m.they_are_in_the_editor_now_check()
 	});
 }

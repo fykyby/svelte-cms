@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { RedirectSummary } from '../../core/redirects.js';
 	import { deleteRedirect, listRedirects } from '../../remote/admin-redirects.remote.js';
 
@@ -12,7 +13,7 @@
 
 	const form = remove.enhance(async (form) => {
 		if (!(await form.submit().updates(listRedirects)) || !remove.result) return;
-		toast.success('Redirect deleted');
+		toast.success(m.redirect_deleted());
 		open = false;
 	});
 </script>
@@ -20,21 +21,21 @@
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Delete this redirect?</AlertDialog.Title>
+			<AlertDialog.Title>{m.delete_this_redirect()}</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if redirect.to === null}
-					Search engines will no longer be told that {redirect.from} is gone for good.
+					{m.search_engines_will_no_longer_be_told({ from: redirect.from })}
 				{:else}
-					{redirect.from} will no longer lead to {redirect.to}.
+					{m.will_no_longer_lead_to({ from: redirect.from, to: redirect.to })}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>
 			<input {...remove.fields.id.as('hidden', redirect.id)} />
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!remove.pending}>Cancel</AlertDialog.Cancel>
+				<AlertDialog.Cancel disabled={!!remove.pending}>{m.cancel()}</AlertDialog.Cancel>
 				<Button.Root type="submit" variant="destructive" loading={!!remove.pending}>
-					Delete redirect
+					{m.delete_redirect()}
 				</Button.Root>
 			</AlertDialog.Footer>
 		</form>

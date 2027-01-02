@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
+	import { getOptionLabel } from '../../core/labels.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import {
 		findListFilters,
@@ -8,7 +10,6 @@
 		type ItemListQuery,
 		type ListFilterField
 	} from '../../core/item-lists.js';
-	import { toLabel } from '../../core/labels.js';
 	import { isRelation } from '../../core/relations.js';
 	import FilterMenu from '../FilterMenu.svelte';
 	import RelationFilter from './RelationFilter.svelte';
@@ -34,20 +35,23 @@
 
 	function getOptions(field: ListFilterField['field']): { value: string; label: string }[] {
 		if (field.kind === 'select') {
-			return field.options.map((option) => ({ value: option, label: toLabel(option) }));
+			return field.options.map((option) => ({
+				value: option,
+				label: getOptionLabel(field, option)
+			}));
 		}
 		return [
-			{ value: 'true', label: 'Yes' },
-			{ value: 'false', label: 'No' }
+			{ value: 'true', label: m.yes() },
+			{ value: 'false', label: m.no() }
 		];
 	}
 </script>
 
 {#if !collection.private}
 	<FilterMenu
-		label="Status"
+		label={m.status()}
 		value={status}
-		options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+		options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label: label() }))}
 		onchange={(value: string | undefined) =>
 			onchange({ status: value as ItemListQuery['status'], filters })}
 	/>
@@ -76,6 +80,6 @@
 		size="sm"
 		onclick={() => onchange({ status: undefined, filters: {} })}
 	>
-		Clear filters
+		{m.clear_filters()}
 	</Button.Root>
 {/if}

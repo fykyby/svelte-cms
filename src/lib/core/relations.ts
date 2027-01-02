@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
+import { getItemNoun, getFieldLabel, getLabel, type Label } from './labels.js';
 import type { CmsConfig } from './config.js';
 import type { CollectionDefinition } from './definitions.js';
 import {
@@ -11,10 +13,9 @@ import {
 } from './fields.js';
 import { isRecord } from './guards.js';
 import { showItem, type ItemValues, type LoadedItems, type RelatedItem } from './items.js';
-import { toLabel } from './labels.js';
 
 interface RelationOptions {
-	label?: string;
+	label?: Label;
 	required?: boolean;
 	/** Allows any number of items, in an order that editors choose, such as the tags of a post. */
 	many?: boolean;
@@ -77,7 +78,6 @@ export function relation(
 const UNKNOWN: CollectionDefinition = {
 	name: 'self',
 	label: 'Items',
-	itemLabel: 'Item',
 	private: false,
 	readOnly: false,
 	slug: 'title',
@@ -115,7 +115,7 @@ function createRelation(
 	self: boolean
 ): AnyRelation {
 	const settings = { label, collection, required, unique, self };
-	const noun = collection.itemLabel.toLowerCase();
+	const choose = () => m.choose_an_item_noun({ noun: getItemNoun(collection) });
 	const showAll = (field: AnyRelation, ...[value, files, loaded]: Parameters<Field['show']>) =>
 		getRelated(field, value, loaded).map((item) =>
 			showItem(self ? omitSelf(collection.fields) : collection.fields, item, files, loaded)
@@ -124,8 +124,11 @@ function createRelation(
 	// Unlike other text, drafts don't keep a value that isn't an id: there is nothing to correct in it.
 	if (many) {
 		const schema = v.pipe(
-			v.array(createIdSchema(true, `Choose a ${noun}`)),
-			v.check((ids) => !required || ids.length > 0, `Choose at least one ${noun}`)
+			v.array(createIdSchema(true, choose)),
+			v.check(
+				(ids) => !required || ids.length > 0,
+				() => m.choose_at_least_one({ noun: getItemNoun(collection) })
+			)
 		);
 		const field: RelationsField = {
 			...settings,
@@ -140,7 +143,7 @@ function createRelation(
 	const field: RelationField = {
 		...settings,
 		kind: 'relation',
-		schema: createIdSchema(required, `Choose a ${noun}`),
+		schema: createIdSchema(required, choose),
 		read: (value) => (isId(value) ? value : ''),
 		show: (...args) => showAll(field, ...args)[0]
 	};
@@ -263,15 +266,15 @@ export function findRelationSources(
 			// collection alone wouldn't say anything.
 			const label =
 				relations.length > 1 || field.self
-					? `${collection.label}: ${getRelationLabel(path, field)}`
-					: collection.label;
+					? `${getLabel(collection)}: ${getRelationLabel(path, field)}`
+					: getLabel(collection);
 			return { collection, path, field, label };
 		});
 	});
 }
 
-export const getRelationLabel = (path: string, { label }: AnyRelation): string =>
-	label ?? toLabel(path.split('.').at(-1) ?? '');
+export const getRelationLabel = (path: string, field: AnyRelation): string =>
+	getFieldLabel(path.split('.').at(-1) ?? '', field);
 
 /** What the data of an item contains if its relation points to `id`. */
 export function toRelationPattern(

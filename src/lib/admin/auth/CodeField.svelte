@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { Field, OtpInput } from '@fykyby/svelte-ui';
 
 	interface Props {
@@ -15,7 +16,7 @@
 </script>
 
 <Field.Root>
-	<Field.Label>Code</Field.Label>
+	<Field.Label>{m.code()}</Field.Label>
 	<!-- Apps often show it with a space, which would otherwise keep it from being pasted. -->
 	<OtpInput.Root
 		{name}

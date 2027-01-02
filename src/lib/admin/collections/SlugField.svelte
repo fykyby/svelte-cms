@@ -2,6 +2,7 @@
 	import { Button, Field, InputGroup } from '@fykyby/svelte-ui';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import type { ComponentProps } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { createSlugId, SLUG_LABELS } from '../../core/slugs.js';
 
@@ -17,14 +18,14 @@
 </script>
 
 <Field.Root>
-	<Field.Label>{SLUG_LABELS[collection.slug]}</Field.Label>
+	<Field.Label>{SLUG_LABELS[collection.slug]()}</Field.Label>
 	<InputGroup.Root>
 		<InputGroup.Input {...input} />
 		{#if collection.slug === 'id'}
 			<Button.Root
 				variant="ghost"
 				size="icon-sm"
-				aria-label="Generate another ID"
+				aria-label={m.generate_another_id()}
 				onclick={() => ongenerate(createSlugId())}
 			>
 				<RefreshIcon />

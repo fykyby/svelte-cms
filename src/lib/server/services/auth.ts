@@ -10,9 +10,11 @@ import {
 	type AuthOptions
 } from '../auth.js';
 import type { TwoFactorSetup } from '../../core/credentials.js';
+import { isLanguage, type Language } from '../../core/language.js';
 import type { Database } from '../db/index.js';
 import { ADMIN_ROLE, VISITOR_ROLE, type AdminUser, type SiteUser } from '../../core/users.js';
 import { roles, session, user } from '../db/schema.js';
+import { setLanguage } from '../language.js';
 import { canUseAdmin, createAccount } from './users.js';
 
 /** Any fixed number works, as long as nothing else uses it. */
@@ -69,8 +71,15 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	// Suspending ends all sessions, but someone may have logged in at the same moment.
 	async function readUser(session: Session) {
 		if (!session || session.user.suspended) return;
-		const { id, name, email, role } = session.user;
-		return { id, name, email, role, permissions: await findPermissions(role) };
+		const { id, name, email, role, language } = session.user;
+		return {
+			id,
+			name,
+			email,
+			role,
+			language: isLanguage(language) ? language : undefined,
+			permissions: await findPermissions(role)
+		};
 	}
 
 	/**
@@ -120,11 +129,12 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	async function getUser(sender: Sender): Promise<SignedInUser | undefined> {
 		const user = await findUser(sender);
 		if (!user) return;
-		const { id, name, email, role, permissions } = user;
+		const { id, name, email, role, language, permissions } = user;
 		return {
 			id,
 			name,
 			email,
+			language,
 			role: permissions && role ? role : undefined,
 			permissions: permissions ?? []
 		};
@@ -186,7 +196,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 	async function admitEditor(event: RequestEvent, response: Response): Promise<boolean> {
 		const { token } = v.parse(signedIn, await response.json());
 		const [editor] = await db
-			.select({ id: user.id })
+			.select({ language: user.language })
 			.from(session)
 			.innerJoin(user, eq(user.id, session.userId))
 			.where(and(eq(session.token, token), canUseAdmin));
@@ -195,6 +205,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 			return false;
 		}
 		setCookies(event.cookies, response.headers);
+		if (isLanguage(editor.language)) setLanguage(event.cookies, editor.language);
 		return true;
 	}
 
@@ -363,6 +374,16 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		async changeName(event: RequestEvent, name: string): Promise<void> {
 			const response = await post(event, '/update-user', { name });
 			if (!response.ok) throw await failure('Changing the name', response);
+		},
+
+		/** Chooses the language of the admin panel for the signed-in user, on all of their devices. */
+		async changeLanguage(
+			{ cookies }: RequestEvent,
+			userId: string,
+			language: Language
+		): Promise<void> {
+			await db.update(user).set({ language }).where(eq(user.id, userId));
+			setLanguage(cookies, language);
 		},
 
 		/** Emails a link to the new address. The signed-in user's email changes once it is used. */

@@ -1,3 +1,5 @@
+import { m } from '../paraglide/messages.js';
+import { getLabel } from './labels.js';
 import type { CollectionDefinition } from './definitions.js';
 import { findPathProblem, normalizePath } from './paths.js';
 import { findSlugProblem, SLUG_PLACEHOLDER } from './slugs.js';
@@ -80,7 +82,7 @@ export function findTemplatePathProblem(path: string): string | undefined {
 	if (!isTemplatePath(normalized)) return findPathProblem(normalized);
 
 	const segments = normalized.slice(0, -TEMPLATE_END.length).split('/');
-	if (segments.includes(SLUG_PLACEHOLDER)) return 'Only the last part can be [slug]';
+	if (segments.includes(SLUG_PLACEHOLDER)) return m.only_the_last_part_can_be_slug();
 	return findPathProblem(
 		segments.map((segment) => (readPlaceholder(segment) === undefined ? segment : 'x')).join('/')
 	);
@@ -106,12 +108,15 @@ function findRequired(fields: CollectionDefinition['fields']): string[] {
 /** Why the page of a collection can't have a path because of its relations. */
 export function findPathRelationProblem(
 	path: string,
-	collection: Pick<CollectionDefinition, 'fields' | 'label'>
+	collection: Pick<CollectionDefinition, 'name' | 'fields' | 'label'>
 ): string | undefined {
 	const allowed = getPathRelations(collection);
 	const wrong = findPathRelations(path).find((name) => !allowed.includes(name));
 	if (wrong === undefined) return;
 	return allowed.length
-		? `[${wrong}] can't be part of this path. Use ${allowed.map((name) => `[${name}]`).join(' or ')}`
-		: `[${wrong}] can't be part of this path, as ${collection.label} have no required relation to one item`;
+		? m.cant_be_part_of_this_path_use({
+				wrong,
+				allowed: allowed.map((name) => `[${name}]`).join(m.or())
+			})
+		: m.cant_be_part_of_this_path_as({ wrong, label: getLabel(collection) });
 }

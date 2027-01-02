@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../paraglide/messages.js';
 	import { AlertDialog, Button } from '@fykyby/svelte-ui';
 
 	interface Props {
@@ -32,7 +33,7 @@
 			<AlertDialog.Description>{description}</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+			<AlertDialog.Cancel>{m.cancel()}</AlertDialog.Cancel>
 			<Button.Root variant={destructive ? 'destructive' : 'default'} onclick={confirm}>
 				{action}
 			</Button.Root>

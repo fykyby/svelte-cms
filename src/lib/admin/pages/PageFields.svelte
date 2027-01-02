@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Field, Select, Switch, Textarea } from '@fykyby/svelte-ui';
 	import { untrack, type Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
@@ -36,7 +38,10 @@
 	let { fields, config, collection, page, isNew = !page }: Props = $props();
 
 	const layouts = $derived(
-		config.layouts.map(({ definition: { name, label } }) => ({ value: name, label }))
+		config.layouts.map(({ definition }) => ({
+			value: definition.name,
+			label: getLabel(definition)
+		}))
 	);
 	const pathRelations = $derived.by(() => {
 		const definition = collection && findCollection(config, collection);
@@ -44,13 +49,11 @@
 	});
 	const pathHelp = $derived(
 		[
-			!isNew && 'A new path works right away, and the old one stops working.',
-			collection && isNew
-				? 'Such as /posts/[slug]. The slug or ID of each item takes the place of [slug].'
-				: undefined,
+			!isNew && m.a_new_path_works_right_away_and(),
+			collection && isNew ? m.such_as_posts_slug_the_slug_or() : undefined,
 			pathRelations.length > 0 &&
-				`Items it points to can be parts of it too: ${pathRelations.join(', ')}.`,
-			!collection && isNew && 'Such as /about, or / for the home page.'
+				m.items_it_points_to_can_be_parts({ names: pathRelations.join(', ') }),
+			!collection && isNew && m.such_as_about_or_for_the_home()
 		]
 			.filter(Boolean)
 			.join(' ')
@@ -79,16 +82,16 @@
 
 {#snippet basics()}
 	<FormField
-		label="Path"
+		label={m.path()}
 		description={pathHelp}
 		{...fields.path.as('text', page?.path)}
 		issues={fields.path.issues()}
 	/>
 	<Field.Root>
-		<Field.Label>Layout</Field.Label>
+		<Field.Label>{m.layout_label()}</Field.Label>
 		<Select.Root type="single" name={fields.layout.as('text').name} bind:value={layout}>
 			<Select.Trigger class="w-full">
-				{layouts.find(({ value }) => value === layout)?.label ?? 'Choose a layout'}
+				{layouts.find(({ value }) => value === layout)?.label ?? m.choose_a_layout()}
 			</Select.Trigger>
 			<Select.Content>
 				{#each layouts as { value, label } (value)}
@@ -102,14 +105,13 @@
 		<Field.Root>
 			<div class="flex items-center gap-3">
 				<Switch.Root name={fields.loginRequired.as('checkbox').name} bind:checked={loginRequired} />
-				<Field.Label>Only for logged-in visitors</Field.Label>
+				<Field.Label>{m.only_for_logged_in_visitors()}</Field.Label>
 			</div>
 			<Field.Description>
 				{#if collection}
-					Everyone else has to log in to see an item. Lists on other pages still show what is in
-					them.
+					{m.everyone_else_has_to_log_in_to()}
 				{:else}
-					Everyone else has to log in first. Search engines can't list it.
+					{m.everyone_else_has_to_log_in_first()}
 				{/if}
 			</Field.Description>
 		</Field.Root>
@@ -118,7 +120,7 @@
 		<Field.Root>
 			<div class="flex items-center gap-3">
 				<Switch.Root name={fields.skipCache.as('checkbox').name} bind:checked={skipCache} />
-				<Field.Label>Disable cache</Field.Label>
+				<Field.Label>{m.disable_cache()}</Field.Label>
 			</div>
 		</Field.Root>
 	{/if}
@@ -126,21 +128,21 @@
 
 {#snippet search()}
 	<FormField
-		label="Title"
+		label={m.title()}
 		description={collection
-			? 'Only for items without a title of their own.'
-			: "Shown in the browser's tab and in search results."}
+			? m.only_for_items_without_a_title_of()
+			: m.shown_in_the_browsers_tab_and_in()}
 		{...fields.title.as('text', page?.title)}
 		issues={fields.title.issues()}
 	/>
 	<Field.Root>
-		<Field.Label>Description</Field.Label>
+		<Field.Label>{m.description()}</Field.Label>
 		<Textarea.Root {...fields.description.as('text', page?.description)} />
 		<Field.Description>
 			{#if collection}
-				Optional. Only for items without a description of their own.
+				{m.optional_only_for_items_without_a_description()}
 			{:else}
-				Optional. A sentence or two for search results, in at most about 160 characters.
+				{m.optional_a_sentence_or_two_for_search()}
 			{/if}
 		</Field.Description>
 		<Field.Error errors={fields.description.issues()?.map(({ message }) => message)} />
@@ -148,14 +150,13 @@
 	<Field.Root>
 		<div class="flex items-center gap-3">
 			<Switch.Root name={fields.index.as('checkbox').name} bind:checked={index} />
-			<Field.Label>Show in search engines</Field.Label>
+			<Field.Label>{m.show_in_search_engines()}</Field.Label>
 		</div>
 		<Field.Description>
 			{#if collection}
-				Turn it off to hide all items of the collection.
+				{m.turn_it_off_to_hide_all_items()}
 			{:else}
-				Turn it off for pages that people shouldn't find in search results, such as a thank-you
-				page.
+				{m.turn_it_off_for_pages_that_people()}
 			{/if}
 		</Field.Description>
 	</Field.Root>
@@ -178,14 +179,14 @@
 		<input type="hidden" name={fields.image.as('text').name} value={image} />
 		<MediaControl
 			kind="image"
-			label="Image for shared links"
+			label={m.image_for_shared_links()}
 			bind:value={image}
 			issues={fields.image.issues()?.map(({ message }) => message)}
 		/>
 		<p class="text-footnote text-muted-foreground">
 			{collection
-				? 'Optional. Only for items without an image of their own.'
-				: 'Optional. Shown when someone shares the page. Without it, that is the image of the site.'}
+				? m.optional_only_for_items_without_an_image()
+				: m.optional_shown_when_someone_shares_the_page()}
 		</p>
 	</div>
 {/snippet}
@@ -199,6 +200,6 @@
 {/snippet}
 
 <!-- The items of a collection each have their own previews. -->
-{@render section('Page', basics)}
-{@render section('Search Results', search, collection ? undefined : searchPreview)}
-{@render section('Shared Links', sharing, collection ? undefined : sharePreview)}
+{@render section(m.page(), basics)}
+{@render section(m.search_results(), search, collection ? undefined : searchPreview)}
+{@render section(m.shared_links(), sharing, collection ? undefined : sharePreview)}

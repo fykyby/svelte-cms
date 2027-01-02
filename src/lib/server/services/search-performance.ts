@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js';
 import { normalizePath, SITEMAP_PATH } from '../../core/paths.js';
 import type {
 	ContestedPhrase,
@@ -10,6 +11,7 @@ import type {
 	SitemapStatus
 } from '../../core/search-performance.js';
 import type { AnalyticsRow } from '../google/api.js';
+import { getLanguage } from '../../core/language.js';
 import { SearchConsoleError } from '../google/send.js';
 import type { OpenConnection, SearchConnectionService } from './search-connection.js';
 
@@ -70,7 +72,7 @@ export function createSearchPerformanceService(
 	): Promise<FromGoogle<T>> {
 		try {
 			const open = await connection.open();
-			if (!open) return { problem: 'Search Console is not connected.' };
+			if (!open) return { problem: m.search_console_is_not_connected() };
 			const data = remember
 				? keep(toKey(open, remember.key), remember.ms, () => load(open))
 				: load(open);
@@ -155,7 +157,9 @@ export function createSearchPerformanceService(
 		/** Whether Google shows a page in its results. */
 		inspect(path: string): Promise<FromGoogle<IndexStatus>> {
 			const url = toUrl(path);
-			return ask({ key: `inspection ${url}`, ms: KEEP_STATUS_MS }, async ({ api, property }) => {
+			// Google answers in the language of the admin panel.
+			const key = `inspection ${getLanguage()} ${url}`;
+			return ask({ key, ms: KEEP_STATUS_MS }, async ({ api, property }) => {
 				const { indexStatusResult: status, inspectionResultLink: link } = await api.inspect(
 					property,
 					url
@@ -163,7 +167,7 @@ export function createSearchPerformanceService(
 				const { googleCanonical } = status;
 				return {
 					isIndexed: status.verdict === 'PASS',
-					text: status.coverageState ?? 'Google says nothing about it',
+					text: status.coverageState ?? m.google_says_nothing_about_it(),
 					crawledAt: toDate(status.lastCrawlTime),
 					canonical: googleCanonical && googleCanonical !== url ? googleCanonical : undefined,
 					link: link?.startsWith('https://') ? link : undefined

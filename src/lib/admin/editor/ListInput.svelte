@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
+	import { getItemLabel } from '../../core/labels.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import {
 		connectField,
@@ -63,12 +65,12 @@
 			hideLabel
 			value={fixed ? STATIC : source?.from}
 			options={[
-				{ value: undefined, label: field.kind === 'select' ? 'Default' : 'None' },
-				{ value: STATIC, label: 'Static' },
+				{ value: undefined, label: field.kind === 'select' ? m.do_default() : m.none_value() },
+				{ value: STATIC, label: m.static() },
 				...findSources(config, field, collection).map((key) => ({
 					value: key,
 					label: getSourceLabel(collection, key),
-					tag: collection.itemLabel
+					tag: getItemLabel(collection)
 				}))
 			]}
 			onchange={choose}
@@ -77,7 +79,7 @@
 		{#if fixed}
 			<FieldControl
 				{field}
-				label={field.kind === 'bool' ? 'On' : 'Value'}
+				label={field.kind === 'bool' ? m.on_state() : m.value()}
 				hideLabel
 				bind:value={() => fixed.value, (value) => onchange({ value })}
 				{issues}

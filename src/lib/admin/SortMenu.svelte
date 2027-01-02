@@ -1,11 +1,12 @@
 <script lang="ts" generics="T extends string">
+	import { m } from '../paraglide/messages.js';
 	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
 	import ArrowUpDownIcon from '@lucide/svelte/icons/arrow-up-down';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
 		/** What each order is called. */
-		orders: Record<T, string>;
+		orders: Record<T, () => string>;
 		value: T;
 		onchange: (value: T) => void;
 		/** Small next to filters, which are too. */
@@ -25,22 +26,22 @@
 				{...props}
 				variant="outline"
 				{size}
-				title="Sort"
-				aria-label="Sort: {orders[value]}"
+				title={m.sort()}
+				aria-label={m.sort_orders({ orders: orders[value]() })}
 				class={[
 					'max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0',
 					size === 'sm' ? 'max-sm:w-8' : 'max-sm:w-10'
 				]}
 			>
 				<ArrowUpDownIcon data-icon="inline-start" />
-				<span class="max-sm:hidden">{orders[value]}</span>
+				<span class="max-sm:hidden">{orders[value]()}</span>
 			</Button.Root>
 		{/snippet}
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content align="end" class="w-56">
 		<DropdownMenu.RadioGroup bind:value={() => value, (next) => onchange(next)}>
-			{#each Object.entries<string>(orders) as [order, label] (order)}
-				<DropdownMenu.RadioItem closeOnSelect value={order}>{label}</DropdownMenu.RadioItem>
+			{#each Object.entries<() => string>(orders) as [order, label] (order)}
+				<DropdownMenu.RadioItem closeOnSelect value={order}>{label()}</DropdownMenu.RadioItem>
 			{/each}
 		</DropdownMenu.RadioGroup>
 		{@render children?.()}

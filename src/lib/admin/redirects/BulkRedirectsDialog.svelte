@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import type { RedirectSummary } from '../../core/redirects.js';
 	import { deleteRedirects, listRedirects } from '../../remote/admin-redirects.remote.js';
 	import BulkDialog from '../bulk/BulkDialog.svelte';
@@ -16,11 +17,11 @@
 <BulkDialog
 	action="delete"
 	rows={redirects.map(({ id, from }) => ({ id, name: from }))}
-	noun={{ one: 'redirect', many: 'redirects' }}
+	noun={{ one: m.noun_redirect(), many: m.noun_redirects() }}
 	remote={deleteRedirects}
 	list={listRedirects}
 	{selection}
 	{onclose}
 >
-	Their paths will no longer lead anywhere else. You can't undo this.
+	{m.their_paths_will_no_longer_lead_anywhere()}
 </BulkDialog>

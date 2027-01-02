@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
 	import { rolePath } from '../../core/paths.js';
 	import { createRoleSchema, type Role } from '../../core/roles.js';
 	import { createRole } from '../../remote/admin-roles.remote.js';
@@ -38,25 +39,25 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{source ? `Duplicate ${source.name}` : 'Create Role'}</Dialog.Title>
+			<Dialog.Title>
+				{source ? m.duplicate_named({ name: source.name }) : m.create_role_title()}
+			</Dialog.Title>
 			<Dialog.Description>
-				{source
-					? 'The new role starts with the same permissions.'
-					: 'You choose what it can do in the next step.'}
+				{source ? m.the_new_role_starts_with_the_same() : m.you_choose_what_it_can_do_in()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={create.fields.issues()} />
 			{#if source}<input {...create.fields.copyOf.as('hidden', source.id)} />{/if}
 			<FormField
-				label="Name"
+				label={m.name()}
 				autocomplete="off"
 				{...create.fields.name.as('text')}
 				issues={create.fields.name.issues()}
 			/>
 			<Dialog.Footer>
 				<Button.Root type="submit" loading={!!create.pending}>
-					{source ? 'Duplicate role' : 'Create role'}
+					{source ? m.duplicate_role() : m.create_role()}
 				</Button.Root>
 			</Dialog.Footer>
 		</form>

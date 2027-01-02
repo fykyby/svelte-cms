@@ -2,6 +2,8 @@
 	import { Button } from '@fykyby/svelte-ui';
 	import UnlinkIcon from '@lucide/svelte/icons/unlink-2';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemLabel } from '../../core/labels.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import { connectField, type FieldConnection } from '../../core/connections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
@@ -39,15 +41,16 @@
 			<Button.Root
 				variant="ghost"
 				size="sm"
-				aria-label="Disconnect {label}"
+				aria-label={m.disconnect({ label })}
 				onclick={() => onchange(undefined)}
 			>
-				<UnlinkIcon data-icon="inline-start" /> Disconnect
+				<UnlinkIcon data-icon="inline-start" />
+				{m.disconnect_field()}
 			</Button.Root>
 		{/snippet}
 		{#snippet value()}
 			<div class="p-4 text-subhead">
-				<SourceName label={describe(connection.from)} tag={collection.itemLabel} />
+				<SourceName label={describe(connection.from)} tag={getItemLabel(collection)} />
 			</div>
 		{/snippet}
 		{#snippet below()}
@@ -64,7 +67,7 @@
 		<div class="absolute top-0 right-0">
 			<ConnectMenu
 				{label}
-				heading={collection.itemLabel}
+				heading={getItemLabel(collection)}
 				options={sources.map((key) => ({ value: key, label: describe(key) }))}
 				onselect={(key: string) => onchange(connectField(config, field, collection, key))}
 			/>

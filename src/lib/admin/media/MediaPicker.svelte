@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Dialog } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { findCollection } from '../../core/config.js';
 	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import { getEditedItem } from '../collections/edited-item.js';
@@ -58,11 +59,11 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>Choose {imagesOnly ? 'an Image' : 'a File'}</Dialog.Title>
+			<Dialog.Title>
+				{imagesOnly ? m.choose_an_image_title() : m.choose_a_file_title()}
+			</Dialog.Title>
 			<Dialog.Description>
-				{canUpload
-					? 'Upload a new one, or click one from the library.'
-					: 'Click one from the library.'}
+				{canUpload ? m.upload_a_new_one_or_click_one() : m.click_one_from_the_library()}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if canUpload}<MediaUploader {queue} {imagesOnly} withAccess={isPrivate} />{/if}
@@ -80,9 +81,9 @@
 
 {#if chosen}
 	<ConfirmDialog
-		title="Change the {imagesOnly ? 'image' : 'file'}?"
-		description="“{chosen.name}” will be used here instead once you save."
-		action="Change {imagesOnly ? 'image' : 'file'}"
+		title={imagesOnly ? m.change_the_image() : m.change_the_file()}
+		description={m.will_be_used_here_instead({ name: chosen.name })}
+		action={imagesOnly ? m.change_image() : m.change_file()}
 		onconfirm={() => chosen && use(chosen)}
 		onclose={() => (chosen = undefined)}
 	/>

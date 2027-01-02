@@ -1,4 +1,6 @@
 import { and, inArray, notInArray, or, sql, type Column, type SQL } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
+import { getItemLabel, getLabel } from '../../core/labels.js';
 import { findCollection, findPublicCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { findMediaIds, summarize } from '../../core/fields.js';
@@ -66,14 +68,14 @@ export async function findUsage(
 		pages: usedPages.map(({ path }) => path),
 		layouts: config.layouts
 			.filter(({ definition }) => names.has(definition.name))
-			.map(({ definition }) => definition.label),
+			.map(({ definition }) => getLabel(definition)),
 		sharedBlocks: usedShared.map(({ name }) => name),
 		items: [
 			...new Set(
 				usedItems.flatMap((item) => {
 					const collection = find(config, item.collection);
 					if (!collection) return [];
-					return isVisible(collection) ? describeItem(config, item) : 'Private item';
+					return isVisible(collection) ? describeItem(config, item) : m.private_item();
 				})
 			)
 		],
@@ -134,6 +136,9 @@ export function describeItem(
 	config: CmsConfig,
 	{ collection, slug, draft }: Pick<typeof items.$inferSelect, 'collection' | 'slug' | 'draft'>
 ): string {
-	const { itemLabel, fields } = requireCollection(config, collection);
-	return `${itemLabel} “${summarize(fields, draft.data) ?? slug}”`;
+	const definition = requireCollection(config, collection);
+	return m.item_named({
+		label: getItemLabel(definition),
+		title: summarize(definition.fields, draft.data) ?? slug
+	});
 }

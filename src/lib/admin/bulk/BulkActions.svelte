@@ -5,6 +5,7 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { PageStatus } from '../../core/page-settings.js';
 	import ToolbarButton from '../ToolbarButton.svelte';
 	import type { Selection } from './selection.svelte.js';
@@ -30,7 +31,7 @@
 
 {#if onpublish}
 	<ToolbarButton
-		label="Publish"
+		label={m.publish()}
 		Icon={GlobeIcon}
 		disabled={!publishable.length}
 		onclick={() => onpublish(publishable)}
@@ -38,7 +39,7 @@
 {/if}
 {#if onunpublish}
 	<ToolbarButton
-		label="Unpublish"
+		label={m.unpublish()}
 		Icon={GlobeOffIcon}
 		disabled={!live.length}
 		onclick={() => onunpublish(live)}
@@ -47,7 +48,7 @@
 {@render children?.()}
 {#if ondelete}
 	<ToolbarButton
-		label="Delete"
+		label={m.delete_()}
 		Icon={TrashIcon}
 		variant="destructive"
 		onclick={() => ondelete(selection.rows)}
@@ -57,13 +58,13 @@
 	<Button.Root
 		variant="ghost"
 		size="icon"
-		aria-label="Clear selection"
-		title="Clear selection"
+		aria-label={m.clear_selection()}
+		title={m.clear_selection()}
 		onclick={() => selection.setAll(false)}
 	>
 		<XIcon />
 	</Button.Root>
 	<span class="text-subhead text-muted-foreground tabular-nums" role="status">
-		{selection.rows.length} selected
+		{m.selected({ count: selection.rows.length })}
 	</span>
 </div>

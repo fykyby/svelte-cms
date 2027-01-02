@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Badge } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { formatBytes, getExtension, MEDIA_ACCESS, type MediaItem } from '../../core/media.js';
 
 	interface Props {
@@ -12,8 +13,10 @@
 	let { item, explain = false }: Props = $props();
 
 	const details = $derived([
-		item.image ? 'WebP' : getExtension(item).toUpperCase(),
-		formatBytes(item.size) + (item.image && explain ? ' for all sizes' : ''),
+		item.image ? m.webp() : getExtension(item).toUpperCase(),
+		item.image && explain
+			? m.for_all_sizes({ size: formatBytes(item.size) })
+			: formatBytes(item.size),
 		item.image && `${item.image.width} × ${item.image.height}`
 	]);
 </script>
@@ -23,6 +26,6 @@
 		<Badge.Root variant="secondary" class="px-2">{detail}</Badge.Root>
 	{/each}
 	{#if item.access !== 'public'}
-		<Badge.Root class="px-2">{MEDIA_ACCESS[item.access]}</Badge.Root>
+		<Badge.Root class="px-2">{MEDIA_ACCESS[item.access]()}</Badge.Root>
 	{/if}
 </span>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { passwordSchema } from '../../core/credentials.js';
 	import { createBackupCodes } from '../../remote/auth.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -24,25 +25,25 @@
 	<Dialog.Content class="sm:max-w-md">
 		{#if create.result}
 			<BackupCodes
-				title="New Backup Codes"
+				title={m.new_backup_codes()}
 				codes={create.result.backupCodes}
 				ondone={() => (open = false)}
 			/>
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Make New Backup Codes</Dialog.Title>
-				<Dialog.Description>The old ones stop working.</Dialog.Description>
+				<Dialog.Title>{m.make_new_backup_codes()}</Dialog.Title>
+				<Dialog.Description>{m.the_old_ones_stop_working()}</Dialog.Description>
 			</Dialog.Header>
 			<form {...form} class="grid gap-6" novalidate>
 				<FormAlerts issues={create.fields.issues()} />
 				<FormField
-					label="Current password"
+					label={m.current_password()}
 					autocomplete="current-password"
 					{..._password.as('password')}
 					issues={_password.issues()}
 				/>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!create.pending}>Make new codes</Button.Root>
+					<Button.Root type="submit" loading={!!create.pending}>{m.make_new_codes()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		{/if}

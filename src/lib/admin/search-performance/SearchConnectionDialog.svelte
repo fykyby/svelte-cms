@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		getSearchConnection,
 		verifySearchSite
@@ -22,23 +23,23 @@
 	const uid = $props.id();
 	const verify = verifySearchSite.for(uid);
 	const form = verify.enhance(async (form) => {
-		if ((await form.submit()) && verify.result) toast.success('Site verified');
+		if ((await form.submit()) && verify.result) toast.success(m.site_verified());
 	});
 </script>
 
 {#snippet details()}
 	<dl class="grid gap-4 rounded-panel border p-(--panel-padding)">
 		<div class="grid gap-1">
-			<dt class="font-medium">{method === 'dns' ? 'Whole domain' : 'Site'}</dt>
+			<dt class="font-medium">{method === 'dns' ? m.whole_domain() : m.site()}</dt>
 			<dd class="break-words text-muted-foreground">{site}</dd>
 		</div>
 		<div class="grid gap-1">
-			<dt class="font-medium">Service account</dt>
+			<dt class="font-medium">{m.service_account()}</dt>
 			<dd class="break-words text-muted-foreground">{account}</dd>
 		</div>
 		<div class="grid gap-1">
-			<dt class="font-medium">Status</dt>
-			<dd class="text-muted-foreground">{isVerified ? 'Verified' : 'Not verified yet'}</dd>
+			<dt class="font-medium">{m.status()}</dt>
+			<dd class="text-muted-foreground">{isVerified ? m.verified() : m.not_verified_yet()}</dd>
 		</div>
 	</dl>
 {/snippet}
@@ -46,12 +47,12 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Google Search Console</Dialog.Title>
+			<Dialog.Title>{m.google_search_console()}</Dialog.Title>
 			<Dialog.Description>
 				{#if isVerified && !showsSteps}
-					Google shows the numbers of this site to the service account of the app.
+					{m.google_shows_the_numbers_of_this_site()}
 				{:else}
-					Shows here how people find the site in Google.
+					{m.shows_here_how_people_find_the_site()}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -60,7 +61,9 @@
 			<DialogScroll><SearchSetupSteps /></DialogScroll>
 			{#if account}
 				<Dialog.Footer>
-					<Button.Root variant="outline" onclick={() => (showsSteps = false)}>Back</Button.Root>
+					<Button.Root variant="outline" onclick={() => (showsSteps = false)}>
+						{m.back()}
+					</Button.Root>
 				</Dialog.Footer>
 			{/if}
 		{:else}
@@ -73,28 +76,30 @@
 				{@render details()}
 				<p class="text-muted-foreground">
 					{#if !isVerified}
-						The CMS adds a tag to the home page, and Google checks that it is there. Visitors don't
-						see it. The site has to be online at this address. The first numbers can take a few
-						days.
+						{m.the_cms_adds_a_tag_to_the()}
 					{:else if method === 'dns'}
-						Keep the DNS record, or Google takes the access away. If the numbers stop, verify the
-						domain again.
+						{m.keep_the_dns_record_or_google_takes()}
 					{:else}
-						The CMS keeps a tag for Google on the home page. If the numbers stop, verify the site
-						again.
+						{m.the_cms_keeps_a_tag_for_google()}
 					{/if}
 				</p>
 			{/if}
 			<form {...form} class="grid gap-6">
 				<FormAlerts issues={verify.fields.allIssues()} />
 				<Dialog.Footer>
-					<Button.Root variant="ghost" onclick={() => (showsSteps = true)}>Setup steps</Button.Root>
+					<Button.Root variant="ghost" onclick={() => (showsSteps = true)}>
+						{m.setup_steps()}
+					</Button.Root>
 					<Button.Root
 						type="submit"
 						variant={isVerified ? 'outline' : 'default'}
 						loading={!!verify.pending}
 					>
-						{isVerified ? 'Verify again' : `Verify this ${method === 'dns' ? 'domain' : 'site'}`}
+						{isVerified
+							? m.verify_again()
+							: method === 'dns'
+								? m.verify_this_domain()
+								: m.verify_this_site()}
 					</Button.Root>
 				</Dialog.Footer>
 			</form>

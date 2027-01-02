@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Field, Select } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { MEDIA_ACCESS, type MediaAccess } from '../../core/media.js';
 	import { getAccess } from '../access.js';
 	import { getUploadOptions } from '../../remote/admin-media.remote.js';
@@ -16,10 +17,9 @@
 	let { value = $bindable(), name, isImage = false }: Props = $props();
 
 	const DESCRIPTIONS: Record<MediaAccess, string> = {
-		public: 'Everyone who has its address can open it.',
-		'logged-in':
-			'Visitors have to log in to download it, but pages still show its name. Not for images.',
-		private: "Only for the admin panel. Visitors can't see it, so no page can use it."
+		public: m.everyone_who_has_its_address_can_open(),
+		'logged-in': m.visitors_have_to_log_in_to_download(),
+		private: m.only_for_the_admin_panel_visitors_cant()
 	};
 	const seesPrivate = getAccess().can('private-media.view');
 	const { hasVisitors } = $derived(await getUploadOptions());
@@ -33,12 +33,14 @@
 </script>
 
 <Field.Root>
-	<Field.Label>Access</Field.Label>
+	<Field.Label>{m.access()}</Field.Label>
 	<Select.Root type="single" {name} bind:value>
-		<Select.Trigger class="w-full">{MEDIA_ACCESS[value]}</Select.Trigger>
+		<Select.Trigger class="w-full">{MEDIA_ACCESS[value]()}</Select.Trigger>
 		<Select.Content>
 			{#each levels as level (level)}
-				<Select.Item value={level} label={MEDIA_ACCESS[level]}>{MEDIA_ACCESS[level]}</Select.Item>
+				<Select.Item value={level} label={MEDIA_ACCESS[level]()}>
+					{MEDIA_ACCESS[level]()}
+				</Select.Item>
 			{/each}
 		</Select.Content>
 	</Select.Root>

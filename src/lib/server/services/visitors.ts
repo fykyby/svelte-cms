@@ -1,4 +1,5 @@
 import { and, eq, lt, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { VISITOR_ROLE, type VisitorSummary } from '../../core/users.js';
@@ -139,7 +140,7 @@ export function createVisitorService(db: Database, options: AuthOptions) {
 				.delete(user)
 				.where(and(eq(user.id, id), isVisitor))
 				.returning({ id: user.id });
-			if (!removed.length) throw new ContentError('This account no longer exists');
+			if (!removed.length) throw new ContentError(m.this_account_no_longer_exists());
 		}
 	};
 }

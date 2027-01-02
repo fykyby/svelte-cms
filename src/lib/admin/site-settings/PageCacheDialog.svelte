@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, Field, Select, Switch, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { formatBytes } from '../../core/media.js';
 	import {
 		CACHE_TIMES,
@@ -30,20 +31,20 @@
 
 	const form = save.preflight(savePageCacheSchema).enhance(async (form) => {
 		if (!(await form.submit()) || !save.result) return;
-		toast.success('Page cache saved');
+		toast.success(m.page_cache_saved());
 		open = false;
 	});
 	const clearForm = clear.enhance(async (form) => {
-		if ((await form.submit()) && clear.result) toast.success('Page cache cleared');
+		if ((await form.submit()) && clear.result) toast.success(m.page_cache_cleared());
 	});
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Page Cache</Dialog.Title>
+			<Dialog.Title>{m.page_cache_title()}</Dialog.Title>
 			<Dialog.Description>
-				Keeps pages in memory, so that they load faster. Published changes show at once.
+				{m.keeps_pages_in_memory_so_that_they()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
@@ -51,26 +52,27 @@
 			<Field.Root>
 				<div class="flex items-center gap-3">
 					<Switch.Root name={save.fields.enabled.as('checkbox').name} bind:checked={enabled} />
-					<Field.Label>Enable cache</Field.Label>
+					<Field.Label>{m.enable_cache()}</Field.Label>
 				</div>
 			</Field.Root>
 			<Field.Root>
-				<Field.Label>Maximum age</Field.Label>
+				<Field.Label>{m.maximum_age()}</Field.Label>
 				<Select.Root type="single" name={save.fields.seconds.as('text').name} bind:value={seconds}>
 					<Select.Trigger class="w-full">{describeCacheTime(Number(seconds))}</Select.Trigger>
 					<Select.Content>
 						{#each CACHE_TIMES as { seconds, label } (seconds)}
-							<Select.Item value={String(seconds)} {label}>{label}</Select.Item>
+							<Select.Item value={String(seconds)} label={label()}>{label()}</Select.Item>
 						{/each}
 					</Select.Content>
 				</Select.Root>
 				<Field.Error errors={save.fields.seconds.issues()?.map(({ message }) => message)} />
 			</Field.Root>
 			<p class="text-footnote text-muted-foreground">
-				{info.entries}
-				{info.entries === 1 ? 'entry' : 'entries'}, {formatBytes(info.bytes)} of {formatBytes(
-					info.maxBytes
-				)}
+				{m.cache_entries({
+					count: info.entries,
+					size: formatBytes(info.bytes),
+					max: formatBytes(info.maxBytes)
+				})}
 			</p>
 			<Dialog.Footer>
 				<Button.Root
@@ -80,9 +82,9 @@
 					disabled={!current.enabled}
 					loading={!!clear.pending}
 				>
-					Clear cache
+					{m.clear_cache()}
 				</Button.Root>
-				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.save()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 		<!-- Hidden, as the dialog would leave a gap for it. -->

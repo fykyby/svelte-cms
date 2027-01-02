@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, Button, toast } from '@fykyby/svelte-ui';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
+	import { m } from '../../paraglide/messages.js';
 	import type { DraftActivity } from '../../core/presence.js';
 
 	interface Props {
@@ -24,15 +25,17 @@
 
 	const describe = ({ savedBy }: DraftActivity) =>
 		savedBy?.self
-			? 'You saved changes in another tab'
-			: `${savedBy?.name ?? 'Someone else'} saved changes`;
+			? m.you_saved_changes_in_another_tab()
+			: savedBy
+				? m.person_saved_changes({ name: savedBy.name })
+				: m.someone_saved_changes();
 
 	async function load() {
 		loading = true;
 		try {
 			await onload();
 		} catch {
-			toast.error('The changes could not be loaded');
+			toast.error(m.the_changes_could_not_be_loaded());
 		} finally {
 			loading = false;
 		}
@@ -46,12 +49,14 @@
 			<div class="grid min-w-0 flex-1 basis-60 gap-1">
 				<Alert.Title>{describe(newer)}</Alert.Title>
 				<Alert.Description>
-					{unsaved ? 'You can combine them with yours.' : 'You still see the version before that.'}
+					{unsaved
+						? m.you_can_combine_them_with_yours()
+						: m.you_still_see_the_version_before_that()}
 				</Alert.Description>
 			</div>
 			<Button.Root size="sm" variant="outline" {loading} onclick={load}>
 				<RefreshCwIcon data-icon="inline-start" />
-				{unsaved ? 'Combine' : 'Show changes'}
+				{unsaved ? m.combine() : m.show_changes()}
 			</Button.Root>
 		</Alert.Root>
 	{/if}

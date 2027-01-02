@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getOptionLabel } from '../../core/labels.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { text, type Field } from '../../core/fields.js';
 	import {
@@ -12,7 +14,6 @@
 		type FilterCondition,
 		type ListFilter
 	} from '../../core/filters.js';
-	import { toLabel } from '../../core/labels.js';
 	import { isRelation, relation } from '../../core/relations.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
 	import Choice from './Choice.svelte';
@@ -34,26 +35,26 @@
 
 	let { collection, filters = $bindable(), shown, issues, pathOf, footer }: Props = $props();
 
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	const keys = $derived(findFilterFields(collection));
 
 	const LABELS: Record<FilterCondition, string> = $derived({
-		is: 'Is',
-		not: 'Is not',
-		same: `Same as this ${noun}`,
-		current: `Is this ${shown?.itemLabel.toLowerCase()}`,
-		on: 'Is on',
-		off: 'Is off',
-		upcoming: 'Is today or later',
-		past: 'Is before today',
-		after: 'Is after',
-		before: 'Is before',
-		equals: 'Is equal to',
-		min: 'Is at least',
-		max: 'Is at most',
-		contains: 'Contains',
-		set: 'Is chosen',
-		empty: 'Is empty'
+		is: m.condition_is(),
+		not: m.condition_not(),
+		same: m.condition_same({ noun }),
+		current: m.condition_current({ noun: shown ? getItemNoun(shown) : '' }),
+		on: m.condition_on(),
+		off: m.condition_off(),
+		upcoming: m.condition_upcoming(),
+		past: m.condition_past(),
+		after: m.condition_after(),
+		before: m.condition_before(),
+		equals: m.condition_equals(),
+		min: m.condition_min(),
+		max: m.condition_max(),
+		contains: m.condition_contains(),
+		set: m.condition_set(),
+		empty: m.condition_empty()
 	});
 
 	const getField = (path: string) => findFilterField(collection, path)?.field;
@@ -72,7 +73,7 @@
 	);
 
 	function describeValue(field: Field | undefined, value: ListFilter['value']) {
-		if (field?.kind === 'select') return toLabel(String(value));
+		if (field?.kind === 'select') return getOptionLabel(field, String(value));
 		if (isRelation(field)) return titles.get(String(value)) ?? '';
 		return String(value ?? '');
 	}
@@ -119,13 +120,13 @@
 </script>
 
 <CollapsibleList
-	label="Filters"
-	itemLabel="Filter"
+	label={m.filters()}
+	itemLabel={m.filter()}
 	bind:items={filters}
 	summarize={describe}
 	isWrong={(index: number) => !!issues[pathOf(index)]}
 	onadd={add}
-	empty="Shows every {noun} that is live."
+	empty={m.shows_every_that_is_live({ noun })}
 	{footer}
 >
 	{#snippet form(filter: ListFilter, index: number)}
@@ -133,13 +134,13 @@
 		{#if field}
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<Choice
-					label="Field"
+					label={m.field()}
 					value={filter.field}
 					options={keys.map((key) => ({ value: key, label: getFilterLabel(collection, key) }))}
 					onchange={(key: string) => change(filter, start(key))}
 				/>
 				<Choice
-					label="Condition"
+					label={m.condition()}
 					value={filter.is}
 					options={findConditions(collection, filter.field, shown).map((is) => ({
 						value: is,
@@ -151,7 +152,7 @@
 					<div class="sm:col-span-2">
 						<FieldControl
 							field={toInput(field)}
-							label="Value"
+							label={m.value()}
 							bind:value={() => filter.value, (value) => (filter.value = value)}
 							{issues}
 							path={pathOf(index)}

@@ -1,4 +1,5 @@
 import { and, asc, eq, isNotNull, like, ne, or, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import { findPathRelations } from '../../core/item-paths.js';
@@ -88,17 +89,15 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 		/** Creates a redirect, or changes the one with the id. */
 		async save({ redirectId: id, from, type, ...input }: RedirectInput): Promise<string> {
 			const to = type === 'gone' ? null : input.to;
-			if (await isTaken(from)) throw new PathError(`There is a live page at "${from}"`);
+			if (await isTaken(from)) throw new PathError(m.there_is_a_live_page_at({ from }));
 
 			if (to !== null && parseTarget(to)?.address === from) {
-				throw new ContentError('A redirect must lead to a different path');
+				throw new ContentError(m.a_redirect_must_lead_to_a_different());
 			}
 
 			const [missing] = findMissingRelations({ from, to });
 			if (to !== null && missing !== undefined && !(await findCollectionAt(to))) {
-				throw new ContentError(
-					`"${from}" doesn't say what [${missing}] is, and no page for items is at "${to}"`
-				);
+				throw new ContentError(m.doesnt_say_what_is_and_no_page({ from, missing, to: to ?? '' }));
 			}
 
 			const others = await db
@@ -106,7 +105,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 				.from(redirects)
 				.where(id ? ne(redirects.id, id) : undefined);
 			if (isLoop({ from, to }, others)) {
-				throw new ContentError(`"${to}" leads back to "${from}", so this would never end`);
+				throw new ContentError(m.leads_back_to_so_this_would_never({ to: to ?? '', from }));
 			}
 
 			const values = { from, to, permanent: type !== 'temporary' };
@@ -119,11 +118,11 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 							.returning({ id: redirects.id })
 					: await db.insert(redirects).values(values).returning({ id: redirects.id });
 
-				if (!saved) throw new ContentError('This redirect no longer exists');
+				if (!saved) throw new ContentError(m.this_redirect_no_longer_exists());
 				return saved.id;
 			} catch (error) {
 				if (isUniqueViolation(error)) {
-					throw new PathError(`There is already a redirect from "${from}"`);
+					throw new PathError(m.there_is_already_a_redirect_from({ from }));
 				}
 				throw error;
 			}
@@ -136,7 +135,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 					.select({ path: pages.path })
 					.from(pages)
 					.where(eq(pages.id, pageId));
-				if (!page) throw new ContentError('This page no longer exists');
+				if (!page) throw new ContentError(m.this_page_no_longer_exists());
 
 				await follow(tx, from, page.path);
 			});
@@ -156,7 +155,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 					.from(items)
 					.innerJoin(pages, eq(pages.collection, items.collection))
 					.where(eq(items.id, itemId));
-				if (!item) throw new ContentError('This item no longer has a page');
+				if (!item) throw new ContentError(m.this_item_no_longer_has_a_page());
 
 				const { collection, slug, draft, published, template } = item;
 				const [path] = await getItemPaths(
@@ -166,7 +165,7 @@ export function createRedirectService(db: Database, config: CmsConfig) {
 					new Map([[collection, template]])
 				);
 				if (path === undefined) {
-					throw new ContentError("An item that is part of its address isn't live");
+					throw new ContentError(m.an_item_that_is_part_of_its());
 				}
 				await follow(tx, from, path);
 			});
@@ -302,7 +301,7 @@ async function follow(
 	from: string,
 	to: string
 ): Promise<void> {
-	if (to === from) throw new ContentError(`The page is still at "${from}"`);
+	if (to === from) throw new ContentError(m.the_page_is_still_at({ from }));
 
 	// The page has this path now. If it moved back here, the old redirect would also cause a loop.
 	await tx.delete(redirects).where(eq(redirects.from, to));

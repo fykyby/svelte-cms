@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { MediaAccess } from '../../core/media.js';
 	import { listMedia, uploadMedia } from '../../remote/admin-media.remote.js';
 
@@ -23,13 +24,13 @@
 	const form = upload.enhance(async (form) => {
 		try {
 			if (!(await form.submit().updates(listMedia))) {
-				onfailure(form.fields.allIssues()?.[0]?.message ?? 'The file could not be uploaded');
+				onfailure(form.fields.allIssues()?.[0]?.message ?? m.the_file_could_not_be_uploaded());
 			} else if (upload.result) onsuccess();
 		} catch (error) {
 			onfailure(
 				(error as { status?: number }).status === 413
-					? 'The file is too large for the server. Its BODY_SIZE_LIMIT has to be raised to allow it.'
-					: 'The file could not be uploaded'
+					? m.the_file_is_too_large_for_the()
+					: m.the_file_could_not_be_uploaded()
 			);
 		}
 	});

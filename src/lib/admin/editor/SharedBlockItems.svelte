@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Command } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { MAX_SEARCH_LENGTH } from '../../core/pagination.js';
 	import type { SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { listSharedBlocks } from '../../remote/admin-shared-blocks.remote.js';
@@ -29,7 +30,7 @@
 </script>
 
 {#if list.items.length}
-	<Command.Group heading="Shared">
+	<Command.Group heading={m.shared_group()}>
 		{#each list.items as shared (shared.id)}
 			<Command.Item value={shared.id} keywords={[shared.name]} onSelect={() => onselect(shared)}>
 				<span class="min-w-0 truncate">{shared.name}</span>

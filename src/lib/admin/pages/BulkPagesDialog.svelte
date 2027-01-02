@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { describeUsage } from '../../core/usage.js';
 	import {
@@ -40,31 +41,28 @@
 <BulkDialog
 	{action}
 	rows={pages.map(({ id, path }) => ({ id, name: path }))}
-	noun={{ one: 'page', many: 'pages' }}
+	noun={{ one: m.noun_page(), many: m.noun_pages() }}
 	remote={REMOTES[action]}
 	list={listPages}
 	{selection}
 	{onclose}
 >
 	{#if action === 'publish'}
-		Everyone will be able to open them. For those that are live, the saved draft takes the place of
-		what visitors see now.
+		{m.everyone_will_be_able_to_open_them()}
 	{:else if action === 'unpublish'}
-		Visitors can't open them until you publish them again{hasCollection
-			? ', nor the items of a collection that one of them shows'
-			: ''}. Your saved drafts stay.
+		{hasCollection ? m.visitors_cant_open_pages_or_items() : m.visitors_cant_open_pages()}
 	{:else if action === 'show' || action === 'hide'}
-		Like the title, this changes the drafts, and works once you publish them.
+		{m.like_the_title_this_changes_the_drafts()}
 		{#if hasCollection}
-			The page of a collection stands for all of its items.
+			{m.the_page_of_a_collection_stands_for()}
 		{/if}
 	{:else}
-		The pages and their content are removed. You can't undo this.
+		{m.the_pages_and_their_content_are_removed()}
 		{#if hasCollection}
-			The items of a collection stay, but visitors can no longer open them without its page.
+			{m.the_items_of_a_collection_stay_but()}
 		{/if}
 		{#if places}
-			The links to them in {places} will stop working at once.
+			{m.the_links_to_them_in_will_stop({ places })}
 		{/if}
 	{/if}
 </BulkDialog>

@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import { PAGES_PATH, SEO_SETTINGS_PATH } from './paths.js';
 import type { SiteSettings } from './site-settings.js';
 
@@ -28,9 +29,9 @@ const TEST = /(^|[.-])(dev|develop|staging|stage|test|testing|preview|sandbox|de
 /** What is wrong with the address of a site that visitors should find. */
 export function findOriginProblem(origin: string): string | undefined {
 	const { protocol, hostname } = new URL(origin);
-	if (LOCAL.test(hostname)) return 'only works on a computer or network of your own';
-	if (TEST.test(hostname)) return 'looks like the address of a test site';
-	if (protocol !== 'https:') return "isn't secure: it should start with https://";
+	if (LOCAL.test(hostname)) return m.only_works_on_a_computer_or_network();
+	if (TEST.test(hostname)) return m.looks_like_the_address_of_a_test();
+	if (protocol !== 'https:') return m.isnt_secure_it_should_start_with_https();
 }
 
 /** What to look at before a site goes live, in the order of how much it matters. */
@@ -44,64 +45,59 @@ export function checkLaunch({ origin, settings, hasHomePage }: LaunchInput): Lau
 		wrong: string,
 		elsewhere?: LaunchCheck['elsewhere']
 	): LaunchCheck => ({ label, done, text: done ? right : wrong, elsewhere });
-	const pages = { href: PAGES_PATH, label: 'Pages' };
-	const seoSettings = { href: SEO_SETTINGS_PATH, label: 'SEO Settings' };
+	const pages = { href: PAGES_PATH, label: m.pages() };
+	const seoSettings = { href: SEO_SETTINGS_PATH, label: m.seo_settings() };
 
 	return [
 		check(
-			'Address',
+			m.address(),
 			!problem,
-			`Search engines and shared links get ${origin}`,
-			`Search engines and shared links get ${origin}, which ${problem}. It is set in the app's code`
+			m.search_engines_and_shared_links_get({ origin }),
+			m.search_engines_and_shared_links_get_which({ origin, problem: problem ?? '' })
 		),
-		check('Home Page', hasHomePage, 'It is live', 'No page is live at /', pages),
+		check(m.home_page(), hasHomePage, m.it_is_live(), m.no_page_is_live_at(), pages),
 		check(
-			'Maintenance Mode',
+			m.maintenance_mode_title(),
 			!maintenance.enabled,
-			'Off: visitors see the site',
-			'On: visitors only get a message'
+			m.off_visitors_see_the_site(),
+			m.on_visitors_only_get_a_message()
 		),
 		check(
-			'Search Engines',
+			m.search_engines(),
 			indexed,
-			'They can list the site',
-			'The whole site is hidden from them',
+			m.they_can_list_the_site(),
+			m.the_whole_site_is_hidden_from_them(),
 			seoSettings
 		),
 		check(
-			'Identity',
+			m.identity(),
 			!!identity.name,
-			`The site is called ${identity.name}`,
-			'Search engines and shared links have no name for the site',
+			m.the_site_is_called({ name: identity.name ?? '' }),
+			m.search_engines_and_shared_links_have_no(),
 			seoSettings
 		),
 		check(
-			'Not Found Page',
+			m.not_found_page(),
 			!!notFoundPage && notFoundPage.status !== 'draft',
-			`Visitors get ${notFoundPage?.path} for addresses that lead nowhere`,
+			m.visitors_get_for_addresses_that_lead_nowhere({ path: notFoundPage?.path ?? '' }),
 			notFoundPage
-				? `${notFoundPage.path} isn't used until it is published`
-				: 'Visitors get a simple built-in page for addresses that lead nowhere'
+				? m.isnt_used_until_it_is_published({ path: notFoundPage.path })
+				: m.visitors_get_a_simple_built_in_page()
 		),
 		check(
-			'Error Page',
+			m.error_page(),
 			!!errorPage && errorPage.status !== 'draft',
-			`Visitors get ${errorPage?.path} when something goes wrong`,
+			m.visitors_get_when_something_goes_wrong({ path: errorPage?.path ?? '' }),
 			errorPage
-				? `${errorPage.path} isn't used until it is published`
-				: 'Visitors get a simple built-in page when something goes wrong'
+				? m.isnt_used_until_it_is_published({ path: errorPage.path })
+				: m.visitors_get_a_simple_built_in_page_when()
 		),
+		check(m.favicon(), !!favicon, m.one_is_chosen(), m.none_is_chosen_browsers_show_the_icon()),
 		check(
-			'Favicon',
-			!!favicon,
-			'One is chosen',
-			'None is chosen: browsers show the icon of the app, if it has one'
-		),
-		check(
-			'Sharing Image',
+			m.sharing_image(),
 			!!shareImage,
-			'One is chosen',
-			'None is chosen: links to pages without an image are shown without one',
+			m.one_is_chosen(),
+			m.none_is_chosen_links_to_pages_without(),
 			seoSettings
 		)
 	];

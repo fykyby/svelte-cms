@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import {
 	createItemSchema,
@@ -46,7 +47,7 @@ export const getItemDraft = query(v.string(), async (id) => {
 	const { items } = await getServices();
 	const item = v.is(itemIdSchema, { id }) ? await items.getDraft(id) : undefined;
 
-	if (!item) error(404, 'Item not found');
+	if (!item) error(404, m.item_not_found());
 	await requireCollection(item.collection, 'view');
 	return item;
 });

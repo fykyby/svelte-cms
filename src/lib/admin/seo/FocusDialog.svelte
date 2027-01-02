@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, Field, Select, TagsInput, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		INTENTS,
 		MAX_PHRASE_LENGTH,
@@ -25,8 +26,8 @@
 	let more = $state(untrack(() => [...current.more]));
 	let intent = $state<string>(untrack(() => current.intent));
 	const intents = [
-		{ value: '', label: 'Not set' },
-		...Object.entries(INTENTS).map(([value, label]) => ({ value, label }))
+		{ value: '', label: m.not_set() },
+		...Object.entries(INTENTS).map(([value, label]) => ({ value, label: label() }))
 	];
 
 	const uid = $props.id();
@@ -34,7 +35,7 @@
 
 	const form = save.enhance(async (form) => {
 		if (!(await form.submit()) || !save.result) return;
-		toast.success('Phrases saved');
+		toast.success(m.phrases_saved());
 		open = false;
 	});
 </script>
@@ -42,10 +43,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Search Phrases</Dialog.Title>
+			<Dialog.Title>{m.search_phrases()}</Dialog.Title>
 			<Dialog.Description>
-				What people should find this {target.kind} for. It is only used to check the text: visitors and
-				search engines never see it.
+				{m.what_people_should_find_this_for_it({ kind: target.kind })}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
@@ -56,24 +56,24 @@
 				<div class="grid grid-cols-1 gap-6">
 					<FormAlerts issues={save.fields.issues()} />
 					<FormField
-						label="Main phrase"
-						description="What people type to find it, such as “wedding cakes”. Other forms and orders of the words count too."
+						label={m.main_phrase()}
+						description={m.what_people_type_to_find_it_such()}
 						{...save.fields.phrase.as('text', current.phrase)}
 						issues={save.fields.phrase.issues()}
 					/>
 					<Field.Root>
-						<Field.Label>More phrases</Field.Label>
+						<Field.Label>{m.more_phrases()}</Field.Label>
 						<TagsInput.Root
 							bind:value={more}
 							validate={(phrase: string) => phrase.length <= MAX_PHRASE_LENGTH}
 						/>
 						<Field.Description>
-							Optional. Others that belong to it. Press Enter after each one.
+							{m.optional_others_that_belong_to_it_press()}
 						</Field.Description>
 						<Field.Error errors={save.fields.more.issues()?.map(({ message }) => message)} />
 					</Field.Root>
 					<Field.Root>
-						<Field.Label>What people want</Field.Label>
+						<Field.Label>{m.what_people_want()}</Field.Label>
 						<Select.Root
 							type="single"
 							name={save.fields.intent.as('text').name}
@@ -89,13 +89,13 @@
 							</Select.Content>
 						</Select.Root>
 						<Field.Description>
-							Optional. Someone who wants to learn needs more text than someone who books.
+							{m.optional_someone_who_wants_to_learn_needs()}
 						</Field.Description>
 					</Field.Root>
 				</div>
 			</DialogScroll>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.save()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

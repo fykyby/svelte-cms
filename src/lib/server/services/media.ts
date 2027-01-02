@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, not, sql, type SQL } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
@@ -153,10 +154,10 @@ export function createMediaService(
 				.select()
 				.from(media)
 				.where(and(eq(media.id, id), isInLibrary));
-			if (!old) throw new ContentError('This file no longer exists');
+			if (!old) throw new ContentError(m.this_file_no_longer_exists());
 			if (old.widths && !isImage(upload)) {
 				// Blocks that show it would have no image anymore.
-				throw new ContentError('Replace it with a JPEG, PNG, WebP, AVIF or TIFF image');
+				throw new ContentError(m.replace_it_with_a_jpeg_png_webp());
 			}
 			checkAccess(old.access, isImage(upload));
 
@@ -266,7 +267,7 @@ export function createMediaService(
 				.select()
 				.from(media)
 				.where(and(eq(media.id, id), isInLibrary));
-			if (!old) throw new ContentError('This file no longer exists');
+			if (!old) throw new ContentError(m.this_file_no_longer_exists());
 			const access = newAccess ?? old.access;
 			checkAccess(access, !!old.widths);
 			const isHiding = access === 'private' && old.access !== 'private';
@@ -458,7 +459,7 @@ export function createMediaService(
 		const files = await Promise.all(
 			listNames(row).map(async (name) => {
 				const file = await readStored(toKey(row, name));
-				if (!file) throw new ContentError('This file is missing in the storage');
+				if (!file) throw new ContentError(m.this_file_is_missing_in_the_storage());
 				return { name, file };
 			})
 		);
@@ -495,7 +496,7 @@ export function createMediaService(
 	async function requireHidden(db: Pick<Database, 'select' | '$count'>, id: string): Promise<void> {
 		const places = describeUsage(await findUsage(db, config, [id], { publicOnly: true }));
 		if (places) {
-			throw new ContentError(`It can't be private while ${places} has it. Remove it there first`);
+			throw new ContentError(m.it_cant_be_private_while_has_it({ places }));
 		}
 	}
 
@@ -582,11 +583,11 @@ const seesPrivate = (user: FileReader | undefined): boolean =>
 /** The addresses of images only say if they are private, and pages with them are for everyone. */
 function checkAccess(access: MediaAccess, isImage: boolean): void {
 	if (isImage && access === 'logged-in') {
-		throw new ContentError('Images can only be public or private');
+		throw new ContentError(m.images_can_only_be_public_or_private());
 	}
 }
 
-const changedMeanwhile = () => new ContentError('Someone else just changed this file. Try again');
+const changedMeanwhile = () => new ContentError(m.someone_else_just_changed_this_file_try());
 
 async function readBytes(upload: Upload) {
 	return new Uint8Array(await upload.arrayBuffer());

@@ -1,6 +1,7 @@
 import { invalid, redirect } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, getRequestEvent, query } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import {
 	acceptInvitationSchema,
 	changeEmailSchema,
@@ -14,13 +15,15 @@ import {
 	signInSchema,
 	signUpSchema
 } from '../core/credentials.js';
+import { languageSchema } from '../core/language.js';
 import { ADMIN_PATH, LOGIN_CODE_PATH, LOGIN_PATH, SIGN_UP_PATH } from '../core/paths.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
 import { requireEditor } from '../server/guard.js';
+import { setLanguage } from '../server/language.js';
 import { isCodeRequired } from '../server/services/auth.js';
 
-const TOO_MANY_ATTEMPTS = 'Too many attempts. Wait a minute and try again.';
+const TOO_MANY_ATTEMPTS = m.too_many_attempts_wait_a_minute_and;
 
 /** The signed-in user. Sends everyone else to log in, or to sign up if there are no users yet. */
 export const getCurrentUser = query(() => requireEditor());
@@ -91,7 +94,7 @@ export const acceptInvitation = form(
 		const { auth, users } = await getServices();
 
 		const accepted = await orInvalid(users.acceptInvitation({ token, name, password }));
-		if (!accepted) invalid('This link has expired or was already used');
+		if (!accepted) invalid(m.this_link_has_expired_or_was_already());
 
 		const result = await auth.signIn(getRequestEvent(), { email: accepted.email, password });
 		redirect(303, result === 'ok' ? ADMIN_PATH : LOGIN_PATH);
@@ -103,9 +106,9 @@ export const signIn = form(signInSchema, async ({ email, _password: password }) 
 	const result = await auth.signInEditor(getRequestEvent(), { email, password });
 
 	// Doesn't say which one is wrong, or that a visitor can't log in here: that would reveal who has an account.
-	if (result === 'wrong-credentials') invalid('Wrong email or password');
-	if (result === 'suspended') invalid('This account is suspended');
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'wrong-credentials') invalid(m.wrong_email_or_password());
+	if (result === 'suspended') invalid(m.this_account_is_suspended());
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 
 	redirect(303, result === 'code-required' ? LOGIN_CODE_PATH : ADMIN_PATH);
 });
@@ -115,11 +118,11 @@ export const confirmSignIn = form(signInCodeSchema, async ({ _code: code }, issu
 	const { auth } = await getServices();
 	const result = await auth.confirmSignInEditor(getRequestEvent(), code);
 
-	if (result === 'wrong-code') invalid(issue._code('Wrong code'));
-	if (result === 'expired') invalid('This took too long or too many attempts. Log in again.');
-	if (result === 'locked') invalid('Too many wrong codes. Wait 15 minutes and try again.');
-	if (result === 'suspended') invalid('This account is suspended');
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'wrong-code') invalid(issue._code(m.wrong_code()));
+	if (result === 'expired') invalid(m.this_took_too_long_or_too_many());
+	if (result === 'locked') invalid(m.too_many_wrong_codes_wait_15_minutes());
+	if (result === 'suspended') invalid(m.this_account_is_suspended());
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 
 	redirect(303, ADMIN_PATH);
 });
@@ -130,7 +133,7 @@ export const requestPasswordReset = form(forgotPasswordSchema, async ({ email })
 	if (!auth.canSendEmail) redirect(303, LOGIN_PATH);
 
 	const result = await auth.requestPasswordReset(getRequestEvent(), email);
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 	return { email };
 });
 
@@ -140,8 +143,8 @@ export const resetPassword = form(
 		const { auth } = await getServices();
 		const result = await auth.resetPassword(getRequestEvent(), { token, newPassword });
 
-		if (result === 'invalid-token') invalid('This link has expired or was already used');
-		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+		if (result === 'invalid-token') invalid(m.this_link_has_expired_or_was_already());
+		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 		return { changed: true };
 	}
 );
@@ -153,17 +156,30 @@ export const changeName = form(changeNameSchema, async ({ name }) => {
 	return { name };
 });
 
+/**
+ * Chooses the language of the admin panel. The login pages have it too: without a user, only this
+ * browser remembers it.
+ */
+export const changeLanguage = form(languageSchema, async ({ language }) => {
+	const event = getRequestEvent();
+	const { auth } = await getServices();
+	const user = await auth.getUser(event);
+	if (user?.role) await auth.changeLanguage(event, user.id, language);
+	else setLanguage(event.cookies, language);
+	return { language };
+});
+
 /** Emails a link to the new address. The email only changes with `confirmEmail`. */
 export const changeEmail = form(changeEmailSchema, async ({ email }, issue) => {
 	const user = await requireEditor();
 	const { auth } = await getServices();
 
-	if (!auth.canSendEmail) invalid("This site can't send emails yet");
-	if (email.toLowerCase() === user.email) invalid(issue.email('This is already your email'));
+	if (!auth.canSendEmail) invalid(m.this_site_cant_send_emails_yet());
+	if (email.toLowerCase() === user.email) invalid(issue.email(m.this_is_already_your_email()));
 
 	const result = await auth.requestEmailChange(getRequestEvent(), email);
-	if (result === 'taken') invalid(issue.email('Another user has this email'));
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'taken') invalid(issue.email(m.another_user_has_this_email()));
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 	return { email };
 });
 
@@ -177,9 +193,9 @@ export const confirmEmail = form(
 		const { auth } = await getServices();
 		const result = await auth.confirmEmail(getRequestEvent(), { token, password });
 
-		if (result === 'invalid-token') invalid('This link has expired or was already used');
-		if (result === 'wrong-password') invalid(issue._password('Wrong password'));
-		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+		if (result === 'invalid-token') invalid(m.this_link_has_expired_or_was_already());
+		if (result === 'wrong-password') invalid(issue._password(m.wrong_password()));
+		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 		return { confirmed: true };
 	}
 );
@@ -192,8 +208,8 @@ export const changePassword = form(
 		const { auth } = await getServices();
 		const result = await auth.changePassword(getRequestEvent(), { currentPassword, newPassword });
 
-		if (result === 'wrong-password') invalid(issue._currentPassword('Wrong password'));
-		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+		if (result === 'wrong-password') invalid(issue._currentPassword(m.wrong_password()));
+		if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 		return { changed: true };
 	}
 );
@@ -209,9 +225,9 @@ export const setUpTwoFactor = form(passwordSchema, async ({ _password: password 
 	await requireEditor();
 	const result = await (await getServices()).auth.setUpTwoFactor(getRequestEvent(), password);
 
-	if (result === 'wrong-password') invalid(issue._password('Wrong password'));
-	if (result === 'already-on') invalid('Two-factor authentication is already on');
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'wrong-password') invalid(issue._password(m.wrong_password()));
+	if (result === 'already-on') invalid(m.two_factor_authentication_is_already_on());
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 	return result;
 });
 
@@ -222,9 +238,9 @@ export const confirmTwoFactor = form(signInCodeSchema, async ({ _code: code }, i
 	await requireEditor();
 	const result = await (await getServices()).auth.confirmTwoFactor(getRequestEvent(), code);
 
-	if (result === 'wrong-code') invalid(issue._code('Wrong code'));
-	if (result === 'expired') invalid('This no longer works. Close this and start again.');
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'wrong-code') invalid(issue._code(m.wrong_code()));
+	if (result === 'expired') invalid(m.this_no_longer_works_close_this_and());
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 	return { confirmed: true };
 });
 
@@ -232,8 +248,8 @@ export const turnOffTwoFactor = form(passwordSchema, async ({ _password: passwor
 	await requireEditor();
 	const result = await (await getServices()).auth.turnOffTwoFactor(getRequestEvent(), password);
 
-	if (result === 'wrong-password') invalid(issue._password('Wrong password'));
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'wrong-password') invalid(issue._password(m.wrong_password()));
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 	return { off: true };
 });
 
@@ -242,9 +258,9 @@ export const createBackupCodes = form(passwordSchema, async ({ _password: passwo
 	await requireEditor();
 	const result = await (await getServices()).auth.createBackupCodes(getRequestEvent(), password);
 
-	if (result === 'wrong-password') invalid(issue._password('Wrong password'));
-	if (result === 'not-on') invalid('Two-factor authentication is off');
-	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS);
+	if (result === 'wrong-password') invalid(issue._password(m.wrong_password()));
+	if (result === 'not-on') invalid(m.two_factor_authentication_is_off());
+	if (result === 'too-many-attempts') invalid(TOO_MANY_ATTEMPTS());
 	return result;
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
 	import {
 		deleteSharedBlocks,
@@ -21,16 +22,15 @@
 <BulkDialog
 	{action}
 	rows={blocks}
-	noun={{ one: 'shared block', many: 'shared blocks' }}
+	noun={{ one: m.noun_shared_block(), many: m.noun_shared_blocks() }}
 	remote={action === 'publish' ? publishSharedBlocks : deleteSharedBlocks}
 	list={listSharedBlocks}
 	{selection}
 	{onclose}
 >
 	{#if action === 'publish'}
-		This changes all live pages that have them.
+		{m.this_changes_all_live_pages_that_have()}
 	{:else}
-		The blocks and their content are removed, apart from those that a page still has. You can't undo
-		this.
+		{m.the_blocks_and_their_content_are_removed()}
 	{/if}
 </BulkDialog>

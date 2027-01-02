@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+	import { m } from '../../paraglide/messages.js';
 	import { getLargestUrl, type CmsImage, type MediaItem } from '../../core/media.js';
 	import MediaDetails from './MediaDetails.svelte';
 
@@ -32,7 +33,8 @@
 		/>
 		<Dialog.Footer>
 			<Button.Root variant="outline" href={getLargestUrl(image)} target="_blank" rel="noopener">
-				<ExternalLinkIcon data-icon="inline-start" /> Open in new tab
+				<ExternalLinkIcon data-icon="inline-start" />
+				{m.open_in_new_tab()}
 			</Button.Root>
 		</Dialog.Footer>
 	</Dialog.Content>

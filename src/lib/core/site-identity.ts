@@ -1,9 +1,10 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import type { StructuredData } from './structured-data.js';
 
 export const OWNER_KINDS = {
-	Organization: 'A company or organization',
-	Person: 'A person'
+	Organization: m.a_company_or_organization,
+	Person: m.a_person
 };
 
 export type OwnerKind = keyof typeof OWNER_KINDS;
@@ -41,7 +42,7 @@ const isWebAddress = (text: string) => /^https?:\/\//i.test(text) && URL.canPars
 
 export const saveIdentitySchema = v.object({
 	name: v.optional(
-		v.pipe(v.string(), v.trim(), v.maxLength(200, 'Use at most 200 characters')),
+		v.pipe(v.string(), v.trim(), v.maxLength(200, m.use_at_most_200_characters)),
 		''
 	),
 	kind: v.optional(v.picklist(Object.keys(OWNER_KINDS) as OwnerKind[]), 'Organization'),
@@ -51,18 +52,18 @@ export const saveIdentitySchema = v.object({
 		v.pipe(
 			v.string(),
 			v.trim(),
-			v.union([v.literal(''), v.pipe(v.string(), v.email())], 'Enter a valid email address')
+			v.union([v.literal(''), v.pipe(v.string(), v.email())], m.enter_a_valid_email_address)
 		),
 		''
 	),
-	phone: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(50, 'Use at most 50 characters')), ''),
+	phone: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(50, m.use_at_most_50_characters)), ''),
 	profiles: v.optional(
 		v.pipe(
 			v.string(),
-			v.maxLength(5000, 'Use fewer addresses'),
+			v.maxLength(5000, m.use_fewer_addresses),
 			v.check(
 				(text) => readProfiles(text).every(isWebAddress),
-				'Enter full addresses starting with https://, one on each line'
+				m.enter_full_addresses_starting_with_https_one
 			)
 		),
 		''

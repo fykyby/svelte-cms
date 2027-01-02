@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import type { FromGoogle, SearchConnection } from '../../core/search-performance.js';
 import type { Database } from '../db/index.js';
@@ -51,31 +52,27 @@ export function createSearchConnectionService(
 	/** Google opens the home page like a visitor, and the tag is only on one from the CMS. */
 	async function checkHomePage() {
 		if (await siteSettings.getMaintenanceMessage()) {
-			throw new ContentError(
-				"Turn off maintenance mode first, as Google can't see the home page during it"
-			);
+			throw new ContentError(m.turn_off_maintenance_mode_first_as_google());
 		}
 		const [home] = await db
 			.select({ published: pages.published })
 			.from(pages)
 			.where(eq(pages.path, '/'));
 		if (!home?.published) {
-			throw new ContentError('Publish the home page first, as Google looks for a tag on it');
+			throw new ContentError(m.publish_the_home_page_first_as_google());
 		}
 		if (home.published.loginRequired) {
-			throw new ContentError(
-				"Google can't see the home page, as it is only for visitors who are logged in"
-			);
+			throw new ContentError(m.google_cant_see_the_home_page_as());
 		}
 	}
 
 	const explainMissing = () => {
 		if (method === 'dns') {
-			return "Google didn't find the DNS record yet. That can take a few minutes, or up to a day with some providers.";
+			return m.google_didnt_find_the_dns_record_yet();
 		}
 		return isLocal(property)
-			? `Google can't open ${property}, as it is only on this computer. Verify the site once it is online.`
-			: `Google didn't find its tag on ${property}. Check that everyone can open this address, and that no cache still sends an older page.`;
+			? m.google_cant_open_as_it_is_only({ property })
+			: m.google_didnt_find_its_tag_on_check({ property });
 	};
 
 	return {
@@ -102,7 +99,7 @@ export function createSearchConnectionService(
 
 		/** The DNS record that Google looks for, for a whole domain. */
 		async getDnsRecord(): Promise<FromGoogle<{ domain: string; value: string }>> {
-			if (!google || method !== 'dns') return { problem: 'This site needs no DNS record.' };
+			if (!google || method !== 'dns') return { problem: m.this_site_needs_no_dns_record() };
 			try {
 				const value = await google.verification.getCode(property);
 				return { data: { domain: getPropertyDomain(property), value } };
@@ -114,7 +111,7 @@ export function createSearchConnectionService(
 
 		/** Makes the service account an owner of the site, so that it can read its numbers. */
 		async verify(): Promise<void> {
-			if (!google) throw new ContentError('The app has no key of a service account yet');
+			if (!google) throw new ContentError(m.the_app_has_no_key_of_a());
 			try {
 				if (method === 'tag') {
 					await checkHomePage();

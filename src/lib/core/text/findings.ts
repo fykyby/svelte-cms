@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js';
 import { nameSome, shorten } from '../seo.js';
 
 /** Something in a text that could be better. */
@@ -11,10 +12,7 @@ export interface TextFinding {
 export const describeFinding = ({ text, excerpts }: TextFinding): string =>
 	excerpts.length
 		? `${text}: ${nameSome(
-				excerpts.map((excerpt) => `“${shorten(excerpt, 60)}”`),
+				excerpts.map((excerpt) => m.quoted({ text: shorten(excerpt, 60) })),
 				2
 			)}`
 		: text;
-
-export const count = (number: number, one: string, many = `${one}s`): string =>
-	`${number} ${number === 1 ? one : many}`;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, Field, Label, RadioGroup } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { Choices, Side } from '../../core/merge.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import type { DescribedConflict } from './describe-changes.js';
@@ -19,8 +20,8 @@
 	let choices = $state<Record<string, Side>>({});
 
 	const SIDES: { side: Side; label: string }[] = [
-		{ side: 'mine', label: 'Keep yours' },
-		{ side: 'theirs', label: 'Keep theirs' }
+		{ side: 'mine', label: m.keep_yours() },
+		{ side: 'theirs', label: m.keep_theirs() }
 	];
 
 	function resolve(event: SubmitEvent) {
@@ -35,10 +36,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Someone else changed this too</Dialog.Title>
+			<Dialog.Title>{m.someone_else_changed_this_too()}</Dialog.Title>
 			<Dialog.Description>
-				They saved while you were editing, so nothing of yours is saved yet. Choose what to keep
-				where you both changed the same thing. All other changes are combined.
+				{m.they_saved_while_you_were_editing_so()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form onsubmit={resolve} class="flex min-h-0 flex-col gap-(--card-padding)">
@@ -72,10 +72,10 @@
 			<Dialog.Footer>
 				<Dialog.Close>
 					{#snippet child({ props })}
-						<Button.Root {...props} variant="outline">Cancel</Button.Root>
+						<Button.Root {...props} variant="outline">{m.cancel()}</Button.Root>
 					{/snippet}
 				</Dialog.Close>
-				<Button.Root type="submit">Combine changes</Button.Root>
+				<Button.Root type="submit">{m.combine_changes()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

@@ -2,6 +2,7 @@
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import type { RemoteForm, RemoteQueryUpdate } from '$app/server';
 	import { untrack, type Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { BulkFailure, BulkResult } from '../../core/bulk.js';
 	import type { MediaAccess } from '../../core/media.js';
 	import DialogScroll from '../DialogScroll.svelte';
@@ -35,30 +36,52 @@
 	/** Asks before several rows are changed at once, and says what is wrong with those that weren't. */
 	let { action, rows, noun, remote, list, selection, children, access, onclose }: Props = $props();
 
-	const LABELS = {
-		publish: 'Publish',
-		unpublish: 'Unpublish',
-		show: 'Show',
-		hide: 'Hide',
-		access: 'Change access of',
-		delete: 'Delete'
+	/** How each action is asked for and reported. */
+	const TEXTS = {
+		publish: {
+			title: m.bulk_publish_title,
+			button: m.bulk_publish_button,
+			done: m.bulk_publish_done,
+			failed: m.bulk_publish_failed
+		},
+		unpublish: {
+			title: m.bulk_unpublish_title,
+			button: m.bulk_unpublish_button,
+			done: m.bulk_unpublish_done,
+			failed: m.bulk_unpublish_failed
+		},
+		show: {
+			title: m.bulk_show_title,
+			button: m.bulk_show_button,
+			done: m.bulk_show_done,
+			failed: m.bulk_show_failed
+		},
+		hide: {
+			title: m.bulk_hide_title,
+			button: m.bulk_hide_button,
+			done: m.bulk_hide_done,
+			failed: m.bulk_hide_failed
+		},
+		access: {
+			title: m.bulk_access_title,
+			button: m.bulk_access_button,
+			done: m.bulk_access_done,
+			failed: m.bulk_access_failed
+		},
+		delete: {
+			title: m.bulk_delete_title,
+			button: m.bulk_delete_button,
+			done: m.bulk_delete_done,
+			failed: m.bulk_delete_failed
+		}
 	};
-	const DONE = {
-		publish: 'published',
-		unpublish: 'unpublished',
-		show: 'shown in search engines',
-		hide: 'hidden from search engines',
-		access: 'changed',
-		delete: 'deleted'
-	};
-	/** What goes after the rows in the title. */
-	const WHERE = { show: ' in search engines', hide: ' from search engines' };
 
 	let open = $state(true);
 	let cancel = $state<HTMLElement | null>(null);
 	let failed = $state.raw<BulkFailure[]>([]);
 
-	const where = $derived(action === 'show' || action === 'hide' ? WHERE[action] : '');
+	const texts = $derived(TEXTS[action]);
+	const toCount = (number: number) => ({ count: number, rows: count(number, noun) });
 	const names = $derived(new Map(rows.map(({ id, name }) => [id, name])));
 
 	const uid = $props.id();
@@ -69,7 +92,7 @@
 		const { result } = change;
 
 		selection.only(result.failed.map(({ id }) => id));
-		if (result.done.length) toast.success(`${count(result.done.length, noun)} ${DONE[action]}`);
+		if (result.done.length) toast.success(texts.done(toCount(result.done.length)));
 		if (result.failed.length) {
 			failed = result.failed;
 		} else {
@@ -87,16 +110,12 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			{#if failed.length}
-				<AlertDialog.Title>
-					{count(failed.length, noun)}
-					{failed.length === 1 ? "wasn't" : "weren't"}
-					{DONE[action]}
-				</AlertDialog.Title>
+				<AlertDialog.Title>{texts.failed(toCount(failed.length))}</AlertDialog.Title>
 				<AlertDialog.Description>
-					{failed.length === 1 ? 'It is' : 'They are'} still selected.
+					{m.still_selected({ count: failed.length })}
 				</AlertDialog.Description>
 			{:else}
-				<AlertDialog.Title>{LABELS[action]} {count(rows.length, noun)}{where}?</AlertDialog.Title>
+				<AlertDialog.Title>{texts.title(toCount(rows.length))}</AlertDialog.Title>
 				<AlertDialog.Description>{@render children()}</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>
@@ -120,7 +139,7 @@
 			{#if !failed.length}{@render access?.(change.fields.access.as('text').name)}{/if}
 			<AlertDialog.Footer>
 				<AlertDialog.Cancel bind:ref={cancel} disabled={!!change.pending}>
-					{failed.length ? 'Close' : 'Cancel'}
+					{failed.length ? m.close() : m.cancel()}
 				</AlertDialog.Cancel>
 				{#if !failed.length}
 					<Button.Root
@@ -128,8 +147,7 @@
 						variant={action === 'delete' ? 'destructive' : 'default'}
 						loading={!!change.pending}
 					>
-						{LABELS[action]}
-						{count(rows.length, noun)}
+						{texts.button(toCount(rows.length))}
 					</Button.Root>
 				{/if}
 			</AlertDialog.Footer>

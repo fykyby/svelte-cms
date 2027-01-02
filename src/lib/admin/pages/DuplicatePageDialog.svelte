@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { PageListQuery } from '../../core/page-lists.js';
 	import { duplicatePageSchema, type PageSummary } from '../../core/page-settings.js';
@@ -30,7 +31,7 @@
 
 	const form = duplicate.preflight(duplicatePageSchema).enhance(async (form) => {
 		if (!(await form.submit().updates()) || !duplicate.result) return;
-		toast.success('Page duplicated');
+		toast.success(m.page_duplicated());
 		created = duplicate.result.id;
 		open = false;
 	});
@@ -45,9 +46,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>Duplicate {page.path}</Dialog.Title>
+			<Dialog.Title>{m.duplicate({ path: page.path })}</Dialog.Title>
 			<Dialog.Description>
-				The new page gets a copy of the saved draft. Visitors can't see it until you publish it.
+				{m.the_new_page_gets_a_copy_of()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
@@ -63,7 +64,7 @@
 				/>
 			</DialogScroll>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!duplicate.pending}>Duplicate page</Button.Root>
+				<Button.Root type="submit" loading={!!duplicate.pending}>{m.duplicate_page()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

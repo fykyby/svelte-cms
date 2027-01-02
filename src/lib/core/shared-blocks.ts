@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import type { PageStatus } from './page-settings.js';
 import type { PreviewTarget } from './preview.js';
 import { publishEntries, revisionSchema } from './revisions.js';
@@ -29,10 +30,10 @@ export interface SharedBlockDraft extends SharedBlockSummary {
 }
 
 const name = v.pipe(
-	v.string('Enter a name'),
+	v.string(m.enter_a_name_for_it),
 	v.trim(),
-	v.nonEmpty('Enter a name'),
-	v.maxLength(100, 'Use at most 100 characters')
+	v.nonEmpty(m.enter_a_name_for_it),
+	v.maxLength(100, m.use_at_most_100_characters)
 );
 
 /** As JSON: the fields depend on the config, so they can't be form fields. */
@@ -42,7 +43,7 @@ export const sharedBlockIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) }
 
 export const createSharedBlockSchema = v.object({
 	name,
-	type: v.pipe(v.string('Choose a block'), v.nonEmpty('Choose a block')),
+	type: v.pipe(v.string(m.choose_a_block), v.nonEmpty(m.choose_a_block)),
 	/** The content of the block it is made from. Empty for a new one. */
 	data: v.optional(data, '{}')
 });

@@ -1,4 +1,6 @@
 import { inArray, isNotNull, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
+import { getLabel } from '../../core/labels.js';
 import { findBlock, findLayout, getPublicCollections, type CmsConfig } from '../../core/config.js';
 import { findInPage, findPageLists, findSharedIds, insertShared } from '../../core/content.js';
 import {
@@ -9,7 +11,7 @@ import {
 	type FindInFields
 } from '../../core/fields.js';
 import { readLinkTarget, toLink } from '../../core/links.js';
-import { findHeadingProblems } from '../../core/headings.js';
+import { findHeadingProblems, findHeadings, type PageHeadings } from '../../core/headings.js';
 import { NO_FOCUS, type SearchFocus } from '../../core/search-focus.js';
 import type { ContestedPhrase, FromGoogle } from '../../core/search-performance.js';
 import { checkText } from '../../core/text/check.js';
@@ -94,7 +96,7 @@ interface Memory {
 	state: string;
 	startedAt: number;
 	/** What the pages had when they were opened, by their path. */
-	pages: Map<string, { status: number; headings: string[]; text?: PageText }>;
+	pages: Map<string, { status: number; headings?: PageHeadings; text?: PageText }>;
 	/** What Google said, once it was asked. */
 	contested?: FromGoogle<ContestedPhrase[]>;
 }
@@ -190,7 +192,7 @@ export function createSeoService(
 					const isRead = status < 400 && !!html;
 					current.pages.set(source.path, {
 						status,
-						headings: isRead ? findHeadingProblems(html) : [],
+						headings: isRead ? findHeadings(html) : undefined,
 						text: isRead && language ? readPageText(html) : undefined
 					});
 				}
@@ -279,7 +281,7 @@ export function createSeoService(
 						source.path !== '/' &&
 						!source.isListed &&
 						!links.isLinked(source.path)
-							? [{ kind: 'unlinked' as const, text: 'Nothing on the site links to it' }]
+							? [{ kind: 'unlinked' as const, text: m.nothing_on_the_site_links_to_it() }]
 							: []),
 						...(hidden ? [{ kind: 'hidden' as const, text: hidden }] : [])
 					]
@@ -380,11 +382,11 @@ export function createSeoService(
 			...layoutRows.flatMap(({ name, content, hasChanges }): Source[] => {
 				const definition = content && findLayout(config, name)?.definition;
 				if (!definition) return [];
-				const { label, fields } = definition;
+				const label = getLabel(definition);
 				return [
 					{
-						result: { type: 'layout', id: name, label, title: 'Layout', hasChanges },
-						...findContent(fields, content.data)
+						result: { type: 'layout', id: name, label, title: m.layout_label(), hasChanges },
+						...findContent(definition.fields, content.data)
 					}
 				];
 			}),
@@ -393,7 +395,13 @@ export function createSeoService(
 				if (!definition) return [];
 				return [
 					{
-						result: { type: 'shared-block', id, label: name, title: 'Shared block', hasChanges },
+						result: {
+							type: 'shared-block',
+							id,
+							label: name,
+							title: m.shared_block_label(),
+							hasChanges
+						},
 						...findContent(definition.fields, content.data)
 					}
 				];
@@ -463,7 +471,7 @@ export function createSeoService(
 								}
 							}
 						: {}),
-					...(hasPage && head?.index === false ? { hidden: 'Hidden in its own fields' } : {}),
+					...(hasPage && head?.index === false ? { hidden: m.hidden_in_its_own_fields() } : {}),
 					isListed: listed.has(name)
 				});
 			}
@@ -480,7 +488,7 @@ export function createSeoService(
 		return ({ images }) => {
 			const names = [...new Set(images)].flatMap((id) => lacking.get(id) ?? []);
 			return names.length
-				? [{ kind: 'alt', text: `Images without alt text: ${nameSome(names)}` }]
+				? [{ kind: 'alt', text: m.images_without_alt_text({ names: nameSome(names) }) }]
 				: [];
 		};
 	}
@@ -545,10 +553,12 @@ export function createSeoService(
 			const path = to === null ? undefined : toOwnPath(to);
 			if (path === undefined) return;
 			const { path: end, lost, types } = await (isPattern(path) ? followPattern : follow)(path);
-			if (lost !== undefined) return `Leads nowhere: ${lost}`;
+			if (lost !== undefined) return m.leads_nowhere({ lost });
 			// One that is temporary may end, so it is right to go through it.
 			if (types[0] === 'permanent') {
-				return `Leads to another redirect${end === undefined ? '' : `. Send it straight to ${end}`}`;
+				return end === undefined
+					? m.leads_to_another_redirect()
+					: m.leads_to_another_redirect_send_it_to({ end });
 			}
 		};
 
@@ -559,7 +569,7 @@ export function createSeoService(
 					type: 'redirect',
 					id,
 					label: from,
-					title: to === null ? 'Gone for good' : `Redirect to ${to}`,
+					title: to === null ? m.gone_for_good() : m.redirect_to({ to }),
 					problems: text ? [{ kind: 'redirects', text }] : []
 				};
 			})
@@ -575,9 +585,11 @@ export function createSeoService(
 			const { status, headings, text } = page;
 			if (status === 503) return [];
 			if (status >= 400)
-				return [{ kind: 'errors', text: `The page doesn't open: error ${status}` }];
+				return [{ kind: 'errors', text: m.the_page_doesnt_open_error({ status }) }];
 
-			const problems: SeoProblem[] = headings.map((text) => ({ kind: 'headings', text }));
+			const problems: SeoProblem[] = (headings ? findHeadingProblems(headings) : []).map(
+				(text) => ({ kind: 'headings', text })
+			);
 			if (!text || !language) return problems;
 			const check = checkText(text, { ...head, path }, focus, language);
 			const missing = describeMissing(focus.phrase, check.placements);
@@ -615,17 +627,17 @@ export function createSeoService(
 			};
 			const same = findOthers(focus.phrase);
 			const texts = [
-				...(same ? [`Same main phrase as ${same}: “${focus.phrase}”`] : []),
+				...(same ? [m.same_main_phrase_as({ same, phrase: focus.phrase })] : []),
 				...focus.more.flatMap((phrase) => {
 					const others = findOthers(phrase);
-					return others ? [`“${phrase}” is the main phrase of ${others}`] : [];
+					return others ? [m.is_the_main_phrase_of({ phrase, others })] : [];
 				}),
-				...(shown.get(normalizePath(path)) ?? [])
-					.slice(0, MAX_CONTESTED)
-					.map(
-						({ phrase, paths }) =>
-							`For “${phrase}”, Google also shows ${nameSome(paths.filter((other) => other !== path))}`
-					)
+				...(shown.get(normalizePath(path)) ?? []).slice(0, MAX_CONTESTED).map(({ phrase, paths }) =>
+					m.for_google_also_shows({
+						phrase,
+						names: nameSome(paths.filter((other) => other !== path))
+					})
+				)
 			];
 			return texts.map((text) => ({ kind: 'overlap', text }));
 		};
@@ -676,13 +688,18 @@ export function createSeoService(
 				const redirected = name('redirected');
 				return [
 					...(broken.length
-						? [{ kind: 'links' as const, text: `Links that lead nowhere: ${nameSome(broken)}` }]
+						? [
+								{
+									kind: 'links' as const,
+									text: m.links_that_lead_nowhere({ names: nameSome(broken) })
+								}
+							]
 						: []),
 					...(redirected.length
 						? [
 								{
 									kind: 'redirects' as const,
-									text: `Links to addresses that moved: ${nameSome(redirected)}`
+									text: m.links_to_addresses_that_moved({ names: nameSome(redirected) })
 								}
 							]
 						: [])
@@ -696,9 +713,12 @@ export function createSeoService(
 				const path = livePaths.get(target);
 				if (path !== undefined) return { path };
 				const title = targets.get(target)?.title;
-				if (title === undefined) return { broken: 'one that was deleted' };
+				if (title === undefined) return { broken: m.one_that_was_deleted() };
 				return {
-					broken: `“${title}” (${version === 'draft' ? 'without an address' : 'not live'})`
+					broken: m.link_named({
+						title,
+						problem: version === 'draft' ? m.without_an_address() : m.not_live()
+					})
 				};
 			}
 
@@ -708,7 +728,7 @@ export function createSeoService(
 			if (lost !== undefined) return { broken: path };
 			return {
 				path: end,
-				redirected: types[0] === 'permanent' ? `${path}${end ? ` (now ${end})` : ''}` : undefined
+				redirected: types[0] === 'permanent' ? (end ? m.link_now({ path, end }) : path) : undefined
 			};
 		}
 	}
@@ -745,20 +765,20 @@ function checkHead(
 	const findOthers = (paths: ReadonlyMap<string, ReadonlySet<string>>, text: string) =>
 		nameOthers(paths.get(toKey(text)) ?? new Set(), path);
 
-	if (failed) report('errors', "The site's code for this page fails, so it can't be opened");
+	if (failed) report('errors', m.the_sites_code_for_this_page_fails());
 	if (title.length > TITLE_LENGTH) {
-		report('title', `Title may be cut off: ${title.length} characters`);
+		report('title', m.title_may_be_cut_off_characters({ count: title.length }));
 	}
 	const sameTitle = findOthers(byTitle, title);
-	if (sameTitle) report('title', `Same title as ${sameTitle}`);
+	if (sameTitle) report('title', m.same_title_as({ sameTitle }));
 
-	if (!description) report('description', 'No description');
+	if (!description) report('description', m.no_description());
 	else {
 		if (description.length > DESCRIPTION_LENGTH) {
-			report('description', `Description may be cut off: ${description.length} characters`);
+			report('description', m.description_may_be_cut_off_characters({ count: description.length }));
 		}
 		const same = findOthers(byDescription, description);
-		if (same) report('description', `Same description as ${same}`);
+		if (same) report('description', m.same_description_as({ same }));
 	}
 	return problems;
 }
@@ -782,8 +802,8 @@ function groupPaths(
 
 /** Why search engines can't list a page. */
 function sayHidden(isTemplate: boolean, loginRequired: boolean): string {
-	if (loginRequired) return 'Only for visitors who are logged in';
-	return isTemplate ? 'All of its items are hidden' : 'Hidden in its settings';
+	if (loginRequired) return m.only_for_visitors_who_are_logged_in();
+	return isTemplate ? m.all_of_its_items_are_hidden() : m.hidden_in_its_settings();
 }
 
 /**

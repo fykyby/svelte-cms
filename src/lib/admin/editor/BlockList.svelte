@@ -3,6 +3,8 @@
 	import BlocksIcon from '@lucide/svelte/icons/blocks';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getLabel } from '../../core/labels.js';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { isListConnection, omitConnected } from '../../core/connections.js';
 	import { isShared } from '../../core/content.js';
@@ -67,9 +69,10 @@
 		const [first] = Object.values(connections);
 		if (!first) return;
 		if (isListConnection(first)) {
-			return `Filled with ${findCollection(config, first.collection)?.label}`;
+			const source = findCollection(config, first.collection);
+			return m.filled_with({ label: source ? getLabel(source) : first.collection });
 		}
-		return collection && `Shows each ${collection.itemLabel.toLowerCase()}`;
+		return collection && m.shows_each({ itemNoun: getItemNoun(collection) });
 	}
 
 	function describe(block: EditorBlock) {
@@ -77,8 +80,8 @@
 			const definition = editor.definition(block.type);
 			return {
 				definition,
-				label: definition?.label ?? block.type,
-				details: definition ? describeContent(definition, block) : 'No longer available'
+				label: definition ? getLabel(definition) : block.type,
+				details: definition ? describeContent(definition, block) : m.no_longer_available()
 			};
 		}
 
@@ -86,8 +89,8 @@
 		const definition = info && editor.definition(info.type);
 		return {
 			definition,
-			label: info?.name ?? 'Deleted shared block',
-			details: definition ? `Shared ${definition.label}` : 'No longer available'
+			label: info?.name ?? m.deleted_shared_block(),
+			details: definition ? m.shared({ label: getLabel(definition) }) : m.no_longer_available()
 		};
 	}
 </script>
@@ -95,7 +98,7 @@
 <!-- Never higher than the room it gets, so that the button to add a block is always visible. Next to a
      form that scrolls with the page, it has a fixed height and stays below the toolbar. -->
 <nav
-	aria-label="Blocks"
+	aria-label={m.blocks()}
 	class="flex min-h-0 flex-col gap-2 rounded-chrome glass p-2 lg:sticky lg:top-36 lg:max-h-64 cms-fill:static cms-fill:max-h-none"
 >
 	<!-- `relative` keeps the hidden text for screen readers from making the page longer. -->
@@ -139,7 +142,7 @@
 						{#if showIssues && editor.issues[block.id]}
 							<CircleAlertIcon
 								class="size-4 shrink-0 text-destructive-text"
-								aria-label="Has mistakes"
+								aria-label={m.has_mistakes()}
 							/>
 						{/if}
 					</button>

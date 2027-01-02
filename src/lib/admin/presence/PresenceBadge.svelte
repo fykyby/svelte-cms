@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { Badge } from '@fykyby/svelte-ui';
 	import UsersIcon from '@lucide/svelte/icons/users';
+	import { m } from '../../paraglide/messages.js';
 	import { describeOthers, type Person } from '../../core/presence.js';
 
 	/** Says who else has the same editor open. */
 	let { others }: { others: Person[] } = $props();
 
 	const label = $derived(describeOthers(others));
-	const names = $derived(others.map(({ name, self }) => (self ? 'You, in another tab' : name)));
+	const names = $derived(others.map(({ name, self }) => (self ? m.you_in_another_tab() : name)));
 </script>
 
 {#if label}

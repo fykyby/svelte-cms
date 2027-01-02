@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import { findPathProblem } from './path-rules.js';
 
 /** The end of the path of a page that shows every item of a collection. */
@@ -10,18 +11,18 @@ export const SLUG_PLACEHOLDER = '[slug]';
 export type SlugSource = 'title' | 'id';
 
 /** What the admin panel calls the slugs of a collection. */
-export const SLUG_LABELS: Record<SlugSource, string> = { title: 'Slug', id: 'ID' };
+export const SLUG_LABELS: Record<SlugSource, () => string> = { title: m.slug, id: m.slug_id };
 
 /** The name of the action to change one. */
 export const getEditSlugLabel = ({ slug }: { slug: SlugSource }): string =>
-	slug === 'id' ? 'Edit ID' : 'Edit slug';
+	slug === 'id' ? m.edit_id() : m.edit_slug();
 
 /** Why an item can't have this slug, or undefined if it can. */
 export function findSlugProblem(slug: string): string | undefined {
-	if (!slug) return 'Enter the last part of the address';
-	if (slug.includes('/')) return "This can't contain slashes";
+	if (!slug) return m.enter_the_last_part_of_the_address();
+	if (slug.includes('/')) return m.this_cant_contain_slashes();
 	// Paths starting with one are reserved, and items can be right below the home page.
-	if (slug.startsWith('_')) return "This can't start with an underscore";
+	if (slug.startsWith('_')) return m.this_cant_start_with_an_underscore();
 	return findPathProblem(slug);
 }
 

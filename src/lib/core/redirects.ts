@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import {
 	compareTemplatePaths,
 	fillTemplatePath,
@@ -186,10 +187,10 @@ export const REDIRECT_TYPES = ['permanent', 'temporary', 'gone'] as const;
 
 export type RedirectType = (typeof REDIRECT_TYPES)[number];
 
-export const REDIRECT_LABELS: Record<RedirectType, string> = {
-	permanent: 'Permanent',
-	temporary: 'Temporary',
-	gone: 'Gone'
+export const REDIRECT_LABELS: Record<RedirectType, () => string> = {
+	permanent: m.permanent,
+	temporary: m.temporary,
+	gone: m.gone
 };
 
 /** What a path without a live page leads to. */
@@ -198,10 +199,10 @@ export type ResolvedRedirect =
 
 /** A path, `/posts/[slug]`, `/blog/*` or `/?p=123`. */
 const redirectPathSchema = v.pipe(
-	v.string('Enter a path'),
+	v.string(m.enter_a_path),
 	v.trim(),
-	v.nonEmpty('Enter a path'),
-	v.maxLength(1024, 'Use a shorter path'),
+	v.nonEmpty(m.enter_a_path),
+	v.maxLength(1024, m.use_a_shorter_path),
 	v.check(
 		(path) => findRedirectPathProblem(path) === undefined,
 		({ input }) => findRedirectPathProblem(input) ?? ''
@@ -219,8 +220,8 @@ const saveRedirectEntries = v.object({
 	redirectId: v.optional(redirectIdSchema.entries.id),
 	from: redirectPathSchema,
 	/** Missing or not used for what is gone. */
-	to: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2048, 'Use a shorter address')), ''),
-	type: v.optional(v.picklist(REDIRECT_TYPES, 'Choose a type'), 'permanent')
+	to: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(2048, m.use_a_shorter_address)), ''),
+	type: v.optional(v.picklist(REDIRECT_TYPES, m.choose_a_type), 'permanent')
 });
 
 export const saveRedirectSchema = v.pipe(
@@ -230,7 +231,7 @@ export const saveRedirectSchema = v.pipe(
 		v.partialCheck(
 			[['to'], ['type']],
 			({ to, type }) => type === 'gone' || to !== '',
-			'Enter where it goes'
+			m.enter_where_it_goes
 		),
 		['to']
 	),
@@ -238,7 +239,7 @@ export const saveRedirectSchema = v.pipe(
 		v.partialCheck(
 			[['to'], ['type']],
 			({ to, type }) => type === 'gone' || to === '' || parseTarget(to) !== undefined,
-			'Enter a path like /about, or a full address starting with https://'
+			m.enter_a_path_like_about_or_a
 		),
 		['to']
 	),
@@ -248,14 +249,14 @@ export const saveRedirectSchema = v.pipe(
 				type === 'gone' ||
 				isTemplatePath(from) ||
 				!(to.includes(SLUG_PLACEHOLDER) || findPathRelations(to).length),
-			'Only use [slug] or other placeholders here if the other path ends with [slug]'
+			m.only_use_slug_or_other_placeholders_here
 		),
 		['to']
 	),
 	v.forward(
 		v.check(
 			({ from, to, type }) => type === 'gone' || isWildcardPath(from) || !hasWildcard(to),
-			'Only use * here if the other path ends with *'
+			m.only_use_here_if_the_other_path
 		),
 		['to']
 	)

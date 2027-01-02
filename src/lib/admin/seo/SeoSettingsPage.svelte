@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ItemList } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
 	import { getSiteSettings } from '../../remote/admin-site-settings.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -15,7 +16,7 @@
 	);
 	const sharing = $derived(shareImage && (await getMedia(shareImage)));
 	const verified = $derived(
-		[verification.google && 'Google', verification.bing && 'Bing'].filter(Boolean).join(' and ')
+		[verification.google && 'Google', verification.bing && 'Bing'].filter(Boolean).join(m.and())
 	);
 
 	let dialog = $state.raw<
@@ -24,42 +25,38 @@
 	const close = () => (dialog = undefined);
 </script>
 
-<AdminPage title="SEO Settings">
+<AdminPage title={m.seo_settings()}>
 	<ItemList.Root card>
 		<SettingRow
-			title="Search Engines"
-			name="search engines"
-			value={indexed
-				? 'On: they can list every page that is not hidden in its own settings'
-				: 'Off: the whole site is hidden from them'}
+			title={m.search_engines()}
+			name={m.search_engines_label()}
+			value={indexed ? m.on_they_can_list_every_page_that() : m.off_the_whole_site_is_hidden_from()}
 			onchange={() => (dialog = 'search-engines')}
 		/>
 		<SettingRow
-			title="Identity"
-			name="identity"
-			value={identity.name || 'None: search engines and shared links have no name for the site'}
+			title={m.identity()}
+			name={m.identity_to_edit()}
+			value={identity.name || m.none_search_engines_and_shared_links_have()}
 			onchange={() => (dialog = 'identity')}
 		/>
 		<SettingRow
-			title="Sharing Image"
-			name="sharing image"
-			value={sharing ? sharing.name : 'None: links to pages without an image are shown without one'}
+			title={m.sharing_image()}
+			name={m.sharing_image_label()}
+			value={sharing ? sharing.name : m.none_links_to_pages_without_an_image()}
 			onchange={() => (dialog = 'share-image')}
 		/>
 		<SettingRow
-			title="Verification Codes"
-			name="verification codes"
-			value={verified
-				? `For ${verified}`
-				: 'None: only needed for tools like Google Search Console'}
+			title={m.verification_codes_title()}
+			name={m.verification_codes_name()}
+			value={verified ? m.for({ verified }) : m.none_only_needed_for_tools_like_google()}
 			onchange={() => (dialog = 'verification')}
 		/>
 		<SettingRow
-			title="AI Training"
-			name="AI training"
+			title={m.ai_training_title()}
+			name={m.ai_training_name()}
 			value={blockAiTraining
-				? 'Blocked: crawlers are asked not to collect texts to train AI models'
-				: 'Allowed: crawlers can collect texts to train AI models'}
+				? m.blocked_crawlers_are_asked_not_to_collect()
+				: m.allowed_crawlers_can_collect_texts_to_train()}
 			onchange={() => (dialog = 'ai-training')}
 		/>
 	</ItemList.Root>

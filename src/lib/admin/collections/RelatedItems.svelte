@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Button, Heading, ItemList } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemsNoun } from '../../core/labels.js';
 	import type { ItemSummary } from '../../core/collections.js';
 	import { collectionPath, itemEditorPath } from '../../core/paths.js';
 	import type { RelationSource } from '../../core/relations.js';
@@ -27,9 +29,7 @@
 	const list = $derived(
 		await listItems({ collection: collection.name, search: '', page: 1, filters })
 	);
-	const noun = $derived(
-		source.field.unique ? collection.itemLabel.toLowerCase() : collection.label.toLowerCase()
-	);
+	const noun = $derived(source.field.unique ? getItemNoun(collection) : getItemsNoun(collection));
 	/** An entry in a list has other fields, which can only be filled in there. */
 	const canChoose = $derived(
 		!source.path.includes('.') && !collection.readOnly && access.canUseItems(collection, 'edit')
@@ -48,10 +48,10 @@
 			<Button.Root
 				variant="outline"
 				size="sm"
-				aria-label="Choose {source.label}"
+				aria-label={m.choose_label({ label: source.label })}
 				onclick={() => (choosing = true)}
 			>
-				Choose {noun}
+				{m.choose_noun({ noun })}
 			</Button.Root>
 		{/if}
 		{#if list.total}
@@ -59,9 +59,9 @@
 				variant="ghost"
 				size="sm"
 				href={collectionPath(collection.name, { filters })}
-				aria-label="Show all in {source.label}"
+				aria-label={m.show_all_in({ label: source.label })}
 			>
-				Show {list.total > 1 ? `all ${list.total}` : 'in list'}
+				{list.total > 1 ? m.show_all_count({ count: list.total }) : m.show_in_list()}
 			</Button.Root>
 		{/if}
 	</div>
@@ -85,7 +85,7 @@
 			{/each}
 		</ItemList.Root>
 	{:else}
-		<p class="text-subhead text-muted-foreground">Nothing here yet.</p>
+		<p class="text-subhead text-muted-foreground">{m.nothing_here_yet()}</p>
 	{/if}
 </section>
 

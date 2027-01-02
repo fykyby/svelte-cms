@@ -1,31 +1,34 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 
 export const MIN_PASSWORD_LENGTH = 9;
 
-const name = v.pipe(v.string('Enter your name'), v.trim(), v.nonEmpty('Enter your name'));
+const name = v.pipe(v.string(m.enter_your_name), v.trim(), v.nonEmpty(m.enter_your_name));
 
 export const emailSchema = v.pipe(
-	v.string('Enter your email address'),
+	v.string(m.enter_your_email_address),
 	v.trim(),
-	v.nonEmpty('Enter your email address'),
-	v.email('Enter a valid email address')
+	v.nonEmpty(m.enter_your_email_address),
+	v.email(m.enter_a_valid_email_address)
 );
 
-const password = v.pipe(v.string('Enter your password'), v.nonEmpty('Enter your password'));
+const password = v.pipe(v.string(m.enter_your_password), v.nonEmpty(m.enter_your_password));
 
 export const newPassword = v.pipe(
-	v.string('Choose a password'),
-	v.minLength(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`),
-	v.maxLength(128, 'Use at most 128 characters')
+	v.string(m.choose_a_password),
+	v.minLength(MIN_PASSWORD_LENGTH, () =>
+		m.use_at_least_characters({ minPasswordLength: MIN_PASSWORD_LENGTH })
+	),
+	v.maxLength(128, m.use_at_most_128_characters)
 );
 
 // The underscore tells SvelteKit not to send the password back with a form that has errors.
 
 /** From the authenticator app, or one of the backup codes. Apps often show theirs with a space. */
 const code = v.pipe(
-	v.string('Enter the code'),
+	v.string(m.enter_the_code),
 	v.transform((typed) => typed.replace(/\s/g, '')),
-	v.nonEmpty('Enter the code')
+	v.nonEmpty(m.enter_the_code)
 );
 
 /** What someone needs to add their account to an authenticator app. All of it is only shown once. */

@@ -6,6 +6,7 @@
 	import MoonIcon from '@lucide/svelte/icons/moon';
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import UserCogIcon from '@lucide/svelte/icons/user-cog';
+	import { m } from '../paraglide/messages.js';
 	import { ACCOUNT_PATH } from '../core/paths.js';
 	import { signOut } from '../remote/auth.remote.js';
 
@@ -40,17 +41,18 @@
 				<DropdownMenu.Item onSelect={() => toggleTheme()}>
 					<SunIcon class="dark:hidden" />
 					<MoonIcon class="hidden dark:block" />
-					Toggle Theme
+					{m.toggle_theme()}
 				</DropdownMenu.Item>
 				<DropdownMenu.Item>
 					{#snippet child({ props })}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route -->
-						<a {...props} href={ACCOUNT_PATH}><UserCogIcon /> Account</a>
+						<a {...props} href={ACCOUNT_PATH}><UserCogIcon /> {m.account()}</a>
 					{/snippet}
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item onSelect={() => signOutForm.requestSubmit()}>
-					<LogOutIcon /> Log out
+					<LogOutIcon />
+					{m.log_out()}
 				</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>

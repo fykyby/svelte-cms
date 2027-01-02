@@ -1,3 +1,5 @@
+import { m } from '../paraglide/messages.js';
+
 // Apart from `paths.ts`, which imports the lists: they need these rules for slugs, and would import
 // each other in a circle.
 
@@ -24,12 +26,15 @@ export function findPathProblem(path: string): string | undefined {
 	const segments = normalizePath(path).split('/').slice(1);
 
 	if (isReservedPath(path)) {
-		return `Paths starting with "/_", "${SITEMAP_PATH}" and "${ROBOTS_PATH}" are reserved`;
+		return m.paths_starting_with_and_are_reserved({
+			sitemapPath: SITEMAP_PATH,
+			robotsPath: ROBOTS_PATH
+		});
 	}
 	if (segments.some((segment) => segment === '.' || segment === '..')) {
-		return 'A path can\'t contain "." or ".." on its own';
+		return m.a_path_cant_contain_or_on_its();
 	}
 	if (!segments.every((segment) => /^[\p{L}\p{N}._~-]*$/u.test(segment))) {
-		return 'Use only letters, numbers, dashes, dots and slashes';
+		return m.use_only_letters_numbers_dashes_dots_and();
 	}
 }

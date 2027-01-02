@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
 	import LinkIcon from '@lucide/svelte/icons/link-2';
 
@@ -16,8 +17,9 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button.Root {...props} variant="ghost" size="sm" aria-label="Connect {label}">
-				<LinkIcon data-icon="inline-start" /> Connect
+			<Button.Root {...props} variant="ghost" size="sm" aria-label={m.connect({ label })}>
+				<LinkIcon data-icon="inline-start" />
+				{m.connect_field()}
 			</Button.Root>
 		{/snippet}
 	</DropdownMenu.Trigger>

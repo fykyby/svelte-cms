@@ -7,6 +7,7 @@
 	import ShieldOffIcon from '@lucide/svelte/icons/shield-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import UnlockIcon from '@lucide/svelte/icons/lock-open';
+	import { m } from '../../paraglide/messages.js';
 	import { showDate } from '../../core/admin-dates.js';
 	import { uploadListPath } from '../../core/uploads.js';
 	import type { VisitorSummary } from '../../core/users.js';
@@ -44,7 +45,7 @@
 	<Table.Cell class="w-full max-w-0 sm:w-1/2">
 		<div class="flex items-center gap-2">
 			<div class="min-w-0 truncate font-medium">{visitor.name}</div>
-			{#if visitor.suspended}<Badge.Root variant="warning">Suspended</Badge.Root>{/if}
+			{#if visitor.suspended}<Badge.Root variant="warning">{m.suspended()}</Badge.Root>{/if}
 		</div>
 		<!-- Small screens have no room for the other columns. -->
 		<div class="truncate text-muted-foreground sm:hidden">{visitor.email}</div>
@@ -58,7 +59,7 @@
 			<Link.Root
 				href={uploadListPath(visitor.email)}
 				variant="subtle"
-				aria-label="Uploads of {visitor.name}: {visitor.uploads}"
+				aria-label={m.uploads_of({ name: visitor.name, uploads: visitor.uploads })}
 			>
 				{visitor.uploads}
 			</Link.Root>
@@ -76,28 +77,32 @@
 							{...props}
 							variant="ghost"
 							size="icon"
-							aria-label="Actions for {visitor.email}"
+							aria-label={m.actions_for({ path: visitor.email })}
 						>
 							<EllipsisIcon />
 						</Button.Root>
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-52">
-					<DropdownMenu.Item onSelect={onedit}><PencilIcon /> Edit</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onedit}><PencilIcon /> {m.edit()}</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={onchangepassword}>
-						<KeyIcon /> Change password
+						<KeyIcon />
+						{m.change_password()}
 					</DropdownMenu.Item>
 					{#if visitor.twoFactor}
 						<DropdownMenu.Item onSelect={onremovetwofactor}>
-							<ShieldOffIcon /> Turn off 2FA
+							<ShieldOffIcon />
+							{m.turn_off_2fa()}
 						</DropdownMenu.Item>
 					{/if}
 					<DropdownMenu.Item onSelect={onsuspend}>
-						{#if visitor.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
+						{#if visitor.suspended}<UnlockIcon /> {m.unsuspend()}{:else}<BanIcon />
+							{m.suspend()}{/if}
 					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item variant="destructive" onSelect={onremove}>
-						<TrashIcon /> Delete
+						<TrashIcon />
+						{m.delete_()}
 					</DropdownMenu.Item>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>

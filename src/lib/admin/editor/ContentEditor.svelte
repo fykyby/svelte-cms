@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { toast } from '@fykyby/svelte-ui';
 	import { untrack, type Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { findFieldIssues, readFields, type Fields } from '../../core/fields.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { LayoutStatus } from '../../core/layout-draft.js';
@@ -168,7 +169,7 @@
 		if (newer) return merge(newer);
 		saved = sent;
 		revision = save.result.revision;
-		toast.success(publishDialog ? 'Draft saved' : 'Saved');
+		toast.success(publishDialog ? m.draft_saved() : m.saved());
 	});
 
 	async function loadNewer() {

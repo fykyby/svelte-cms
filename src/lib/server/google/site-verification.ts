@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../../paraglide/messages.js';
 import { report, SearchConsoleError, send } from './send.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/siteverification';
@@ -55,8 +56,8 @@ export function openSiteVerification({
 		await report(response);
 		throw new SearchConsoleError(
 			response.status === 403
-				? 'Google refused the service account. Turn on the Site Verification API in Google Cloud, and try again after a few minutes.'
-				: `Google couldn't verify the site: error ${response.status}.`
+				? m.google_refused_the_service_account_turn_on()
+				: m.google_couldnt_verify_the_site_error({ status: response.status })
 		);
 	}
 
@@ -66,7 +67,7 @@ export function openSiteVerification({
 			if (!response.ok) return refuse(response);
 			const result = v.safeParse(tokenSchema, await response.json().catch(() => undefined));
 			if (!result.success) {
-				throw new SearchConsoleError('Google sent an answer that the CMS does not understand.');
+				throw new SearchConsoleError(m.google_sent_an_answer_that_the_cms());
 			}
 			const { token } = result.output;
 			// For a tag, Google sends all of it.

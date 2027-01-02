@@ -4,6 +4,7 @@
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import PanelsTopLeftIcon from '@lucide/svelte/icons/panels-top-left';
+	import { m } from '../../paraglide/messages.js';
 	import { showDate, showMoment } from '../../core/admin-dates.js';
 	import { draftEditorPath, type ChangedContent } from '../../core/dashboard.js';
 	import StatusBadge from '../StatusBadge.svelte';
@@ -20,8 +21,8 @@
 
 <Card.Root>
 	<Card.Header>
-		<Card.Title level={2}>Last Changed</Card.Title>
-		<Card.Description>Pick up where you or others left off.</Card.Description>
+		<Card.Title level={2}>{m.last_changed()}</Card.Title>
+		<Card.Description>{m.pick_up_where_you_or_others_left()}</Card.Description>
 	</Card.Header>
 	<Card.Content>
 		{#if latest.length}
@@ -45,7 +46,7 @@
 				{/each}
 			</ItemList.Root>
 		{:else}
-			<p class="text-muted-foreground">Nothing was created yet.</p>
+			<p class="text-muted-foreground">{m.nothing_was_created_yet()}</p>
 		{/if}
 	</Card.Content>
 </Card.Root>

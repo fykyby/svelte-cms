@@ -2,10 +2,11 @@
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemLabel, getFieldLabel } from '../../core/labels.js';
 	import { createItemSchema } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { findTitleField } from '../../core/items.js';
-	import { toLabel } from '../../core/labels.js';
 	import type { ItemListQuery } from '../../core/item-lists.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { createSlugId, toSlug } from '../../core/slugs.js';
@@ -30,7 +31,7 @@
 	let created: string | undefined;
 
 	const titleField = $derived(findTitleField(collection.fields));
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 
 	const uid = $props.id();
 	const create = createItem.for(uid);
@@ -41,7 +42,7 @@
 
 	const form = create.preflight(createItemSchema).enhance(async (form) => {
 		if (!(await form.submit().updates()) || !create.result) return;
-		toast.success(`${collection.itemLabel} created`);
+		toast.success(m.created_label({ itemLabel: getItemLabel(collection) }));
 		created = create.result.id;
 		open = false;
 	});
@@ -56,11 +57,11 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>New {collection.itemLabel}</Dialog.Title>
+			<Dialog.Title>{m.new_item_named({ itemLabel: getItemLabel(collection) })}</Dialog.Title>
 			<Dialog.Description>
 				{collection.private
-					? 'Visitors can never see it.'
-					: "Visitors can't see it until you publish it."}
+					? m.visitors_can_never_see_it()
+					: m.visitors_cant_see_it_until_you_publish_label()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
@@ -68,7 +69,7 @@
 			<input {...create.fields.collection.as('hidden', collection.name)} />
 			{#if titleField}
 				<FormField
-					label={collection.fields[titleField]?.label ?? toLabel(titleField)}
+					label={getFieldLabel(titleField, collection.fields[titleField])}
 					{...create.fields.title.as('text')}
 					oninput={({ currentTarget }: InputEvent) => {
 						if (!ownSlug) create.fields.slug.set(toSlug(currentTarget.value));
@@ -82,8 +83,10 @@
 				<SlugField
 					{collection}
 					description={collection.slug === 'id'
-						? 'The last part of its address. You can also type your own.'
-						: `The last part of its address, such as my-first-${toSlug(noun) || 'item'}.`}
+						? m.the_last_part_of_its_address_you()
+						: m.the_last_part_of_its_address_such_as({
+								example: toSlug(noun) || toSlug(m.item())
+							})}
 					{...create.fields.slug.as('text', generated)}
 					oninput={({ currentTarget }: InputEvent) => {
 						ownSlug = collection.slug === 'id' || currentTarget.value !== '';
@@ -93,7 +96,7 @@
 				/>
 			{/if}
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!create.pending}>Create {noun}</Button.Root>
+				<Button.Root type="submit" loading={!!create.pending}>{m.create({ noun })}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

@@ -14,6 +14,7 @@
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import { m } from '../paraglide/messages.js';
 	import type { CmsConfig } from '../core/config.js';
 	import {
 		ADMIN_PATH,
@@ -43,7 +44,7 @@
 	const path = $derived(page.url.pathname);
 	const dashboardLinks = $derived([
 		{
-			label: 'Dashboard',
+			label: m.dashboard(),
 			href: ADMIN_PATH,
 			icon: LayoutDashboardIcon,
 			isActive: path === ADMIN_PATH
@@ -51,7 +52,7 @@
 	]);
 	const contentLinks = $derived([
 		{
-			label: 'Pages',
+			label: m.pages(),
 			href: PAGES_PATH,
 			icon: FileTextIcon,
 			isActive: path.startsWith(PAGES_PATH)
@@ -59,7 +60,7 @@
 		...(user && config.collections?.some((collection) => access.canUseItems(collection, 'view'))
 			? [
 					{
-						label: 'Collections',
+						label: m.collections(),
 						href: COLLECTIONS_PATH,
 						icon: DatabaseIcon,
 						isActive: path.startsWith(COLLECTIONS_PATH)
@@ -67,19 +68,19 @@
 				]
 			: []),
 		{
-			label: 'Shared Blocks',
+			label: m.shared_blocks(),
 			href: SHARED_BLOCKS_PATH,
 			icon: BlocksIcon,
 			isActive: path.startsWith(SHARED_BLOCKS_PATH)
 		},
 		{
-			label: 'Layouts',
+			label: m.layouts(),
 			href: LAYOUTS_PATH,
 			icon: PanelsTopLeftIcon,
 			isActive: path.startsWith(LAYOUTS_PATH)
 		},
 		{
-			label: 'Media',
+			label: m.media(),
 			href: MEDIA_PATH,
 			icon: ImagesIcon,
 			isActive: path.startsWith(MEDIA_PATH)
@@ -87,7 +88,7 @@
 		...(user && access.can('redirects.edit')
 			? [
 					{
-						label: 'Redirects',
+						label: m.redirects(),
 						href: REDIRECTS_PATH,
 						icon: SignpostIcon,
 						isActive: path === REDIRECTS_PATH
@@ -100,7 +101,7 @@
 		...(user && access.can('seo-check.view')
 			? [
 					{
-						label: 'SEO Check',
+						label: m.seo_check(),
 						href: SEO_PATH,
 						icon: SearchCheckIcon,
 						isActive: path === SEO_PATH
@@ -111,7 +112,7 @@
 		...((user && access.can('seo-settings.edit')) || (await hasSearchConsole())
 			? [
 					{
-						label: 'Search Performance',
+						label: m.search_performance(),
 						href: SEARCH_PERFORMANCE_PATH,
 						icon: ChartLineIcon,
 						isActive: path === SEARCH_PERFORMANCE_PATH
@@ -121,7 +122,7 @@
 		...(user && access.can('seo-settings.edit')
 			? [
 					{
-						label: 'SEO Settings',
+						label: m.seo_settings(),
 						href: SEO_SETTINGS_PATH,
 						icon: SlidersHorizontalIcon,
 						isActive: path === SEO_SETTINGS_PATH
@@ -133,7 +134,7 @@
 		...(user && access.can('users.view')
 			? [
 					{
-						label: 'Users',
+						label: m.users(),
 						href: USERS_PATH,
 						icon: UsersIcon,
 						isActive: path.startsWith(USERS_PATH)
@@ -143,7 +144,7 @@
 		...(user && access.can('site-settings.edit')
 			? [
 					{
-						label: 'Site Settings',
+						label: m.site_settings(),
 						href: SITE_SETTINGS_PATH,
 						icon: SettingsIcon,
 						isActive: path === SITE_SETTINGS_PATH
@@ -184,9 +185,9 @@
 			class="border-sidebar-border in-data-[mobile=true]:mt-2 in-data-[mobile=true]:border-t"
 		>
 			{@render group(undefined, dashboardLinks)}
-			{@render group('Content', contentLinks)}
+			{@render group(m.content(), contentLinks)}
 			{#if seoLinks.length}{@render group('SEO', seoLinks)}{/if}
-			{#if siteLinks.length}{@render group('Site', siteLinks)}{/if}
+			{#if siteLinks.length}{@render group(m.site(), siteLinks)}{/if}
 		</Sidebar.Content>
 
 		<Sidebar.Footer>

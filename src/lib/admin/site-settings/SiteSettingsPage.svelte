@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, ItemList } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { formatBytes } from '../../core/media.js';
 	import { describeCacheTime } from '../../core/page-cache.js';
 	import type { ChosenPage } from '../../core/site-settings.js';
@@ -41,67 +42,76 @@
 	>();
 	const close = () => (dialog = undefined);
 
-	function describe(page: ChosenPage | null, when: string) {
-		if (!page) return `None: visitors get a simple built-in page ${when}`;
-		return page.status === 'draft' ? `${page.path} (not used until it is published)` : page.path;
+	function describe(page: ChosenPage | null, none: string) {
+		if (!page) return none;
+		return page.status === 'draft'
+			? m.not_used_until_it_is_published({ path: page.path })
+			: page.path;
 	}
 </script>
 
 {#snippet actions()}
 	<Button.Root variant="outline" onclick={() => (dialog = 'launch')}>
-		Launch checklist{todo ? ` (${todo} to do)` : ''}
+		{todo ? m.launch_checklist_to_do({ count: todo }) : m.launch_checklist_button()}
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Site Settings">
+<AdminPage title={m.site_settings()}>
 	<Toolbar {actions} />
 	<ItemList.Root card>
 		<SettingRow
-			title="Locations"
-			name="locations"
+			title={m.locations_name()}
+			name={m.locations_to_edit()}
 			value={locations.map(({ name, city }) => name || city).join(', ') ||
-				'None: only needed if customers come to you'}
+				m.none_only_needed_if_customers_come_to()}
 			onchange={() => (dialog = 'locations')}
 		/>
 		<SettingRow
-			title="Favicon"
-			name="favicon"
-			value={icon ? icon.name : 'None: browsers show the icon of the app, if it has one'}
+			title={m.favicon_name()}
+			name={m.favicon_to_edit()}
+			value={icon ? icon.name : m.none_browsers_show_the_icon_of_the()}
 			onchange={() => (dialog = 'favicon')}
 		/>
 		<SettingRow
-			title="Not Found Page"
-			name="not found page"
-			value={describe(notFoundPage, 'for addresses that lead nowhere')}
+			title={m.not_found_page()}
+			name={m.not_found_page_label()}
+			value={describe(notFoundPage, m.none_visitors_get_a_page_nowhere())}
 			onchange={() => (dialog = 'not-found')}
 		/>
 		<SettingRow
-			title="Error Page"
-			name="error page"
-			value={describe(errorPage, 'when something goes wrong')}
+			title={m.error_page()}
+			name={m.error_page_name()}
+			value={describe(errorPage, m.none_visitors_get_a_page_wrong())}
 			onchange={() => (dialog = 'error')}
 		/>
 		<SettingRow
-			title="Breadcrumbs"
-			name="breadcrumbs"
-			value="They start with “{homeLabel}”"
+			title={m.breadcrumbs()}
+			name={m.breadcrumbs_to_edit()}
+			value={m.they_start_with({ homeLabel })}
 			onchange={() => (dialog = 'breadcrumbs')}
 		/>
 		<SettingRow
-			title="Maintenance Mode"
-			name="maintenance mode"
+			title={m.maintenance_mode_title()}
+			name={m.maintenance_mode_label()}
 			value={maintenance.enabled
-				? `On: visitors get “${maintenance.title}” instead of the site`
-				: 'Off: visitors see the site'}
+				? m.on_visitors_get_instead_of_the_site({ title: maintenance.title })
+				: m.off_visitors_see_the_site()}
 			onchange={() => (dialog = 'maintenance')}
 		/>
 		{#if cached}
 			<SettingRow
-				title="Page Cache"
-				name="page cache"
+				title={m.page_cache_title()}
+				name={m.page_cache_name()}
 				value={pageCache.enabled
-					? `On: ${cached.entries} ${cached.entries === 1 ? 'entry' : 'entries'}, ${formatBytes(cached.bytes)} of ${formatBytes(cached.maxBytes)}, maximum age ${describeCacheTime(pageCache.seconds)}`
-					: 'Off'}
+					? m.cache_is_on({
+							entries: m.cache_entries({
+								count: cached.entries,
+								size: formatBytes(cached.bytes),
+								max: formatBytes(cached.maxBytes)
+							}),
+							age: describeCacheTime(pageCache.seconds)
+						})
+					: m.off_state()}
 				onchange={() => (dialog = 'page-cache')}
 			/>
 		{/if}

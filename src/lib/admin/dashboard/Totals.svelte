@@ -4,6 +4,8 @@
 	import FilePenIcon from '@lucide/svelte/icons/file-pen';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import HistoryIcon from '@lucide/svelte/icons/history';
+	import { showNumber } from '../../core/admin-numbers.js';
+	import { m } from '../../paraglide/messages.js';
 	import type { ContentCount } from '../../core/dashboard.js';
 
 	let { counts }: { counts: ContentCount[] } = $props();
@@ -17,34 +19,34 @@
 		(['page', 'item'] as const).map((kind) => {
 			const list = published.filter((count) => count.kind === kind);
 			const total = add(list, 'total');
-			return { value: (total - add(list, 'draft')).toLocaleString(), total };
+			return { value: showNumber(total - add(list, 'draft')), total };
 		})
 	);
 </script>
 
 <div class="grid grid-cols-2 gap-6 @3xl:grid-cols-4">
 	<StatCard.Root
-		label="Live pages"
+		label={m.live_pages()}
 		value={live[0]?.value ?? 0}
-		caption="of {live[0]?.total.toLocaleString()}"
+		caption={m.of_total({ count: showNumber(live[0]?.total) })}
 		icon={FileTextIcon}
 	/>
 	<StatCard.Root
-		label="Live items"
+		label={m.live_items()}
 		value={live[1]?.value ?? 0}
-		caption="of {live[1]?.total.toLocaleString()}"
+		caption={m.of_total({ count: showNumber(live[1]?.total) })}
 		icon={DatabaseIcon}
 	/>
 	<StatCard.Root
-		label="Drafts"
-		value={add(published, 'draft').toLocaleString()}
-		caption="not live yet"
+		label={m.drafts()}
+		value={showNumber(add(published, 'draft'))}
+		caption={m.not_live_yet()}
 		icon={FilePenIcon}
 	/>
 	<StatCard.Root
-		label="Unpublished changes"
-		value={add(published, 'changed').toLocaleString()}
-		caption="to what is live"
+		label={m.changes_to_publish()}
+		value={showNumber(add(published, 'changed'))}
+		caption={m.to_what_is_live()}
 		icon={HistoryIcon}
 	/>
 </div>

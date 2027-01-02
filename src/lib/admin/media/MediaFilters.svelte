@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		MEDIA_ACCESS,
 		MEDIA_ALTS,
@@ -22,25 +23,25 @@
 	let { view, typeOnly = false, onchange }: Props = $props();
 
 	const access = getAccess();
-	const toOptions = <T extends string>(labels: Record<T, string>) =>
-		(Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
+	const toOptions = <T extends string>(labels: Record<T, () => string>) =>
+		(Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value]() }));
 </script>
 
 <FilterMenu
-	label="Type"
+	label={m.type()}
 	value={view.type}
 	options={toOptions(MEDIA_TYPES)}
 	onchange={(type: MediaType | undefined) => onchange({ type })}
 />
 {#if !typeOnly}
 	<FilterMenu
-		label="Usage"
+		label={m.usage()}
 		value={view.usage}
 		options={toOptions(MEDIA_USAGES)}
 		onchange={(usage: MediaView['usage']) => onchange({ usage })}
 	/>
 	<FilterMenu
-		label="Access"
+		label={m.access()}
 		value={view.access}
 		options={toOptions(MEDIA_ACCESS).filter(
 			({ value }) => value !== 'private' || access.can('private-media.view')
@@ -48,7 +49,7 @@
 		onchange={(access: MediaView['access']) => onchange({ access })}
 	/>
 	<FilterMenu
-		label="Alt text"
+		label={m.alt_text()}
 		value={view.alt}
 		options={toOptions(MEDIA_ALTS)}
 		onchange={(alt: MediaView['alt']) => onchange({ alt })}
@@ -61,6 +62,6 @@
 		onclick={() =>
 			onchange({ type: undefined, usage: undefined, access: undefined, alt: undefined })}
 	>
-		Clear filters
+		{m.clear_filters()}
 	</Button.Root>
 {/if}

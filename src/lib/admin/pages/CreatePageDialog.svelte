@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
 	import { getPublicCollections, type CmsConfig } from '../../core/config.js';
 	import type { PageListQuery } from '../../core/page-lists.js';
 	import { createPageSchema } from '../../core/page-settings.js';
@@ -31,7 +32,7 @@
 
 	const form = create.preflight(createPageSchema).enhance(async (form) => {
 		if (!(await form.submit()) || !create.result) return;
-		toast.success('Page created');
+		toast.success(m.page_created());
 		created = create.result.id;
 		open = false;
 	});
@@ -46,8 +47,8 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="flex flex-col sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>New Page</Dialog.Title>
-			<Dialog.Description>Visitors can't see it until you publish it.</Dialog.Description>
+			<Dialog.Title>{m.new_page_title()}</Dialog.Title>
+			<Dialog.Description>{m.visitors_cant_see_it_until_you_publish()}</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
 			<FormAlerts issues={create.fields.issues()} />
@@ -58,7 +59,7 @@
 				<PageFields {collection} fields={create.fields} {config} />
 			</DialogScroll>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!create.pending}>Create page</Button.Root>
+				<Button.Root type="submit" loading={!!create.pending}>{m.create_page()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

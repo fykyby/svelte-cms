@@ -13,8 +13,9 @@ import { tags } from './tags.ts';
 
 export const posts = defineCollection({
 	name: 'posts',
-	label: 'Posts',
-	itemLabel: 'Post',
+	// The admin panel shows them in the language of the editor. Without translations, a text is enough.
+	label: { en: 'Posts', pl: 'Wpisy' },
+	itemLabel: { en: 'Post', pl: 'Wpis' },
 	fields: {
 		title: text({ required: true }),
 		excerpt: textarea(),

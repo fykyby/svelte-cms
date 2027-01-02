@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { tick } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { savePageChoiceSchema } from '../../core/site-settings.js';
 	import { saveErrorPage, saveNotFoundPage } from '../../remote/admin-site-settings.remote.js';
@@ -27,16 +28,14 @@
 	const texts =
 		kind === 'not-found'
 			? {
-					title: 'Choose the Not Found Page',
-					description:
-						'Visitors get it for every address that leads nowhere, as soon as you choose it.',
-					saved: 'Not found page changed'
+					title: m.choose_the_not_found_page(),
+					description: m.visitors_get_it_for_every_address_that(),
+					saved: m.not_found_page_changed()
 				}
 			: {
-					title: 'Choose the Error Page',
-					description:
-						'Visitors get it when something goes wrong, such as an error in the code. It works as soon as you choose it.',
-					saved: 'Error page changed'
+					title: m.choose_the_error_page(),
+					description: m.visitors_get_it_when_something_goes_wrong(),
+					saved: m.error_page_changed()
 				};
 	// svelte-ignore state_referenced_locally
 	const save = (kind === 'not-found' ? saveNotFoundPage : saveErrorPage).for(uid);
@@ -74,7 +73,7 @@
 		{#if current}
 			<Dialog.Footer>
 				<Button.Root variant="outline" loading={!!save.pending} onclick={() => choose('')}>
-					Use none
+					{m.use_none()}
 				</Button.Root>
 			</Dialog.Footer>
 		{/if}

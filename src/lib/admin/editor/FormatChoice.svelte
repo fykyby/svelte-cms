@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import { findFormats, showsDirectly, type FieldConnection } from '../../core/connections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
@@ -22,8 +24,11 @@
 	const options = $derived(
 		source
 			? [
-					...(showsDirectly(field, source) ? [{ value: undefined, label: 'As it is' }] : []),
-					...findFormats(config, field, source).map(({ name, label }) => ({ value: name, label }))
+					...(showsDirectly(field, source) ? [{ value: undefined, label: m.as_it_is() }] : []),
+					...findFormats(config, field, source).map((format) => ({
+						value: format.name,
+						label: getLabel(format)
+					}))
 				]
 			: []
 	);
@@ -31,7 +36,7 @@
 
 {#if options.length > 1}
 	<Choice
-		label="Format"
+		label={m.format()}
 		hideLabel
 		value={connection.format}
 		{options}

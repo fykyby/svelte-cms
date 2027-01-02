@@ -1,32 +1,43 @@
+import { m } from '../../paraglide/messages.js';
+import { DEFAULT_LANGUAGE, type Language } from '../../core/language.js';
 import { INVITATION_DAYS } from '../../core/users.js';
 import type { EmailMessage } from './sender.js';
 
+// Those to editors are in the language of the admin panel. Visitors always get the English ones, which
+// the app can replace.
+
 /** Goes to the new address, which proves that the user can read its emails. */
-export function confirmEmailEmail(to: string, link: string): EmailMessage {
+export function confirmEmailEmail(
+	to: string,
+	link: string,
+	locale: Language = DEFAULT_LANGUAGE
+): EmailMessage {
 	const { host } = new URL(link);
-	const intro = `Someone wants to use this email address for their account on ${host}.`;
-	const outro =
-		"The link works for one hour. If this wasn't you, ignore this email: nothing changes.";
+	const intro = m.email_change_intro({ host }, { locale });
+	const outro = m.email_change_outro({}, { locale });
 
 	return {
 		to,
-		subject: 'Confirm your new email',
-		text: `${intro}\n\nConfirm it:\n${link}\n\n${outro}`,
-		html: `<p>${intro}</p><p><a href="${link}">Confirm this email</a></p><p>${outro}</p>`
+		subject: m.email_change_subject({}, { locale }),
+		text: `${intro}\n\n${m.email_change_ask({}, { locale })}\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">${m.email_change_link({}, { locale })}</a></p><p>${outro}</p>`
 	};
 }
 
-export function passwordResetEmail(to: string, link: string): EmailMessage {
+export function passwordResetEmail(
+	to: string,
+	link: string,
+	locale: Language = DEFAULT_LANGUAGE
+): EmailMessage {
 	const { host } = new URL(link);
-	const intro = `Someone asked to reset the password of your account on ${host}.`;
-	const outro =
-		"The link works once, for one hour. If this wasn't you, ignore this email: your password stays the same.";
+	const intro = m.email_reset_intro({ host }, { locale });
+	const outro = m.email_reset_outro({}, { locale });
 
 	return {
 		to,
-		subject: 'Reset your password',
-		text: `${intro}\n\nChoose a new password:\n${link}\n\n${outro}`,
-		html: `<p>${intro}</p><p><a href="${link}">Choose a new password</a></p><p>${outro}</p>`
+		subject: m.email_reset_subject({}, { locale }),
+		text: `${intro}\n\n${m.email_reset_ask({}, { locale })}\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">${m.email_reset_link({}, { locale })}</a></p><p>${outro}</p>`
 	};
 }
 
@@ -60,15 +71,19 @@ export function existingAccountEmail(to: string, link: string): EmailMessage {
 	};
 }
 
-export function invitationEmail(to: string, link: string): EmailMessage {
+export function invitationEmail(
+	to: string,
+	link: string,
+	locale: Language = DEFAULT_LANGUAGE
+): EmailMessage {
 	const { host } = new URL(link);
-	const intro = `You have been invited to manage the content of ${host}.`;
-	const outro = `The link works once, for ${INVITATION_DAYS} days. If you didn't expect this, ignore this email.`;
+	const intro = m.email_invitation_intro({ host }, { locale });
+	const outro = m.email_invitation_outro({ days: INVITATION_DAYS }, { locale });
 
 	return {
 		to,
-		subject: `Your invitation to ${host}`,
-		text: `${intro}\n\nCreate your account:\n${link}\n\n${outro}`,
-		html: `<p>${intro}</p><p><a href="${link}">Create your account</a></p><p>${outro}</p>`
+		subject: m.email_invitation_subject({ host }, { locale }),
+		text: `${intro}\n\n${m.email_invitation_ask({}, { locale })}\n${link}\n\n${outro}`,
+		html: `<p>${intro}</p><p><a href="${link}">${m.email_invitation_link({}, { locale })}</a></p><p>${outro}</p>`
 	};
 }

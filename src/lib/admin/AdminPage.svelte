@@ -4,6 +4,7 @@
 	import ConstructionIcon from '@lucide/svelte/icons/construction';
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import type { Snippet } from 'svelte';
+	import { m } from '../paraglide/messages.js';
 	import { getSiteStatus } from '../remote/admin-site-settings.remote.js';
 
 	interface Props {
@@ -57,13 +58,13 @@
 		{#if !site.indexed}
 			<Badge.Root variant="warning" class="shrink-0">
 				<SearchXIcon />
-				<span class="max-sm:sr-only">Hidden from search</span>
+				<span class="max-sm:sr-only">{m.hidden_from_search()}</span>
 			</Badge.Root>
 		{/if}
 		{#if site.maintenance}
 			<Badge.Root variant="warning" class="shrink-0">
 				<ConstructionIcon />
-				<span class="max-sm:sr-only">Maintenance mode</span>
+				<span class="max-sm:sr-only">{m.maintenance_mode()}</span>
 			</Badge.Root>
 		{/if}
 		{#if status}<div class="flex shrink-0 gap-2">{@render status()}</div>{/if}

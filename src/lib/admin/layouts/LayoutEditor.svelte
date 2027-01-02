@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { findLayout, type CmsConfig } from '../../core/config.js';
 	import type { LayoutDraft } from '../../core/layout-draft.js';
 	import { LAYOUTS_PATH } from '../../core/paths.js';
@@ -31,8 +32,8 @@
 	{config}
 	target={{ kind: 'layout', id: layout.name }}
 	{reload}
-	title="Layout: {layout.label}"
-	back={{ href: LAYOUTS_PATH, label: 'Back to layouts' }}
+	title={m.layout_label_2({ label: layout.label })}
+	back={{ href: LAYOUTS_PATH, label: m.back_to_layouts() }}
 	label={layout.label}
 	{fields}
 	data={layout.data}
@@ -42,7 +43,7 @@
 	{save}
 	canSave={access.can('layouts.edit')}
 	canPublish={access.can('layouts.publish')}
-	empty="This layout has nothing to edit."
+	empty={m.this_layout_has_nothing_to_edit()}
 >
 	{#snippet identity()}
 		<input {...save.fields.name.as('hidden', layout.name)} />

@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import {
 	array,
 	select,
@@ -12,7 +13,7 @@ import {
 import { getOwnerId, type DescribedSite } from './site-identity.js';
 import type { StructuredData } from './structured-data.js';
 
-/** What a place can be, with the names from schema.org. The admin panel shows them as words. */
+/** What a place can be, with the names from schema.org. */
 const LOCATION_TYPES = [
 	'LocalBusiness',
 	'AccountingService',
@@ -39,6 +40,32 @@ const LOCATION_TYPES = [
 	'VeterinaryCare'
 ] as const;
 
+const LOCATION_TYPE_LABELS: Record<(typeof LOCATION_TYPES)[number], () => string> = {
+	LocalBusiness: m.business_local_business,
+	AccountingService: m.business_accounting_service,
+	AutoRepair: m.business_auto_repair,
+	Bakery: m.business_bakery,
+	BarOrPub: m.business_bar_or_pub,
+	BeautySalon: m.business_beauty_salon,
+	CafeOrCoffeeShop: m.business_cafe_or_coffee_shop,
+	ChildCare: m.business_child_care,
+	Dentist: m.business_dentist,
+	EmploymentAgency: m.business_employment_agency,
+	ExerciseGym: m.business_exercise_gym,
+	FinancialService: m.business_financial_service,
+	HairSalon: m.business_hair_salon,
+	HomeAndConstructionBusiness: m.business_home_and_construction_business,
+	Hotel: m.business_hotel,
+	LegalService: m.business_legal_service,
+	MedicalClinic: m.business_medical_clinic,
+	Pharmacy: m.business_pharmacy,
+	RealEstateAgent: m.business_real_estate_agent,
+	Restaurant: m.business_restaurant,
+	Store: m.business_store,
+	TravelAgency: m.business_travel_agency,
+	VeterinaryCare: m.business_veterinary_care
+};
+
 const WEEK = [
 	'Monday',
 	'Tuesday',
@@ -64,8 +91,21 @@ const DAYS = {
 	sunday: ['Sunday']
 } satisfies Record<string, Weekday[]>;
 
+const DAY_LABELS: Record<keyof typeof DAYS, () => string> = {
+	'monday-to-friday': m.days_monday_to_friday,
+	'every-day': m.days_every_day,
+	weekend: m.days_weekend,
+	monday: m.days_monday,
+	tuesday: m.days_tuesday,
+	wednesday: m.days_wednesday,
+	thursday: m.days_thursday,
+	friday: m.days_friday,
+	saturday: m.days_saturday,
+	sunday: m.days_sunday
+};
+
 /** Adds a check to a field, for what isn't empty. */
-function checked(field: TextField, isValid: (value: string) => boolean, message: string) {
+function checked(field: TextField, isValid: (value: string) => boolean, message: () => string) {
 	const schema = v.pipe(
 		field.schema,
 		v.check((value) => !value.trim() || isValid(value.trim()), message)
@@ -86,42 +126,48 @@ export function readCoordinates(
 }
 
 const LOCATION_FIELDS = {
-	name: text({ label: 'Name, if it has one of its own' }),
-	type: select(LOCATION_TYPES, { label: 'What it is' }),
-	street: text({ label: 'Street and number', required: true }),
-	postalCode: text(),
-	city: text({ required: true }),
-	region: text({ label: 'Region or state' }),
+	name: text({ label: m.name_if_it_has_one_of_its }),
+	type: select(LOCATION_TYPES, {
+		label: m.what_it_is,
+		labels: LOCATION_TYPE_LABELS
+	}),
+	street: text({ label: m.street_and_number, required: true }),
+	postalCode: text({ label: m.postal_code }),
+	city: text({ label: m.city, required: true }),
+	region: text({ label: m.region_or_state }),
 	country: checked(
-		text({ label: 'Country, as two letters such as PL', required: true }),
+		text({ label: m.country_as_two_letters_such_as_pl, required: true }),
 		(value) => /^[a-z]{2}$/i.test(value),
-		'Enter the two letters of the country, such as PL'
+		m.enter_the_two_letters_of_the_country
 	),
-	phone: text({ label: 'Phone, with the country code' }),
+	phone: text({ label: m.phone_with_the_country_code }),
 	email: checked(
-		text(),
+		text({ label: m.email_of_location }),
 		(value) => v.is(v.pipe(v.string(), v.email()), value),
-		'Enter a valid email address'
+		m.enter_a_valid_email_address
 	),
 	coordinates: checked(
-		text({ label: 'Coordinates, such as 52.2297, 21.0122' }),
+		text({ label: m.coordinates_such_as_52_2297_21_0122 }),
 		(value) => readCoordinates(value) !== undefined,
-		'Enter the latitude and longitude, such as 52.2297, 21.0122'
+		m.enter_the_latitude_and_longitude_such_as
 	),
-	serviceArea: text({ label: 'Areas it serves, with commas between them' }),
+	serviceArea: text({ label: m.areas_it_serves_with_commas_between_them }),
 	hours: array(
 		{
-			days: select(Object.keys(DAYS) as [keyof typeof DAYS, ...(keyof typeof DAYS)[]]),
-			opens: time({ required: true }),
-			closes: time({ required: true })
+			days: select(Object.keys(DAYS) as [keyof typeof DAYS, ...(keyof typeof DAYS)[]], {
+				label: m.days,
+				labels: DAY_LABELS
+			}),
+			opens: time({ label: m.opens, required: true }),
+			closes: time({ label: m.closes, required: true })
 		},
-		{ label: 'Opening hours', max: 30 }
+		{ label: m.opening_hours, max: 30 }
 	)
 };
 
 /** The one field of the form that edits them. */
 export const LOCATIONS_FIELDS = {
-	locations: array(LOCATION_FIELDS, { label: 'Locations', max: 100 })
+	locations: array(LOCATION_FIELDS, { label: m.locations, max: 100 })
 };
 
 export type StoredLocation = StoredValues<typeof LOCATION_FIELDS>;
@@ -151,8 +197,8 @@ export interface Location extends Omit<
 export const saveLocationsSchema = v.object({
 	locations: v.pipe(
 		v.string(),
-		v.maxLength(200_000, 'These are too many'),
-		v.parseJson(undefined, 'The locations could not be read'),
+		v.maxLength(200_000, m.these_are_too_many),
+		v.parseJson(undefined, m.the_locations_could_not_be_read),
 		LOCATIONS_FIELDS.locations.schema
 	)
 });

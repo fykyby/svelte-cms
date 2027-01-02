@@ -1,4 +1,5 @@
 import { and, desc, eq, not, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import type { Paginated } from '../../core/pagination.js';
@@ -98,7 +99,7 @@ export function createUploadService(
 			const isLeft = await db.$count(media, and(eq(media.id, id), eq(media.upload, true)));
 			if (!isLeft) return;
 			const places = describeUsage(await files.findUsage([id], isVisible));
-			throw new ContentError(`It belongs to ${places}. Delete that instead`);
+			throw new ContentError(m.it_belongs_to_delete_that_instead({ places }));
 		}
 	};
 }

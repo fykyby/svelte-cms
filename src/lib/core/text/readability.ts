@@ -1,4 +1,5 @@
-import { count, type TextFinding } from './findings.js';
+import { m } from '../../paraglide/messages.js';
+import type { TextFinding } from './findings.js';
 import type { Language } from './language.js';
 import type { PageText, TextPart } from './page-text.js';
 import { countWords } from './words.js';
@@ -34,27 +35,12 @@ export function findReadabilityProblems({ parts }: PageText, language: Language)
 	const report = (excerpts: string[], text: string): TextFinding[] =>
 		excerpts.length ? [{ text, excerpts: [...new Set(excerpts)] }] : [];
 	return [
-		...report(long, `${count(long.length, 'sentence')} with more than ${MAX_SENTENCE} words`),
-		...report(
-			paragraphs,
-			`${count(paragraphs.length, 'paragraph')} with more than ${MAX_PARAGRAPH} words`
-		),
-		...report(
-			hard,
-			`${count(hard.length, 'passage')} with many long words. Simpler ones are easier to read`
-		),
-		...report(
-			sections,
-			`${count(sections.length, 'section')} with more than ${MAX_SECTION} words. Subheadings help to find something in ${sections.length === 1 ? 'it' : 'them'}`
-		),
-		...report(
-			series,
-			`${count(series.length, 'sentence')} that could be ${series.length === 1 ? 'a list' : 'lists'}`
-		),
-		...report(
-			plain,
-			`More than ${MAX_WITHOUT_MEDIA} words in a row without a list, table or image. One may help, if it fits`
-		)
+		...report(long, m.long_sentences({ count: long.length, max: MAX_SENTENCE })),
+		...report(paragraphs, m.long_paragraphs({ count: paragraphs.length, max: MAX_PARAGRAPH })),
+		...report(hard, m.hard_passages({ count: hard.length })),
+		...report(sections, m.long_sections({ count: sections.length, max: MAX_SECTION })),
+		...report(series, m.sentences_for_lists({ count: series.length })),
+		...report(plain, m.more_than_words_in_a_row_without({ maxWithoutMedia: MAX_WITHOUT_MEDIA }))
 	];
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Field as FormField, Input, Switch, Textarea } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { Field } from '../../core/fields.js';
 	import { describeColumn } from '../../core/item-lists.js';
 	import { readLinkTarget } from '../../core/links.js';
@@ -29,7 +30,7 @@
 	const items = $derived(field.kind === 'array' ? (value as Record<string, unknown>[]) : []);
 </script>
 
-{#snippet nothing()}<p class="p-4 text-subhead text-muted-foreground">Empty</p>{/snippet}
+{#snippet nothing()}<p class="p-4 text-subhead text-muted-foreground">{m.empty()}</p>{/snippet}
 
 {#if field.kind === 'array'}
 	<CollapsibleSection {label} details={String(items.length)}>
@@ -42,7 +43,7 @@
 				{/each}
 			</ol>
 		{:else}
-			<p class="pt-2 text-footnote text-muted-foreground">Empty</p>
+			<p class="pt-2 text-footnote text-muted-foreground">{m.empty()}</p>
 		{/if}
 	</CollapsibleSection>
 {:else if (field.kind === 'image' || field.kind === 'file') && value}

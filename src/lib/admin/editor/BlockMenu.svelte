@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
@@ -28,7 +29,12 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button.Root {...props} variant="ghost" size="icon" aria-label="Actions for {label}">
+			<Button.Root
+				{...props}
+				variant="ghost"
+				size="icon"
+				aria-label={m.actions_for({ path: label })}
+			>
 				<EllipsisIcon />
 			</Button.Root>
 		{/snippet}
@@ -36,20 +42,24 @@
 	<!-- Over the form, where there is more room than over the sidebar. On phones, it moves to fit. -->
 	<DropdownMenu.Content align="start" class="w-48">
 		{#if onshare}
-			<DropdownMenu.Item onSelect={onshare}><Share2Icon /> Share</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={onshare}><Share2Icon /> {m.share_block()}</DropdownMenu.Item>
 		{/if}
 		{#if ondetach}
-			<DropdownMenu.Item onSelect={ondetach}><UnlinkIcon /> Detach</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={ondetach}><UnlinkIcon /> {m.detach()}</DropdownMenu.Item>
 		{/if}
 		{#if onsettings}
-			<DropdownMenu.Item onSelect={onsettings}><SlidersIcon /> Settings</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={onsettings}><SlidersIcon /> {m.settings()}</DropdownMenu.Item>
 		{/if}
 		{#if onduplicate}
-			<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+			<DropdownMenu.Item onSelect={onduplicate}>
+				<CopyIcon />
+				{m.duplicate_label()}
+			</DropdownMenu.Item>
 		{/if}
 		{#if onshare || ondetach || onsettings || onduplicate}<DropdownMenu.Separator />{/if}
 		<DropdownMenu.Item variant="destructive" onSelect={onremove}>
-			<TrashIcon /> Remove
+			<TrashIcon />
+			{m.remove()}
 		</DropdownMenu.Item>
 	</DropdownMenu.Content>
 </DropdownMenu.Root>

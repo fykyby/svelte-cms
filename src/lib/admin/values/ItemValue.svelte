@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Link } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun } from '../../core/labels.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
@@ -13,6 +15,6 @@
 	<Link.Root href={itemEditorPath(collection.name, id)}>{item.title}</Link.Root>
 {:else}
 	<span class="text-muted-foreground">
-		This {collection.itemLabel.toLowerCase()} was deleted.
+		{m.this_item_was_deleted({ itemNoun: getItemNoun(collection) })}
 	</span>
 {/if}

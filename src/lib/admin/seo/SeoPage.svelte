@@ -4,6 +4,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { writeListQuery } from '../../core/pagination.js';
 	import {
 		editorPath,
@@ -90,7 +91,10 @@
 				if (!progress) return;
 				// It would never end if nothing came of it.
 				const state = JSON.stringify([query.drafts, progress]);
-				if (state === last) throw new Error('No progress');
+				if (state === last) {
+					failed = true;
+					return;
+				}
 				last = state;
 			}
 		} catch {
@@ -109,7 +113,7 @@
 			.filter((kind) => canCheckTexts || !isTextProblem(kind))
 			.map((value) => ({
 				value,
-				label: `${SEO_PROBLEMS[value]} (${report.counts[value]})`
+				label: `${SEO_PROBLEMS[value]()} (${report.counts[value]})`
 			}))
 	);
 
@@ -137,58 +141,58 @@
 	<ToggleGroup.Root
 		type="single"
 		required
-		aria-label="Version"
+		aria-label={m.version()}
 		bind:value={() => (latest.drafts ? 'drafts' : 'live'), (version) => show(version === 'drafts')}
 	>
-		<ToggleGroup.Item value="live">Live</ToggleGroup.Item>
-		<ToggleGroup.Item value="drafts">Drafts</ToggleGroup.Item>
+		<ToggleGroup.Item value="live">{m.live_version()}</ToggleGroup.Item>
+		<ToggleGroup.Item value="drafts">{m.drafts()}</ToggleGroup.Item>
 	</ToggleGroup.Root>
-	<FilterMenu label="Problem" value={query.problem} {options} onchange={filter} />
+	<FilterMenu label={m.problem()} value={query.problem} {options} onchange={filter} />
 	{#if query.problem}
-		<Button.Root variant="ghost" size="sm" onclick={() => filter()}>Clear filters</Button.Root>
+		<Button.Root variant="ghost" size="sm" onclick={() => filter()}>
+			{m.clear_filters()}
+		</Button.Root>
 	{/if}
 	{#if failed}
 		<span role="alert" class="flex items-center gap-3 text-subhead text-destructive-text">
-			Not everything could be checked.
+			{m.not_everything_could_be_checked()}
 			<Button.Root variant="outline" size="sm" onclick={() => (failed = false)}>
-				Try again
+				{m.try_again()}
 			</Button.Root>
 		</span>
 	{:else if report.progress}
 		{const { opened, pages } = $derived(report.progress)}
 		<span class="flex items-center gap-2 text-subhead text-muted-foreground tabular-nums">
 			<Spinner.Root label="" />
-			{opened < pages ? `Reading the pages: ${opened} of ${pages}` : 'Asking Google…'}
+			{opened < pages ? m.reading_the_pages_of({ opened, pages }) : m.asking_google()}
 		</span>
 	{/if}
 {/snippet}
 
-<AdminPage title="SEO Check" fill>
+<AdminPage title={m.seo_check()} fill>
 	<Toolbar actions={filters}>
 		<div class="flex flex-wrap gap-3">
 			{#if pageIds.length && canEditHeads}
 				<Button.Root variant="outline" onclick={() => (editedPages = pageIds)}>
-					Edit titles and descriptions
+					{m.edit_titles_and_descriptions()}
 				</Button.Root>
 			{/if}
 			{#if lacksAlts && access.can('media.edit')}
 				<Button.Root variant="outline" onclick={() => (addingAlts = true)}>
-					Add alt texts
+					{m.add_alt_texts()}
 				</Button.Root>
 			{/if}
 		</div>
 	</Toolbar>
 	{#if report.unopened}
 		<p class="text-subhead text-warning-text">
-			{report.unopened}
-			{report.unopened === 1 ? "page wasn't" : "pages weren't"} read, so their headings and texts aren't
-			checked. At most {MAX_OPENED_PAGES} pages are read, and none during maintenance.
+			{m.pages_not_read({ count: report.unopened, max: MAX_OPENED_PAGES })}
 		</p>
 	{/if}
 
 	{#if report.googleProblem}
 		<p class="text-subhead text-warning-text">
-			Only the phrases that editors chose were compared, as Google gave no numbers. {report.googleProblem}
+			{m.only_the_phrases_that_editors_chose_were({ googleProblem: report.googleProblem })}
 		</p>
 	{/if}
 
@@ -196,8 +200,8 @@
 		<TablePanel>
 			<Table.Header>
 				<Table.Row>
-					<Table.Head>Where</Table.Head>
-					<Table.Head class="max-sm:hidden">Problems</Table.Head>
+					<Table.Head>{m.where()}</Table.Head>
+					<Table.Head class="max-sm:hidden">{m.problems()}</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -213,13 +217,13 @@
 						{#if result.hasChanges}
 							<p class="mt-2 text-footnote text-muted-foreground">
 								{query.drafts
-									? 'Visitors only see this version once it is published.'
-									: 'Has unpublished changes, which are checked in the drafts.'}
+									? m.visitors_only_see_this_version_once_it()
+									: m.has_unpublished_changes_which_are_checked_in()}
 							</p>
 						{/if}
 						{#if result.problems.some(({ kind }) => isInText(kind))}
 							<Link.Root href={getEditor(result) + SEO_HASH} class="mt-2 inline-block">
-								Show in the editor
+								{m.show_in_the_editor()}
 							</Link.Root>
 						{/if}
 					{/snippet}
@@ -252,15 +256,15 @@
 		/>
 	{:else if query.problem}
 		<p class="text-center text-subhead text-muted-foreground">
-			Nothing has this problem{report.progress ? ' so far' : ''}.
+			{report.progress ? m.nothing_has_this_problem_so_far() : m.nothing_has_this_problem()}
 		</p>
 	{:else if !report.progress}
 		<EmptyState.Root>
 			<EmptyState.Icon><SearchCheckIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>No problems found</EmptyState.Title>
+				<EmptyState.Title level={2}>{m.no_problems_found_title()}</EmptyState.Title>
 				<EmptyState.Description>
-					Titles, descriptions, links, texts and images look good.
+					{m.titles_descriptions_links_texts_and_images_look()}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>

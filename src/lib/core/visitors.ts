@@ -1,10 +1,10 @@
+import { toLabel } from './labels.js';
 import type { CmsConfig } from './config.js';
 import type { CollectionDefinition } from './definitions.js';
 import type { Field } from './fields.js';
 import type { ItemFilter } from './filters.js';
 import { isRecord } from './guards.js';
 import type { ItemsQuery } from './items.js';
-import { toLabel } from './labels.js';
 import { MAX_SEARCH_LENGTH } from './pagination.js';
 import { parseSort } from './sorting.js';
 import {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemsNoun } from '../../core/labels.js';
 	import type { ItemSummary } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { describeUsage } from '../../core/usage.js';
@@ -33,22 +35,19 @@
 <BulkDialog
 	{action}
 	rows={items.map(({ id, title }) => ({ id, name: title }))}
-	noun={{ one: collection.itemLabel.toLowerCase(), many: collection.label.toLowerCase() }}
+	noun={{ one: getItemNoun(collection), many: getItemsNoun(collection) }}
 	remote={REMOTES[action]}
 	list={listItems}
 	{selection}
 	{onclose}
 >
 	{#if action === 'publish'}
-		They show up in lists, and everyone will be able to open those that have an address. For those
-		that are live, the saved draft takes the place of what visitors see now.
+		{m.they_show_up_in_lists_and_everyone()}
 	{:else if action === 'unpublish'}
-		Visitors can't open them or see them in lists until you publish them again. Your saved drafts
-		stay.
+		{m.visitors_cant_open_them_or_see_them()}
 	{:else if places}
-		They are used in {places}, and will disappear from there at once, links to them included. You
-		can't undo this.
+		{m.they_are_used_in_and_will_disappear({ places })}
 	{:else}
-		They are removed, with their content. You can't undo this.
+		{m.they_are_removed_with_their_content_you()}
 	{/if}
 </BulkDialog>

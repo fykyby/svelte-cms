@@ -1,4 +1,5 @@
 import type { Snippet } from 'svelte';
+import { type Label } from './labels.js';
 import type { Breadcrumb } from './breadcrumbs.js';
 import type { Fields, FieldValues } from './fields.js';
 import { assertItemFields, type ItemDate, type ItemValues } from './items.js';
@@ -12,8 +13,8 @@ import type { StructuredData, StructuredDataContext } from './structured-data.js
 interface DefinitionOptions<F extends Fields> {
 	/** Saved with the content, so changing it disconnects content that already exists. */
 	name: string;
-	/** Shown in the admin panel. */
-	label: string;
+	/** Shown in the admin panel. Can be in each of its languages: `{ en: 'Posts', pl: 'Wpisy' }`. */
+	label: Label;
 	fields: F;
 	/**
 	 * Changes saved content when the fields change, by the version that each leads to, starting with
@@ -38,7 +39,7 @@ export interface ItemPage {
 
 interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 	/** What one item is called in the admin panel, such as `Post`. Defaults to `Item`. */
-	itemLabel?: string;
+	itemLabel?: Label;
 	/**
 	 * Only for the admin panel and the app's own code, such as the messages of a contact form. No page
 	 * can show the items, and they have no drafts: what is saved counts at once. Defaults to `false`.
@@ -69,7 +70,6 @@ interface CollectionOptions<F extends Fields> extends DefinitionOptions<F> {
 export interface CollectionDefinition<F extends Fields = Fields> extends CollectionOptions<F> {
 	/** The one that its last migration leads to. */
 	version: number;
-	itemLabel: string;
 	private: boolean;
 	readOnly: boolean;
 	slug: SlugSource;
@@ -168,7 +168,6 @@ export function defineCollection<F extends Fields>(
 		throw new Error(`Collection "${options.name}": only a private one can be \`readOnly\``);
 	}
 	const collection: CollectionDefinition<F> = {
-		itemLabel: 'Item',
 		private: false,
 		readOnly: false,
 		// Nobody sees the slug of a private item.

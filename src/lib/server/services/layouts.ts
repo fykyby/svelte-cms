@@ -1,4 +1,6 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
+import { getLabel } from '../../core/labels.js';
 import { findLayout, type CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
@@ -22,7 +24,7 @@ export type LayoutService = ReturnType<typeof createLayoutService>;
 type LayoutResult = DraftResult<Record<string, unknown>>;
 type LayoutChanges = Omit<Partial<typeof layouts.$inferInsert>, 'revision'> & { revision?: SQL };
 
-const noContent = (name: string) => new ContentError(`The layout "${name}" has no saved content`);
+const noContent = (name: string) => new ContentError(m.the_layout_has_no_saved_content({ name }));
 
 /** For everything that changes the content of a draft. `by` is the id of the user. */
 const revise = (by?: string) => ({ revision: sql`${layouts.revision} + 1`, revisedBy: by ?? null });
@@ -40,10 +42,10 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 			const rows = await db.select({ name: layouts.name, status: layoutStatus }).from(layouts);
 			const saved = new Map(rows.map((row) => [row.name, row.status]));
 
-			return config.layouts.map(({ definition: { name, label } }) => ({
-				name,
-				label,
-				status: saved.get(name) ?? 'empty'
+			return config.layouts.map(({ definition }) => ({
+				name: definition.name,
+				label: getLabel(definition),
+				status: saved.get(definition.name) ?? 'empty'
 			}));
 		},
 
@@ -59,7 +61,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 
 			return {
 				name,
-				label: definition.label,
+				label: getLabel(definition),
 				status: row?.status ?? 'empty',
 				data: row?.draft.data ?? {},
 				revision: row?.revision ?? 0,
@@ -67,7 +69,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 					db,
 					config,
 					sql`${pages.draft} ->> 'layout' = ${name}`,
-					'No page uses this layout yet'
+					m.no_page_uses_this_layout_yet()
 				)
 			};
 		},

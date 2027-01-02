@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Link } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { readLinkTarget, toLink } from '../../core/links.js';
 	import { editorPath, itemEditorPath } from '../../core/paths.js';
 	import { getLinkTarget } from '../../remote/admin-links.remote.js';
@@ -23,5 +24,5 @@
 	</Link.Root>
 	{target.suffix}
 {:else if target}
-	<span class="text-muted-foreground">This {target.kind} was deleted.</span>
+	<span class="text-muted-foreground">{m.this_target_was_deleted({ noun: target.kind })}</span>
 {/if}

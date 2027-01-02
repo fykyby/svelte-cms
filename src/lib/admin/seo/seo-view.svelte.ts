@@ -1,5 +1,6 @@
 import { toast } from '@fykyby/svelte-ui';
 import { getContext, onMount, setContext, tick } from 'svelte';
+import { m } from '../../paraglide/messages.js';
 import { SEO_HASH } from '../../core/paths.js';
 import { getAccess } from '../access.js';
 import { markPassage, showPassage } from './passages.js';
@@ -57,8 +58,8 @@ export class SeoView {
 		this.passage = passage;
 		if (!found) {
 			markPassage(undefined);
-			toast.info("This text isn't edited here", {
-				description: 'It comes from somewhere else, such as a shared block or another item.'
+			toast.info(m.this_text_isnt_edited_here(), {
+				description: m.it_comes_from_somewhere_else_such_as()
 			});
 			return;
 		}

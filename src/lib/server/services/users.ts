@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, eq, gt, inArray, like, or, sql, type SQL } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
 import { INVITATION_PATH } from '../../core/paths.js';
@@ -25,6 +26,7 @@ import {
 	user,
 	verification
 } from '../db/schema.js';
+import { getLanguage } from '../../core/language.js';
 import { invitationEmail } from '../email/messages.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
@@ -56,7 +58,7 @@ export async function createAccount(
 		.set({ role })
 		.where(eq(user.id, created.user.id))
 		.returning({ id: user.id });
-	if (!saved.length) throw new ContentError('There is already an account with this email');
+	if (!saved.length) throw new ContentError(m.there_is_already_an_account_with_this());
 }
 
 export function createUserService(db: Database, options: AuthOptions) {
@@ -151,9 +153,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 				.from(user)
 				.where(eq(user.email, email));
 			if (taken?.role === VISITOR_ROLE && taken.suspended) {
-				throw new FieldError(
-					'This person has a suspended account on the site. Unsuspend it first.'
-				);
+				throw new FieldError(m.this_person_has_a_suspended_account_on());
 			}
 			// They already proved that they read these emails, and have a password.
 			if (taken?.role === VISITOR_ROLE) {
@@ -164,7 +164,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 				});
 				return { email, upgraded: true };
 			}
-			if (taken) throw new FieldError('There is already a user with this email');
+			if (taken) throw new FieldError(m.there_is_already_a_user_with_this());
 
 			const { token, values } = createToken();
 			const saved = await db.transaction(async (tx) => {
@@ -175,7 +175,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 					.onConflictDoNothing()
 					.returning({ id: invitations.id });
 			});
-			if (!saved.length) throw new FieldError('This person has already been invited');
+			if (!saved.length) throw new FieldError(m.this_person_has_already_been_invited());
 
 			return send(email, token);
 		},
@@ -188,7 +188,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 				.set(values)
 				.where(eq(invitations.id, id))
 				.returning({ email: invitations.email });
-			if (!saved) throw new ContentError('This invitation was already used or canceled');
+			if (!saved) throw new ContentError(m.this_invitation_was_already_used_or_canceled());
 
 			return send(saved.email, token);
 		},
@@ -239,14 +239,14 @@ export function createUserService(db: Database, options: AuthOptions) {
 			{ name, email, role }: { name: string; email: string; role: string },
 			by: CmsUser
 		): Promise<void> {
-			if (id === by.id) throw new ContentError('Change your own account on the account page');
+			if (id === by.id) throw new ContentError(m.change_your_own_account_on_the_account());
 
 			await changeAccount(db, id, canUseAdmin, { name, email, role });
 		},
 
 		/** Sets a new password for another user or a visitor, and signs them out everywhere. */
 		async setPassword(id: string, password: string, by: CmsUser): Promise<void> {
-			if (id === by.id) throw new ContentError('Change your own password on the account page');
+			if (id === by.id) throw new ContentError(m.change_your_own_password_on_the_account());
 
 			const context = await createAuth(db, options).$context;
 			const hashed = await context.password.hash(password);
@@ -260,7 +260,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 					.set({ password: hashed })
 					.where(and(inArray(account.userId, allowed), eq(account.providerId, 'credential')))
 					.returning({ id: account.id });
-				if (!saved.length) throw new ContentError('This account no longer exists');
+				if (!saved.length) throw new ContentError(m.this_account_no_longer_exists());
 
 				await tx.delete(session).where(eq(session.userId, id));
 				await deleteResetLinks(tx, id);
@@ -272,7 +272,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 		 * who can use the admin panel, and for visitors. Nothing else about the account changes.
 		 */
 		async setSuspended(id: string, suspended: boolean, by: CmsUser): Promise<void> {
-			if (id === by.id) throw new ContentError("You can't suspend yourself");
+			if (id === by.id) throw new ContentError(m.you_cant_suspend_yourself());
 
 			await db.transaction(async (tx) => {
 				if (suspended) await keepAnAdmin(tx, id);
@@ -281,7 +281,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 					.set({ suspended })
 					.where(and(eq(user.id, id), hasAccount))
 					.returning({ id: user.id });
-				if (!saved.length) throw new ContentError('This account no longer exists');
+				if (!saved.length) throw new ContentError(m.this_account_no_longer_exists());
 				if (suspended) await tx.delete(session).where(eq(session.userId, id));
 			});
 		},
@@ -291,7 +291,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 		 * backup codes. They can turn two-factor authentication on again. For users and visitors.
 		 */
 		async removeTwoFactor(id: string, by: CmsUser): Promise<void> {
-			if (id === by.id) throw new ContentError('Turn off your own on the account page');
+			if (id === by.id) throw new ContentError(m.turn_off_your_own_on_the_account());
 
 			await db.transaction(async (tx) => {
 				const saved = await tx
@@ -299,14 +299,14 @@ export function createUserService(db: Database, options: AuthOptions) {
 					.set({ twoFactorEnabled: false })
 					.where(and(eq(user.id, id), hasAccount))
 					.returning({ id: user.id });
-				if (!saved.length) throw new ContentError('This account no longer exists');
+				if (!saved.length) throw new ContentError(m.this_account_no_longer_exists());
 				await tx.delete(twoFactor).where(eq(twoFactor.userId, id));
 			});
 		},
 
 		/** Deletes an account, which also ends its sessions. What the user wrote stays. */
 		async remove(id: string, by: CmsUser): Promise<void> {
-			if (id === by.id) throw new ContentError("You can't remove yourself");
+			if (id === by.id) throw new ContentError(m.you_cant_remove_yourself());
 
 			await db.transaction(async (tx) => {
 				await keepAnAdmin(tx, id);
@@ -322,7 +322,7 @@ export function createUserService(db: Database, options: AuthOptions) {
 		if (!options.email) return { email, link };
 
 		try {
-			await options.email.send(invitationEmail(email, link));
+			await options.email.send(invitationEmail(email, link, getLanguage()));
 			return { email };
 		} catch (error) {
 			console.error('The CMS could not send an email:', error);
@@ -345,7 +345,7 @@ async function keepAnAdmin(tx: Pick<Database, 'select'>, id: string, role?: stri
 		.orderBy(user.id)
 		.for('update');
 	if (!admins.some((admin) => admin.id !== id)) {
-		throw new ContentError('There has to be at least one admin');
+		throw new ContentError(m.there_has_to_be_at_least_one());
 	}
 }
 
@@ -370,7 +370,7 @@ export async function changeAccount(
 				.from(user)
 				.where(and(eq(user.id, id), allowed))
 				.for('update');
-			if (!current) throw new ContentError('This account no longer exists');
+			if (!current) throw new ContentError(m.this_account_no_longer_exists());
 
 			const isNewEmail = values.email !== current.email;
 			await tx
@@ -380,7 +380,7 @@ export async function changeAccount(
 			if (isNewEmail) await deleteResetLinks(tx, id);
 		});
 	} catch (error) {
-		if (isUniqueViolation(error)) throw new FieldError('Another account has this email');
+		if (isUniqueViolation(error)) throw new FieldError(m.another_account_has_this_email());
 		throw error;
 	}
 }

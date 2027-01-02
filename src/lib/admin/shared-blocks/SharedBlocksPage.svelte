@@ -3,7 +3,8 @@
 	import BlocksIcon from '@lucide/svelte/icons/blocks';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { page } from '$app/state';
-	import { findBlock, type CmsConfig } from '../../core/config.js';
+	import { m } from '../../paraglide/messages.js';
+	import { getBlockLabel, type CmsConfig } from '../../core/config.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
@@ -71,14 +72,15 @@
 		/>
 	{:else if access.can('shared-blocks.edit')}
 		<Button.Root onclick={() => (choosing = true)}>
-			<PlusIcon data-icon="inline-start" /> New shared block
+			<PlusIcon data-icon="inline-start" />
+			{m.new_shared_block()}
 		</Button.Root>
 	{/if}
 {/snippet}
 
-<AdminPage title="Shared Blocks" fill>
+<AdminPage title={m.shared_blocks()} fill>
 	<Toolbar {actions}>
-		{#if list.total || query.search}<ListSearch label="Search shared blocks" />{/if}
+		{#if list.total || query.search}<ListSearch label={m.search_shared_blocks()} />{/if}
 	</Toolbar>
 
 	{#if list.total}
@@ -86,24 +88,24 @@
 			<Table.Header>
 				<Table.Row>
 					{#if canSelect}<SelectAll {selection} />{/if}
-					<SortHead label="Name" column="name" {query} start="name" />
-					<SortHead label="Block" column="type" {query} start="name" class="max-sm:hidden" />
+					<SortHead label={m.name()} column="name" {query} start="name" />
+					<SortHead label={m.block()} column="type" {query} start="name" class="max-sm:hidden" />
 					<SortHead
-						label="Pages"
+						label={m.pages()}
 						column="pages"
 						{query}
 						start="name"
 						class="text-right max-sm:hidden"
 					/>
-					<SortHead label="Status" column="status" {query} start="name" class="max-sm:hidden" />
-					<Table.Head><span class="sr-only">Actions</span></Table.Head>
+					<SortHead label={m.status()} column="status" {query} start="name" class="max-sm:hidden" />
+					<Table.Head><span class="sr-only">{m.actions()}</span></Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
 				{#each list.items as block (block.id)}
 					<SharedBlockRow
 						{block}
-						type={findBlock(config, block.type)?.definition.label ?? block.type}
+						type={getBlockLabel(config, block.type)}
 						selected={selection.has(block)}
 						onselect={canSelect ? (selected: boolean) => selection.set(block, selected) : undefined}
 						onduplicate={() => (dialog = { type: 'duplicate', block })}
@@ -115,14 +117,14 @@
 		</TablePanel>
 		<ListPagination {list} query={latest} />
 	{:else if query.search}
-		<p class="text-center text-subhead text-muted-foreground">No shared blocks found.</p>
+		<p class="text-center text-subhead text-muted-foreground">{m.no_shared_blocks_found()}</p>
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><BlocksIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>No shared blocks yet</EmptyState.Title>
+				<EmptyState.Title level={2}>{m.no_shared_blocks_yet()}</EmptyState.Title>
 				<EmptyState.Description>
-					Write a block once, and show it on as many pages as you like.
+					{m.write_a_block_once_and_show_it()}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>
@@ -131,7 +133,7 @@
 
 <BlockDialog
 	bind:open={choosing}
-	label="New shared block"
+	label={m.new_shared_block()}
 	{blocks}
 	onselect={(block: BlockDefinition) => (dialog = { type: 'create', block })}
 />

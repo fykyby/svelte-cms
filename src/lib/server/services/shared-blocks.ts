@@ -1,4 +1,6 @@
 import { asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
+import { getLabel } from '../../core/labels.js';
 import { findBlock, type CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
@@ -7,6 +9,7 @@ import {
 	type SharedContent
 } from '../../core/content.js';
 import { findMediaIds } from '../../core/fields.js';
+import { nameSome } from '../../core/seo.js';
 import { isSame } from '../../core/merge.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
@@ -80,9 +83,12 @@ const summary = {
 
 export function createSharedBlockService(db: Database, config: CmsConfig) {
 	/** What the admin calls the block. The database only knows its name. */
-	const typeLabel = sql`lower(coalesce(${JSON.stringify(
-		Object.fromEntries(config.blocks.map(({ definition }) => [definition.name, definition.label]))
-	)}::jsonb ->> (${info.type}), ${info.type}))`;
+	const getTypeLabel = () =>
+		sql`lower(coalesce(${JSON.stringify(
+			Object.fromEntries(
+				config.blocks.map(({ definition }) => [definition.name, getLabel(definition)])
+			)
+		)}::jsonb ->> (${info.type}), ${info.type}))`;
 
 	return {
 		/** The shared blocks by their name, which is also what a search looks for. */
@@ -96,7 +102,7 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 					.orderBy(
 						...sortBy(sort, {
 							name: sharedBlocks.name,
-							type: typeLabel,
+							type: getTypeLabel(),
 							pages: summary.pages,
 							status: statusRank(info.status)
 						}),
@@ -120,7 +126,7 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 				db,
 				config,
 				sql`${pages.draft} @> ${reference(id)}`,
-				'No page has this block yet'
+				m.no_page_has_this_block_yet()
 			);
 			return { ...block, data: draft.data, preview };
 		},
@@ -319,7 +325,7 @@ export async function holdShared(tx: Reader, ids: string[]): Promise<Map<string,
 		.for('share');
 
 	if (found.length < ids.length) {
-		throw new ContentError('A shared block on this page was deleted. Remove it from the page.');
+		throw new ContentError(m.a_shared_block_on_this_page_was());
 	}
 	return new Map(found.map(({ id, type }) => [id, type]));
 }
@@ -351,9 +357,7 @@ export async function publishNewShared(
 		// Pages can go live with blocks that are no longer in the config. Visitors don't see those.
 		if (published || !findBlock(config, saved.type)) continue;
 		if (!isAllowed) {
-			throw new ContentError(
-				`The shared block “${name}” was never published, and your role can't publish it`
-			);
+			throw new ContentError(m.the_shared_block_was_never_published_and({ name }));
 		}
 
 		const draft = validateShared(config, name, saved);
@@ -369,15 +373,13 @@ const findFiles = (config: CmsConfig, { type, data }: SharedContent) =>
 	findMediaIds(findBlock(config, type)?.definition.fields ?? {}, data);
 
 function describeUse(paths: string[]): string {
-	const named = paths.slice(0, MAX_NAMED_PAGES).join(', ');
-	const more = paths.length - MAX_NAMED_PAGES;
-	return `It is still used on ${named}${more > 0 ? ` and ${more} more` : ''}. Remove or detach it there, then save and publish those pages.`;
+	return m.it_is_still_used_on({ paths: nameSome(paths, MAX_NAMED_PAGES) });
 }
 
 function nameTaken(name: string): NameError {
-	return new NameError(`There is already a shared block named "${name}"`);
+	return new NameError(m.there_is_already_a_shared_block_named({ name }));
 }
 
 function gone(): ContentError {
-	return new ContentError('This shared block no longer exists');
+	return new ContentError(m.this_shared_block_no_longer_exists());
 }

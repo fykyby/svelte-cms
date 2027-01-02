@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import { editPageSchema, type PageSummary } from '../../core/page-settings.js';
 	import { editPage, listPages } from '../../remote/admin-pages.remote.js';
@@ -36,7 +37,7 @@
 		// Saving also updates `page`.
 		const { path: from, status } = page;
 		if (!(await form.submit().updates(listPages)) || !edit.result) return;
-		toast.success('Settings saved');
+		toast.success(m.settings_saved());
 
 		// Visitors only know the paths of live pages.
 		const to = edit.result.path;
@@ -56,9 +57,9 @@
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="flex flex-col sm:max-w-3xl">
 			<Dialog.Header>
-				<Dialog.Title>Page Settings</Dialog.Title>
+				<Dialog.Title>{m.page_settings()}</Dialog.Title>
 				<Dialog.Description>
-					Apart from the path, changes go live when you publish the page.
+					{m.apart_from_the_path_changes_go_live()}
 				</Dialog.Description>
 			</Dialog.Header>
 			<form {...form} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
@@ -67,7 +68,7 @@
 				<DialogScroll>
 					<PageFields collection={page.collection} fields={edit.fields} {config} {page} />
 					<section class="grid grid-cols-1 gap-4 border-t pt-6">
-						<h3 class="text-headline">Dates</h3>
+						<h3 class="text-headline">{m.dates()}</h3>
 						<SavedDates
 							createdAt={page.createdAt}
 							updatedAt={page.updatedAt}
@@ -76,7 +77,7 @@
 					</section>
 				</DialogScroll>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!edit.pending}>Save</Button.Root>
+					<Button.Root type="submit" loading={!!edit.pending}>{m.save()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		</Dialog.Content>

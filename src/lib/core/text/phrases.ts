@@ -1,5 +1,6 @@
+import { m } from '../../paraglide/messages.js';
 import type { Intent, SearchFocus } from '../search-focus.js';
-import { count, type TextFinding } from './findings.js';
+import type { TextFinding } from './findings.js';
 import type { Language } from './language.js';
 import type { PageText, TextPart } from './page-text.js';
 import { countWords, findWords } from './words.js';
@@ -120,23 +121,25 @@ export function findPlacements(
 	const isIn = (text: string) => hasPhrase(language, phrase, text);
 	const isWithin = (text: string) => findPhrase(language, phrase, text).length > 0;
 	return [
-		{ place: 'title', found: isIn(title), matters: true },
-		{ place: 'description', found: isIn(description), matters: true },
+		{ place: m.place_title(), found: isIn(title), matters: true },
+		{ place: m.place_description(), found: isIn(description), matters: true },
 		// Changing an address has a price, so it isn't worth it for this alone.
-		...(path === '/' ? [] : [{ place: 'address', found: isIn(toReadable(path)), matters: false }]),
-		{ place: 'headings', found: headings.some(({ text }) => isIn(text)), matters: true },
-		{ place: 'start of the text', found: intro.some(isWithin), matters: true },
+		...(path === '/'
+			? []
+			: [{ place: m.place_address(), found: isIn(toReadable(path)), matters: false }]),
+		{ place: m.place_headings(), found: headings.some(({ text }) => isIn(text)), matters: true },
+		{ place: m.place_start(), found: intro.some(isWithin), matters: true },
 		...(body.length > intro.length
 			? [
 					{
-						place: 'rest of the text',
+						place: m.place_rest(),
 						found: body.slice(intro.length).some(isWithin),
 						matters: false
 					}
 				]
 			: []),
 		// They should say what an image shows, whether that is the phrase or not.
-		...(alts.length ? [{ place: 'alt texts', found: alts.some(isIn), matters: false }] : [])
+		...(alts.length ? [{ place: m.place_alts(), found: alts.some(isIn), matters: false }] : [])
 	];
 }
 
@@ -146,7 +149,10 @@ export function describeMissing(phrase: string, placements: Placement[]): string
 	const places = missing.map(({ place }) => place);
 	const last = places.pop();
 	if (last === undefined) return;
-	return `“${phrase}” isn't in the ${places.length ? `${places.join(', ')} or ${last}` : last}`;
+	return m.phrase_isnt_in({
+		phrase,
+		places: places.length ? `${places.join(', ')}${m.or()}${last}` : last
+	});
 }
 
 /** What is wrong with how a page uses the phrases that it should be found for. */
@@ -167,27 +173,25 @@ export function findPhraseProblems(
 	const report = (text: string, excerpts: string[] = []) => problems.push({ text, excerpts });
 
 	if (words < MIN_WORDS[intent]) {
-		report(`Only ${count(words, 'word')}. Check that the page says all that people want to know`);
+		report(m.only_words({ count: words }));
 	}
 	const unused = more.filter((other) => !all.some((text) => hasPhrase(language, other, text)));
 	if (unused.length) {
-		report(`Not used yet: ${unused.map((other) => `“${other}”`).join(', ')}`);
+		report(m.not_used_yet({ phrases: unused.map((text) => m.quoted({ text })).join(', ') }));
 	}
 
 	for (const each of new Set([phrase, ...more].filter(Boolean))) {
 		const crowded = findCrowded(sentences, each, language);
-		if (crowded.length) report(`“${each}” is repeated so often that it reads badly`, crowded);
+		if (crowded.length) report(m.is_repeated_so_often_that_it_reads({ each }), crowded);
 		if (findPhrase(language, each, title).length > 1) {
-			report(`The title has “${each}” more than once`);
+			report(m.the_title_has_more_than_once({ each }));
 		}
 		if (findPhrase(language, each, description).length > MAX_IN_SENTENCE) {
-			report(`The description repeats “${each}”`);
+			report(m.the_description_repeats({ each }));
 		}
 		const repeated = alts.filter((alt) => hasPhrase(language, each, alt)).length;
 		if (repeated >= MIN_REPEATED_ALTS && repeated > alts.length / 2) {
-			report(
-				`${repeated} of ${alts.length} alt texts have “${each}”. They should say what each image shows`
-			);
+			report(m.of_alt_texts_have_they_should_say({ repeated, count: alts.length, each }));
 		}
 	}
 	return problems;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import UploadTask from './UploadTask.svelte';
 	import type { UploadQueue } from './upload-queue.svelte.js';
 
@@ -24,7 +25,7 @@
 </script>
 
 <div role="status" class="sr-only">
-	{#if queue.unfinished.length}Uploading {queue.unfinished.length} files{/if}
+	{#if queue.unfinished.length}{m.uploading_files({ count: queue.unfinished.length })}{/if}
 </div>
 
 {#each queue.active as { id, file, access } (id)}

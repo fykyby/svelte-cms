@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
+import { getItemNoun, getItemLabel, getLabel } from '../../core/labels.js';
 import type {
 	CollectionSummary,
 	ItemDraft,
@@ -109,7 +111,7 @@ function matchFirst(
 function requireEditable(config: CmsConfig, name: string): CollectionDefinition {
 	const collection = requireCollection(config, name);
 	if (collection.readOnly) {
-		throw new ContentError(`${collection.label} can only be viewed or deleted`);
+		throw new ContentError(m.can_only_be_viewed_or_deleted({ label: getLabel(collection) }));
 	}
 	return collection;
 }
@@ -146,15 +148,13 @@ export function createItemService(
 			]);
 			const byName = new Map(counts.map(({ name, count }) => [name, count]));
 
-			return (config.collections ?? [])
-				.filter(isVisible)
-				.map(({ name, label, private: isPrivate }) => ({
-					name,
-					label,
-					isPrivate,
-					items: byName.get(name) ?? 0,
-					path: templates.find((page) => page.name === name)?.path ?? null
-				}));
+			return (config.collections ?? []).filter(isVisible).map((collection) => ({
+				name: collection.name,
+				label: getLabel(collection),
+				isPrivate: collection.private,
+				items: byName.get(collection.name) ?? 0,
+				path: templates.find((page) => page.name === collection.name)?.path ?? null
+			}));
 		},
 
 		/**
@@ -382,7 +382,7 @@ export function createItemService(
 			if (!item) throw gone();
 			requireEditable(config, item.collection);
 			if (onlyDrafts && item.isLive && slug !== item.slug) {
-				throw new SlugError("Your role can't change the address of an item that is live");
+				throw new SlugError(m.your_role_cant_change_the_address_of());
 			}
 			try {
 				await update(id, { slug: checkSlug(slug) });
@@ -440,16 +440,18 @@ export function createItemService(
 		 * changes the relation in their drafts, and with `live` also in what visitors see.
 		 */
 		async relate({ id, collection, path, changes }: RelateItemsInput, by?: string): Promise<void> {
-			const { fields, itemLabel, label } = requireEditable(config, collection);
+			const definition = requireEditable(config, collection);
+			const { fields } = definition;
 			const field = Object.hasOwn(fields, path) ? fields[path] : undefined;
-			if (!isRelation(field)) throw new ContentError(`${label} have no relation "${path}"`);
+			if (!isRelation(field))
+				throw new ContentError(m.have_no_relation({ label: getLabel(definition), path }));
 
 			const { live } = changes;
 			const add = new Set(changes.add);
 			const ids = [...new Set([...add, ...changes.remove])];
 			if (!ids.length) return;
 			if (field.unique && add.size > 1) {
-				throw new ContentError(`Choose only one ${itemLabel.toLowerCase()}`);
+				throw new ContentError(m.choose_only_one({ itemNoun: getItemNoun(definition) }));
 			}
 
 			if (add.has(id)) throw pointsToItself({ path, field });
@@ -477,9 +479,9 @@ export function createItemService(
 				const relateContent = (content: StoredItem, chosen: boolean): StoredItem => {
 					const value = changeRelation(field, content.data[path], id, chosen);
 					if (!chosen && field.required && !readIds(field, value).length) {
-						const title = summarize(fields, content.data) ?? itemLabel;
-						const noun = field.collection.itemLabel.toLowerCase();
-						throw new ContentError(`“${title}” needs a ${noun}. Choose another one there instead`);
+						const title = summarize(fields, content.data) ?? getItemLabel(definition);
+						const noun = getItemNoun(field.collection);
+						throw new ContentError(m.needs_a_choose_another_one_there_instead({ title, noun }));
 					}
 					return { ...content, data: { ...content.data, [path]: value } };
 				};
@@ -664,9 +666,9 @@ export function createItemService(
 }
 
 function slugTaken(slug: string): SlugError {
-	return new SlugError(`There is already an item at "${slug}"`);
+	return new SlugError(m.there_is_already_an_item_at({ slug }));
 }
 
 function gone(): ContentError {
-	return new ContentError('This item no longer exists');
+	return new ContentError(m.this_item_no_longer_exists());
 }

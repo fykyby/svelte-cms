@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
+import { getItemLabel, getLabel } from '../../core/labels.js';
 import type { CmsConfig } from '../../core/config.js';
 import {
 	ContentError,
@@ -334,7 +335,8 @@ function toQuery<F extends Fields>(
 	collection: CollectionDefinition,
 	{ perPage = DEFAULT_PER_PAGE, orderBy, order = 'desc', filters = [], search }: ListOptions<F>
 ): ItemsQuery {
-	const { label, fields } = collection;
+	const { fields } = collection;
+	const label = getLabel(collection);
 	const searched = search?.fields ?? [];
 	const sorted = orderBy === undefined || isItemDate(orderBy) ? [] : [orderBy];
 	for (const key of [...sorted, ...searched]) {
@@ -368,9 +370,10 @@ function toQuery<F extends Fields>(
 
 /** Refuses fields that don't exist and values with mistakes. Fields without a value are left out. */
 function checkValues(
-	{ itemLabel, fields }: CollectionDefinition,
+	collection: CollectionDefinition,
 	input: Record<string, unknown>
 ): Record<string, unknown> {
+	const { fields } = collection;
 	const problems: string[] = [];
 	const values = Object.entries(input).flatMap(([key, value]) => {
 		if (value === undefined) return [];
@@ -386,7 +389,7 @@ function checkValues(
 		return [];
 	});
 	if (problems.length) {
-		throw new ContentError(`${itemLabel} is not valid. ${problems.join('; ')}`);
+		throw new ContentError(`${getItemLabel(collection)} is not valid. ${problems.join('; ')}`);
 	}
 	return Object.fromEntries(values);
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { ItemSummary } from '../../core/collections.js';
 	import { listItems, unpublishItem } from '../../remote/admin-collections.remote.js';
 	import { getAccess } from '../access.js';
@@ -19,7 +20,7 @@
 
 	const form = unpublish.enhance(async (form) => {
 		if (!(await form.submit().updates(listItems)) || !unpublish.result) return;
-		toast.success(`${item.title} is no longer live`);
+		toast.success(m.is_no_longer_live({ path: item.title }));
 		gone = unpublish.result.gone;
 		open = false;
 	});
@@ -36,17 +37,18 @@
 	<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<AlertDialog.Content>
 			<AlertDialog.Header>
-				<AlertDialog.Title>Unpublish {item.title}?</AlertDialog.Title>
+				<AlertDialog.Title>{m.unpublish_named({ path: item.title })}</AlertDialog.Title>
 				<AlertDialog.Description>
-					Visitors can't open it or see it in lists until you publish it again. Your saved draft
-					stays.
+					{m.visitors_cant_open_it_or_see_it()}
 				</AlertDialog.Description>
 			</AlertDialog.Header>
 			<form {...form}>
 				<input {...unpublish.fields.id.as('hidden', item.id)} />
 				<AlertDialog.Footer>
-					<AlertDialog.Cancel disabled={!!unpublish.pending}>Cancel</AlertDialog.Cancel>
-					<Button.Root type="submit" loading={!!unpublish.pending}>Unpublish item</Button.Root>
+					<AlertDialog.Cancel disabled={!!unpublish.pending}>{m.cancel()}</AlertDialog.Cancel>
+					<Button.Root type="submit" loading={!!unpublish.pending}>
+						{m.unpublish_item()}
+					</Button.Root>
 				</AlertDialog.Footer>
 			</form>
 		</AlertDialog.Content>

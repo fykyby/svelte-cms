@@ -4,6 +4,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import { sharedBlockPath } from '../../core/paths.js';
 	import type { SharedBlockSummary } from '../../core/shared-blocks.js';
 	import { getSharedBlockDraft } from '../../remote/admin-shared-blocks.remote.js';
@@ -46,7 +47,12 @@
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Button.Root {...props} variant="ghost" size="icon" aria-label="Actions for {block.name}">
+					<Button.Root
+						{...props}
+						variant="ghost"
+						size="icon"
+						aria-label={m.actions_for({ path: block.name })}
+					>
 						<EllipsisIcon />
 					</Button.Root>
 				{/snippet}
@@ -54,13 +60,17 @@
 			<DropdownMenu.Content align="end" class="w-48">
 				<PreviewItem draft={getSharedBlockDraft(block.id)} />
 				{#if access.can('shared-blocks.edit')}
-					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={onrename}><PencilIcon /> Rename</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onduplicate}>
+						<CopyIcon />
+						{m.duplicate_label()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onrename}><PencilIcon /> {m.rename()}</DropdownMenu.Item>
 				{/if}
 				{#if access.can('shared-blocks.delete')}
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-						<TrashIcon /> Delete
+						<TrashIcon />
+						{m.delete_()}
 					</DropdownMenu.Item>
 				{/if}
 			</DropdownMenu.Content>

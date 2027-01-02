@@ -1,4 +1,5 @@
 import { asc, inArray } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import { isId } from '../../core/fields.js';
 import type { Database } from '../db/index.js';
@@ -22,8 +23,6 @@ export async function checkFiles(tx: Pick<Database, 'select'>, ids: string[]): P
 
 	const hidden = files.find(({ access, upload }) => access === 'private' && !upload);
 	if (hidden) {
-		throw new ContentError(
-			`“${hidden.name}” is private, so visitors can't see it. Choose another file`
-		);
+		throw new ContentError(m.is_private_so_visitors_cant_see_it({ name: hidden.name }));
 	}
 }

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { Field, Input, Link, Select, Switch, Textarea } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel, getOptionLabel } from '../../core/labels.js';
 	import type { StoredRichText } from '../../core/rich-text.js';
 	import RelationControl from '../collections/RelationControl.svelte';
 	import RelationsControl from '../collections/RelationsControl.svelte';
@@ -8,7 +10,6 @@
 	import RichTextControl from '../rich-text/RichTextControl.svelte';
 	import type { Field as FieldDefinition } from '../../core/fields.js';
 	import { collectionPath } from '../../core/paths.js';
-	import { toLabel } from '../../core/labels.js';
 	import type { FieldIssues } from './editor-state.svelte.js';
 	import DateControl from './DateControl.svelte';
 	import ListControl from './ListControl.svelte';
@@ -131,11 +132,12 @@
 	<div class="grid gap-2">
 		<p class="text-subhead font-medium">{label}</p>
 		<p class="text-subhead text-muted-foreground">
-			Shows what is live in <Link.Root href={collectionPath(field.collection.name)}>
-				{field.collection.label}
+			{m.shows_what_is_live_in()}
+			<Link.Root href={collectionPath(field.collection.name)}>
+				{getLabel(field.collection)}
 			</Link.Root>, {field.paginated
-				? `${field.perPage} on each page`
-				: `at most ${field.perPage}`}.
+				? m.number_on_each_page({ count: field.perPage })
+				: m.at_most_number({ count: field.perPage })}.
 		</p>
 	</div>
 {:else if field.kind === 'bool'}
@@ -157,10 +159,12 @@
 			<DateControl kind={field.kind} bind:value={text.value} />
 		{:else if field.kind === 'select'}
 			<Select.Root type="single" bind:value={text.value}>
-				<Select.Trigger class="w-full">{toLabel(text.value)}</Select.Trigger>
+				<Select.Trigger class="w-full">{getOptionLabel(field, text.value)}</Select.Trigger>
 				<Select.Content>
 					{#each field.options as option (option)}
-						<Select.Item value={option} label={toLabel(option)}>{toLabel(option)}</Select.Item>
+						<Select.Item value={option} label={getOptionLabel(field, option)}>
+							{getOptionLabel(field, option)}
+						</Select.Item>
 					{/each}
 				</Select.Content>
 			</Select.Root>

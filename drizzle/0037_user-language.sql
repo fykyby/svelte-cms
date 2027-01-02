@@ -1,0 +1,1 @@
+ALTER TABLE "cms"."user" ADD COLUMN "language" text;

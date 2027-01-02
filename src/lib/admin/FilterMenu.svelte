@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string">
+	import { m } from '../paraglide/messages.js';
 	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import type { Snippet } from 'svelte';
@@ -37,7 +38,7 @@
 				(index) => onchange(options[Number(index)]?.value)
 			}
 		>
-			<DropdownMenu.RadioItem closeOnSelect value={ANY}>Any</DropdownMenu.RadioItem>
+			<DropdownMenu.RadioItem closeOnSelect value={ANY}>{m.any()}</DropdownMenu.RadioItem>
 			{#each options as option, index (option.value)}
 				<DropdownMenu.RadioItem closeOnSelect value={String(index)}>
 					<span class="truncate">{option.label}</span>

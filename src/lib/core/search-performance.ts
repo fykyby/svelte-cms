@@ -1,8 +1,14 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import { addressSchema } from './pagination.js';
 
 /** The periods that the admin panel offers, in days. They are whole weeks, as weekends are different. */
-export const SEARCH_PERIODS = { '7': '7 days', '28': '28 days', '91': '3 months', '364': '1 year' };
+export const SEARCH_PERIODS = {
+	'7': m.days_7,
+	'28': m.days_28,
+	'91': m.months_3,
+	'364': m.one_year
+};
 
 export type SearchPeriod = keyof typeof SEARCH_PERIODS;
 

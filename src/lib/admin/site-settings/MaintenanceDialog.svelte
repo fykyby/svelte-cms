@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, Field, Switch, Textarea, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { saveMaintenanceSchema, type MaintenanceSettings } from '../../core/site-settings.js';
 	import { saveMaintenance } from '../../remote/admin-site-settings.remote.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
@@ -27,8 +28,8 @@
 		const wasEnabled = current.enabled;
 		if (!(await form.submit()) || !save.result) return;
 
-		if (save.result.enabled === wasEnabled) toast.success('Maintenance message saved');
-		else toast.success(wasEnabled ? 'The site is back' : 'The site is in maintenance');
+		if (save.result.enabled === wasEnabled) toast.success(m.maintenance_message_saved());
+		else toast.success(wasEnabled ? m.the_site_is_back() : m.the_site_is_in_maintenance());
 		open = false;
 	});
 
@@ -41,9 +42,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Maintenance Mode</Dialog.Title>
+			<Dialog.Title>{m.maintenance_mode_title()}</Dialog.Title>
 			<Dialog.Description>
-				Visitors get this message instead of every page. The admin panel and previews keep working.
+				{m.visitors_get_this_message_instead_of_every()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} bind:this={element} class="grid gap-6" novalidate>
@@ -51,21 +52,21 @@
 			<Field.Root>
 				<div class="flex items-center gap-3">
 					<Switch.Root name={save.fields.enabled.as('checkbox').name} bind:checked={enabled} />
-					<Field.Label>Enable maintenance mode</Field.Label>
+					<Field.Label>{m.enable_maintenance_mode()}</Field.Label>
 				</div>
 			</Field.Root>
 			<FormField
-				label="Title"
+				label={m.title()}
 				{...save.fields.title.as('text', current.title)}
 				issues={save.fields.title.issues()}
 			/>
 			<Field.Root>
-				<Field.Label>Text</Field.Label>
+				<Field.Label>{m.text_of_link()}</Field.Label>
 				<Textarea.Root {...save.fields.text.as('text', current.text)} />
 				<Field.Error errors={save.fields.text.issues()?.map(({ message }) => message)} />
 			</Field.Root>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.save()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
@@ -73,9 +74,9 @@
 
 {#if confirming}
 	<ConfirmDialog
-		title="Turn on maintenance mode?"
-		description="Visitors can't see any page of the site until you turn it off again."
-		action="Turn on"
+		title={m.turn_on_maintenance_mode()}
+		description={m.visitors_cant_see_any_page_of_the()}
+		action={m.turn_on()}
 		destructive
 		onconfirm={turnOn}
 		onclose={() => (confirming = false)}

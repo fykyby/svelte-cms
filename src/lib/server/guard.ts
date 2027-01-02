@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { getRequestEvent } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import { withNext } from '../core/next-path.js';
 import { LOGIN_PATH, SIGN_UP_PATH } from '../core/paths.js';
 import {
@@ -29,7 +30,7 @@ export async function requireEditor(): Promise<AdminUser> {
 /** For what the browser does by itself in the background: anyone else gets an error, not another page. */
 export async function findEditor(): Promise<AdminUser> {
 	const user = await (await getServices()).auth.getUser(getRequestEvent());
-	if (!user?.role) error(401, 'Log in first');
+	if (!user?.role) error(401, m.log_in_first());
 	return { ...user, role: user.role };
 }
 
@@ -49,7 +50,7 @@ export async function findLogin(path: string, next: string): Promise<string | un
 	return withNext(visitors.options.signInPath, next);
 }
 
-const refuse = () => error(403, "Your role doesn't allow this");
+const refuse = () => error(403, m.your_role_doesnt_allow_this());
 
 /** For what only some roles allow. Any of the permissions is enough. */
 export async function requirePermission(...permissions: Permission[]): Promise<AdminUser> {
@@ -96,6 +97,6 @@ export const seesItems = (user: AdminUser) => (collection: GuardedCollection) =>
 /** For managing users and roles, which no other role can allow. */
 export async function requireAdmin(): Promise<AdminUser> {
 	const user = await requireEditor();
-	if (user.role !== ADMIN_ROLE) error(403, 'Only admins can do this');
+	if (user.role !== ADMIN_ROLE) error(403, m.only_admins_can_do_this());
 	return user;
 }

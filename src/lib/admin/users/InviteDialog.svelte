@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { inviteUserSchema } from '../../core/users.js';
 	import { inviteUser, listUsers } from '../../remote/admin-users.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -26,15 +27,15 @@
 			<InvitationSent sent={invite.result} ondone={() => (open = false)} />
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Invite User</Dialog.Title>
+				<Dialog.Title>{m.invite_user()}</Dialog.Title>
 				<Dialog.Description>
-					They get a link to choose their own name and password.
+					{m.they_get_a_link_to_choose_their()}
 				</Dialog.Description>
 			</Dialog.Header>
 			<form {...form} class="grid gap-6" novalidate>
 				<FormAlerts issues={invite.fields.issues()} />
 				<FormField
-					label="Email"
+					label={m.email()}
 					autocomplete="off"
 					{...invite.fields.email.as('email')}
 					issues={invite.fields.email.issues()}
@@ -45,7 +46,7 @@
 					issues={invite.fields.role.issues()}
 				/>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!invite.pending}>Invite</Button.Root>
+					<Button.Root type="submit" loading={!!invite.pending}>{m.invite()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		{/if}

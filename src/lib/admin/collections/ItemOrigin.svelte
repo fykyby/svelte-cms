@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { DescriptionList } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { ItemDraft } from '../../core/collections.js';
 	import SavedDates from '../SavedDates.svelte';
 
@@ -16,7 +17,7 @@
 	liveUpdatedAt={item.liveUpdatedAt}
 >
 	{#if item.owner}
-		<DescriptionList.Item term="Belongs to">
+		<DescriptionList.Item term={m.belongs_to()}>
 			{item.owner.name} ({item.owner.email})
 		</DescriptionList.Item>
 	{/if}

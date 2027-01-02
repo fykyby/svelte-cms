@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { INTENTS, type FocusTarget, type SearchFocus } from '../../core/search-focus.js';
 	import { findCollection } from '../../core/config.js';
 	import { getAccess } from '../access.js';
@@ -32,23 +33,29 @@
 
 <section class="grid grid-cols-1 gap-3">
 	<div class="flex items-center justify-between gap-3">
-		<h3 class="text-headline">Search Phrases</h3>
+		<h3 class="text-headline">{m.search_phrases()}</h3>
 		{#if canEdit}
 			<Button.Root variant="outline" size="sm" onclick={() => (editing = true)}>
-				{focus.phrase ? 'Edit' : 'Add'}
+				{focus.phrase ? m.edit() : m.add()}
 			</Button.Root>
 		{/if}
 	</div>
 	{#if focus.phrase}
 		<p class="font-medium break-words">{focus.phrase}</p>
 	{:else}
-		<p class="text-muted-foreground">Say what people should find this {target.kind} for.</p>
+		<p class="text-muted-foreground">
+			{m.say_what_people_should_find_this_for({ kind: target.kind })}
+		</p>
 	{/if}
 	{#if focus.more.length}
-		<p class="text-footnote break-words text-muted-foreground">Also {focus.more.join(', ')}</p>
+		<p class="text-footnote break-words text-muted-foreground">
+			{m.also_phrases({ phrases: focus.more.join(', ') })}
+		</p>
 	{/if}
 	{#if focus.intent}
-		<p class="text-footnote text-muted-foreground">People want to: {INTENTS[focus.intent]}</p>
+		<p class="text-footnote text-muted-foreground">
+			{m.people_want_to({ intents: INTENTS[focus.intent]() })}
+		</p>
 	{/if}
 	{@render children?.()}
 </section>

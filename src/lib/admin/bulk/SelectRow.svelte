@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { Checkbox, Table } from '@fykyby/svelte-ui';
 
 	interface Props {
@@ -15,6 +16,6 @@
 
 {#if onselect}
 	<Table.Cell class="w-0">
-		<Checkbox.Root aria-label="Select {name}" bind:checked={() => selected, onselect} />
+		<Checkbox.Root aria-label={m.select({ name })} bind:checked={() => selected, onselect} />
 	</Table.Cell>
 {/if}

@@ -3,6 +3,8 @@
 	import ListIcon from '@lucide/svelte/icons/list';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun } from '../../core/labels.js';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { editorPath, itemEditorPath, PAGES_PATH, previewPath } from '../../core/paths.js';
 	import type { PagePreview } from '../../core/preview.js';
@@ -14,7 +16,7 @@
 
 	const item = $derived(preview?.item);
 	const collection = $derived(item && findCollection(config, item.collection));
-	const noun = $derived(collection?.itemLabel.toLowerCase());
+	const noun = $derived(collection && getItemNoun(collection));
 
 	let choosing = $state(false);
 	/** Why the item that was chosen can't be shown. */
@@ -29,7 +31,7 @@
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route
 			else await goto(previewPath(target.path));
 		} catch {
-			problem = 'It could not be loaded';
+			problem = m.it_could_not_be_loaded();
 		}
 	}
 </script>
@@ -46,29 +48,35 @@
 	<Banner.Root
 		variant="floating"
 		role="region"
-		aria-label="Preview"
-		title="Preview"
+		aria-label={m.preview()}
+		title={m.preview()}
 		class="pointer-events-auto shadow-lg"
 		dismissible
-		dismissLabel="Hide the preview bar"
+		dismissLabel={m.hide_the_preview_bar()}
 	>
-		Includes all saved drafts, also those of other pages.
+		{m.includes_all_saved_drafts()}
 		<span role="status">
 			{#if problem}
-				<span class="block text-destructive-text">The {noun} can't be shown. {problem}.</span>
+				<span class="block text-destructive-text">
+					{m.cant_be_shown_problem({ noun: noun ?? '', problem })}
+				</span>
 			{/if}
 		</span>
 		{#snippet actions()}
 			{#if item}
 				<Button.Root size="sm" variant="outline" onclick={() => (choosing = true)}>
-					<ListIcon data-icon="inline-start" /> Show another {noun}
+					<ListIcon data-icon="inline-start" />
+					{m.show_another({ noun: noun ?? '' })}
 				</Button.Root>
-				{@render edit(`Edit ${noun}`, itemEditorPath(item.collection, item.id))}
+				{@render edit(
+					m.edit_item_noun({ noun: noun ?? '' }),
+					itemEditorPath(item.collection, item.id)
+				)}
 			{/if}
 			{#if preview}
-				{@render edit('Edit page', editorPath(preview.page, { search: '', page: 1 }))}
+				{@render edit(m.edit_page(), editorPath(preview.page, { search: '', page: 1 }))}
 			{:else}
-				<Button.Root href={PAGES_PATH} size="sm" variant="outline">All pages</Button.Root>
+				<Button.Root href={PAGES_PATH} size="sm" variant="outline">{m.all_pages()}</Button.Root>
 			{/if}
 		{/snippet}
 	</Banner.Root>

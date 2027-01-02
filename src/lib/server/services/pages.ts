@@ -1,5 +1,6 @@
 import { and, asc, eq, exists, inArray, isNotNull, isNull, not, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { m } from '../../paraglide/messages.js';
 import {
 	findBlock,
 	findCollection,
@@ -442,7 +443,7 @@ export function createPageService(
 			if (!page) throw gone();
 			const newPath = checkPath(config, path, page.collection);
 			if (onlyDrafts && page.isLive && newPath !== page.path) {
-				throw new PathError("Your role can't change the address of a page that is live");
+				throw new PathError(m.your_role_cant_change_the_address_of_a());
 			}
 
 			try {
@@ -614,9 +615,7 @@ export function createPageService(
 				.from(pages)
 				.where(and(eq(pages.id, id), isErrorPage));
 			if (used) {
-				throw new ContentError(
-					'Visitors get this page when something is wrong. Choose another one in the site settings first'
-				);
+				throw new ContentError(m.visitors_get_this_page_when_something_is());
 			}
 			const path = await getLivePath(id);
 			await db.delete(pages).where(eq(pages.id, id));
@@ -817,16 +816,14 @@ export function createPageService(
 
 function checkPath(config: CmsConfig, path: string, collection: string | null): string {
 	const problem = findTemplatePathProblem(path);
-	if (problem) throw new ContentError(`"${path}" can't be used as a path. ${problem}`);
+	if (problem) throw new ContentError(m.cant_be_used_as_a_path({ path, problem }));
 
 	const normalized = normalizePath(path);
 	if (collection && !isTemplatePath(normalized)) {
-		throw new PathError('End the path with /[slug], which stands for the slug of each item');
+		throw new PathError(m.end_the_path_with_slug_which_stands());
 	}
 	if (!collection && isTemplatePath(normalized)) {
-		throw new PathError(
-			'Only a page that shows the items of a collection can have [slug] in its path'
-		);
+		throw new PathError(m.only_a_page_that_shows_the_items());
 	}
 	const definition = collection && findCollection(config, collection);
 	const relationProblem = definition && findPathRelationProblem(normalized, definition);
@@ -836,18 +833,18 @@ function checkPath(config: CmsConfig, path: string, collection: string | null): 
 
 function requirePublic(config: CmsConfig, collection: string): void {
 	if (!findPublicCollection(config, collection)) {
-		throw new ContentError(`No page can show the items of "${collection}"`);
+		throw new ContentError(m.no_page_can_show_the_items_of({ collection }));
 	}
 }
 
 function collectionTaken(): ContentError {
-	return new ContentError('This collection already has a page for its items');
+	return new ContentError(m.this_collection_already_has_a_page_for());
 }
 
 function gone(): ContentError {
-	return new ContentError('This page no longer exists');
+	return new ContentError(m.this_page_no_longer_exists());
 }
 
 function pathTaken(path: string): PathError {
-	return new PathError(`There is already a page at "${path}"`);
+	return new PathError(m.there_is_already_a_page_at({ path }));
 }

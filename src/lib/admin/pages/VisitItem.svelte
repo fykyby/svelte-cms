@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { DropdownMenu } from '@fykyby/svelte-ui';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 
@@ -9,6 +10,6 @@
 <DropdownMenu.Item>
 	{#snippet child({ props })}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app owns the route -->
-		<a {...props} href={path} target="_blank"><ExternalLinkIcon /> Visit page</a>
+		<a {...props} href={path} target="_blank"><ExternalLinkIcon /> {m.visit_page()}</a>
 	{/snippet}
 </DropdownMenu.Item>

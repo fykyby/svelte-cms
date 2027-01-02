@@ -1,3 +1,5 @@
+import { m } from '../paraglide/messages.js';
+
 /** Where a file, an item or a page is used, drafts included. */
 export interface Usage {
 	pages: string[];
@@ -25,13 +27,15 @@ export function describeUsage({
 	seoSettings
 }: Usage): string {
 	const places = [
-		...(siteSettings ? ['the site settings'] : []),
-		...(seoSettings ? ['the SEO settings'] : []),
-		...layouts.map((label) => `the ${label} layout`),
-		...sharedBlocks.map((name) => `the shared block “${name}”`),
-		...items.map((item) => `the ${item}`),
+		...(siteSettings ? [m.usage_site_settings()] : []),
+		...(seoSettings ? [m.usage_seo_settings()] : []),
+		...layouts.map((label) => m.usage_layout({ label })),
+		...sharedBlocks.map((name) => m.usage_shared_block({ name })),
+		...items.map((item) => m.usage_item({ item })),
 		...pages
 	];
 	const more = places.length - MAX_PLACES;
-	return [...places.slice(0, MAX_PLACES), ...(more > 0 ? [`and ${more} more`] : [])].join(', ');
+	return [...places.slice(0, MAX_PLACES), ...(more > 0 ? [m.and_more({ count: more })] : [])].join(
+		', '
+	);
 }

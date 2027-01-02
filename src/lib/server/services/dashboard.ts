@@ -1,5 +1,7 @@
 import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
-import { findCollection, type CmsConfig } from '../../core/config.js';
+import { m } from '../../paraglide/messages.js';
+import { getLabel } from '../../core/labels.js';
+import { findCollection, findLayout, type CmsConfig } from '../../core/config.js';
 import type {
 	ChangedContent,
 	ContentCount,
@@ -77,18 +79,18 @@ export function createDashboardService(db: Database, config: CmsConfig) {
 		});
 
 		return [
-			toCount({ kind: 'page' }, 'Pages', ofPages[0]),
-			...collections.filter(isVisible).map(({ name, label, private: isPrivate }) =>
+			toCount({ kind: 'page' }, m.pages(), ofPages[0]),
+			...collections.filter(isVisible).map((found) =>
 				toCount(
-					{ kind: 'item', collection: name },
-					label,
-					ofItems.find(({ collection }) => collection === name),
-					isPrivate
+					{ kind: 'item', collection: found.name },
+					getLabel(found),
+					ofItems.find(({ collection }) => collection === found.name),
+					found.private
 				)
 			),
-			toCount({ kind: 'sharedBlock' }, 'Shared Blocks', ofSharedBlocks[0]),
+			toCount({ kind: 'sharedBlock' }, m.shared_blocks(), ofSharedBlocks[0]),
 			// Those without any content yet have no row.
-			{ ...toCount({ kind: 'layout' }, 'Layouts', ofLayouts[0]), total: config.layouts.length }
+			{ ...toCount({ kind: 'layout' }, m.layouts(), ofLayouts[0]), total: config.layouts.length }
 		];
 	}
 
@@ -148,29 +150,30 @@ export function createDashboardService(db: Database, config: CmsConfig) {
 		]);
 
 		return [
-			...ofPages.map((row) => ({ ...row, kind: 'page' as const, label: 'Page' })),
+			...ofPages.map((row) => ({ ...row, kind: 'page' as const, label: m.page() })),
 			...ofItems.map(({ slug, draft, ...row }) => {
 				const collection = findCollection(config, row.collection);
 				return {
 					...row,
 					kind: 'item' as const,
-					label: collection?.label ?? row.collection,
+					label: collection ? getLabel(collection) : row.collection,
 					title: summarize(collection?.fields ?? {}, draft.data) ?? slug
 				};
 			}),
 			...ofSharedBlocks.map((row) => ({
 				...row,
 				kind: 'sharedBlock' as const,
-				label: 'Shared block'
+				label: m.shared_block_label()
 			})),
-			...ofLayouts.map((row) => ({
-				...row,
-				kind: 'layout' as const,
-				label: 'Layout',
-				title:
-					config.layouts.find(({ definition }) => definition.name === row.id)?.definition.label ??
-					row.id
-			}))
+			...ofLayouts.map((row) => {
+				const layout = findLayout(config, row.id);
+				return {
+					...row,
+					kind: 'layout' as const,
+					label: m.layout_label(),
+					title: layout ? getLabel(layout.definition) : row.id
+				};
+			})
 		]
 			.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
 			.slice(0, MAX_LATEST);

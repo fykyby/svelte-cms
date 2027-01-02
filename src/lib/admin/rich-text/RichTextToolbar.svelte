@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { Button, Separator } from '@fykyby/svelte-ui';
 	import BoldIcon from '@lucide/svelte/icons/bold';
 	import Heading2Icon from '@lucide/svelte/icons/heading-2';
@@ -48,49 +49,49 @@
 		return [
 			[
 				{
-					label: 'Bold',
+					label: m.bold(),
 					Icon: BoldIcon,
 					onclick: run((chain) => chain.toggleBold()),
 					active: editor.isActive('bold')
 				},
 				{
-					label: 'Italic',
+					label: m.italic(),
 					Icon: ItalicIcon,
 					onclick: run((chain) => chain.toggleItalic()),
 					active: editor.isActive('italic')
 				},
-				{ label: 'Link', Icon: LinkIcon, onclick: onlink, active: editor.isActive('link') }
+				{ label: m.link(), Icon: LinkIcon, onclick: onlink, active: editor.isActive('link') }
 			],
 			[
-				{ label: 'Heading', Icon: Heading2Icon, ...heading(2) },
-				{ label: 'Subheading', Icon: Heading3Icon, ...heading(3) }
+				{ label: m.heading(), Icon: Heading2Icon, ...heading(2) },
+				{ label: m.subheading(), Icon: Heading3Icon, ...heading(3) }
 			],
 			[
 				{
-					label: 'Bulleted list',
+					label: m.bulleted_list(),
 					Icon: ListIcon,
 					onclick: run((chain) => chain.toggleBulletList()),
 					active: editor.isActive('bulletList')
 				},
 				{
-					label: 'Numbered list',
+					label: m.numbered_list(),
 					Icon: ListOrderedIcon,
 					onclick: run((chain) => chain.toggleOrderedList()),
 					active: editor.isActive('orderedList')
 				},
 				{
-					label: 'Quote',
+					label: m.quote(),
 					Icon: QuoteIcon,
 					onclick: run((chain) => chain.toggleBlockquote()),
 					active: editor.isActive('blockquote')
 				}
 			],
-			onimage ? [{ label: 'Add image', Icon: ImageIcon, onclick: onimage }] : []
+			onimage ? [{ label: m.add_image(), Icon: ImageIcon, onclick: onimage }] : []
 		].filter((group) => group.length);
 	});
 
 	/** The Tab key goes to one button. The arrow keys lead to the others. */
-	let current = $state('Bold');
+	let current = $state<string>(m.bold());
 
 	function move(event: KeyboardEvent & { currentTarget: HTMLElement }) {
 		const buttons = [...event.currentTarget.querySelectorAll('button')];
@@ -110,7 +111,7 @@
 <div
 	role="toolbar"
 	tabindex="-1"
-	aria-label="Format {label}"
+	aria-label={m.format_label({ label })}
 	class="sticky top-30 z-10 flex flex-wrap items-center gap-1 rounded-field border bg-card p-1 cms-fill:top-0"
 	onkeydown={move}
 >

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { UserSummary } from '../../core/users.js';
 	import { cancelInvitation, listUsers } from '../../remote/admin-users.remote.js';
 
@@ -12,7 +13,7 @@
 
 	const form = cancel.enhance(async (form) => {
 		if (!(await form.submit().updates(listUsers)) || !cancel.result) return;
-		toast.success('Invitation canceled');
+		toast.success(m.invitation_canceled());
 		open = false;
 	});
 </script>
@@ -20,17 +21,17 @@
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Cancel this invitation?</AlertDialog.Title>
+			<AlertDialog.Title>{m.cancel_this_invitation()}</AlertDialog.Title>
 			<AlertDialog.Description>
-				The link that {invited.email} got stops working.
+				{m.the_link_that_got_stops_working({ email: invited.email })}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>
 			<input {...cancel.fields.id.as('hidden', invited.id)} />
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!cancel.pending}>Keep</AlertDialog.Cancel>
+				<AlertDialog.Cancel disabled={!!cancel.pending}>{m.keep()}</AlertDialog.Cancel>
 				<Button.Root type="submit" variant="destructive" loading={!!cancel.pending}>
-					Cancel invitation
+					{m.cancel_invitation()}
 				</Button.Root>
 			</AlertDialog.Footer>
 		</form>

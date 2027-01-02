@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import { bulkSchema } from './bulk.js';
 import { listSchema } from './pagination.js';
 import { uploadedFile } from './uploaded-file.js';
@@ -10,7 +11,11 @@ export const MEDIA_FILES_PATH = '/_/media';
  * Who can open a file: everyone, everyone who is logged in, or only those who can use the admin panel,
  * and the user it belongs to if a visitor uploaded it.
  */
-export const MEDIA_ACCESS = { public: 'Public', 'logged-in': 'Logged in', private: 'Private' };
+export const MEDIA_ACCESS = {
+	public: m.public_access,
+	'logged-in': m.logged_in_access,
+	private: m.private_access
+};
 
 export type MediaAccess = keyof typeof MEDIA_ACCESS;
 
@@ -60,25 +65,25 @@ export interface MediaItem extends CmsFile {
 export const mediaIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
 export const MEDIA_ORDERS = {
-	newest: 'Newest first',
-	oldest: 'Oldest first',
-	name: 'Name: A to Z',
-	'name-desc': 'Name: Z to A',
-	largest: 'Largest first',
-	smallest: 'Smallest first'
+	newest: m.newest_first,
+	oldest: m.oldest_first,
+	name: m.name_a_to_z,
+	'name-desc': m.name_z_to_a,
+	largest: m.largest_first,
+	smallest: m.smallest_first
 };
 
 export type MediaOrder = keyof typeof MEDIA_ORDERS;
 
 /** What the library can be filtered by. `other` is for files that are none of the others. */
 export const MEDIA_TYPES = {
-	image: 'Images',
-	video: 'Videos',
-	audio: 'Audio',
-	pdf: 'PDFs',
-	document: 'Documents',
-	archive: 'Archives',
-	other: 'Other files'
+	image: m.images,
+	video: m.videos,
+	audio: m.audio,
+	pdf: m.pdfs,
+	document: m.documents,
+	archive: m.archives,
+	other: m.other_files
 };
 
 export type MediaType = keyof typeof MEDIA_TYPES;
@@ -100,12 +105,16 @@ export const MEDIA_EXTENSIONS: Record<Exclude<MediaType, 'other'>, string[]> = {
 	archive: ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz']
 };
 
-export const MEDIA_USAGES = { used: 'Used', unused: 'Not used' };
+export const MEDIA_USAGES = { used: m.used, unused: m.not_used };
 
 /** Only images have an alt text. Those that are only decoration don't need one. */
-export const MEDIA_ALTS = { empty: 'Missing', filled: 'Filled in', decorative: 'Not needed' };
+export const MEDIA_ALTS = {
+	empty: m.alt_missing,
+	filled: m.alt_filled_in,
+	decorative: m.alt_not_needed
+};
 
-const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
+const keysOf = <T extends string>(labels: Record<T, () => string>) => Object.keys(labels) as T[];
 
 const accessSchema = v.picklist(keysOf(MEDIA_ACCESS));
 
@@ -139,7 +148,7 @@ export const uploadMediaSchema = v.object({
 	/** Ignored for a replacement, which visitors can open if they could open the old file. */
 	access: v.optional(accessSchema, 'public'),
 	/** How large it can be depends on the app, so the media service checks that. */
-	file: v.pipe(uploadedFile(), v.minSize(1, 'This file is empty'))
+	file: v.pipe(uploadedFile(), v.minSize(1, m.this_file_is_empty))
 });
 
 export const updateMediaSchema = v.object({
@@ -147,11 +156,11 @@ export const updateMediaSchema = v.object({
 	name: v.pipe(
 		v.string(),
 		v.trim(),
-		v.nonEmpty('Enter a name'),
-		v.maxLength(200, 'Use a shorter name')
+		v.nonEmpty(m.enter_a_name_for_it),
+		v.maxLength(200, m.use_a_shorter_name)
 	),
 	/** Only images have it. */
-	alt: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')), ''),
+	alt: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500, m.use_at_most_500_characters)), ''),
 	/** Missing in a form while its switch is off. */
 	decorative: v.optional(v.boolean(), false),
 	/** Stays as it is without it. */
@@ -168,13 +177,13 @@ export const saveAltsSchema = v.object({
 		v.string(),
 		v.parseJson(),
 		v.array(v.omit(updateMediaSchema, ['name', 'access'])),
-		v.minLength(1, 'Change something first'),
-		v.maxLength(1000, 'Change fewer at once')
+		v.minLength(1, m.change_something_first),
+		v.maxLength(1000, m.change_fewer_at_once)
 	)
 });
 
 export function describeUploadLimit(bytes: number): string {
-	return `Use a file of up to ${formatBytes(bytes)}`;
+	return m.use_a_file_of_up_to({ bytes: formatBytes(bytes) });
 }
 
 export function formatBytes(bytes: number): string {

@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import {
 	discardLayoutDraftSchema,
 	publishLayoutSchema,
@@ -21,7 +22,7 @@ export const getLayoutDraft = query(v.string(), async (name) => {
 	await requireEditor();
 	const layout = await (await getServices()).layouts.getDraft(name);
 
-	if (!layout) error(404, 'Layout not found');
+	if (!layout) error(404, m.layout_not_found());
 	return layout;
 });
 

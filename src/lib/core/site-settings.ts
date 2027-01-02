@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import type { StoredLocation } from './locations.js';
 import type { PageCacheSettings } from './page-cache.js';
 import type { PageStatus } from './page-settings.js';
@@ -42,7 +43,7 @@ export const DEFAULT_HOME_LABEL = 'Home';
 export const saveHomeLabelSchema = v.object({
 	/** Empty for the default. */
 	label: v.optional(
-		v.pipe(v.string(), v.trim(), v.maxLength(100, 'Use at most 100 characters')),
+		v.pipe(v.string(), v.trim(), v.maxLength(100, m.use_at_most_100_characters)),
 		''
 	)
 });
@@ -80,13 +81,13 @@ export const DEFAULT_MAINTENANCE_MESSAGE: MaintenanceMessage = {
 export const saveMaintenanceSchema = v.object({
 	enabled: v.optional(v.boolean(), false),
 	title: v.pipe(
-		v.string('Enter a title'),
+		v.string(m.enter_a_title),
 		v.trim(),
-		v.nonEmpty('Enter a title'),
-		v.maxLength(200, 'Use at most 200 characters')
+		v.nonEmpty(m.enter_a_title),
+		v.maxLength(200, m.use_at_most_200_characters)
 	),
 	text: v.optional(
-		v.pipe(v.string(), v.trim(), v.maxLength(1000, 'Use at most 1000 characters')),
+		v.pipe(v.string(), v.trim(), v.maxLength(1000, m.use_at_most_1000_characters)),
 		''
 	)
 });
@@ -101,8 +102,8 @@ const verificationCode = v.optional(
 		v.string(),
 		v.trim(),
 		v.transform((text) => /\bcontent=["']([^"']*)["']/i.exec(text)?.[1]?.trim() ?? text),
-		v.regex(/^[\w=.-]*$/, 'Paste only the code, or the whole <meta> tag'),
-		v.maxLength(200, 'This code is too long')
+		v.regex(/^[\w=.-]*$/, m.paste_only_the_code_or_the_whole),
+		v.maxLength(200, m.this_code_is_too_long)
 	),
 	''
 );

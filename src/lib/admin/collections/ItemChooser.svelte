@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Checkbox, DropdownMenu } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import type { ItemRow, ListItemsQuery } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { ITEM_ORDERS, type ItemOrder } from '../../core/item-lists.js';
@@ -70,8 +72,8 @@
 	/** What someone checks here stays where it is, so that no row moves away under the pointer. */
 	const groups = $derived(
 		[
-			{ label: 'Chosen already', items: list.items.filter(({ isFirst }) => isFirst) },
-			{ label: 'Others', items: list.items.filter(({ isFirst }) => !isFirst) }
+			{ label: m.chosen_already(), items: list.items.filter(({ isFirst }) => isFirst) },
+			{ label: m.others(), items: list.items.filter(({ isFirst }) => !isFirst) }
 		].filter(({ items }) => items.length)
 	);
 	const isGrouped = $derived(list.items.some(({ isFirst }) => isFirst));
@@ -105,7 +107,7 @@
 
 <div class="flex items-center gap-2">
 	<SearchInput
-		label="Search {collection.label}"
+		label={m.search({ label: getLabel(collection) })}
 		class="max-w-none min-w-0"
 		bind:text
 		onsearch={(next: string) => {
@@ -124,7 +126,7 @@
 				closeOnSelect
 				bind:checked={() => chosenFirst, (value) => sort(order, value)}
 			>
-				Chosen ones at the top
+				{m.chosen_ones_at_the_top()}
 			</DropdownMenu.CheckboxItem>
 		{/if}
 	</SortMenu>
@@ -144,7 +146,7 @@
 					}
 					indeterminate={chosen.length > 0 && chosen.length < enabled.length}
 				/>
-				All on this page
+				{m.all_on_this_page()}
 			</label>
 		{/if}
 		<div class="divide-y">
@@ -155,7 +157,7 @@
 							{label}
 						</p>
 					{/if}
-					<ul aria-label={isGrouped ? label : collection.label}>
+					<ul aria-label={isGrouped ? label : getLabel(collection)}>
 						{#each items as item (item.id)}
 							<li>
 								{#if multiple}
@@ -187,7 +189,7 @@
 	</DialogScroll>
 {:else}
 	<p class="text-center text-subhead text-muted-foreground">
-		{search ? 'Nothing found.' : `Nothing in ${collection.label} yet.`}
+		{search ? m.nothing_found() : m.nothing_in_yet({ label: getLabel(collection) })}
 	</p>
 {/if}
 <ListPagination {list} onchange={open} />

@@ -2,6 +2,7 @@
 	import { Button, Checkbox, Field, Input, Table, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { m } from '../../paraglide/messages.js';
 	import { ROLES_PATH } from '../../core/paths.js';
 	import {
 		ACTIONS,
@@ -23,10 +24,10 @@
 	let { role }: { role: Role } = $props();
 
 	const LABELS: Record<Action, string> = {
-		view: 'View',
-		edit: 'Edit',
-		publish: 'Publish',
-		delete: 'Delete'
+		view: m.view_action(),
+		edit: m.edit(),
+		publish: m.publish(),
+		delete: m.delete_()
 	};
 	const groups = listPermissionAreas(getConfig().collections ?? []);
 
@@ -65,7 +66,7 @@
 		const sent = content;
 		if (!(await form.submit()) || !save.result) return;
 		saved = sent;
-		toast.success('Role saved');
+		toast.success(m.role_saved());
 	});
 </script>
 
@@ -73,11 +74,15 @@
 
 {#snippet actions()}
 	<Button.Root type="submit" form={uid} disabled={content === saved} loading={!!save.pending}>
-		Save
+		{m.save()}
 	</Button.Root>
 {/snippet}
 
-<AdminPage title="Role: {role.name}" back={{ href: ROLES_PATH, label: 'Back to roles' }} fill>
+<AdminPage
+	title={m.role_title({ name: role.name })}
+	back={{ href: ROLES_PATH, label: m.back_to_roles() }}
+	fill
+>
 	<Toolbar {actions} docked />
 	<form {...form} id={uid} class="grid max-w-(--reading-width) gap-6" novalidate>
 		<FormAlerts issues={save.fields.issues()} />
@@ -85,14 +90,14 @@
 		<input {...save.fields.id.as('hidden', role.id)} />
 		<input {...save.fields.permissions.as('hidden', permissions)} />
 		<Field.Root>
-			<Field.Label>Name</Field.Label>
+			<Field.Label>{m.name()}</Field.Label>
 			<Input.Root
 				name={save.fields.name.as('text').name}
 				autocomplete="off"
 				bind:value={() => name, (value) => (name = String(value ?? ''))}
 			/>
 			<Field.Description>
-				Changes work at once for everyone with this role. All roles can see what isn't private.
+				{m.changes_work_at_once_for_everyone_with()}
 			</Field.Description>
 			<Field.Error errors={save.fields.name.issues()?.map(({ message }) => message)} />
 		</Field.Root>
@@ -101,7 +106,7 @@
 	<TablePanel>
 		<Table.Header>
 			<Table.Row>
-				<Table.Head>What</Table.Head>
+				<Table.Head>{m.what()}</Table.Head>
 				{#each ACTIONS as action (action)}
 					<Table.Head class="text-center max-sm:px-1">{LABELS[action]}</Table.Head>
 				{/each}

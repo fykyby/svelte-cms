@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import { sharedBlockPath } from '../../core/paths.js';
 	import { createSharedBlockSchema } from '../../core/shared-blocks.js';
@@ -19,7 +21,7 @@
 
 	const form = create.preflight(createSharedBlockSchema).enhance(async (form) => {
 		if (!(await form.submit().updates()) || !create.result) return;
-		toast.success('Shared block created');
+		toast.success(m.shared_block_created());
 		created = create.result.id;
 		open = false;
 	});
@@ -34,10 +36,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>New Shared Block</Dialog.Title>
+			<Dialog.Title>{m.new_shared_block_title()}</Dialog.Title>
 			<Dialog.Description>
-				The content of this “{block.label}” block is the same on every page you add it to. Visitors
-				never see its name.
+				{m.the_content_of_this_block_is_the({ label: getLabel(block) })}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
@@ -46,12 +47,12 @@
 			/>
 			<input {...create.fields.type.as('hidden', block.name)} />
 			<FormField
-				label="Name"
+				label={m.name()}
 				{...create.fields.name.as('text')}
 				issues={create.fields.name.issues()}
 			/>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!create.pending}>Create block</Button.Root>
+				<Button.Root type="submit" loading={!!create.pending}>{m.create_block()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

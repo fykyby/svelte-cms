@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { findFieldIssues, readFields } from '../../core/fields.js';
 	import { LOCATIONS_FIELDS, type StoredLocation } from '../../core/locations.js';
 	import { saveLocations } from '../../remote/admin-site-settings.remote.js';
@@ -26,7 +27,7 @@
 		tried = true;
 		if (Object.keys(issues).length) return showMistakes(() => element);
 		if (!(await submitDraft(form)) || !save.result) return;
-		toast.success('Locations saved');
+		toast.success(m.locations_saved());
 		open = false;
 	});
 </script>
@@ -34,10 +35,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Locations</Dialog.Title>
+			<Dialog.Title>{m.locations()}</Dialog.Title>
 			<Dialog.Description>
-				Where customers can come, and when. Search engines get them with the home page. How visitors
-				see them is up to the site's code.
+				{m.where_customers_can_come_and_when_search()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form
@@ -51,7 +51,7 @@
 				<FieldsForm fields={LOCATIONS_FIELDS} bind:values issues={tried ? issues : {}} />
 			</DialogScroll>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.save()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

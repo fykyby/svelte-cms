@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { changeEmailSchema } from '../../core/credentials.js';
 	import { changeEmail } from '../../remote/auth.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -22,32 +23,31 @@
 	<Dialog.Content class="sm:max-w-md">
 		{#if change.result}
 			<Dialog.Header>
-				<Dialog.Title>Check Your Email</Dialog.Title>
+				<Dialog.Title>{m.check_your_email()}</Dialog.Title>
 				<Dialog.Description>
-					Open the link we sent to {change.result.email} within an hour. Until then, you log in with your
-					old email.
+					{m.open_the_link_we_sent_to_email({ email: change.result.email })}
 				</Dialog.Description>
 			</Dialog.Header>
 			<Dialog.Footer>
-				<Button.Root onclick={() => (open = false)}>Done</Button.Root>
+				<Button.Root onclick={() => (open = false)}>{m.done()}</Button.Root>
 			</Dialog.Footer>
 		{:else}
 			<Dialog.Header>
-				<Dialog.Title>Edit Email</Dialog.Title>
+				<Dialog.Title>{m.edit_email()}</Dialog.Title>
 				<Dialog.Description>
-					We'll send a link to the new address. Open it and enter your password to confirm.
+					{m.well_send_a_link_to_the_new()}
 				</Dialog.Description>
 			</Dialog.Header>
 			<form {...form} class="grid gap-6" novalidate>
 				<FormAlerts issues={change.fields.issues()} />
 				<FormField
-					label="New email"
+					label={m.new_email()}
 					autocomplete="email"
 					{...change.fields.email.as('email')}
 					issues={change.fields.email.issues()}
 				/>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!change.pending}>Send link</Button.Root>
+					<Button.Root type="submit" loading={!!change.pending}>{m.send_link()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		{/if}

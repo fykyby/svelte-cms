@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Card, Link, Table } from '@fykyby/svelte-ui';
+	import { showNumber } from '../../core/admin-numbers.js';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		contentListPath,
 		type ContentCount,
@@ -27,7 +29,7 @@
 			href={contentListPath(count, status)}
 			aria-label="{count.label}: {count[status]} {text}"
 		>
-			{count[status].toLocaleString()}
+			{showNumber(count[status])}
 		</Link.Root>
 	{:else}
 		<span class="text-muted-foreground">–</span>
@@ -47,34 +49,34 @@
 	]}
 >
 	<Card.Header>
-		<Card.Title level={2}>Content</Card.Title>
-		<Card.Description>What the site has, and what isn't published yet.</Card.Description>
+		<Card.Title level={2}>{m.content()}</Card.Title>
+		<Card.Description>{m.what_the_site_has_and_what_isnt()}</Card.Description>
 	</Card.Header>
 	<Table.Root>
 		<Table.Header>
 			<Table.Row>
-				<Table.Head class="pl-(--card-spacing)">Kind</Table.Head>
-				<Table.Head class="text-right">Total</Table.Head>
-				<Table.Head class="text-right">Drafts</Table.Head>
-				<Table.Head class="pr-(--card-spacing) text-right">Changed</Table.Head>
+				<Table.Head class="pl-(--card-spacing)">{m.kind()}</Table.Head>
+				<Table.Head class="text-right">{m.total()}</Table.Head>
+				<Table.Head class="text-right">{m.drafts()}</Table.Head>
+				<Table.Head class="pr-(--card-spacing) text-right">{m.changed()}</Table.Head>
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
 			{#each counts as count (`${count.kind} ${count.collection}`)}
 				<Table.Row>
 					{@render name(count.label, contentListPath(count))}
-					<Table.Cell class="text-right tabular-nums">{count.total.toLocaleString()}</Table.Cell>
+					<Table.Cell class="text-right tabular-nums">{showNumber(count.total)}</Table.Cell>
 					<Table.Cell class="text-right tabular-nums">
 						{@render number(count, 'draft', 'drafts')}
 					</Table.Cell>
 					<Table.Cell class="pr-(--card-spacing) text-right tabular-nums">
-						{@render number(count, 'changed', 'with unpublished changes')}
+						{@render number(count, 'changed', m.with_unpublished_changes())}
 					</Table.Cell>
 				</Table.Row>
 			{/each}
 			<Table.Row>
-				{@render name('Media', MEDIA_PATH)}
-				<Table.Cell class="text-right tabular-nums">{files.toLocaleString()}</Table.Cell>
+				{@render name(m.media(), MEDIA_PATH)}
+				<Table.Cell class="text-right tabular-nums">{showNumber(files)}</Table.Cell>
 				<Table.Cell class="text-right text-muted-foreground">–</Table.Cell>
 				<Table.Cell class="pr-(--card-spacing) text-right text-muted-foreground">–</Table.Cell>
 			</Table.Row>

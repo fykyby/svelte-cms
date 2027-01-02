@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
+	import { getFieldLabel, getLabel } from '../../core/labels.js';
 	import { findCollection, getPublicCollections, type CmsConfig } from '../../core/config.js';
 	import {
 		connectList,
@@ -8,7 +10,6 @@
 	} from '../../core/connections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import type { ArrayField, Field, Fields } from '../../core/fields.js';
-	import { toLabel } from '../../core/labels.js';
 	import ConnectableField from './ConnectableField.svelte';
 	import ConnectedList from './ConnectedList.svelte';
 	import ConnectMenu from './ConnectMenu.svelte';
@@ -59,7 +60,7 @@
 
 <div class={['grid grid-cols-1 gap-6', pairs && 'sm:grid-cols-2']}>
 	{#each Object.entries(fields) as [key, field] (key)}
-		{const label = $derived(field.label ?? toLabel(key))}
+		{const label = $derived(getFieldLabel(key, field))}
 		{const path = $derived(prefix + key)}
 		{const connection = $derived(connections[key])}
 		{const list = $derived(connection && isListConnection(connection) ? connection : undefined)}
@@ -71,8 +72,11 @@
 			{#if field.kind === 'array' && config && getPublicCollections(config).length}
 				<ConnectMenu
 					{label}
-					heading="Fill with"
-					options={getPublicCollections(config).map(({ name, label }) => ({ value: name, label }))}
+					heading={m.fill_with()}
+					options={getPublicCollections(config).map((source) => ({
+						value: source.name,
+						label: getLabel(source)
+					}))}
 					onselect={(name: string) => fill(key, field, name)}
 				/>
 			{/if}

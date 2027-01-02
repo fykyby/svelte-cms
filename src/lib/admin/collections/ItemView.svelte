@@ -2,6 +2,8 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemLabel, getLabel } from '../../core/labels.js';
 	import type { ItemDraft } from '../../core/collections.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
@@ -47,13 +49,13 @@
 
 {#snippet actions()}
 	{#if access.canUseItems(collection, 'delete')}
-		<ToolbarButton label="Delete" Icon={TrashIcon} onclick={() => (deleting = true)} />
+		<ToolbarButton label={m.delete_()} Icon={TrashIcon} onclick={() => (deleting = true)} />
 	{/if}
 {/snippet}
 
 <AdminPage
-	title="{collection.itemLabel}: {item.title}"
-	back={{ href: listPath, label: `Back to ${collection.label}` }}
+	title="{getItemLabel(collection)}: {item.title}"
+	back={{ href: listPath, label: m.back_to({ label: getLabel(collection) }) }}
 	fill
 >
 	<Toolbar {actions} docked />
@@ -65,7 +67,7 @@
 		]}
 	>
 		<div class="flex flex-col cms-fill:min-h-0">
-			<FormPanel label={collection.itemLabel}>
+			<FormPanel label={getItemLabel(collection)}>
 				<div class="mb-6"><ItemOrigin {item} /></div>
 				<FieldValues fields={collection.fields} values={readFields(collection.fields, item.data)} />
 			</FormPanel>

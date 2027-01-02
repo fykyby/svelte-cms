@@ -3,6 +3,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import { REDIRECT_LABELS, type RedirectSummary } from '../../core/redirects.js';
 	import SelectRow from '../bulk/SelectRow.svelte';
 
@@ -25,15 +26,15 @@
 		<!-- Small screens have no room for the column. -->
 		<div class="truncate text-muted-foreground sm:hidden">
 			{#if redirect.to === null}
-				gone for good
+				{m.gone_for_good_label()}
 			{:else}
-				{redirect.type === 'temporary' ? 'temporarily to' : 'to'}
+				{redirect.type === 'temporary' ? m.temporarily_to() : m.redirect_to_path()}
 				{redirect.to}
 			{/if}
 		</div>
 		{#if redirect.unused}
 			<div class="text-footnote whitespace-normal text-muted-foreground">
-				Not in use: there is a live page at this path.
+				{m.not_in_use_there_is_a_live()}
 			</div>
 		{/if}
 	</Table.Cell>
@@ -41,7 +42,7 @@
 		<div class="truncate">{redirect.to ?? '–'}</div>
 	</Table.Cell>
 	<Table.Cell class="max-sm:hidden">
-		{REDIRECT_LABELS[redirect.type]}
+		{REDIRECT_LABELS[redirect.type]()}
 	</Table.Cell>
 	<Table.Cell>
 		<DropdownMenu.Root>
@@ -51,17 +52,18 @@
 						{...props}
 						variant="ghost"
 						size="icon"
-						aria-label="Actions for {redirect.from}"
+						aria-label={m.actions_for({ path: redirect.from })}
 					>
 						<EllipsisIcon />
 					</Button.Root>
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-48">
-				<DropdownMenu.Item onSelect={onedit}><PencilIcon /> Edit</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={onedit}><PencilIcon /> {m.edit()}</DropdownMenu.Item>
 				<DropdownMenu.Separator />
 				<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-					<TrashIcon /> Delete
+					<TrashIcon />
+					{m.delete_()}
 				</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>

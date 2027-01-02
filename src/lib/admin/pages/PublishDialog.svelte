@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { PageBlock } from '../../core/content.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import type { NewerDraft } from '../../core/revisions.js';
@@ -29,27 +30,27 @@
 		open = false;
 		const { newer } = publish.result;
 		if (newer) return onnewer?.(newer);
-		toast.success(`${page.path} is live`);
+		toast.success(m.is_live_label({ path: page.path }));
 	});
 </script>
 
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Publish {page.path}?</AlertDialog.Title>
+			<AlertDialog.Title>{m.publish_named({ path: page.path })}</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if isNew && page.collection}
-					Everyone will be able to open the live items of its collection.
+					{m.everyone_will_be_able_to_open_the()}
 				{:else if isNew}
-					Everyone will be able to open the page.
+					{m.everyone_will_be_able_to_open_the_page()}
 				{:else}
-					The saved draft will take the place of what visitors see now.
+					{m.the_saved_draft_will_take_the_place()}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#each publish.fields.allIssues() ?? [] as { message } (message)}
 			<Alert.Root variant="destructive" role="alert">
-				<Alert.Title>This page can't be published yet</Alert.Title>
+				<Alert.Title>{m.this_page_cant_be_published_yet()}</Alert.Title>
 				<Alert.Description>{message}</Alert.Description>
 			</Alert.Root>
 		{/each}
@@ -59,8 +60,8 @@
 				<input {...publish.fields.revision.as('hidden', revision)} />
 			{/if}
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!publish.pending}>Cancel</AlertDialog.Cancel>
-				<Button.Root type="submit" loading={!!publish.pending}>Publish page</Button.Root>
+				<AlertDialog.Cancel disabled={!!publish.pending}>{m.cancel()}</AlertDialog.Cancel>
+				<Button.Root type="submit" loading={!!publish.pending}>{m.publish_page()}</Button.Root>
 			</AlertDialog.Footer>
 		</form>
 	</AlertDialog.Content>

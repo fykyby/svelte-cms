@@ -1,5 +1,6 @@
 import { toast } from '@fykyby/svelte-ui';
 import { tick } from 'svelte';
+import { m } from '../../paraglide/messages.js';
 import type { NewerDraft } from '../../core/revisions.js';
 
 export interface DraftForm {
@@ -25,17 +26,17 @@ export interface DiscardOptions<Content> {
 export async function submitDraft(form: DraftForm): Promise<boolean> {
 	try {
 		if (await form.submit()) return true;
-		toast.error(form.fields.allIssues()?.[0]?.message ?? 'Your changes could not be saved');
+		toast.error(form.fields.allIssues()?.[0]?.message ?? m.your_changes_could_not_be_saved());
 	} catch {
 		// Left alone, the error page would take the place of the editor and its changes.
-		toast.error('Your changes could not be saved', { description: 'They are still here.' });
+		toast.error(m.your_changes_could_not_be_saved(), { description: m.they_are_still_here() });
 	}
 	return false;
 }
 
 /** Points out the first mistake, once the page shows them. */
 export async function showMistakes(container: () => HTMLElement | undefined): Promise<void> {
-	toast.error('Some fields need your attention');
+	toast.error(m.some_fields_need_your_attention());
 	await tick();
 	const wrong = container()?.querySelector<HTMLElement>('[aria-invalid="true"]');
 	wrong?.focus();

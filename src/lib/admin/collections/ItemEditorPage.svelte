@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { error } from '@sveltejs/kit';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { getItemDraft } from '../../remote/admin-collections.remote.js';
@@ -18,7 +19,7 @@
 </script>
 
 {#if item.collection !== collection.name}
-	{error(404, 'Item not found')}
+	{error(404, m.item_not_found())}
 {:else if collection.readOnly}
 	<ItemView {config} {collection} {item} />
 {:else}

@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import { getLanguage } from '../../core/language.js';
+import { m } from '../../paraglide/messages.js';
 import { report, SearchConsoleError, send } from './send.js';
 
 const READ = 'https://www.googleapis.com/auth/webmasters.readonly';
@@ -111,14 +113,12 @@ export function openSearchConsole({
 		if (response.status === 404 && method === 'GET') return;
 		await report(response);
 		if (response.status === 403) {
-			throw new SearchConsoleError(
-				`${account} has no access to ${property}. Turn on the Search Console API in Google Cloud. If it is on, an admin has to verify the site again under Search Performance.`
-			);
+			throw new SearchConsoleError(m.has_no_access_to_turn_on_the({ account, property }));
 		}
 		if (response.status === 429) {
-			throw new SearchConsoleError('Google got too many requests today. Try again later.');
+			throw new SearchConsoleError(m.google_got_too_many_requests_today_try());
 		}
-		throw new SearchConsoleError(`Google couldn't answer: error ${response.status}.`);
+		throw new SearchConsoleError(m.google_couldnt_answer_error({ status: response.status }));
 	}
 
 	return {
@@ -147,7 +147,7 @@ export function openSearchConsole({
 			const response = await call(`${inspectionApi}/v1/urlInspection/index:inspect`, {
 				property,
 				method: 'POST',
-				body: { inspectionUrl: url, siteUrl: property }
+				body: { inspectionUrl: url, siteUrl: property, languageCode: getLanguage() }
 			});
 			return (await read(inspectionSchema, response)).inspectionResult;
 		},
@@ -175,5 +175,5 @@ async function read<Schema extends v.GenericSchema>(
 ): Promise<v.InferOutput<Schema>> {
 	const result = v.safeParse(schema, await response?.json().catch(() => undefined));
 	if (result.success) return result.output;
-	throw new SearchConsoleError('Google sent an answer that the CMS does not understand.');
+	throw new SearchConsoleError(m.google_sent_an_answer_that_the_cms());
 }

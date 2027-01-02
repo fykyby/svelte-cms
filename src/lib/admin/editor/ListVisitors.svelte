@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { getSourceLabel } from '../../core/sources.js';
 	import {
@@ -32,13 +33,13 @@
 
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 	<MultiChoice
-		label="Filter by"
+		label={m.filter_by()}
 		value={filters}
 		options={toOptions(findVisitorFilters(collection))}
 		onchange={(filters: string[]) => change({ filters })}
 	/>
 	<MultiChoice
-		label="Sort by"
+		label={m.sort_by_visitors()}
 		value={sort}
 		options={findVisitorSorts(collection).map((sort) => ({
 			value: sort,
@@ -47,7 +48,7 @@
 		onchange={(sort: string[]) => change({ sort })}
 	/>
 	<MultiChoice
-		label="Search in"
+		label={m.search_in()}
 		value={search}
 		options={toOptions(findVisitorSearches(collection))}
 		onchange={(search: string[]) => change({ search })}

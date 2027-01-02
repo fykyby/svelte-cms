@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import {
 	DEFAULT_HOME_LABEL,
@@ -187,7 +188,7 @@ async function holdPage(db: Pick<Database, 'select'>, id: string): Promise<void>
 		.from(pages)
 		.where(and(eq(pages.id, id), isNull(pages.collection)))
 		.for('share');
-	if (!page) throw new ContentError('This page no longer exists');
+	if (!page) throw new ContentError(m.this_page_no_longer_exists());
 }
 
 /** Locks an image, so that it isn't deleted at the same time. */
@@ -197,6 +198,6 @@ async function holdImage(db: Pick<Database, 'select'>, id: string): Promise<void
 		.from(media)
 		.where(and(eq(media.id, id), isNotNull(media.widths)))
 		.for('share');
-	if (!image) throw new ContentError('This image no longer exists');
+	if (!image) throw new ContentError(m.this_image_no_longer_exists());
 	await checkFiles(db, [id]);
 }

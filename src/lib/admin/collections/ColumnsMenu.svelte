@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, DropdownMenu } from '@fykyby/svelte-ui';
 	import ColumnsIcon from '@lucide/svelte/icons/columns-3';
+	import { m } from '../../paraglide/messages.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { findColumns, getColumnLabel } from '../../core/item-lists.js';
 
@@ -23,7 +24,8 @@
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
 			<Button.Root {...props} variant="outline" size="sm">
-				<ColumnsIcon data-icon="inline-start" /> Columns
+				<ColumnsIcon data-icon="inline-start" />
+				{m.columns()}
 			</Button.Root>
 		{/snippet}
 	</DropdownMenu.Trigger>

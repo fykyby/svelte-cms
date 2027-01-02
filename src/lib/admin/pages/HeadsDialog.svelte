@@ -2,6 +2,7 @@
 	import { Button, Dialog, Field, Input, Switch, Textarea, toast } from '@fykyby/svelte-ui';
 	import type { RemoteQueryUpdate } from '$app/server';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { m } from '../../paraglide/messages.js';
 	import type { PageHead } from '../../core/page-settings.js';
 	import { DESCRIPTION_LENGTH, TITLE_LENGTH } from '../../core/seo.js';
 	import { getPageHeads, savePageHeads } from '../../remote/admin-pages.remote.js';
@@ -41,20 +42,20 @@
 	const form = save.enhance(async (form) => {
 		tried = true;
 		if ([...changes.values()].some(({ title }) => !title.trim())) {
-			toast.error('Every page needs a title');
+			toast.error(m.every_page_needs_a_title());
 			return;
 		}
 		const count = changes.size;
 		if (!(await form.submit().updates(list)) || !save.result) return;
 		const { failed } = save.result;
 		if (failed.length) {
-			toast.error(`${failed.length} of ${count} couldn't be saved`, {
+			toast.error(m.of_couldnt_be_saved({ count: failed.length, count2: count }), {
 				description: failed[0]?.message
 			});
 		} else {
 			toast.success(
-				`${count} ${count === 1 ? 'page' : 'pages'} saved`,
-				live ? undefined : { description: 'Visitors see it once they are published.' }
+				m.pages_saved({ count }),
+				live ? undefined : { description: m.visitors_see_it_once_they_are_published() }
 			);
 		}
 		open = false;
@@ -75,21 +76,20 @@
 
 {#snippet length(count: number, limit: number)}
 	<Field.Description class={count > limit ? 'text-warning-text' : undefined}>
-		{count} of about {limit} characters
+		{m.of_about_characters({ count, limit })}
 	</Field.Description>
 {/snippet}
 
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Titles and Descriptions</Dialog.Title>
+			<Dialog.Title>{m.titles_and_descriptions()}</Dialog.Title>
 			<Dialog.Description>
-				For browsers and search engines. Layouts can add something to the title, such as the name of
-				the site.
+				{m.for_browsers_and_search_engines_layouts_can()}
 				{#if mode === 'live'}
-					Visitors see them at once. Other unpublished changes stay in the drafts.
+					{m.visitors_see_them_at_once_other_unpublished()}
 				{:else if mode === 'drafts'}
-					Only the drafts change, until they are published.
+					{m.only_the_drafts_change_until_they_are()}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -103,31 +103,31 @@
 					{#if page.waits && mode !== 'drafts'}
 						<div class="flex flex-wrap items-center justify-between gap-3">
 							{#if live && changes.has(page.id)}
-								<p class="text-subhead text-muted-foreground">Goes live once you save.</p>
+								<p class="text-subhead text-muted-foreground">{m.goes_live_once_you_save()}</p>
 							{:else}
 								<p class="text-subhead text-warning-text">
-									Saved, but not published: visitors still get the old ones.
+									{m.saved_but_not_published_visitors_still_get()}
 								</p>
 								{#if canPublish}
 									<Button.Root variant="outline" size="sm" onclick={() => putLive(page)}>
-										Put live
+										{m.put_live()}
 									</Button.Root>
 								{/if}
 							{/if}
 						</div>
 					{/if}
 					<Field.Root>
-						<Field.Label>Title</Field.Label>
+						<Field.Label>{m.title()}</Field.Label>
 						<Input.Root
 							bind:value={
 								() => values.title, (title) => change(page, { title: String(title ?? '') })
 							}
 						/>
 						{@render length(values.title.trim().length, TITLE_LENGTH)}
-						<Field.Error errors={tried && !values.title.trim() ? ['Enter a title'] : undefined} />
+						<Field.Error errors={tried && !values.title.trim() ? [m.enter_a_title()] : undefined} />
 					</Field.Root>
 					<Field.Root>
-						<Field.Label>Description</Field.Label>
+						<Field.Label>{m.description()}</Field.Label>
 						<Textarea.Root
 							maxlength={500}
 							bind:value={
@@ -154,19 +154,19 @@
 				<Field.Root>
 					<div class="flex items-center gap-3">
 						<Switch.Root name={save.fields.live.as('checkbox').name} bind:checked={chosen} />
-						<Field.Label>Also change what visitors see now</Field.Label>
+						<Field.Label>{m.also_change_what_visitors_see_now()}</Field.Label>
 					</div>
 					<Field.Description>
-						Other unpublished changes stay in the drafts. If this is off, publish the pages later.
+						{m.other_unpublished_changes_stay_in_the_drafts()}
 					</Field.Description>
 				</Field.Root>
 			{/if}
 			<Dialog.Footer>
 				<p class="mr-auto self-center text-subhead text-muted-foreground" role="status">
-					{changes.size} changed
+					{m.changed_label({ size: changes.size })}
 				</p>
 				<Button.Root type="submit" disabled={!changes.size} loading={!!save.pending}>
-					Save
+					{m.save()}
 				</Button.Root>
 			</Dialog.Footer>
 		</form>

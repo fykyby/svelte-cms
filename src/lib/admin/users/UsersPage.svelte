@@ -2,6 +2,7 @@
 	import { ToggleGroup } from '@fykyby/svelte-ui';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { ROLES_PATH, USERS_PATH, VISITORS_PATH } from '../../core/paths.js';
 	import { hasVisitors } from '../../remote/admin-users.remote.js';
 	import AdminPage from '../AdminPage.svelte';
@@ -29,14 +30,14 @@
 </script>
 
 {#snippet sections()}
-	<ToggleGroup.Root type="single" required aria-label="Section" bind:value={() => chosen, show}>
-		<ToggleGroup.Item value="users">Users</ToggleGroup.Item>
-		{#if showsVisitors}<ToggleGroup.Item value="visitors">Visitors</ToggleGroup.Item>{/if}
-		{#if access.isAdmin}<ToggleGroup.Item value="roles">Roles</ToggleGroup.Item>{/if}
+	<ToggleGroup.Root type="single" required aria-label={m.section()} bind:value={() => chosen, show}>
+		<ToggleGroup.Item value="users">{m.users()}</ToggleGroup.Item>
+		{#if showsVisitors}<ToggleGroup.Item value="visitors">{m.visitors()}</ToggleGroup.Item>{/if}
+		{#if access.isAdmin}<ToggleGroup.Item value="roles">{m.roles()}</ToggleGroup.Item>{/if}
 	</ToggleGroup.Root>
 {/snippet}
 
-<AdminPage title="Users" status={access.isAdmin || showsVisitors ? sections : undefined} fill>
+<AdminPage title={m.users()} status={access.isAdmin || showsVisitors ? sections : undefined} fill>
 	{#if shown === 'visitors'}
 		<VisitorList />
 	{:else if shown === 'roles'}

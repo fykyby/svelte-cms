@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { saveSiteImageSchema } from '../../core/site-settings.js';
 	import { saveShareImage } from '../../remote/admin-site-settings.remote.js';
 	import MediaControl from '../editor/MediaControl.svelte';
@@ -22,7 +23,7 @@
 
 	const form = save.preflight(saveSiteImageSchema).enhance(async (form) => {
 		if (!(await form.submit()) || !save.result) return;
-		toast.success('Sharing image changed');
+		toast.success(m.sharing_image_changed());
 		open = false;
 	});
 </script>
@@ -30,18 +31,17 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Edit Sharing Image</Dialog.Title>
+			<Dialog.Title>{m.edit_sharing_image()}</Dialog.Title>
 			<Dialog.Description>
-				Apps like WhatsApp, Slack and Facebook show it next to links to the site, for pages and
-				items without an image of their own. 1200 × 630 pixels works best: other shapes are cut off.
+				{m.apps_like_whatsapp_slack_and_facebook_show()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid grid-cols-1 gap-6" novalidate>
 			<FormAlerts issues={save.fields.allIssues()} />
 			<input type="hidden" name={save.fields.image.as('text').name} value={image} />
-			<MediaControl kind="image" label="Image" bind:value={image} />
+			<MediaControl kind="image" label={m.image()} bind:value={image} />
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!save.pending}>Save</Button.Root>
+				<Button.Root type="submit" loading={!!save.pending}>{m.save()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

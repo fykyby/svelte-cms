@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import type { PageStatus } from './page-settings.js';
 import { itemListSchema, ITEM_ORDERS, type ItemOrder, type RelatedTitle } from './item-lists.js';
 import { pathSchema } from './page-settings.js';
@@ -63,9 +64,9 @@ export interface ItemDraft extends ItemSummary {
 const collection = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200));
 
 const slug = v.pipe(
-	v.string('Enter the last part of the address'),
+	v.string(m.enter_the_last_part_of_the_address),
 	v.trim(),
-	v.maxLength(200, 'Use at most 200 characters'),
+	v.maxLength(200, m.use_at_most_200_characters),
 	v.check(
 		(slug) => findSlugProblem(slug) === undefined,
 		({ input }) => findSlugProblem(input) ?? ''
@@ -74,7 +75,7 @@ const slug = v.pipe(
 
 export const itemIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
-const ids = v.pipe(v.array(itemIdSchema.entries.id), v.maxLength(1000, 'Change fewer at once'));
+const ids = v.pipe(v.array(itemIdSchema.entries.id), v.maxLength(1000, m.change_fewer_at_once));
 
 const relationPath = v.pipe(v.string(), v.maxLength(200));
 

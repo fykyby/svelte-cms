@@ -1,4 +1,5 @@
 import type { Component } from 'svelte';
+import { getLabel } from './labels.js';
 import type {
 	BlockDefinition,
 	BlockProps,
@@ -71,6 +72,12 @@ export function defineConfig(config: CmsConfig): CmsConfig {
 
 export function findBlock(config: CmsConfig, name: string): RegisteredBlock | undefined {
 	return config.blocks.find(({ definition }) => definition.name === name);
+}
+
+/** What a block is called in the admin panel, also one that is no longer in the config. */
+export function getBlockLabel(config: CmsConfig, name: string): string {
+	const found = findBlock(config, name);
+	return found ? getLabel(found.definition) : name;
 }
 
 export function findLayout(config: CmsConfig, name: string): RegisteredLayout | undefined {

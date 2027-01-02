@@ -1,5 +1,7 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import { newPassword } from './credentials.js';
+import type { Language } from './language.js';
 
 /**
  * The role that can do everything, and the only one that manages users and roles. It isn't in the
@@ -49,6 +51,8 @@ export interface CmsUser {
 export interface AdminUser extends CmsUser {
 	/** Empty for admins, who need none. */
 	permissions: readonly string[];
+	/** The language they chose for the admin panel. Without one, it is that of their browser. */
+	language?: Language;
 }
 
 /** A row in the list of users: one of them, or someone who was invited. */
@@ -81,15 +85,15 @@ export interface SentInvitation {
 }
 
 const email = v.pipe(
-	v.string('Enter an email address'),
+	v.string(m.enter_an_email_address),
 	v.trim(),
-	v.nonEmpty('Enter an email address'),
-	v.email('Enter a valid email address'),
+	v.nonEmpty(m.enter_an_email_address),
+	v.email(m.enter_a_valid_email_address),
 	v.toLowerCase()
 );
 
 /** The server checks that there is such a role. */
-const role = v.pipe(v.string('Choose a role'), v.nonEmpty('Choose a role'), v.maxLength(100));
+const role = v.pipe(v.string(m.choose_a_role), v.nonEmpty(m.choose_a_role), v.maxLength(100));
 
 export const inviteUserSchema = v.object({ email, role });
 
@@ -99,7 +103,7 @@ export const userIdSchema = v.object({ id: v.string() });
 
 export const updateVisitorSchema = v.object({
 	id: v.string(),
-	name: v.pipe(v.string('Enter a name'), v.trim(), v.nonEmpty('Enter a name')),
+	name: v.pipe(v.string(m.enter_a_name), v.trim(), v.nonEmpty(m.enter_a_name)),
 	email
 });
 

@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 
 /** The kinds of content that have a draft and an editor. */
 export const DRAFT_KINDS = ['page', 'item', 'sharedBlock', 'layout'] as const;
@@ -51,7 +52,7 @@ export interface DraftActivity {
 /** Who else is there, in a few words. Empty if nobody is. */
 export function describeOthers(others: Person[]): string {
 	const people = others.filter(({ self }) => !self);
-	if (people.length > 1) return `${people.length} others are here`;
-	if (people[0]) return `${people[0].name} is here too`;
-	return others.length ? 'Open in another tab' : '';
+	if (people.length > 1) return m.others_are_here({ count: people.length });
+	if (people[0]) return m.is_here_too({ name: people[0].name });
+	return others.length ? m.open_in_another_tab() : '';
 }

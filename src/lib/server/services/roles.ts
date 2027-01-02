@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import type { Role, RoleSummary } from '../../core/roles.js';
 import { ADMIN_ROLE } from '../../core/users.js';
@@ -71,9 +72,7 @@ export function createRoleService(db: Database) {
 					await tx.$count(invitations, eq(invitations.role, id))
 				];
 				if (users + invited) {
-					throw new ContentError(
-						'Someone has this role, or was invited with it. Change that first'
-					);
+					throw new ContentError(m.someone_has_this_role_or_was_invited());
 				}
 				await tx.delete(roles).where(eq(roles.id, id));
 			});
@@ -88,13 +87,13 @@ export async function requireRole(tx: Pick<Database, 'select'>, id: string): Pro
 	if (!role) throw gone();
 }
 
-const gone = () => new ContentError('This role no longer exists');
+const gone = () => new ContentError(m.this_role_no_longer_exists());
 
 async function orTaken<T>(saving: Promise<T>): Promise<T> {
 	try {
 		return await saving;
 	} catch (error) {
-		if (isUniqueViolation(error)) throw new NameError('There is already a role with this name');
+		if (isUniqueViolation(error)) throw new NameError(m.there_is_already_a_role_with_this());
 		throw error;
 	}
 }

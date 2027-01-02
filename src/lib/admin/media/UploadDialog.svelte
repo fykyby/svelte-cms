@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Dialog } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import MediaUploader from './MediaUploader.svelte';
 	import type { UploadQueue } from './upload-queue.svelte.js';
 
@@ -15,8 +16,8 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Upload Files</Dialog.Title>
-			<Dialog.Description>You can close this while files are uploading.</Dialog.Description>
+			<Dialog.Title>{m.upload_files_title()}</Dialog.Title>
+			<Dialog.Description>{m.you_can_close_this_while_files_are()}</Dialog.Description>
 		</Dialog.Header>
 		<MediaUploader {queue} withAccess />
 	</Dialog.Content>

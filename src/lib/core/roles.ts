@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import { isPermission } from './permissions.js';
 
 /** What users with it can do in the admin panel. */
@@ -15,11 +16,11 @@ export interface RoleSummary extends Role {
 }
 
 const name = v.pipe(
-	v.string('Enter a name'),
+	v.string(m.enter_a_name_for_it),
 	v.trim(),
-	v.nonEmpty('Enter a name'),
-	v.maxLength(50, 'Use at most 50 characters'),
-	v.check((name) => name.toLowerCase() !== 'admin', 'There is already a role with this name')
+	v.nonEmpty(m.enter_a_name_for_it),
+	v.maxLength(50, m.use_at_most_50_characters),
+	v.check((name) => name.toLowerCase() !== 'admin', m.there_is_already_a_role_with_this)
 );
 
 export const roleIdSchema = v.object({ id: v.pipe(v.string(), v.nonEmpty(), v.maxLength(100)) });
@@ -37,7 +38,7 @@ export const saveRoleSchema = v.object({
 	permissions: v.pipe(
 		v.string(),
 		v.parseJson(),
-		v.array(v.pipe(v.string(), v.maxLength(300), v.check(isPermission, 'Unknown permission'))),
+		v.array(v.pipe(v.string(), v.maxLength(300), v.check(isPermission, m.unknown_permission))),
 		v.maxLength(1000)
 	)
 });

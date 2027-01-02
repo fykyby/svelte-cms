@@ -1,9 +1,9 @@
+import { getFieldLabel, toLabel } from './labels.js';
 import type { CmsConfig } from './config.js';
 import { toDay } from './days.js';
 import type { CollectionDefinition } from './definitions.js';
 import { isId, type Field } from './fields.js';
 import { isRecord } from './guards.js';
-import { toLabel } from './labels.js';
 import { isRelation, type AnyRelation } from './relations.js';
 import { readFieldPath } from './sources.js';
 
@@ -93,7 +93,7 @@ export function getFilterLabel(collection: CollectionDefinition, path: string): 
 	const found = findFilterField(collection, path);
 	if (!found) return toLabel(path);
 	return [...(found.through ?? []), found]
-		.map(({ key, field }) => field.label ?? toLabel(key))
+		.map(({ key, field }) => getFieldLabel(key, field))
 		.join(': ');
 }
 

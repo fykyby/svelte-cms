@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import { findPublicCollection, type CmsConfig } from './config.js';
 import { toDay } from './days.js';
 import type { CollectionDefinition } from './definitions.js';
@@ -454,11 +455,11 @@ export function findConnectionIssues(
 				const issues = findFieldIssues({ [name]: field }, { [name]: filled.value });
 				for (const [path, messages] of Object.entries(issues)) found[`${key}.${path}`] = messages;
 			} else if (!filled && 'required' in field && field.required) {
-				found[`${key}.${name}`] = ['Choose what to show here'];
+				found[`${key}.${name}`] = [m.choose_what_to_show_here()];
 			}
 		}
 		for (const [index, filter] of (connection.filters ?? []).entries()) {
-			if (isIncomplete(filter)) found[filterPath(key, index)] = ['Enter a value'];
+			if (isIncomplete(filter)) found[filterPath(key, index)] = [m.enter_a_value()];
 		}
 	}
 	return found;

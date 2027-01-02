@@ -1,6 +1,7 @@
+import { m } from '../paraglide/messages.js';
+import { toLabel, type Label } from './labels.js';
 import type { Field } from './fields.js';
 import type { LoadedItems } from './items.js';
-import { toLabel } from './labels.js';
 
 /** The kinds of fields that can be turned into text, and what a format gets for them. */
 interface FormatValues {
@@ -22,7 +23,7 @@ interface FormatOptions<Kind extends FormatKind> {
 	/** Saved with the content, so changing it disconnects the fields that use it. */
 	name: string;
 	/** Shown in the admin panel. */
-	label: string;
+	label: Label;
 	/** The kind of field it is for. */
 	kind: Kind;
 	/** Never called for an empty field. */
@@ -32,7 +33,7 @@ interface FormatOptions<Kind extends FormatKind> {
 /** Turns the value of one kind of field into text. */
 export interface Format {
 	name: string;
-	label: string;
+	label: Label;
 	kind: FormatKind;
 	show: (value: unknown) => string;
 }
@@ -77,7 +78,7 @@ function getBuiltIn(locale: string): Format[] {
 			kind: 'number',
 			show: (value) => number.format(value)
 		}),
-		defineFormat({ name: 'option', label: 'Text', kind: 'select', show: toLabel })
+		defineFormat({ name: 'option', label: m.text, kind: 'select', show: toLabel })
 	];
 	builtIn.set(locale, formats);
 	return formats;

@@ -10,6 +10,7 @@
 		toast
 	} from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import { showMoment } from '../../core/admin-dates.js';
 	import { updateMediaSchema, type MediaItem } from '../../core/media.js';
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
@@ -53,7 +54,7 @@
 
 	const form = update.preflight(updateMediaSchema).enhance(async (form) => {
 		if (!(await form.submit().updates(listMedia)) || !update.result) return;
-		toast.success(item.image ? 'Image saved' : 'File saved');
+		toast.success(item.image ? m.image_saved() : m.file_saved());
 		open = false;
 	});
 </script>
@@ -61,7 +62,7 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>{item.image ? 'Image' : 'File'}</Dialog.Title>
+			<Dialog.Title>{item.image ? m.image() : m.file()}</Dialog.Title>
 			<Dialog.Description>
 				<MediaDetails {item} explain />
 			</Dialog.Description>
@@ -78,8 +79,8 @@
 					<button
 						type="button"
 						class="rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
-						title="Preview"
-						aria-label="Preview {item.name}"
+						title={m.preview()}
+						aria-label={m.preview_label({ name: item.name })}
 						onclick={() => (previewing = true)}
 					>
 						<img
@@ -94,10 +95,10 @@
 				<!-- Turns the inputs off for those who can only look at it. -->
 				<fieldset disabled={!canEdit} class="contents">
 					<FormField
-						label="Name"
+						label={m.name()}
 						description={item.image
-							? 'Only shown here, to find the image.'
-							: 'Can be shown on the site, next to the link.'}
+							? m.only_shown_here_to_find_the_image()
+							: m.can_be_shown_on_the_site_next()}
 						{...update.fields.name.as('text', item.name)}
 						issues={update.fields.name.issues()}
 					/>
@@ -108,19 +109,19 @@
 									name={update.fields.decorative.as('checkbox').name}
 									bind:checked={decorative}
 								/>
-								<Field.Label>Only decoration</Field.Label>
+								<Field.Label>{m.only_decoration()}</Field.Label>
 							</div>
 							<Field.Description>
-								For images that say nothing, such as a pattern. Screen readers skip them.
+								{m.for_images_that_say_nothing_such_as()}
 							</Field.Description>
 						</Field.Root>
 					{/if}
 					{#if item.image && !decorative}
 						<Field.Root>
-							<Field.Label>Alt text</Field.Label>
+							<Field.Label>{m.alt_text()}</Field.Label>
 							<Textarea.Root {...update.fields.alt.as('text', item.image.alt)} />
 							<Field.Description>
-								Describes the image to people who can't see it, and to search engines.
+								{m.describes_the_image_to_people_who_cant()}
 							</Field.Description>
 							<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
 						</Field.Root>
@@ -137,12 +138,11 @@
 				</fieldset>
 				{#if access !== 'public' && item.access === 'public'}
 					<p class="text-footnote text-muted-foreground">
-						Its old addresses stop working. Browsers and other sites can still have copies from
-						before.
+						{m.its_old_addresses_stop_working_browsers_and()}
 					</p>
 				{/if}
 				<DescriptionList.Root variant="grid">
-					<DescriptionList.Item term="Uploaded">
+					<DescriptionList.Item term={m.uploaded()}>
 						{showMoment(item.createdAt)}
 					</DescriptionList.Item>
 				</DescriptionList.Root>
@@ -150,10 +150,10 @@
 			{#if canEdit || userAccess.can('media.delete')}
 				<Dialog.Footer>
 					{#if userAccess.can('media.delete')}
-						<Button.Root variant="outline" onclick={askToDelete}>Delete</Button.Root>
+						<Button.Root variant="outline" onclick={askToDelete}>{m.delete_()}</Button.Root>
 					{/if}
 					{#if canEdit}
-						<Button.Root type="submit" loading={!!update.pending}>Save</Button.Root>
+						<Button.Root type="submit" loading={!!update.pending}>{m.save()}</Button.Root>
 					{/if}
 				</Dialog.Footer>
 			{/if}

@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 import { MAX_ROWS } from './bulk.js';
 import { findTemplatePathProblem } from './item-paths.js';
 import { findPathProblem, normalizePath } from './paths.js';
@@ -7,10 +8,10 @@ export const pageIdSchema = v.object({ id: v.pipe(v.string(), v.uuid()) });
 
 const createPathSchema = (findProblem: (path: string) => string | undefined) =>
 	v.pipe(
-		v.string('Enter a path'),
+		v.string(m.enter_a_path),
 		v.trim(),
-		v.nonEmpty('Enter a path. The home page is "/"'),
-		v.maxLength(1024, 'Use a shorter path'),
+		v.nonEmpty(m.enter_a_path_the_home_page_is),
+		v.maxLength(1024, m.use_a_shorter_path),
 		v.check(
 			(path) => findProblem(path) === undefined,
 			({ input }) => findProblem(input) ?? ''
@@ -25,13 +26,13 @@ export const templatePathSchema = createPathSchema(findTemplatePathProblem);
 
 /** What is set for a page apart from its blocks. */
 export const pageSettingsSchema = v.object({
-	title: v.pipe(v.string('Enter a title'), v.trim(), v.nonEmpty('Enter a title')),
+	title: v.pipe(v.string(m.enter_a_title), v.trim(), v.nonEmpty(m.enter_a_title)),
 	path: templatePathSchema,
 	description: v.optional(
-		v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')),
+		v.pipe(v.string(), v.trim(), v.maxLength(500, m.use_at_most_500_characters)),
 		''
 	),
-	layout: v.pipe(v.string('Choose a layout'), v.nonEmpty('Choose a layout')),
+	layout: v.pipe(v.string(m.choose_a_layout), v.nonEmpty(m.choose_a_layout)),
 	/** Whether search engines can list it. Missing in a form while its switch is off. */
 	index: v.optional(v.boolean(), false),
 	/** Whether only visitors who are logged in can see it. */
@@ -74,8 +75,8 @@ export const savePageHeadsSchema = v.object({
 				description: pageSettingsSchema.entries.description
 			})
 		),
-		v.minLength(1, 'Change something first'),
-		v.maxLength(MAX_ROWS, 'Change fewer at once')
+		v.minLength(1, m.change_something_first),
+		v.maxLength(MAX_ROWS, m.change_fewer_at_once)
 	),
 	/** Whether to change what visitors see now, too. */
 	live: v.optional(v.boolean(), false)

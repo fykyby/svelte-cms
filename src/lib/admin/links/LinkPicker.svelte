@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemLabel } from '../../core/labels.js';
 	import type { ItemRow } from '../../core/collections.js';
 	import { findCollection } from '../../core/config.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
@@ -31,7 +33,7 @@
 	/** Waits for an answer. */
 	let waiting = $state.raw<{ link: string; title: string }>();
 
-	const noun = $derived(collection?.itemLabel.toLowerCase());
+	const noun = $derived(collection && getItemNoun(collection));
 
 	function choosePage(page: PageSummary) {
 		if (page.collection === null) choose({ kind: 'page', id: page.id }, page.title);
@@ -56,12 +58,14 @@
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
-				{collection ? `Choose a ${collection.itemLabel}` : 'Choose a Page'}
+				{collection
+					? m.choose_an_item_title({ itemLabel: getItemLabel(collection) })
+					: m.choose_a_page_title()}
 			</Dialog.Title>
 			<Dialog.Description>
 				{collection
-					? `The link leads to the page of this ${noun}.`
-					: 'The link still works when the page moves.'}
+					? m.the_link_leads_to_the_page_of({ noun: noun ?? '' })
+					: m.the_link_still_works_when_the_page()}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if collection}
@@ -72,7 +76,8 @@
 			/>
 			<Dialog.Footer>
 				<Button.Root variant="outline" onclick={() => (collection = undefined)}>
-					<ArrowLeftIcon data-icon="inline-start" /> All pages
+					<ArrowLeftIcon data-icon="inline-start" />
+					{m.all_pages()}
 				</Button.Root>
 			</Dialog.Footer>
 		{:else}
@@ -86,9 +91,9 @@
 
 {#if waiting}
 	<ConfirmDialog
-		title="Change the link?"
-		description="It will lead to “{waiting.title}” instead once you save."
-		action="Change link"
+		title={m.change_the_link()}
+		description={m.it_will_lead_to_instead_once_you({ title: waiting.title })}
+		action={m.change_link()}
 		onconfirm={() => waiting && use(waiting.link, waiting.title)}
 		onclose={() => (waiting = undefined)}
 	/>

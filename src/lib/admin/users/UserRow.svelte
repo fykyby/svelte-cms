@@ -8,6 +8,7 @@
 	import SendIcon from '@lucide/svelte/icons/send';
 	import ShieldOffIcon from '@lucide/svelte/icons/shield-off';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import type { UserSummary } from '../../core/users.js';
 	import TwoFactorState from './TwoFactorState.svelte';
 
@@ -47,15 +48,15 @@
 	<Table.Cell class="w-full max-w-0 sm:w-1/2">
 		{#if user.invitation}
 			<Badge.Root variant={user.invitation === 'expired' ? 'warning' : 'secondary'}>
-				{user.invitation === 'expired' ? 'Invitation expired' : 'Invited'}
+				{user.invitation === 'expired' ? m.invitation_expired() : m.invited()}
 			</Badge.Root>
 		{:else}
 			<div class="flex items-center gap-2">
 				<div class="min-w-0 truncate font-medium">
 					{user.name}
-					{#if isSelf}<span class="font-normal text-muted-foreground">(you)</span>{/if}
+					{#if isSelf}<span class="font-normal text-muted-foreground">{m.you_marker()}</span>{/if}
 				</div>
-				{#if user.suspended}<Badge.Root variant="warning">Suspended</Badge.Root>{/if}
+				{#if user.suspended}<Badge.Root variant="warning">{m.suspended()}</Badge.Root>{/if}
 			</div>
 		{/if}
 		<!-- Small screens have no room for the other columns. -->
@@ -79,7 +80,7 @@
 								{...props}
 								variant="ghost"
 								size="icon"
-								aria-label="Actions for {user.email}"
+								aria-label={m.actions_for({ path: user.email })}
 							>
 								<EllipsisIcon />
 							</Button.Root>
@@ -87,29 +88,38 @@
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end" class="w-52">
 						{#if user.invitation}
-							<DropdownMenu.Item onSelect={onrenew}><SendIcon /> Send new link</DropdownMenu.Item>
+							<DropdownMenu.Item onSelect={onrenew}>
+								<SendIcon />
+								{m.send_new_link()}
+							</DropdownMenu.Item>
 							<DropdownMenu.Separator />
 							<DropdownMenu.Item variant="destructive" onSelect={oncancel}>
-								<TrashIcon /> Cancel invitation
+								<TrashIcon />
+								{m.cancel_invitation()}
 							</DropdownMenu.Item>
 						{:else}
 							<DropdownMenu.Item onSelect={onedit}>
-								<PencilIcon /> Edit
+								<PencilIcon />
+								{m.edit()}
 							</DropdownMenu.Item>
 							<DropdownMenu.Item onSelect={onchangepassword}>
-								<KeyIcon /> Change password
+								<KeyIcon />
+								{m.change_password()}
 							</DropdownMenu.Item>
 							{#if user.twoFactor}
 								<DropdownMenu.Item onSelect={onremovetwofactor}>
-									<ShieldOffIcon /> Turn off 2FA
+									<ShieldOffIcon />
+									{m.turn_off_2fa()}
 								</DropdownMenu.Item>
 							{/if}
 							<DropdownMenu.Item onSelect={onsuspend}>
-								{#if user.suspended}<UnlockIcon /> Unsuspend{:else}<BanIcon /> Suspend{/if}
+								{#if user.suspended}<UnlockIcon /> {m.unsuspend()}{:else}<BanIcon />
+									{m.suspend()}{/if}
 							</DropdownMenu.Item>
 							<DropdownMenu.Separator />
 							<DropdownMenu.Item variant="destructive" onSelect={onremove}>
-								<TrashIcon /> Remove
+								<TrashIcon />
+								{m.remove()}
 							</DropdownMenu.Item>
 						{/if}
 					</DropdownMenu.Content>

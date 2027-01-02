@@ -4,6 +4,7 @@ import { verifyJWT } from 'better-auth/crypto';
 import { betterAuth } from 'better-auth/minimal';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { eq } from 'drizzle-orm';
+import { getLanguage, isLanguage, type Language } from '../core/language.js';
 import { MIN_PASSWORD_LENGTH } from '../core/credentials.js';
 import { CONFIRM_EMAIL_PATH, RESET_PASSWORD_PATH } from '../core/paths.js';
 import { VISITOR_ROLE } from '../core/users.js';
@@ -82,6 +83,10 @@ export function createAuth(
 	const findVisitorOptions = (user: object) =>
 		'role' in user && user.role === VISITOR_ROLE ? visitors : undefined;
 
+	/** What an editor chose for the admin panel, as the browser that asks for an email may not be theirs. */
+	const findLanguage = (user: object): Language =>
+		'language' in user && isLanguage(user.language) ? user.language : getLanguage();
+
 	return betterAuth({
 		baseURL: origin,
 		secret,
@@ -99,7 +104,9 @@ export function createAuth(
 					const site = findVisitorOptions(user);
 					return sendLink(
 						email,
-						site ? writeVisitorEmail(site, 'resetPassword') : passwordResetEmail,
+						site
+							? writeVisitorEmail(site, 'resetPassword')
+							: (to, link) => passwordResetEmail(to, link, findLanguage(user)),
 						{ to: user.email, path: site?.resetPasswordPath ?? RESET_PASSWORD_PATH, token }
 					);
 				})
@@ -112,7 +119,9 @@ export function createAuth(
 					const site = findVisitorOptions(user);
 					return sendLink(
 						email,
-						site ? writeVisitorEmail(site, 'confirmEmail') : confirmEmailEmail,
+						site
+							? writeVisitorEmail(site, 'confirmEmail')
+							: (to, link) => confirmEmailEmail(to, link, findLanguage(user)),
 						{ to: user.email, path: site?.confirmEmailPath ?? CONFIRM_EMAIL_PATH, token }
 					);
 				})
@@ -122,7 +131,9 @@ export function createAuth(
 			// Without a role, a user can't use the admin panel. `input: false` keeps them from choosing it.
 			additionalFields: {
 				role: { type: 'string', input: false, required: false },
-				suspended: { type: 'boolean', input: false, required: true, defaultValue: false }
+				suspended: { type: 'boolean', input: false, required: true, defaultValue: false },
+				// Of the admin panel. Without one, it is that of the browser.
+				language: { type: 'string', input: false, required: false }
 			}
 		},
 		databaseHooks: {

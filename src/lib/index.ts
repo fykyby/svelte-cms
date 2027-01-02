@@ -24,6 +24,7 @@ export {
 export type { Breadcrumb } from './core/breadcrumbs.js';
 export { defineFormat, type Format } from './core/formats.js';
 export { items, type ItemList } from './core/items.js';
+export type { Label } from './core/labels.js';
 export { relation } from './core/relations.js';
 export type { CmsFile, CmsImage } from './core/media.js';
 export type { StructuredData, StructuredDataContext } from './core/structured-data.js';

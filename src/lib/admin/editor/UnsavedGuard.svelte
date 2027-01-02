@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { AlertDialog, Button } from '@fykyby/svelte-ui';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
 	import { LOGIN_PATH } from '../../core/paths.js';
 
 	/** Asks before leaving a page with unsaved changes. */
@@ -36,18 +37,18 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			{#if loggedOut}
-				<AlertDialog.Title>You're logged out</AlertDialog.Title>
+				<AlertDialog.Title>{m.youre_logged_out()}</AlertDialog.Title>
 				<AlertDialog.Description>
-					To keep your unsaved changes, stay here, log in from another tab, then save again.
+					{m.to_keep_your_unsaved_changes_stay_here()}
 				</AlertDialog.Description>
 			{:else}
-				<AlertDialog.Title>Leave without saving?</AlertDialog.Title>
-				<AlertDialog.Description>Your changes will be lost.</AlertDialog.Description>
+				<AlertDialog.Title>{m.leave_without_saving()}</AlertDialog.Title>
+				<AlertDialog.Description>{m.your_changes_will_be_lost()}</AlertDialog.Description>
 			{/if}
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Stay here</AlertDialog.Cancel>
-			<Button.Root variant="destructive" onclick={leave}>Leave</Button.Root>
+			<AlertDialog.Cancel>{m.stay_here()}</AlertDialog.Cancel>
+			<Button.Root variant="destructive" onclick={leave}>{m.leave()}</Button.Root>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>

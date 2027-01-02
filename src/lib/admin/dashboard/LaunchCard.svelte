@@ -2,6 +2,7 @@
 	import { Button, Card, ItemList, Link } from '@fykyby/svelte-ui';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
+	import { m } from '../../paraglide/messages.js';
 	import { SITE_SETTINGS_PATH } from '../../core/paths.js';
 	import { getLaunchChecks } from '../../remote/admin-site-settings.remote.js';
 
@@ -14,12 +15,14 @@
 
 <Card.Root>
 	<Card.Header>
-		<Card.Title level={2}>Launch Checklist</Card.Title>
+		<Card.Title level={2}>{m.launch_checklist()}</Card.Title>
 		<Card.Description>
-			{checks.length - missing.length} of {checks.length} are done.
+			{m.are_done({ done: checks.length - missing.length, total: checks.length })}
 		</Card.Description>
 		<Card.Action>
-			<Button.Root href={SITE_SETTINGS_PATH} variant="outline" size="sm">Site settings</Button.Root>
+			<Button.Root href={SITE_SETTINGS_PATH} variant="outline" size="sm">
+				{m.site_settings_link()}
+			</Button.Root>
 		</Card.Action>
 	</Card.Header>
 	<Card.Content>
@@ -28,7 +31,7 @@
 				{#each missing.slice(0, MAX_CHECKS) as { label, text, elsewhere } (label)}
 					<ItemList.Item>
 						<ItemList.Media>
-							<CircleAlertIcon class="size-5 text-warning-text" aria-label="To do" />
+							<CircleAlertIcon class="size-5 text-warning-text" aria-label={m.to_do()} />
 						</ItemList.Media>
 						<ItemList.Content>
 							<ItemList.Title href={elsewhere?.href ?? SITE_SETTINGS_PATH}>{label}</ItemList.Title>
@@ -39,12 +42,15 @@
 			</ItemList.Root>
 			{#if missing.length > MAX_CHECKS}
 				<p>
-					<Link.Root href={SITE_SETTINGS_PATH}>{missing.length - MAX_CHECKS} more</Link.Root>
+					<Link.Root href={SITE_SETTINGS_PATH}>
+						{m.more_of_them({ count: missing.length - MAX_CHECKS })}
+					</Link.Root>
 				</p>
 			{/if}
 		{:else}
 			<p class="flex items-center gap-2 text-muted-foreground">
-				<CircleCheckIcon class="size-5 text-success-text" /> The site is ready for visitors.
+				<CircleCheckIcon class="size-5 text-success-text" />
+				{m.the_site_is_ready_for_visitors()}
 			</p>
 		{/if}
 	</Card.Content>

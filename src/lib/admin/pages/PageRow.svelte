@@ -8,6 +8,7 @@
 	import SearchXIcon from '@lucide/svelte/icons/search-x';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import { showDate, showMoment } from '../../core/admin-dates.js';
 	import type { PageListQuery } from '../../core/page-lists.js';
 	import type { PageSummary } from '../../core/page-settings.js';
@@ -60,15 +61,15 @@
 	<div class="flex items-center gap-2">
 		<StatusBadge status={page.status} />
 		{#if page.loginRequired}
-			<Badge.Root variant="outline" title="Only for logged-in visitors">
+			<Badge.Root variant="outline" title={m.only_for_logged_in_visitors()}>
 				<LockIcon />
-				<span class="sr-only">Only for logged-in visitors</span>
+				<span class="sr-only">{m.only_for_logged_in_visitors()}</span>
 			</Badge.Root>
 		{/if}
 		{#if !page.index}
-			<Badge.Root variant="outline" title="Hidden from search engines">
+			<Badge.Root variant="outline" title={m.hidden_from_search_engines()}>
 				<SearchXIcon />
-				<span class="sr-only">Hidden from search engines</span>
+				<span class="sr-only">{m.hidden_from_search_engines()}</span>
 			</Badge.Root>
 		{/if}
 	</div>
@@ -97,7 +98,12 @@
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Button.Root {...props} variant="ghost" size="icon" aria-label="Actions for {page.path}">
+					<Button.Root
+						{...props}
+						variant="ghost"
+						size="icon"
+						aria-label={m.actions_for({ path: page.path })}
+					>
 						<EllipsisIcon />
 					</Button.Root>
 				{/snippet}
@@ -105,11 +111,15 @@
 			<DropdownMenu.Content align="end" class="w-48">
 				{#if canPublish && page.status !== 'published'}
 					<DropdownMenu.Item onSelect={onpublish}>
-						<GlobeIcon /> Publish
+						<GlobeIcon />
+						{m.publish()}
 					</DropdownMenu.Item>
 				{/if}
 				{#if canPublish && page.status !== 'draft'}
-					<DropdownMenu.Item onSelect={onunpublish}><GlobeOffIcon /> Unpublish</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onunpublish}>
+						<GlobeOffIcon />
+						{m.unpublish()}
+					</DropdownMenu.Item>
 				{/if}
 				<!-- Only the page of a collection has to look for something to show. -->
 				<PreviewItem
@@ -120,15 +130,19 @@
 				{#if page.status !== 'draft' && !page.collection}<VisitItem path={page.path} />{/if}
 				<!-- A collection can only have one page. -->
 				{#if canEdit && !page.collection}
-					<DropdownMenu.Item onSelect={onduplicate}><CopyIcon /> Duplicate</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onduplicate}>
+						<CopyIcon />
+						{m.duplicate_label()}
+					</DropdownMenu.Item>
 				{/if}
 				{#if canEdit}
-					<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> Settings</DropdownMenu.Item>
+					<DropdownMenu.Item onSelect={onedit}><SettingsIcon /> {m.settings()}</DropdownMenu.Item>
 				{/if}
 				{#if access.can('pages.delete')}
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item variant="destructive" onSelect={ondelete}>
-						<TrashIcon /> Delete
+						<TrashIcon />
+						{m.delete_()}
 					</DropdownMenu.Item>
 				{/if}
 			</DropdownMenu.Content>

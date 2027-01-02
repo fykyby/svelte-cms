@@ -2,11 +2,12 @@
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemLabel, getFieldLabel } from '../../core/labels.js';
 	import { duplicateItemSchema, type ItemSummary } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import type { ItemListQuery } from '../../core/item-lists.js';
 	import { findTitleField } from '../../core/items.js';
-	import { toLabel } from '../../core/labels.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { findRelations, getRelationLabel } from '../../core/relations.js';
 	import { createSlugId, toSlug } from '../../core/slugs.js';
@@ -33,7 +34,7 @@
 	let created: string | undefined;
 
 	const titleField = $derived(findTitleField(collection.fields));
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	/** What the copy doesn't get, as only one item can have it. */
 	const omitted = $derived(
 		findRelations(collection.fields)
@@ -50,7 +51,7 @@
 
 	const form = duplicate.preflight(duplicateItemSchema).enhance(async (form) => {
 		if (!(await form.submit().updates()) || !duplicate.result) return;
-		toast.success(`${collection.itemLabel} duplicated`);
+		toast.success(m.duplicated({ itemLabel: getItemLabel(collection) }));
 		created = duplicate.result.id;
 		open = false;
 	});
@@ -65,15 +66,15 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Duplicate “{item.title}”</Dialog.Title>
+			<Dialog.Title>{m.duplicate_label_2({ title: item.title })}</Dialog.Title>
 			<Dialog.Description>
 				{#if collection.private}
-					The new {noun} gets a copy of what is saved.
+					{m.the_new_gets_a_copy_of_what({ noun })}
 				{:else}
-					The new {noun} gets a copy of the saved draft. Visitors can't see it until you publish it.
+					{m.the_new_gets_a_copy_of_the({ noun })}
 				{/if}
 				{#if omitted.length}
-					Not copied, as each can only be chosen once: {omitted.join(', ')}.
+					{m.not_copied_as_each_can_only_be({ names: omitted.join(', ') })}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -82,8 +83,8 @@
 			<input {...duplicate.fields.id.as('hidden', item.id)} />
 			{#if titleField}
 				<FormField
-					label={collection.fields[titleField]?.label ?? toLabel(titleField)}
-					{...duplicate.fields.title.as('text', `${item.title} (copy)`)}
+					label={getFieldLabel(titleField, collection.fields[titleField])}
+					{...duplicate.fields.title.as('text', m.copy({ title: item.title }))}
 					oninput={({ currentTarget }: InputEvent) => {
 						if (!ownSlug) duplicate.fields.slug.set(toSlug(currentTarget.value));
 					}}
@@ -95,7 +96,7 @@
 			{:else}
 				<SlugField
 					{collection}
-					description="The last part of its address."
+					description={m.the_last_part_of_its_address()}
 					{...duplicate.fields.slug.as('text', slug)}
 					oninput={({ currentTarget }: InputEvent) => {
 						ownSlug = collection.slug === 'id' || currentTarget.value !== '';
@@ -105,7 +106,9 @@
 				/>
 			{/if}
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!duplicate.pending}>Duplicate {noun}</Button.Root>
+				<Button.Root type="submit" loading={!!duplicate.pending}>
+					{m.duplicate_label_3({ noun })}
+				</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { findBlock, findLayout, type CmsConfig } from '../core/config.js';
+	import { getLabel } from '../core/labels.js';
+	import { findBlock, getBlockLabel, findLayout, type CmsConfig } from '../core/config.js';
 	import type { Fields, FieldValues } from '../core/fields.js';
 	import type { PageContent } from '../core/content.js';
 
@@ -25,7 +26,7 @@
 	const blocks = $derived(
 		page.blocks.map((block) => {
 			const found = findBlock(config, block.type);
-			return { ...block, Block: found?.component, label: found?.definition.label ?? block.type };
+			return { ...block, Block: found?.component, label: getBlockLabel(config, block.type) };
 		})
 	);
 </script>
@@ -52,7 +53,7 @@
 	<svelte:boundary>
 		<Layout {...layoutData} breadcrumbs={page.breadcrumbs} children={content} />
 		{#snippet failed()}
-			{@render broken(layout?.definition.label ?? page.layout.name)}
+			{@render broken(layout ? getLabel(layout.definition) : page.layout.name)}
 			{@render content()}
 		{/snippet}
 	</svelte:boundary>

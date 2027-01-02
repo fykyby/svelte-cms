@@ -3,6 +3,7 @@
 	import FileXIcon from '@lucide/svelte/icons/file-x';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import { readListQuery } from '../../core/pagination.js';
 	import { isReservedPath, previewPath } from '../../core/paths.js';
@@ -10,6 +11,7 @@
 	import { getSiteVersion } from '../../remote/activity.remote.js';
 	import { getPreview } from '../../remote/preview.remote.js';
 	import PageView from '../../site/PageView.svelte';
+	import LanguageProvider from '../LanguageProvider.svelte';
 	import { pollWhileActive } from '../presence/poll-while-active.svelte.js';
 	import BrokenPart from './BrokenPart.svelte';
 	import PreviewBar from './PreviewBar.svelte';
@@ -72,7 +74,7 @@
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
-	{#if !preview}<title>Nothing to preview</title>{/if}
+	{#if !preview}<title>{m.nothing_to_preview()}</title>{/if}
 </svelte:head>
 
 {#if preview}
@@ -84,9 +86,9 @@
 		<EmptyState.Root class="py-16">
 			<EmptyState.Icon><FileXIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={1}>Nothing to preview</EmptyState.Title>
+				<EmptyState.Title level={1}>{m.nothing_to_preview()}</EmptyState.Title>
 				<EmptyState.Description>
-					There is no page or item at “{path}”, not even as a draft.
+					{m.there_is_no_page_or_item_at({ path })}
 				</EmptyState.Description>
 			</EmptyState.Header>
 		</EmptyState.Root>
@@ -95,9 +97,14 @@
 
 <!-- Above whatever the site has at the edges of the window. Not a text of the page, so the checks leave
      it out. -->
-<div
-	data-cms-ignore
-	class="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col print:hidden"
->
-	<PreviewBar {config} {preview} />
-</div>
+<LanguageProvider wholePage={!preview}>
+	{#snippet children(lang)}
+		<div
+			data-cms-ignore
+			{lang}
+			class="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col print:hidden"
+		>
+			<PreviewBar {config} {preview} />
+		</div>
+	{/snippet}
+</LanguageProvider>

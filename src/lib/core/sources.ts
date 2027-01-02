@@ -1,24 +1,25 @@
+import { m } from '../paraglide/messages.js';
+import { getFieldLabel } from './labels.js';
 import type { CollectionDefinition } from './definitions.js';
 import { date, link, type Field, type Fields } from './fields.js';
-import { toLabel } from './labels.js';
 import { getCurrentKey } from './migrations.js';
 import { isRelation, type AnyRelation } from './relations.js';
 
 /** What an item has besides its fields. Collections can't have fields with these names. */
 const INFO: Fields = {
-	url: link({ label: 'Address' }),
-	createdAt: date({ label: 'Created' }),
-	updatedAt: date({ label: 'Updated' })
+	url: link({ label: m.address }),
+	createdAt: date({ label: m.created }),
+	updatedAt: date({ label: m.updated })
 };
 const SORTABLE: readonly Field['kind'][] = ['text', 'number', 'date', 'time'];
 /** Kinds that still say something as a list, like `News, Events`. */
 const JOINABLE: readonly Field['kind'][] = ['text', 'select'];
 
 const ORDER_LABELS = {
-	text: { asc: 'A to Z', desc: 'Z to A' },
-	number: { asc: 'Lowest first', desc: 'Highest first' },
-	date: { asc: 'Oldest first', desc: 'Newest first' },
-	time: { asc: 'Earliest first', desc: 'Latest first' }
+	text: { asc: m.a_to_z, desc: m.z_to_a },
+	number: { asc: m.lowest_first, desc: m.highest_first },
+	date: { asc: m.oldest_first, desc: m.newest_first },
+	time: { asc: m.earliest_first, desc: m.latest_first }
 };
 
 /**
@@ -39,12 +40,12 @@ function getRelatedFields(key: string, relation: AnyRelation): [string, Field][]
 		.filter(([, { kind }]) => relation.kind === 'relation' || JOINABLE.includes(kind))
 		.map(([name, field]) => [
 			`${key}.${name}`,
-			{ ...field, label: `${relation.label ?? toLabel(key)}: ${field.label ?? toLabel(name)}` }
+			{ ...field, label: `${getFieldLabel(key, relation)}: ${getFieldLabel(name, field)}` }
 		]);
 }
 
 export const getSourceLabel = (collection: CollectionDefinition, key: string): string =>
-	getSourceFields(collection)[key]?.label ?? toLabel(key);
+	getFieldLabel(key, getSourceFields(collection)[key]);
 
 /**
  * Reads the saved key of a source, like `category.name`, or the order of a list, like `-date`. Fields
@@ -80,7 +81,7 @@ export function getOrderLabels(
 	key = 'createdAt'
 ): Record<'asc' | 'desc', string> {
 	const kind = getSourceFields(collection)[key]?.kind;
-	return kind === 'text' || kind === 'number' || kind === 'time'
-		? ORDER_LABELS[kind]
-		: ORDER_LABELS.date;
+	const { asc, desc } =
+		ORDER_LABELS[kind === 'text' || kind === 'number' || kind === 'time' ? kind : 'date'];
+	return { asc: asc(), desc: desc() };
 }

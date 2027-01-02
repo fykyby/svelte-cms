@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { findLayout, type CmsConfig } from '../../core/config.js';
 	import { normalizePath } from '../../core/paths.js';
 	import { DESCRIPTION_LENGTH, getFullTitle, shorten, TITLE_LENGTH } from '../../core/seo.js';
@@ -30,23 +31,21 @@
 
 {#snippet length(label: string, count: number, limit: number)}
 	<span class={[count > limit && 'text-warning-text']}>
-		{label}: {count} of about {limit} characters{count > limit ? ', may be cut off' : ''}
+		{(count > limit ? m.length_of_cut_off : m.length_of)({ label, count, limit })}
 	</span>
 {/snippet}
 
-<section class="grid grid-cols-1 gap-2" aria-label="Search result preview">
-	<p class="text-subhead font-medium">In search results</p>
+<section class="grid grid-cols-1 gap-2" aria-label={m.search_result_preview()}>
+	<p class="text-subhead font-medium">{m.in_search_results()}</p>
 	<div class="grid grid-cols-1 gap-1 rounded-panel border p-4">
 		<p class="truncate text-footnote text-muted-foreground">{address}</p>
-		<p class="font-medium break-words">{full ? shorten(full, TITLE_LENGTH) : 'No title yet'}</p>
+		<p class="font-medium break-words">{full ? shorten(full, TITLE_LENGTH) : m.no_title_yet()}</p>
 		<p class="text-footnote break-words text-muted-foreground">
-			{text
-				? shorten(text, DESCRIPTION_LENGTH)
-				: 'Without a description, search engines choose a text from the page.'}
+			{text ? shorten(text, DESCRIPTION_LENGTH) : m.without_a_description_search_engines_choose_a()}
 		</p>
 	</div>
 	<p class="grid gap-1 text-footnote text-muted-foreground">
-		{@render length('Title', full.length, TITLE_LENGTH)}
-		{@render length('Description', text.length, DESCRIPTION_LENGTH)}
+		{@render length(m.title(), full.length, TITLE_LENGTH)}
+		{@render length(m.description(), text.length, DESCRIPTION_LENGTH)}
 	</p>
 </section>

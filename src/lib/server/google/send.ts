@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js';
+
 const TIMEOUT_MS = 15_000;
 
 /** Says what is wrong in a way that editors can read. */
@@ -10,7 +12,7 @@ export async function send(url: string, init: RequestInit): Promise<Response> {
 		return await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 	} catch (error) {
 		console.error("The CMS couldn't reach Google", error);
-		throw new SearchConsoleError("Google can't be reached now. Try again later.");
+		throw new SearchConsoleError(m.google_cant_be_reached_now_try_again());
 	}
 }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Dialog } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import { findFieldIssues, readFields } from '../../core/fields.js';
 	import { readSettings } from '../../core/settings.js';
@@ -41,9 +42,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Settings of {label}</Dialog.Title>
+			<Dialog.Title>{m.settings_of({ label })}</Dialog.Title>
 			<Dialog.Description>
-				They are only for this place on this page, and go live when you publish it.
+				{m.they_are_only_for_this_place_on()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form onsubmit={apply} class="flex flex-col gap-(--card-padding) cms-tall:min-h-0" novalidate>
@@ -53,10 +54,10 @@
 			<Dialog.Footer>
 				{#if changed}
 					<Button.Root variant="outline" onclick={() => (values = readFields(fields, {}))}>
-						Reset
+						{m.reset()}
 					</Button.Root>
 				{/if}
-				<Button.Root type="submit">Apply</Button.Root>
+				<Button.Root type="submit">{m.apply()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

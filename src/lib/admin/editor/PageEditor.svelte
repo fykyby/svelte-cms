@@ -7,6 +7,8 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page as route } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
+	import { getLabel } from '../../core/labels.js';
 	import { findCollection, type CmsConfig } from '../../core/config.js';
 	import { omitConnected } from '../../core/connections.js';
 	import { isShared, type PageBlock } from '../../core/content.js';
@@ -117,7 +119,7 @@
 		const { newer } = save.result;
 		if (newer) return merge(newer);
 		editor.markSaved(content, save.result.revision);
-		toast.success('Draft saved');
+		toast.success(m.draft_saved());
 	});
 
 	async function reload(): Promise<NewerDraft<PageBlock[]>> {
@@ -153,13 +155,13 @@
 				);
 			return {
 				key,
-				label: definition?.label ?? info?.name ?? 'Block',
+				label: definition ? getLabel(definition) : (info?.name ?? m.block()),
 				mine: describe(mine),
 				theirs: describe(theirs)
 			};
 		});
 		return order
-			? [...described, { key: ORDER, label: 'Order of the blocks', mine: [], theirs: [] }]
+			? [...described, { key: ORDER, label: m.order_of_the_blocks(), mine: [], theirs: [] }]
 			: described;
 	}
 
@@ -217,7 +219,7 @@
 			const { type, data } = await getSharedContent({ id: sharedId });
 			editor.detach(id, type, data);
 		} catch {
-			toast.error('The shared block could not be copied');
+			toast.error(m.the_shared_block_could_not_be_copied());
 		} finally {
 			detaching = false;
 		}
@@ -227,13 +229,18 @@
 		const info = isShared(block) ? shared.get(block.shared) : undefined;
 		const definition = editor.definition(isShared(block) ? (info?.type ?? '') : block.type);
 		if (!definition) return;
-		dialog = { type: 'block-settings', block, definition, label: info?.name ?? definition.label };
+		dialog = {
+			type: 'block-settings',
+			block,
+			definition,
+			label: info?.name ?? getLabel(definition)
+		};
 	}
 
 	function duplicate(index: number, label: string) {
 		editor.duplicate(index);
 		// Its form looks just like the one before it.
-		toast.success(`${label} duplicated`);
+		toast.success(m.was_duplicated({ label }));
 	}
 
 	const duplicateCurrent = (label: string) => duplicate(editor.index, label);
@@ -295,14 +302,14 @@
 	>
 		{#if canEdit}
 			<ToolbarButton
-				label="Settings"
+				label={m.settings()}
 				Icon={SettingsIcon}
 				onclick={() => (dialog = { type: 'settings' })}
 			/>
 		{/if}
 		{#if access.can('pages.delete')}
 			<ToolbarButton
-				label="Delete"
+				label={m.delete_()}
 				Icon={TrashIcon}
 				onclick={() => (dialog = { type: 'delete' })}
 			/>
@@ -331,9 +338,9 @@
 	<EmptyState.Root>
 		<EmptyState.Icon><LayersIcon /></EmptyState.Icon>
 		<EmptyState.Header>
-			<EmptyState.Title level={2}>This page is empty</EmptyState.Title>
+			<EmptyState.Title level={2}>{m.this_page_is_empty()}</EmptyState.Title>
 			{#if canEdit}
-				<EmptyState.Description>Add blocks to build it from top to bottom.</EmptyState.Description>
+				<EmptyState.Description>{m.add_blocks_to_build_it_from_top()}</EmptyState.Description>
 			{/if}
 		</EmptyState.Header>
 		<EmptyState.Actions>{@render addButton()}</EmptyState.Actions>
@@ -341,8 +348,8 @@
 {/snippet}
 
 <AdminPage
-	title="Page: {page.path}"
-	back={{ href: listPath, label: 'Back to pages' }}
+	title={m.page_title({ path: page.path })}
+	back={{ href: listPath, label: m.back_to_pages() }}
 	{status}
 	fill
 >
@@ -409,7 +416,8 @@
 						class="self-start lg:hidden"
 						onclick={() => (formOpen = false)}
 					>
-						<ArrowLeftIcon data-icon="inline-start" /> All blocks
+						<ArrowLeftIcon data-icon="inline-start" />
+						{m.all_blocks()}
 					</Button.Root>
 					{#key `${current.id} ${editor.merges}`}
 						{#if isShared(current)}
@@ -505,9 +513,9 @@
 	/>
 {:else if dialog?.type === 'remove'}
 	<ConfirmDialog
-		title="Remove “{dialog.label}”?"
-		description="The block and its content are removed from the page once you save."
-		action="Remove block"
+		title={m.remove_label({ label: dialog.label })}
+		description={m.the_block_and_its_content_are_removed()}
+		action={m.remove_block()}
 		destructive
 		onconfirm={remove}
 		onclose={close}

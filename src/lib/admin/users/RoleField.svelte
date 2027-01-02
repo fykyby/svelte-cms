@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Field, Select } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { ADMIN_ROLE } from '../../core/users.js';
 	import { listRoles } from '../../remote/admin-roles.remote.js';
 
@@ -13,14 +14,14 @@
 
 	let { name, value = $bindable(), issues = [] }: Props = $props();
 
-	const roles = $derived([...(await listRoles()), { id: ADMIN_ROLE, name: 'Admin' }]);
+	const roles = $derived([...(await listRoles()), { id: ADMIN_ROLE, name: m.admin_role() }]);
 </script>
 
 <Field.Root>
-	<Field.Label>Role</Field.Label>
+	<Field.Label>{m.role()}</Field.Label>
 	<Select.Root type="single" {name} bind:value>
 		<Select.Trigger class="w-full">
-			{roles.find(({ id }) => id === value)?.name ?? 'Choose a role'}
+			{roles.find(({ id }) => id === value)?.name ?? m.choose_a_role()}
 		</Select.Trigger>
 		<Select.Content>
 			{#each roles as { id, name } (id)}
@@ -30,9 +31,9 @@
 	</Select.Root>
 	<Field.Description>
 		{#if value === ADMIN_ROLE}
-			Can do everything, and manage users and roles.
+			{m.can_do_everything_and_manage_users_and()}
 		{:else}
-			The Roles section says what each can do.
+			{m.the_roles_section_says_what_each_can()}
 		{/if}
 	</Field.Description>
 	<Field.Error errors={issues.map(({ message }) => message)} />

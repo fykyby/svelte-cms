@@ -1,6 +1,7 @@
 <script lang="ts" generics="Content">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack, type Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { DraftResult } from '../../core/revisions.js';
 	import FormAlerts from '../FormAlerts.svelte';
 	import type { DiscardOptions, DraftForm } from './submit-draft.js';
@@ -35,9 +36,9 @@
 		}
 		try {
 			await ondiscard();
-			toast.success('Draft discarded');
+			toast.success(m.draft_discarded());
 		} catch {
-			toast.error('The live version could not be loaded', { description: 'Reload the page.' });
+			toast.error(m.the_live_version_could_not_be_loaded(), { description: m.reload_the_page() });
 		}
 		open = false;
 	});
@@ -46,10 +47,9 @@
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Discard the draft of {name}?</AlertDialog.Title>
+			<AlertDialog.Title>{m.discard_the_draft_of({ name })}</AlertDialog.Title>
 			<AlertDialog.Description>
-				Everything goes back to what visitors see now, and changes that you haven't saved are lost
-				too. You can't undo this.
+				{m.everything_goes_back_to_what_visitors_see()}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form} class="grid gap-6">
@@ -57,9 +57,9 @@
 			{@render children()}
 			<input {...discard.fields.revision.as('hidden', revision)} />
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!discard.pending}>Cancel</AlertDialog.Cancel>
+				<AlertDialog.Cancel disabled={!!discard.pending}>{m.cancel()}</AlertDialog.Cancel>
 				<Button.Root type="submit" variant="destructive" loading={!!discard.pending}>
-					Discard draft
+					{m.discard_draft()}
 				</Button.Root>
 			</AlertDialog.Footer>
 		</form>

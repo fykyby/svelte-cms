@@ -2,6 +2,7 @@
 	import { Button, Card, Checkbox } from '@fykyby/svelte-ui';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize-2';
 	import type { Snippet } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import {
 		DEFAULT_MEDIA_VIEW,
 		MEDIA_ORDERS,
@@ -54,8 +55,6 @@
 		actions
 	}: Props = $props();
 
-	const noun = $derived(imagesOnly ? 'images' : 'files');
-
 	let text = $state('');
 	let search = $state('');
 	let element: HTMLElement;
@@ -104,7 +103,7 @@
 	{#if list.items.length}
 		<ul
 			class="grid grid-cols-2 gap-4 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6"
-			aria-label="Library"
+			aria-label={m.library()}
 		>
 			{#each list.items as item (item.id)}
 				<li class="relative">
@@ -143,7 +142,7 @@
 							class="absolute top-2 left-2 grid size-8 place-items-center [--glass-bg-thin:var(--glass-bg-thick)]"
 						>
 							<Checkbox.Root
-								aria-label="Select {item.name}"
+								aria-label={m.select({ name: item.name })}
 								bind:checked={
 									() => selection.has(item), (selected) => selection.set(item, selected)
 								}
@@ -155,8 +154,8 @@
 							variant="ghost"
 							size="icon-sm"
 							class="absolute top-2 right-2 glass hover:tint"
-							title="Preview"
-							aria-label="Preview {item.name}"
+							title={m.preview()}
+							aria-label={m.preview_label({ name: item.name })}
 							onclick={() => (previewed = item)}
 						>
 							<MaximizeIcon />
@@ -167,7 +166,11 @@
 		</ul>
 	{:else}
 		<p class="text-center text-subhead text-muted-foreground">
-			{isNarrowed ? `No ${noun} found.` : `No ${noun} yet.`}
+			{#if isNarrowed}
+				{imagesOnly ? m.no_images_found() : m.no_files_found()}
+			{:else}
+				{imagesOnly ? m.no_images_yet() : m.no_files_yet()}
+			{/if}
 		</p>
 	{/if}
 {/snippet}
@@ -187,7 +190,7 @@
 				{#if list.total || isNarrowed}
 					<!-- As wide as the files, unless it shares its row with buttons. -->
 					<SearchInput
-						label="Search {noun}"
+						label={imagesOnly ? m.search_images() : m.search_files()}
 						class={toolbar ? undefined : 'max-w-none'}
 						bind:text
 						onsearch={find}

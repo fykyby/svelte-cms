@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { MIN_PASSWORD_LENGTH } from '../../core/credentials.js';
 	import { setUserPasswordSchema } from '../../core/users.js';
 	import { setUserPassword } from '../../remote/admin-users.remote.js';
@@ -22,7 +23,7 @@
 	const form = change.preflight(setUserPasswordSchema).enhance(async (form) => {
 		// The list doesn't show anything about passwords, so there is nothing to refresh.
 		if (!(await form.submit().updates()) || !change.result) return;
-		toast.success('Password changed');
+		toast.success(m.password_changed());
 		open = false;
 	});
 </script>
@@ -30,23 +31,23 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Change Password</Dialog.Title>
+			<Dialog.Title>{m.change_password_title()}</Dialog.Title>
 			<Dialog.Description>
-				This logs {user.name} out everywhere. They aren't told, so give them the new password yourself.
+				{m.this_logs_out_everywhere_they_arent_told({ name: user.name ?? '' })}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={change.fields.issues()} />
 			<input {...change.fields.id.as('hidden', user.id)} />
 			<FormField
-				label="New password"
-				description="At least {MIN_PASSWORD_LENGTH} characters."
+				label={m.new_password()}
+				description={m.at_least_characters({ minPasswordLength: MIN_PASSWORD_LENGTH })}
 				autocomplete="new-password"
 				{...change.fields._password.as('password')}
 				issues={change.fields._password.issues()}
 			/>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!change.pending}>Change password</Button.Root>
+				<Button.Root type="submit" loading={!!change.pending}>{m.change_password()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

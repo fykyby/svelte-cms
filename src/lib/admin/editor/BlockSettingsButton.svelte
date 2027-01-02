@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@fykyby/svelte-ui';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
+	import { m } from '../../paraglide/messages.js';
 	import type { BlockDefinition } from '../../core/definitions.js';
 	import { readSettings } from '../../core/settings.js';
 
@@ -22,10 +23,13 @@
 	<Button.Root
 		variant="outline"
 		size="sm"
-		aria-label="Settings of {label}{changed ? `, ${changed} changed` : ''}"
+		aria-label={changed
+			? m.settings_of_changed({ label, count: changed })
+			: m.settings_of({ label })}
 		{onclick}
 	>
-		<SlidersIcon data-icon="inline-start" /> Settings
+		<SlidersIcon data-icon="inline-start" />
+		{m.settings()}
 		{#if changed}
 			<span class="text-muted-foreground tabular-nums">{changed}</span>
 		{/if}

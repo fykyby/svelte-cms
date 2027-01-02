@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import { createRoleSchema, roleIdSchema, saveRoleSchema } from '../core/roles.js';
 import { getServices } from '../server/context.js';
 import { orInvalid } from '../server/form-issues.js';
@@ -16,7 +17,7 @@ export const getRole = query(v.string(), async (id) => {
 	await requireAdmin();
 	const role = await (await getServices()).roles.get(id);
 
-	if (!role) error(404, 'Role not found');
+	if (!role) error(404, m.role_not_found());
 	return role;
 });
 

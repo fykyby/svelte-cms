@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import { NO_FOCUS, type FocusTarget, type SearchFocus } from '../../core/search-focus.js';
 import type { Database } from '../db/index.js';
@@ -30,7 +31,7 @@ export function createSearchFocusService(db: Database) {
 				})
 				.where(eq(table.id, id))
 				.returning({ id: table.id });
-			if (!saved.length) throw new ContentError('This no longer exists');
+			if (!saved.length) throw new ContentError(m.this_no_longer_exists());
 		}
 	};
 }

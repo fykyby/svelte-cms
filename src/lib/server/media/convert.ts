@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js';
 import { ContentError } from '../../core/content.js';
 import { SHARE_IMAGE } from '../../core/media.js';
 
@@ -29,7 +30,7 @@ export async function convertImage(original: Uint8Array): Promise<ConvertedImage
 	try {
 		const source = sharp(original, { limitInputPixels: MAX_PIXELS });
 		const { format } = await source.metadata();
-		if (!FORMATS.has(format)) throw new ContentError('Use a JPEG, PNG, WebP, AVIF or TIFF image');
+		if (!FORMATS.has(format)) throw new ContentError(m.use_a_jpeg_png_webp_avif_or());
 
 		// Every size is made from the same pixels, so the original is only decoded once.
 		const { data, info } = await source
@@ -54,9 +55,9 @@ export async function convertImage(original: Uint8Array): Promise<ConvertedImage
 		if (error instanceof ContentError) throw error;
 		// `sharp` only has messages, such as "Input buffer contains unsupported image format".
 		if (error instanceof Error && error.message.includes('pixel limit')) {
-			throw new ContentError('Use an image of up to 100 megapixels', { cause: error });
+			throw new ContentError(m.use_an_image_of_up_to_100(), { cause: error });
 		}
-		throw new ContentError('This file could not be read as an image', { cause: error });
+		throw new ContentError(m.this_file_could_not_be_read_as(), { cause: error });
 	}
 }
 

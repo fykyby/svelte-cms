@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button, Field, Input, Link, Switch } from '@fykyby/svelte-ui';
 	import UnlinkIcon from '@lucide/svelte/icons/unlink-2';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getFieldLabel, getLabel } from '../../core/labels.js';
 	import type { CmsConfig } from '../../core/config.js';
 	import {
 		filterPath,
@@ -10,7 +12,6 @@
 	} from '../../core/connections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import type { ArrayField } from '../../core/fields.js';
-	import { toLabel } from '../../core/labels.js';
 	import { collectionPath } from '../../core/paths.js';
 	import { findSortKeys, getOrderLabels, getSourceLabel } from '../../core/sources.js';
 	import type { VisitorOptions } from '../../core/visitors.js';
@@ -49,7 +50,7 @@
 		ondisconnect
 	}: Props = $props();
 
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	/** Whether the item that the page shows can be in the list. */
 	const hasCurrent = $derived(shown?.name === collection.name);
 
@@ -60,7 +61,7 @@
 			.map(([key, input]) => ({
 				key,
 				input,
-				label: input.label ?? toLabel(key)
+				label: getFieldLabel(key, input)
 			}))
 			.filter(({ input }) => input.kind !== 'items')
 	);
@@ -89,25 +90,27 @@
 		<div class="grid min-w-0 gap-1">
 			<span class="text-subhead font-medium">{label}</span>
 			<p class="text-subhead text-muted-foreground">
-				Filled with what is live in <Link.Root href={collectionPath(collection.name)}>
-					{collection.label}
+				{m.filled_with_what_is_live_in()}
+				<Link.Root href={collectionPath(collection.name)}>
+					{getLabel(collection)}
 				</Link.Root>
 			</p>
 		</div>
 		<Button.Root
 			variant="outline"
 			size="sm"
-			aria-label="Disconnect {label}"
+			aria-label={m.disconnect({ label })}
 			onclick={() => ondisconnect()}
 		>
-			<UnlinkIcon data-icon="inline-start" /> Disconnect
+			<UnlinkIcon data-icon="inline-start" />
+			{m.disconnect_field()}
 		</Button.Root>
 	</div>
 
 	<div class="divide-y rounded-panel border">
 		<div class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
 			<Choice
-				label="Sort by"
+				label={m.sort_by_label()}
 				value={connection.orderBy}
 				options={[
 					{ value: undefined, label: getSourceLabel(collection, 'createdAt') },
@@ -119,7 +122,7 @@
 				onchange={(orderBy: string | undefined) => change({ orderBy })}
 			/>
 			<Choice
-				label="Order"
+				label={m.order()}
 				value={connection.order}
 				options={[
 					{ value: 'desc', label: orderLabels.desc },
@@ -129,7 +132,7 @@
 			/>
 			<Field.Root>
 				<Field.Label>
-					{field.paginate && !connection.singlePage ? 'On each page' : 'At most'}
+					{field.paginate && !connection.singlePage ? m.on_each_page() : m.at_most()}
 				</Field.Label>
 				<Input.Root
 					type="number"
@@ -147,7 +150,7 @@
 								(checked) => change({ singlePage: checked ? undefined : true })
 							}
 						/>
-						<Field.Label>Split into pages</Field.Label>
+						<Field.Label>{m.split_into_pages()}</Field.Label>
 					</div>
 				</Field.Root>
 			{/if}
@@ -166,7 +169,7 @@
 
 		{#if field.paginate}
 			<div class="px-4 py-3">
-				<CollapsibleSection label="For visitors">
+				<CollapsibleSection label={m.for_visitors()}>
 					<div class="pt-2 pb-1">
 						<ListVisitors
 							{collection}
@@ -180,7 +183,7 @@
 
 		<div class="px-4 py-3">
 			<CollapsibleSection
-				label="Content"
+				label={m.content()}
 				wrong={Object.keys(issues).some((key) => key.startsWith(`${path}.`))}
 			>
 				<div class="grid grid-cols-1 gap-5 pt-2 pb-1">
@@ -211,7 +214,7 @@
 					(checked) => change({ excludeCurrent: checked || undefined })
 				}
 			/>
-			<Field.Label>Leave out this {noun}</Field.Label>
+			<Field.Label>{m.leave_out_this_item({ noun })}</Field.Label>
 		</div>
 	</Field.Root>
 {/snippet}

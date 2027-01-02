@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { PageSummary } from '../../core/page-settings.js';
 	import { listPages, unpublishPage } from '../../remote/admin-pages.remote.js';
 	import { getAccess } from '../access.js';
@@ -19,7 +20,7 @@
 
 	const form = unpublish.enhance(async (form) => {
 		if (!(await form.submit().updates(listPages)) || !unpublish.result) return;
-		toast.success(`${page.path} is no longer live`);
+		toast.success(m.is_no_longer_live({ path: page.path }));
 		gone = unpublish.result.gone;
 		open = false;
 	});
@@ -36,17 +37,20 @@
 	<AlertDialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<AlertDialog.Content>
 			<AlertDialog.Header>
-				<AlertDialog.Title>Unpublish {page.path}?</AlertDialog.Title>
+				<AlertDialog.Title>{m.unpublish_named({ path: page.path })}</AlertDialog.Title>
 				<AlertDialog.Description>
-					Visitors can't open {page.collection ? 'any item of its collection' : 'the page'} until you
-					publish it again. Your saved draft stays.
+					{page.collection
+						? m.visitors_cant_open_any_item_of_it()
+						: m.visitors_cant_open_the_page()}
 				</AlertDialog.Description>
 			</AlertDialog.Header>
 			<form {...form}>
 				<input {...unpublish.fields.id.as('hidden', page.id)} />
 				<AlertDialog.Footer>
-					<AlertDialog.Cancel disabled={!!unpublish.pending}>Cancel</AlertDialog.Cancel>
-					<Button.Root type="submit" loading={!!unpublish.pending}>Unpublish page</Button.Root>
+					<AlertDialog.Cancel disabled={!!unpublish.pending}>{m.cancel()}</AlertDialog.Cancel>
+					<Button.Root type="submit" loading={!!unpublish.pending}>
+						{m.unpublish_page()}
+					</Button.Root>
 				</AlertDialog.Footer>
 			</form>
 		</AlertDialog.Content>

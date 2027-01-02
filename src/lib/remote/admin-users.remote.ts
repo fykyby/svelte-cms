@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { form, query, requested } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import { listSchema } from '../core/pagination.js';
 import {
 	invitationIdSchema,
@@ -105,7 +106,7 @@ export const hasVisitors = query(async () => {
 export const listVisitors = query(listSchema, async (options) => {
 	await requirePermission('users.view');
 	const { visitors } = await getServices();
-	if (!visitors.options) error(404, 'Page not found');
+	if (!visitors.options) error(404, m.page_not_found());
 	return visitors.list(options);
 });
 

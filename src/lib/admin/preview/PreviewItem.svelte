@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { DropdownMenu } from '@fykyby/svelte-ui';
 	import EyeIcon from '@lucide/svelte/icons/eye';
+	import { m } from '../../paraglide/messages.js';
 	import { previewPath } from '../../core/paths.js';
 	import type { PreviewTarget } from '../../core/preview.js';
 
@@ -21,7 +22,7 @@
 		target && 'problem' in target
 			? target.problem
 			: draft.error
-				? 'The preview could not be loaded'
+				? m.the_preview_could_not_be_loaded()
 				: undefined
 	);
 </script>
@@ -33,7 +34,7 @@
 		<a {...props} href={path === undefined ? undefined : previewPath(path)} target="_blank">
 			<EyeIcon class={problem && 'opacity-40'} />
 			<span class="grid min-w-0 grid-cols-1">
-				<span class={problem && 'opacity-40'}>Preview</span>
+				<span class={problem && 'opacity-40'}>{m.preview()}</span>
 				{#if problem}<span class="text-footnote text-muted-foreground">{problem}</span>{/if}
 			</span>
 		</a>

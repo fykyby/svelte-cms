@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { SHARE_IMAGE } from '../../core/media.js';
 	import { getMedia } from '../../remote/admin-media.remote.js';
 	import { getSharing } from '../../remote/admin-site-settings.remote.js';
@@ -22,8 +23,8 @@
 	const picture = $derived(shown ?? (own?.loading ? undefined : site.current?.image));
 </script>
 
-<section class="grid grid-cols-1 gap-2" aria-label="Shared link preview">
-	<p class="text-subhead font-medium">As a shared link</p>
+<section class="grid grid-cols-1 gap-2" aria-label={m.shared_link_preview()}>
+	<p class="text-subhead font-medium">{m.as_a_shared_link()}</p>
 	<div class="overflow-hidden rounded-panel border">
 		{#if picture}
 			<img
@@ -37,15 +38,13 @@
 			<p class="truncate text-footnote text-muted-foreground">
 				{site.current?.siteName || page.url.host}
 			</p>
-			<p class="truncate font-medium">{title.trim() || 'No title yet'}</p>
+			<p class="truncate font-medium">{title.trim() || m.no_title_yet()}</p>
 			{#if description.trim()}
 				<p class="line-clamp-2 text-footnote break-words text-muted-foreground">{description}</p>
 			{/if}
 		</div>
 	</div>
 	<p class="text-footnote text-muted-foreground">
-		{picture
-			? 'Every app shows it a little differently.'
-			: 'Links without an image are easy to miss.'}
+		{picture ? m.every_app_shows_it_a_little_differently() : m.links_without_an_image_are_easy_to()}
 	</p>
 </section>

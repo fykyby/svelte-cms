@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EyeIcon from '@lucide/svelte/icons/eye';
+	import { m } from '../../paraglide/messages.js';
 	import { previewPath } from '../../core/paths.js';
 	import type { PreviewTarget } from '../../core/preview.js';
 	import ToolbarButton from '../ToolbarButton.svelte';
@@ -15,16 +16,25 @@
 
 	const uid = $props.id();
 	const problem = $derived(
-		'problem' in target ? target.problem : unsaved ? 'Save your changes to preview them' : undefined
+		'problem' in target
+			? target.problem
+			: unsaved
+				? m.save_your_changes_to_preview_them()
+				: undefined
 	);
 </script>
 
 {#if 'path' in target && !unsaved}
-	<ToolbarButton label="Preview" Icon={EyeIcon} href={previewPath(target.path)} target="_blank" />
+	<ToolbarButton
+		label={m.preview()}
+		Icon={EyeIcon}
+		href={previewPath(target.path)}
+		target="_blank"
+	/>
 {:else}
 	<!-- Around the button, as one that is disabled shows no title. -->
 	<span title={problem} class="inline-flex">
-		<ToolbarButton label="Preview" Icon={EyeIcon} disabled aria-describedby={uid} />
+		<ToolbarButton label={m.preview()} Icon={EyeIcon} disabled aria-describedby={uid} />
 		<span id={uid} class="sr-only">{problem}</span>
 	</span>
 {/if}

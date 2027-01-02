@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Field, Skeleton } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { StoredRichText } from '../../core/rich-text.js';
 
 	interface Props {
@@ -25,7 +26,7 @@
 		{#snippet pending()}<Skeleton.Root class="h-60 rounded-field" />{/snippet}
 		{#snippet failed()}
 			<p role="alert" class="text-subhead text-destructive-text">
-				The editor could not be loaded. Save your changes, then reload the page.
+				{m.the_editor_could_not_be_loaded_save()}
 			</p>
 		{/snippet}
 	</svelte:boundary>

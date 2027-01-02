@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Alert, AlertDialog, Button, toast } from '@fykyby/svelte-ui';
 	import { untrack } from 'svelte';
+	import { m } from '../../paraglide/messages.js';
 	import type { ItemSummary } from '../../core/collections.js';
 	import type { NewerDraft } from '../../core/revisions.js';
 	import { listItems, publishItem } from '../../remote/admin-collections.remote.js';
@@ -28,31 +29,29 @@
 		open = false;
 		const { newer } = publish.result;
 		if (newer) return onnewer?.(newer);
-		toast.success(`${item.title} is live`);
+		toast.success(m.is_live({ label: item.title }));
 	});
 </script>
 
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Publish {item.title}?</AlertDialog.Title>
+			<AlertDialog.Title>{m.publish_named({ path: item.title })}</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if !isNew}
-					The saved draft will take the place of what visitors see now.
+					{m.the_saved_draft_will_take_the_place()}
 				{:else if item.path}
-					Everyone will be able to open it at {item.path}, and it shows up in lists.
+					{m.everyone_will_be_able_to_open_it({ path: item.path })}
 				{:else if item.hasPage}
-					It shows up in lists. Visitors can't open it yet, as its address has the slug of an item
-					that isn't live.
+					{m.it_shows_up_in_lists_visitors_cant()}
 				{:else}
-					It shows up in lists. Visitors can't open it yet, as there is no live page for the items
-					of this collection.
+					{m.it_shows_up_in_lists_visitors_cant_open()}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#each publish.fields.allIssues() ?? [] as { message } (message)}
 			<Alert.Root variant="destructive" role="alert">
-				<Alert.Title>This item can't be published yet</Alert.Title>
+				<Alert.Title>{m.this_item_cant_be_published_yet()}</Alert.Title>
 				<Alert.Description>{message}</Alert.Description>
 			</Alert.Root>
 		{/each}
@@ -62,8 +61,8 @@
 				<input {...publish.fields.revision.as('hidden', revision)} />
 			{/if}
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!publish.pending}>Cancel</AlertDialog.Cancel>
-				<Button.Root type="submit" loading={!!publish.pending}>Publish item</Button.Root>
+				<AlertDialog.Cancel disabled={!!publish.pending}>{m.cancel()}</AlertDialog.Cancel>
+				<Button.Root type="submit" loading={!!publish.pending}>{m.publish_item()}</Button.Root>
 			</AlertDialog.Footer>
 		</form>
 	</AlertDialog.Content>

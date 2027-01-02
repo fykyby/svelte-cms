@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { moveItemSchema, type ItemSummary } from '../../core/collections.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { SLUG_LABELS } from '../../core/slugs.js';
@@ -33,7 +34,7 @@
 		// Saving also updates `item`.
 		const { path: from, status, slug } = item;
 		if (!(await form.submit().updates(listItems)) || !move.result) return;
-		toast.success(`${SLUG_LABELS[collection.slug]} changed`);
+		toast.success(m.was_changed({ slugLabels: SLUG_LABELS[collection.slug]() }));
 
 		if (status !== 'draft' && from && move.result.slug !== slug) {
 			moved = { from, to: from.slice(0, -slug.length) + move.result.slug };
@@ -53,9 +54,9 @@
 	<Dialog.Root bind:open onOpenChangeComplete={() => !open && finish()}>
 		<Dialog.Content class="sm:max-w-md">
 			<Dialog.Header>
-				<Dialog.Title>Edit {SLUG_LABELS[collection.slug]}</Dialog.Title>
+				<Dialog.Title>{m.edit_label({ label: SLUG_LABELS[collection.slug]() })}</Dialog.Title>
 				<Dialog.Description>
-					The last part of its address. A new one works right away, and the old one stops working.
+					{m.the_last_part_of_its_address_a()}
 				</Dialog.Description>
 			</Dialog.Header>
 			<form {...form} class="grid gap-6" novalidate>
@@ -68,7 +69,7 @@
 					ongenerate={(id: string) => move.fields.slug.set(id)}
 				/>
 				<Dialog.Footer>
-					<Button.Root type="submit" loading={!!move.pending}>Save</Button.Root>
+					<Button.Root type="submit" loading={!!move.pending}>{m.save()}</Button.Root>
 				</Dialog.Footer>
 			</form>
 		</Dialog.Content>

@@ -5,6 +5,7 @@
 	import ArrowUpDownIcon from '@lucide/svelte/icons/arrow-up-down';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { writeListQuery, type ListQuery } from '../../core/pagination.js';
 	import { nextSort, parseSort } from '../../core/sorting.js';
 
@@ -44,7 +45,7 @@
 			'-mx-2.5 h-7 px-2.5 text-caption font-medium hover:text-foreground',
 			!order && 'text-muted-foreground'
 		]}
-		title="Sort by {label}"
+		title={m.sort_by({ label })}
 		onclick={sort}
 	>
 		{label}

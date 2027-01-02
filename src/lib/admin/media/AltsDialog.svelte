@@ -2,6 +2,7 @@
 	import { Button, Dialog, Field, Switch, Textarea, toast } from '@fykyby/svelte-ui';
 	import type { RemoteQueryUpdate } from '$app/server';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { m } from '../../paraglide/messages.js';
 	import type { MediaItem } from '../../core/media.js';
 	import { listMedia, saveAlts } from '../../remote/admin-media.remote.js';
 	import DialogScroll from '../DialogScroll.svelte';
@@ -50,7 +51,7 @@
 	const form = save.enhance(async (form) => {
 		const saved = filled.map(([id]) => id);
 		if (!(await form.submit().updates(listMedia, ...updates)) || !save.result) return;
-		toast.success(`${saved.length} ${saved.length === 1 ? 'image' : 'images'} saved`);
+		toast.success(m.images_saved({ count: saved.length }));
 		for (const id of saved) changes.delete(id);
 		// The next ones have taken their place.
 		if (list.total) panel?.scrollTo(0, 0);
@@ -64,10 +65,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-2xl">
 		<Dialog.Header>
-			<Dialog.Title>Images without Alt Text</Dialog.Title>
+			<Dialog.Title>{m.images_without_alt_text_title()}</Dialog.Title>
 			<Dialog.Description>
-				Alt text describes an image to people who can't see it, and to search engines. It changes on
-				the site at once.
+				{m.alt_text_describes_an_image_to_people()}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if list.total}
@@ -79,8 +79,8 @@
 							<button
 								type="button"
 								class="size-24 shrink-0 self-start rounded-card focus-ring transition-opacity duration-200 ease-glass hover:opacity-80"
-								title="Preview"
-								aria-label="Preview {item.name}"
+								title={m.preview()}
+								aria-label={m.preview_label({ name: item.name })}
 								onclick={() => (previewed = item)}
 							>
 								<MediaThumbnail {item} sizes="96px" class="size-24 rounded-card" />
@@ -93,9 +93,9 @@
 								<p class="truncate text-subhead font-medium">{item.name}</p>
 								{#if !values?.decorative}
 									<Field.Root>
-										<Field.Label class="sr-only">Alt text</Field.Label>
+										<Field.Label class="sr-only">{m.alt_text()}</Field.Label>
 										<Textarea.Root
-											placeholder="Alt text"
+											placeholder={m.alt_text()}
 											maxlength={500}
 											bind:value={
 												() => values?.alt ?? '',
@@ -112,7 +112,7 @@
 												(decorative) => change(item.id, { decorative })
 											}
 										/>
-										<Field.Label>Only decoration</Field.Label>
+										<Field.Label>{m.only_decoration()}</Field.Label>
 									</div>
 								</Field.Root>
 							</div>
@@ -137,16 +137,16 @@
 				/>
 				<Dialog.Footer>
 					<p class="mr-auto self-center text-subhead text-muted-foreground" role="status">
-						{filled.length} of {list.total} filled in
+						{m.of_filled_in({ count: filled.length, count2: list.total })}
 					</p>
 					<Button.Root type="submit" disabled={!filled.length} loading={!!save.pending}>
-						Save
+						{m.save()}
 					</Button.Root>
 				</Dialog.Footer>
 			</form>
 		{:else}
 			<p class="py-6 text-center text-subhead text-muted-foreground">
-				Every image that needs an alt text has one.
+				{m.every_image_that_needs_an_alt_text()}
 			</p>
 		{/if}
 	</Dialog.Content>

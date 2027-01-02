@@ -1,7 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { match } from '$app/paths';
 import { command, query } from '$app/server';
-import { findHeadingProblems } from '../core/headings.js';
+import { m } from '../paraglide/messages.js';
+import { findHeadingProblems, findHeadings } from '../core/headings.js';
 import { addressSchema } from '../core/pagination.js';
 import { previewPath } from '../core/paths.js';
 import { checkMoreSeoSchema, listSeoSchema } from '../core/seo.js';
@@ -24,7 +25,7 @@ export const checkSeo = query(listSeoSchema, async (options) => {
 
 /** Opens more of the pages, for a few seconds. The browser calls it until all of them are checked. */
 export const checkMoreSeo = command(checkMoreSeoSchema, async ({ drafts }) => {
-	if (!can(await findEditor(), 'seo-check.view')) error(403, "Your role doesn't allow this");
+	if (!can(await findEditor(), 'seo-check.view')) error(403, m.your_role_doesnt_allow_this());
 	await (await getServices()).seo.checkMore(await getSite(drafts), drafts);
 });
 
@@ -41,7 +42,12 @@ export const getDraftText = query(
 		const { status, html } = await openPage(previewPath(path), 'editor');
 		if (!preview || status !== 200 || !html) return null;
 		const { title, description = '' } = preview.content;
-		return { title, description, text: readPageText(html), headings: findHeadingProblems(html) };
+		return {
+			title,
+			description,
+			text: readPageText(html),
+			headings: findHeadingProblems(findHeadings(html))
+		};
 	}
 );
 

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { DropdownMenu } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun } from '../../core/labels.js';
 	import type { CollectionDefinition } from '../../core/definitions.js';
 	import { isId } from '../../core/fields.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
@@ -19,11 +21,11 @@
 	/** Filters by an item of another collection, of which there can be too many for a menu. */
 	let { label, collection, none, value, onchange }: Props = $props();
 
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	const item = $derived(isId(value) ? await getItemSummary(value) : undefined);
 	const options = $derived([
-		...(none === undefined ? [] : [{ value: none, label: `No ${noun}` }]),
-		...(isId(value) ? [{ value, label: item?.title ?? `Deleted ${noun}` }] : [])
+		...(none === undefined ? [] : [{ value: none, label: m.no_item({ noun }) }]),
+		...(isId(value) ? [{ value, label: item?.title ?? m.deleted_item({ noun }) }] : [])
 	]);
 
 	let choosing = $state(false);
@@ -31,7 +33,9 @@
 
 <FilterMenu {label} {value} {options} {onchange}>
 	<DropdownMenu.Separator />
-	<DropdownMenu.Item onSelect={() => (choosing = true)}>Choose a {noun}…</DropdownMenu.Item>
+	<DropdownMenu.Item onSelect={() => (choosing = true)}>
+		{m.choose_an_item_more({ noun })}
+	</DropdownMenu.Item>
 </FilterMenu>
 
 {#if choosing}

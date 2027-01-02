@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import { bulkSchema } from '../core/bulk.js';
 import { listSchema } from '../core/pagination.js';
 import {
@@ -29,7 +30,7 @@ export const getSharedBlockDraft = query(v.string(), async (id) => {
 	const { sharedBlocks } = await getServices();
 	const block = v.is(sharedBlockIdSchema, { id }) ? await sharedBlocks.getDraft(id) : undefined;
 
-	if (!block) error(404, 'Shared block not found');
+	if (!block) error(404, m.shared_block_not_found());
 	return block;
 });
 
@@ -38,7 +39,7 @@ export const getSharedContent = query(sharedBlockIdSchema, async ({ id }) => {
 	await requireEditor();
 	const content = await (await getServices()).sharedBlocks.getContent(id);
 
-	if (!content) error(404, 'Shared block not found');
+	if (!content) error(404, m.shared_block_not_found());
 	return content;
 });
 

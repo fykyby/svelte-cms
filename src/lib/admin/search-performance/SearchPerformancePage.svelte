@@ -3,6 +3,7 @@
 	import ChartLineIcon from '@lucide/svelte/icons/chart-line';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { SEARCH_PERFORMANCE_PATH } from '../../core/paths.js';
 	import {
 		readSearchQuery,
@@ -49,17 +50,25 @@
 
 	const toPage = ({ path }: SearchRow) =>
 		path && SEARCH_PERFORMANCE_PATH + writeSearchQuery({ period: query.period, path });
+
+	function describePeriod(path: string | undefined, report?: { from: string; to: string }): string {
+		if (!report) return path ? m.how_people_find_path({ path }) : m.how_people_find_the_site();
+		const { from, to } = report;
+		return path
+			? m.how_people_find_path_between({ path, from, to })
+			: m.how_people_find_the_site_between({ from, to });
+	}
 </script>
 
 {#snippet actions()}
 	<ToggleGroup.Root
 		type="single"
 		required
-		aria-label="Period"
+		aria-label={m.period()}
 		bind:value={() => query.period, (period) => choose(period)}
 	>
 		{#each Object.entries(SEARCH_PERIODS) as [value, label] (value)}
-			<ToggleGroup.Item {value}>{label}</ToggleGroup.Item>
+			<ToggleGroup.Item {value}>{label()}</ToggleGroup.Item>
 		{/each}
 	</ToggleGroup.Root>
 	{#if query.path}
@@ -67,7 +76,7 @@
 			variant="ghost"
 			href={SEARCH_PERFORMANCE_PATH + writeSearchQuery({ period: query.period })}
 		>
-			Show the whole site
+			{m.show_the_whole_site()}
 		</Button.Root>
 	{/if}
 {/snippet}
@@ -75,22 +84,22 @@
 {#snippet results()}
 	<!-- Leaves room for the dates, which only come with the numbers. -->
 	<p class="min-h-10 max-w-prose text-subhead text-muted-foreground">
-		How people find {query.path ?? 'the site'} in Google{#if report}, from {report.from} to {report.to}{/if}.
-		Google needs a few days to count.
+		{describePeriod(query.path, report)}
+		{m.google_needs_a_few_days()}
 	</p>
 	<Toolbar {actions}>
 		{#if canConnect}
 			<Button.Root variant="outline" onclick={() => (showsConnection = true)}>
-				Google connection
+				{m.google_connection()}
 			</Button.Root>
 		{/if}
 	</Toolbar>
 	<p class="sr-only" role="status">
-		{report || problem || numbers.error ? '' : 'Loading the numbers…'}
+		{report || problem || numbers.error ? '' : m.loading_the_numbers()}
 	</p>
 	{#if numbers.error}
 		<Alert.Root variant="destructive" role="alert">
-			<Alert.Title>The numbers couldn't be loaded</Alert.Title>
+			<Alert.Title>{m.the_numbers_couldnt_be_loaded()}</Alert.Title>
 		</Alert.Root>
 	{:else if problem === undefined}
 		<div class="@container grid grid-cols-1 gap-6">
@@ -103,43 +112,43 @@
 				{#key query.path}<IndexStatus path={query.path} />{/key}
 			{:else}
 				<section class="grid grid-cols-1 gap-3">
-					<h2 class="text-headline">Pages with the Most Clicks</h2>
-					<SearchTable label="Page" rows={report?.pages} toHref={toPage} />
+					<h2 class="text-headline">{m.pages_with_the_most_clicks()}</h2>
+					<SearchTable label={m.page()} rows={report?.pages} toHref={toPage} />
 				</section>
 			{/if}
 			<section class="grid grid-cols-1 gap-3">
-				<h2 class="text-headline">Phrases with the Most Clicks</h2>
+				<h2 class="text-headline">{m.phrases_with_the_most_clicks()}</h2>
 				<p class="text-subhead text-muted-foreground">
-					Google leaves out phrases that few people search for, so these add up to less.
+					{m.google_leaves_out_phrases_that_few_people()}
 				</p>
-				<SearchTable label="Phrase" rows={report?.phrases} />
+				<SearchTable label={m.phrase()} rows={report?.phrases} />
 			</section>
 			{#if !query.path}<SitemapStatus />{/if}
 		</div>
 	{:else}
 		<Alert.Root variant="destructive" role="alert">
-			<Alert.Title>Google sent no numbers</Alert.Title>
+			<Alert.Title>{m.google_sent_no_numbers()}</Alert.Title>
 			<Alert.Description>{problem}</Alert.Description>
 		</Alert.Root>
 	{/if}
 {/snippet}
 
-<AdminPage title="Search Performance">
+<AdminPage title={m.search_performance()}>
 	{#if isConnected}
 		{@render results()}
 	{:else}
 		<EmptyState.Root>
 			<EmptyState.Icon><ChartLineIcon /></EmptyState.Icon>
 			<EmptyState.Header>
-				<EmptyState.Title level={2}>Google isn't connected</EmptyState.Title>
+				<EmptyState.Title level={2}>{m.google_isnt_connected()}</EmptyState.Title>
 				<EmptyState.Description>
-					With Google Search Console, this page shows how people find the site in Google.
-					{canConnect ? '' : 'An admin can connect it.'}
+					{m.this_page_shows_how_people_find()}
+					{canConnect ? '' : m.an_admin_can_connect_it()}
 				</EmptyState.Description>
 			</EmptyState.Header>
 			{#if canConnect}
 				<EmptyState.Actions>
-					<Button.Root onclick={() => (showsConnection = true)}>Connect Google</Button.Root>
+					<Button.Root onclick={() => (showsConnection = true)}>{m.connect_google()}</Button.Root>
 				</EmptyState.Actions>
 			{/if}
 		</EmptyState.Root>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '../../paraglide/messages.js';
 	import { Field, Select } from '@fykyby/svelte-ui';
 
 	interface Props {
@@ -23,7 +24,7 @@
 	>
 		<Select.Trigger class="w-full">
 			<span class={['min-w-0 truncate', !chosen.length && 'text-muted-foreground']}>
-				{chosen.map(({ label }) => label).join(', ') || 'Nothing'}
+				{chosen.map(({ label }) => label).join(', ') || m.nothing_chosen()}
 			</span>
 		</Select.Trigger>
 		<Select.Content>

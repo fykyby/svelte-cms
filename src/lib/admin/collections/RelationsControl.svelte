@@ -2,6 +2,8 @@
 	import { Button, DragDrop, Link } from '@fykyby/svelte-ui';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemsNoun, getItemLabel } from '../../core/labels.js';
 	import type { RelationsField } from '../../core/fields.js';
 	import { itemEditorPath } from '../../core/paths.js';
 	import { getItemSummary } from '../../remote/admin-collections.remote.js';
@@ -28,7 +30,7 @@
 	const access = getAccess();
 	/** Without this, only what is chosen shows. */
 	const canChoose = $derived(access.canUseItems(collection, 'view'));
-	const noun = $derived(collection.itemLabel.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
 	/** By id, as their order is another one while one is dragged. */
 	const items = $derived(
 		new Map(await Promise.all(value.map(async (id) => [id, await getItemSummary(id)] as const)))
@@ -40,7 +42,7 @@
 	let open = $state(true);
 
 	const nameOf = (id: string) =>
-		items.get(id)?.title ?? `${collection.itemLabel} ${value.indexOf(id) + 1}`;
+		items.get(id)?.title ?? `${getItemLabel(collection)} ${value.indexOf(id) + 1}`;
 </script>
 
 {#snippet buttons()}
@@ -49,10 +51,11 @@
 			variant="ghost"
 			size="sm"
 			aria-invalid={issues?.length ? 'true' : undefined}
-			aria-label="Choose {label}"
+			aria-label={m.choose_label({ label })}
 			onclick={() => (choosing = true)}
 		>
-			<PlusIcon data-icon="inline-start" /> Choose {collection.label.toLowerCase()}
+			<PlusIcon data-icon="inline-start" />
+			{m.choose_noun({ noun: getItemsNoun(collection) })}
 		</Button.Root>
 	{/if}
 {/snippet}
@@ -83,13 +86,13 @@
 								status={item.status}
 							/>{/if}
 					{:else}
-						<span class="text-muted-foreground">This {noun} was deleted.</span>
+						<span class="text-muted-foreground">{m.this_item_was_deleted({ itemNoun: noun })}</span>
 					{/if}
 				</div>
 				<Button.Root
 					variant="ghost"
 					size="icon-sm"
-					aria-label="Remove {nameOf(id)}"
+					aria-label={m.remove_named({ label: nameOf(id) })}
 					class="mr-1"
 					onclick={() => (value = value.filter((other) => other !== id))}
 				>

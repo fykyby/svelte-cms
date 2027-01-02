@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Button, Dialog, Field, Switch, toast } from '@fykyby/svelte-ui';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { m } from '../../paraglide/messages.js';
+	import { getItemNoun, getItemsNoun, getItemLabel, getLabel } from '../../core/labels.js';
 	import type { ItemRow, ItemSummary } from '../../core/collections.js';
 	import type { RelatedTitle } from '../../core/item-lists.js';
 	import type { RelationSource } from '../../core/relations.js';
@@ -29,8 +31,8 @@
 	const changes = new SvelteMap<string, boolean>();
 
 	const { collection, path, field } = $derived(source);
-	const noun = $derived(collection.itemLabel.toLowerCase());
-	const plural = $derived(collection.label.toLowerCase());
+	const noun = $derived(getItemNoun(collection));
+	const plural = $derived(getItemsNoun(collection));
 
 	const getOthers = ({ values }: ItemRow) =>
 		(values[path] as RelatedTitle[]).filter(({ id }) => id !== item.id);
@@ -65,10 +67,10 @@
 		const count = changes.size;
 		if (!(await form.submit().updates(listItems)) || !relate.result) return;
 		toast.success(
-			`${count} ${count === 1 ? noun : plural} changed`,
+			m.items_changed({ count, items: count === 1 ? noun : plural }),
 			live || collection.private
 				? undefined
-				: { description: 'Visitors see it once they are published.' }
+				: { description: m.visitors_see_it_once_they_are_published() }
 		);
 		open = false;
 	});
@@ -78,13 +80,15 @@
 	<Dialog.Content class="flex flex-col sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
-				Choose {field.unique ? `a ${collection.itemLabel}` : collection.label}
+				{field.unique
+					? m.choose_an_item_title({ itemLabel: getItemLabel(collection) })
+					: m.choose_items_title({ label: getLabel(collection) })}
 			</Dialog.Title>
 			<Dialog.Description>
 				{#if field.unique}
-					Only one {noun} can have “{item.title}”.
+					{m.only_one_can_have({ noun, title: item.title })}
 				{:else}
-					The ones that are checked have “{item.title}”.
+					{m.the_ones_that_are_checked_have({ title: item.title })}
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -118,19 +122,19 @@
 				<Field.Root>
 					<div class="flex items-center gap-3">
 						<Switch.Root bind:checked={live} />
-						<Field.Label>Also change what visitors see now</Field.Label>
+						<Field.Label>{m.also_change_what_visitors_see_now()}</Field.Label>
 					</div>
 					<Field.Description>
-						Other unpublished changes stay in the drafts. If this is off, publish each {noun} later.
+						{m.other_unpublished_changes_stay_in_the_drafts_if({ noun })}
 					</Field.Description>
 				</Field.Root>
 			{/if}
 			<Dialog.Footer>
 				<p class="mr-auto self-center text-subhead text-muted-foreground" role="status">
-					{added.length} to add, {removed.length} to remove
+					{m.to_add_to_remove({ count: added.length, count2: removed.length })}
 				</p>
 				<Button.Root type="submit" disabled={!changes.size} loading={!!relate.pending}>
-					Save
+					{m.save()}
 				</Button.Root>
 			</Dialog.Footer>
 		</form>

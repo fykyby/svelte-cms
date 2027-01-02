@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AlertDialog, Button, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import type { MediaItem } from '../../core/media.js';
 	import { describeUsage } from '../../core/usage.js';
 	import { deleteMedia, getMediaUsage, listMedia } from '../../remote/admin-media.remote.js';
@@ -16,7 +17,7 @@
 
 	const form = remove.enhance(async (form) => {
 		if (!(await form.submit().updates(listMedia)) || !remove.result) return;
-		toast.success(item.image ? 'Image deleted' : 'File deleted');
+		toast.success(item.image ? m.image_deleted() : m.file_deleted());
 		open = false;
 	});
 </script>
@@ -24,21 +25,21 @@
 <AlertDialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Delete “{item.name}”?</AlertDialog.Title>
+			<AlertDialog.Title>{m.do_delete({ name: item.name })}</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if places}
-					It is used in {places}, and will disappear from there at once. You can't undo this.
+					{m.it_is_used_in_and_will_disappear_from({ places })}
 				{:else}
-					It isn't used anywhere. You can't undo this.
+					{m.it_isnt_used_anywhere_you_cant_undo()}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<form {...form}>
 			<input {...remove.fields.id.as('hidden', item.id)} />
 			<AlertDialog.Footer>
-				<AlertDialog.Cancel disabled={!!remove.pending}>Cancel</AlertDialog.Cancel>
+				<AlertDialog.Cancel disabled={!!remove.pending}>{m.cancel()}</AlertDialog.Cancel>
 				<Button.Root type="submit" variant="destructive" loading={!!remove.pending}>
-					Delete {noun}
+					{m.delete_this({ noun })}
 				</Button.Root>
 			</AlertDialog.Footer>
 		</form>

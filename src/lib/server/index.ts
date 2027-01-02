@@ -17,6 +17,7 @@ import {
 	markGone,
 	provideServices
 } from './context.js';
+import { prepareLanguage } from './language.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
 import { isSigned } from './media/signed-links.js';
@@ -114,7 +115,9 @@ export function createCms(options: CmsOptions): Cms {
 		// Without waiting for it. If it fails, what needs it finds out by itself.
 		if (isPreview || isAdmin || isVisitor) readCacheVersion(event).catch(() => {});
 		if (isPreview || isAdmin) {
-			await (await services()).auth.renewSession(event);
+			const { auth } = await services();
+			await auth.renewSession(event);
+			prepareLanguage(event, (await auth.getUser(event))?.language);
 		} else if (isVisitor) {
 			try {
 				await (await services()).auth.renewSession(event);

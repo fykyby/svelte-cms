@@ -4,6 +4,7 @@
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { m } from '../../paraglide/messages.js';
 	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
 	import { MEDIA_PATH, UPLOADS_PATH } from '../../core/paths.js';
 	import { getUploadOptions } from '../../remote/admin-media.remote.js';
@@ -68,7 +69,7 @@
 	const queue = new UploadQueue();
 
 	function finishUpload() {
-		toast.success('Upload finished');
+		toast.success(m.upload_finished());
 		// So that the new files are on the screen.
 		listPage = 1;
 		view = DEFAULT_MEDIA_VIEW;
@@ -77,7 +78,7 @@
 
 	/** The dialog shows what went wrong, if it is open. */
 	function reportFailure(file: File) {
-		if (!uploading) toast.error(`${file.name} could not be uploaded`);
+		if (!uploading) toast.error(m.could_not_be_uploaded({ name: file.name }));
 	}
 </script>
 
@@ -85,12 +86,15 @@
 	{#if canEdit}
 		<Button.Root onclick={() => (uploading = true)}>
 			{#if queue.unfinished.length}
-				<Spinner.Root label="" data-icon="inline-start" /> Uploading {queue.unfinished.length}
+				<Spinner.Root label="" data-icon="inline-start" />
+				{m.uploading({ count: queue.unfinished.length })}
 			{:else}
-				<UploadIcon data-icon="inline-start" /> Upload files
+				<UploadIcon data-icon="inline-start" /> {m.upload_files()}
 			{/if}
 		</Button.Root>
-		<Button.Root variant="outline" onclick={() => (addingAlts = true)}>Add alt texts</Button.Root>
+		<Button.Root variant="outline" onclick={() => (addingAlts = true)}>
+			{m.add_alt_texts()}
+		</Button.Root>
 	{/if}
 {/snippet}
 
@@ -103,7 +107,7 @@
 	>
 		{#if canPublish && canHide(selection.rows)}
 			<ToolbarButton
-				label="Change access"
+				label={m.change_access()}
 				Icon={LockIcon}
 				onclick={() =>
 					(dialog = { type: 'bulk', action: 'access', items: selection.rows, selection })}
@@ -113,13 +117,13 @@
 {/snippet}
 
 {#snippet sections()}
-	<ToggleGroup.Root type="single" required aria-label="Section" bind:value={() => chosen, show}>
-		<ToggleGroup.Item value="library">Library</ToggleGroup.Item>
-		<ToggleGroup.Item value="uploads">Uploads</ToggleGroup.Item>
+	<ToggleGroup.Root type="single" required aria-label={m.section()} bind:value={() => chosen, show}>
+		<ToggleGroup.Item value="library">{m.library()}</ToggleGroup.Item>
+		<ToggleGroup.Item value="uploads">{m.uploads()}</ToggleGroup.Item>
 	</ToggleGroup.Root>
 {/snippet}
 
-<AdminPage title="Media" status={hasSections ? sections : undefined} fill>
+<AdminPage title={m.media()} status={hasSections ? sections : undefined} fill>
 	{#if showsUploads}
 		<VisitorUploads />
 	{:else}

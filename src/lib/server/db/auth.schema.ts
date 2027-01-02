@@ -15,7 +15,8 @@ export const user = cmsSchema.table('user', {
 		.notNull(),
 	twoFactorEnabled: boolean('two_factor_enabled').default(false),
 	role: text('role'),
-	suspended: boolean('suspended').default(false).notNull()
+	suspended: boolean('suspended').default(false).notNull(),
+	language: text('language')
 });
 
 export const session = cmsSchema.table(

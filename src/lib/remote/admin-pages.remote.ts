@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { form, query, requested } from '$app/server';
+import { m } from '../paraglide/messages.js';
 import { bulkSchema, idsSchema } from '../core/bulk.js';
 import { listPagesSchema } from '../core/page-lists.js';
 import { discardPageDraftSchema, publishPageSchema, savePageSchema } from '../core/page-draft.js';
@@ -32,7 +33,7 @@ export const getPageDraft = query(v.string(), async (id) => {
 	const { pages } = await getServices();
 	const page = v.is(pageIdSchema, { id }) ? await pages.getDraft(id) : undefined;
 
-	if (!page) error(404, 'Page not found');
+	if (!page) error(404, m.page_not_found());
 	return page;
 });
 

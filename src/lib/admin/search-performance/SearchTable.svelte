@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { Link, Skeleton, Table } from '@fykyby/svelte-ui';
+	import { showNumber } from '../../core/admin-numbers.js';
+	import { m } from '../../paraglide/messages.js';
 	import type { SearchRow } from '../../core/search-performance.js';
 	import FadeWhileLoading from './FadeWhileLoading.svelte';
 	import { formatPosition, formatRate } from './format-numbers.js';
@@ -29,10 +31,10 @@
 					<Table.Header>
 						<Table.Row>
 							<Table.Head>{label}</Table.Head>
-							<Table.Head class="text-right">Clicks</Table.Head>
-							<Table.Head class="text-right">Impressions</Table.Head>
-							<Table.Head class="text-right max-sm:hidden">Click rate</Table.Head>
-							<Table.Head class="text-right max-sm:hidden">Position</Table.Head>
+							<Table.Head class="text-right">{m.clicks()}</Table.Head>
+							<Table.Head class="text-right">{m.impressions()}</Table.Head>
+							<Table.Head class="text-right max-sm:hidden">{m.click_rate_short()}</Table.Head>
+							<Table.Head class="text-right max-sm:hidden">{m.position()}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -50,10 +52,10 @@
 									{/if}
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{row.clicks.toLocaleString()}
+									{showNumber(row.clicks)}
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums">
-									{row.impressions.toLocaleString()}
+									{showNumber(row.impressions)}
 								</Table.Cell>
 								<Table.Cell class="text-right tabular-nums max-sm:hidden">
 									{formatRate(row)}
@@ -67,7 +69,7 @@
 				</Table.Root>
 			</div>
 		{:else}
-			<p class="text-subhead text-muted-foreground">None in this time.</p>
+			<p class="text-subhead text-muted-foreground">{m.none_in_this_time()}</p>
 		{/if}
 	{/snippet}
 </FadeWhileLoading>

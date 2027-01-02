@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { createSharedBlockSchema, type SharedBlockInfo } from '../../core/shared-blocks.js';
 	import { createSharedBlock } from '../../remote/admin-shared-blocks.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -23,7 +24,7 @@
 	const form = create.preflight(createSharedBlockSchema).enhance(async (form) => {
 		// The page itself hasn't changed yet.
 		if (!(await form.submit().updates()) || !create.result) return;
-		toast.success('Block shared', { description: 'Save the page to use it here.' });
+		toast.success(m.block_shared(), { description: m.save_the_page_to_use_it_here() });
 		onshare(block.id, create.result);
 		open = false;
 	});
@@ -32,10 +33,9 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Share Block</Dialog.Title>
+			<Dialog.Title>{m.share_block_title()}</Dialog.Title>
 			<Dialog.Description>
-				You can then add it to other pages, and change its content in one place. Visitors never see
-				its name.
+				{m.you_can_then_add_it_to_other()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
@@ -43,12 +43,12 @@
 			<input {...create.fields.type.as('hidden', block.type)} />
 			<input {...create.fields.data.as('hidden', JSON.stringify(block.data))} />
 			<FormField
-				label="Name"
+				label={m.name()}
 				{...create.fields.name.as('text')}
 				issues={create.fields.name.issues()}
 			/>
 			<Dialog.Footer>
-				<Button.Root type="submit" loading={!!create.pending}>Share block</Button.Root>
+				<Button.Root type="submit" loading={!!create.pending}>{m.share_block_button()}</Button.Root>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

@@ -5,6 +5,7 @@
 	import ImagePlusIcon from '@lucide/svelte/icons/image-plus';
 	import ReplaceIcon from '@lucide/svelte/icons/replace';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import { m } from '../../paraglide/messages.js';
 	import type { CmsImage } from '../../core/media.js';
 	import { flushSync, type Component } from 'svelte';
 	import { MAX_ROW_IMAGES } from '../../core/rich-text.js';
@@ -80,30 +81,30 @@
 			{:else}
 				{@render placeholder()}
 			{/if}
-			{#snippet pending()}{@render placeholder('Loading…')}{/snippet}
-			{#snippet failed()}{@render placeholder('This image could not be loaded.')}{/snippet}
+			{#snippet pending()}{@render placeholder(m.loading())}{/snippet}
+			{#snippet failed()}{@render placeholder(m.this_image_could_not_be_loaded())}{/snippet}
 		</svelte:boundary>
 	</div>
 	<div data-image-controls class="grid grid-cols-1 gap-2 border-t p-2">
 		{#if caption || writing}
 			<Input.Root
 				bind:ref={input}
-				aria-label="Caption"
-				placeholder="Caption"
+				aria-label={m.caption()}
+				placeholder={m.caption()}
 				value={caption}
 				oninput={(event) => oncaption(event.currentTarget.value)}
 				onblur={() => (writing = false)}
 			/>
 		{/if}
 		<div class="flex flex-wrap justify-center gap-1">
-			{#if !caption && !writing}{@render action('Add caption', CaptionsIcon, addCaption)}{/if}
+			{#if !caption && !writing}{@render action(m.add_caption(), CaptionsIcon, addCaption)}{/if}
 			{#if countRow() < MAX_ROW_IMAGES}{@render action(
-					'Add image beside',
+					m.add_image_beside(),
 					ImagePlusIcon,
 					onbeside
 				)}{/if}
-			{@render action('Change image', ReplaceIcon, onreplace)}
-			{@render action('Remove image', TrashIcon, onremove)}
+			{@render action(m.change_image(), ReplaceIcon, onreplace)}
+			{@render action(m.remove_image(), TrashIcon, onremove)}
 		</div>
 	</div>
 </figure>

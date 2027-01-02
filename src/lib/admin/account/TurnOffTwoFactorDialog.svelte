@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, toast } from '@fykyby/svelte-ui';
+	import { m } from '../../paraglide/messages.js';
 	import { passwordSchema } from '../../core/credentials.js';
 	import { hasTwoFactor, turnOffTwoFactor } from '../../remote/auth.remote.js';
 	import FormAlerts from '../FormAlerts.svelte';
@@ -17,7 +18,7 @@
 		// Refreshed from here, as the rest of the request on the server still has the old session.
 		if (!(await form.submit().updates()) || !turnOff.result) return;
 		await hasTwoFactor().refresh();
-		toast.success('Two-factor authentication turned off');
+		toast.success(m.two_factor_authentication_turned_off());
 		open = false;
 	});
 </script>
@@ -25,22 +26,22 @@
 <Dialog.Root bind:open onOpenChangeComplete={() => !open && onclose()}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Turn Off Two-Factor Authentication</Dialog.Title>
+			<Dialog.Title>{m.turn_off_two_factor_authentication()}</Dialog.Title>
 			<Dialog.Description>
-				Your password will be enough to log in. To use another phone, turn this off and on again.
+				{m.your_password_will_be_enough_to_log()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>
 			<FormAlerts issues={turnOff.fields.issues()} />
 			<FormField
-				label="Current password"
+				label={m.current_password()}
 				autocomplete="current-password"
 				{..._password.as('password')}
 				issues={_password.issues()}
 			/>
 			<Dialog.Footer>
 				<Button.Root type="submit" variant="destructive" loading={!!turnOff.pending}>
-					Turn off
+					{m.turn_off()}
 				</Button.Root>
 			</Dialog.Footer>
 		</form>

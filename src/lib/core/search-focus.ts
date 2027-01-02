@@ -1,11 +1,12 @@
 import * as v from 'valibot';
+import { m } from '../paraglide/messages.js';
 
 /** What people want who search for something. It decides how much text a page should have. */
 export const INTENTS = {
-	learn: 'Learn about something',
-	compare: 'Compare options',
-	act: 'Buy, book or sign up',
-	find: 'Find this site'
+	learn: m.learn_about_something,
+	compare: m.compare_options,
+	act: m.buy_book_or_sign_up,
+	find: m.find_this_site
 };
 
 export type Intent = keyof typeof INTENTS;
@@ -36,7 +37,9 @@ export type FocusTarget = v.InferOutput<typeof focusTargetSchema>;
 const phrase = v.pipe(
 	v.string(),
 	v.trim(),
-	v.maxLength(MAX_PHRASE_LENGTH, `Use at most ${MAX_PHRASE_LENGTH} characters`)
+	v.maxLength(MAX_PHRASE_LENGTH, () =>
+		m.use_at_most_characters({ maxPhraseLength: MAX_PHRASE_LENGTH })
+	)
 );
 
 export const saveFocusSchema = v.object({
@@ -47,7 +50,7 @@ export const saveFocusSchema = v.object({
 		v.string(),
 		v.parseJson(),
 		v.array(v.pipe(phrase, v.nonEmpty())),
-		v.maxLength(MAX_PHRASES, `Use at most ${MAX_PHRASES} phrases`)
+		v.maxLength(MAX_PHRASES, () => m.use_at_most_phrases({ maxPhrases: MAX_PHRASES }))
 	),
 	intent: v.optional(v.picklist(['', ...(Object.keys(INTENTS) as Intent[])]), '')
 });
