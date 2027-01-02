@@ -145,15 +145,24 @@ describe('getPerformance', () => {
 		}
 	});
 
-	it('remembers the answers for a while, and the token', async () => {
+	it('remembers the answers for 6 hours', async () => {
+		const countQueries = () => sent.filter(({ url }) => url !== TOKEN_URL).length;
 		const service = create();
 		await service.getPerformance({ period: '7' });
-		const count = sent.length;
+		const count = countQueries();
+		vi.advanceTimersByTime(5 * 60 * 60 * 1000);
 		await service.getPerformance({ period: '7' });
-		expect(sent).toHaveLength(count);
-		vi.advanceTimersByTime(20 * 60 * 1000);
+		expect(countQueries()).toBe(count);
+		vi.advanceTimersByTime(2 * 60 * 60 * 1000);
 		await service.getPerformance({ period: '7' });
-		expect(sent).toHaveLength(count * 2 - 1);
+		expect(countQueries()).toBe(count * 2);
+	});
+
+	it('uses the same token for other questions', async () => {
+		const service = create();
+		await service.getPerformance({ period: '7' });
+		await service.getPerformance({ period: '28' });
+		expect(sent.filter(({ url }) => url === TOKEN_URL)).toHaveLength(1);
 	});
 
 	it('signs the request for a token', async () => {
@@ -239,6 +248,23 @@ it('reads and submits the sitemap', async () => {
 	expect((await create().submitSitemap()).data).toBe(true);
 	expect(sent.at(-1)?.init.method).toBe('PUT');
 	expect(sent.at(-1)?.url).toMatch(/\/sitemaps\/https%3A%2F%2Fsite\.test%2Fsitemap\.xml$/);
+});
+
+it('remembers the sitemap for 15 minutes, or until it is submitted', async () => {
+	let errors = 1;
+	answer = ({ init }) =>
+		init.method === 'PUT' ? new Response(null, { status: 204 }) : json({ errors, warnings: 0 });
+	const service = create();
+	const countErrors = async () => (await service.getSitemap()).data?.errors;
+	expect(await countErrors()).toBe(1);
+	errors = 2;
+	expect(await countErrors()).toBe(1);
+	await service.submitSitemap();
+	expect(await countErrors()).toBe(2);
+	errors = 3;
+	expect(await countErrors()).toBe(2);
+	vi.advanceTimersByTime(16 * 60 * 1000);
+	expect(await countErrors()).toBe(3);
 });
 
 it('never shows parts of a key that is wrong', () => {

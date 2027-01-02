@@ -17,8 +17,11 @@ export type SearchPerformanceService = ReturnType<typeof createSearchPerformance
 
 /** Google needs about this long until the numbers of a day are final. */
 const DELAY_DAYS = 3;
-/** Google changes them about once a day, and has a limit of requests. */
-const KEEP_MS = 15 * 60 * 1000;
+/** The numbers are final, but those of the last day can come late. */
+const KEEP_NUMBERS_MS = 6 * 60 * 60 * 1000;
+/** What Google knows about a page or the sitemap can change soon after an editor did something. */
+const KEEP_STATUS_MS = 15 * 60 * 1000;
+const SITEMAP_KEY = 'sitemap';
 const MAX_KEPT = 200;
 const MAX_ROWS = 25;
 const CONTESTED_DAYS = 28;
@@ -41,13 +44,13 @@ export function createSearchPerformanceService(
 	const kept = new Map<string, { value: Promise<unknown>; until: number }>();
 
 	/** Asks again only after a while. */
-	function keep<T>(key: string, load: () => Promise<T>): Promise<T> {
+	function keep<T>(key: string, ms: number, load: () => Promise<T>): Promise<T> {
 		const known = kept.get(key);
 		// The key says what the value is.
 		if (known && known.until > Date.now()) return known.value as Promise<T>;
 		const value = load();
 		kept.delete(key);
-		kept.set(key, { value, until: Date.now() + KEEP_MS });
+		kept.set(key, { value, until: Date.now() + ms });
 		value.catch(() => kept.delete(key));
 		for (const oldest of kept.keys()) {
 			if (kept.size <= MAX_KEPT) break;
@@ -56,17 +59,20 @@ export function createSearchPerformanceService(
 		return value;
 	}
 
-	/** `key` says what is asked for, to remember the answer. Left out if it has to be new. */
+	/** The account and property are part of it, as another connection has other answers. */
+	const toKey = ({ account, property }: OpenConnection, key: string) =>
+		JSON.stringify([account, property, key]);
+
+	/** `remember` says what is asked for, and how long to keep the answer. Left out if it has to be new. */
 	async function ask<T>(
-		key: string | undefined,
+		remember: { key: string; ms: number } | undefined,
 		load: (open: OpenConnection) => Promise<T>
 	): Promise<FromGoogle<T>> {
 		try {
 			const open = await connection.open();
 			if (!open) return { problem: 'Search Console is not connected.' };
-			const { account, property } = open;
-			const data = key
-				? keep(JSON.stringify([account, property, key]), () => load(open))
+			const data = remember
+				? keep(toKey(open, remember.key), remember.ms, () => load(open))
 				: load(open);
 			return { data: await data };
 		} catch (error) {
@@ -103,7 +109,8 @@ export function createSearchPerformanceService(
 			const before = { startDate: addDays(from, -days), endDate: addDays(from, -1) };
 			const page = path === undefined ? undefined : toUrl(path);
 
-			return ask(`performance ${from} ${to} ${page}`, async ({ api, property }) => {
+			const key = `performance ${from} ${to} ${page}`;
+			return ask({ key, ms: KEEP_NUMBERS_MS }, async ({ api, property }) => {
 				const [total, previous, byDay, phrases, pages] = await Promise.all([
 					api.query(property, { ...range, page }),
 					api.query(property, { ...before, page }),
@@ -133,7 +140,8 @@ export function createSearchPerformanceService(
 		getContested(): Promise<FromGoogle<ContestedPhrase[]>> {
 			const to = addDays(getToday(), -DELAY_DAYS);
 			const from = addDays(to, 1 - CONTESTED_DAYS);
-			return ask(`contested ${from} ${to}`, async ({ api, property }) => {
+			const key = `contested ${from} ${to}`;
+			return ask({ key, ms: KEEP_NUMBERS_MS }, async ({ api, property }) => {
 				const rows = await api.query(property, {
 					startDate: from,
 					endDate: to,
@@ -147,7 +155,7 @@ export function createSearchPerformanceService(
 		/** Whether Google shows a page in its results. */
 		inspect(path: string): Promise<FromGoogle<IndexStatus>> {
 			const url = toUrl(path);
-			return ask(`inspection ${url}`, async ({ api, property }) => {
+			return ask({ key: `inspection ${url}`, ms: KEEP_STATUS_MS }, async ({ api, property }) => {
 				const { indexStatusResult: status, inspectionResultLink: link } = await api.inspect(
 					property,
 					url
@@ -165,7 +173,7 @@ export function createSearchPerformanceService(
 
 		/** Null if it was never submitted. */
 		getSitemap(): Promise<FromGoogle<SitemapStatus | null>> {
-			return ask(undefined, async ({ api, property }) => {
+			return ask({ key: SITEMAP_KEY, ms: KEEP_STATUS_MS }, async ({ api, property }) => {
 				const sitemap = await api.getSitemap(property, toUrl(SITEMAP_PATH));
 				if (!sitemap) return null;
 				const { lastSubmitted, lastDownloaded, errors, warnings } = sitemap;
@@ -179,8 +187,9 @@ export function createSearchPerformanceService(
 		},
 
 		submitSitemap(): Promise<FromGoogle<boolean>> {
-			return ask(undefined, async ({ api, property }) => {
-				await api.submitSitemap(property, toUrl(SITEMAP_PATH));
+			return ask(undefined, async (open) => {
+				await open.api.submitSitemap(open.property, toUrl(SITEMAP_PATH));
+				kept.delete(toKey(open, SITEMAP_KEY));
 				return true;
 			});
 		}
