@@ -71,6 +71,7 @@ import {
 	holdShared,
 	publishNewShared
 } from './shared-blocks.js';
+import { checkFiles } from './usable-files.js';
 import { findUsage } from './usage.js';
 import type { ContentVersion } from './version.js';
 
@@ -552,7 +553,12 @@ export function createPageService(
 			return changeDraft(id, revision, async (saved, tx, collection) => {
 				const draft = validateDraft(config, saved, collection);
 				checkItemBlocks(config, draft.blocks, collection);
-				await publishNewShared(tx, config, findSharedIds(draft.blocks));
+				const sharedIds = findSharedIds(draft.blocks);
+				await publishNewShared(tx, config, sharedIds);
+				// Their settings are the page's.
+				const shared = await getSharedContents(tx, sharedIds, 'published');
+				const files = findInPage(config, insertShared(draft, shared), undefined, findMediaIds);
+				await checkFiles(tx, [...files, draft.image ?? '']);
 				return { draft, published: draft, publishedAt: new Date() };
 			});
 		},

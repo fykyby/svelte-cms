@@ -6,6 +6,7 @@ import {
 	validateLayout,
 	type StoredLayout
 } from '../../core/content.js';
+import { findMediaIds } from '../../core/fields.js';
 import type { LayoutDraft, LayoutSummary } from '../../core/layout-draft.js';
 import { isSame } from '../../core/merge.js';
 import type { PageStatus } from '../../core/page-settings.js';
@@ -14,6 +15,7 @@ import type { Database } from '../db/index.js';
 import { layouts, pages } from '../db/schema.js';
 import { notLive } from './errors.js';
 import { findPreviewWith } from './preview-targets.js';
+import { checkFiles } from './usable-files.js';
 
 export type LayoutService = ReturnType<typeof createLayoutService>;
 
@@ -95,8 +97,10 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 		 * `revision`, only if no other was saved since.
 		 */
 		async publish(name: string, revision?: number): Promise<LayoutResult> {
-			return change(name, revision, ({ draft: saved }) => {
+			return change(name, revision, async ({ draft: saved }, tx) => {
 				const draft = validateLayout(config, name, saved);
+				const fields = findLayout(config, name)?.definition.fields ?? {};
+				await checkFiles(tx, findMediaIds(fields, draft.data));
 				return { draft, published: draft, publishedAt: new Date() };
 			});
 		},
@@ -116,7 +120,10 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 	async function change(
 		name: string,
 		revision: number | undefined,
-		update: (layout: { draft: StoredLayout; published: StoredLayout | null }) => LayoutChanges
+		update: (
+			layout: { draft: StoredLayout; published: StoredLayout | null },
+			tx: Pick<Database, 'select'>
+		) => LayoutChanges | Promise<LayoutChanges>
 	): Promise<LayoutResult> {
 		return db.transaction(async (tx) => {
 			const [layout] = await tx
@@ -135,7 +142,7 @@ export function createLayoutService(db: Database, config: CmsConfig) {
 
 			const [changed] = await tx
 				.update(layouts)
-				.set(update(layout))
+				.set(await update(layout, tx))
 				.where(eq(layouts.name, name))
 				.returning({ revision: layouts.revision });
 			if (!changed) throw noContent(name);

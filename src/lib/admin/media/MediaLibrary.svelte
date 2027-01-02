@@ -22,6 +22,8 @@
 
 	interface Props {
 		imagesOnly?: boolean;
+		/** Leaves out private files. */
+		usableOnly?: boolean;
 		/** Always as high as the room there is. */
 		inDialog?: boolean;
 		/** Which page of the list is open. */
@@ -38,6 +40,7 @@
 	/** Searches, sorts, filters and lists files. Used by the Media page and the picker. */
 	let {
 		imagesOnly = false,
+		usableOnly = false,
 		inDialog = false,
 		page = $bindable(1),
 		view = $bindable(DEFAULT_MEDIA_VIEW),
@@ -54,8 +57,8 @@
 	let panel = $state<HTMLElement>();
 	let previewed = $state.raw<MediaItem>();
 
-	const list = $derived(await listMedia({ search, imagesOnly, page, ...view }));
-	const isNarrowed = $derived(!!(search || view.type || view.usage || view.alt));
+	const list = $derived(await listMedia({ search, imagesOnly, usableOnly, page, ...view }));
+	const isNarrowed = $derived(!!(search || view.type || view.usage || view.access || view.alt));
 
 	const centered = $derived(!list.items.length && 'flex flex-col justify-center');
 

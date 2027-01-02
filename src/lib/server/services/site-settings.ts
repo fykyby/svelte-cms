@@ -15,6 +15,7 @@ import { DEFAULT_IDENTITY, type SiteIdentity } from '../../core/site-identity.js
 import type { Database } from '../db/index.js';
 import { media, pages, siteSettings } from '../db/schema.js';
 import { getPageStatus } from './pages.js';
+import { checkFiles } from './usable-files.js';
 
 const errorPages = alias(pages, 'error_pages');
 
@@ -197,4 +198,5 @@ async function holdImage(db: Pick<Database, 'select'>, id: string): Promise<void
 		.where(and(eq(media.id, id), isNotNull(media.widths)))
 		.for('share');
 	if (!image) throw new ContentError('This image no longer exists');
+	await checkFiles(db, [id]);
 }

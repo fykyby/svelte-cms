@@ -41,11 +41,11 @@ export const getMediaUsage = query(mediaIdSchema.entries.id, async (id) => {
  * Send these with `.updates(listMedia)`. Only the browser knows which search and page is open.
  */
 
-export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces }) => {
+export const uploadMedia = form(uploadMediaSchema, async ({ file, replaces, access }) => {
 	await requireEditor();
 	const { media } = await getServices();
 
-	const id = await orInvalid(replaces ? media.replace(replaces, file) : media.upload(file));
+	const id = await orInvalid(replaces ? media.replace(replaces, file) : media.upload(file, access));
 	await Promise.all([
 		requested(listMedia, MAX_REFRESHES).refreshAll(),
 		getMedia(id).refresh(),

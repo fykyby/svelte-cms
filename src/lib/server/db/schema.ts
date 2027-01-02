@@ -12,6 +12,7 @@ import {
 	uuid
 } from 'drizzle-orm/pg-core';
 import type { StoredLocation } from '../../core/locations.js';
+import type { MediaAccess } from '../../core/media.js';
 import type { SiteIdentity } from '../../core/site-identity.js';
 import type { SharedContent, StoredItem, StoredLayout, StoredPage } from '../../core/content.js';
 import type { DraftTarget } from '../../core/presence.js';
@@ -155,8 +156,8 @@ export const media = cmsSchema.table('media', {
 	size: integer('size').notNull(),
 	/** Whether a visitor sent it. It isn't in the library then, but in a list of its own. */
 	upload: boolean('upload').notNull().default(false),
-	/** Whether only its owner and those who can use the admin panel can download it. */
-	private: boolean('private').notNull().default(false),
+	/** Who can open it. What isn't public is kept apart in the storage. */
+	access: text('access').$type<MediaAccess>().notNull().default('public'),
 	/** The user it belongs to. Only the app's code sets it. */
 	owner: text('owner').references(() => user.id, { onDelete: 'set null' }),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()

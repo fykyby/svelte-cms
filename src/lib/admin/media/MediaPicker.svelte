@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { Dialog } from '@fykyby/svelte-ui';
+	import { findCollection } from '../../core/config.js';
 	import { DEFAULT_MEDIA_VIEW, type MediaItem } from '../../core/media.js';
+	import { getEditedItem } from '../collections/edited-item.js';
+	import { getConfig } from '../config-context.js';
 	import ConfirmDialog from '../ConfirmDialog.svelte';
 	import MediaLibrary from './MediaLibrary.svelte';
 	import MediaUploader from './MediaUploader.svelte';
@@ -19,7 +22,12 @@
 
 	let open = $state(true);
 
-	const queue = new UploadQueue();
+	const config = getConfig();
+	const edited = getEditedItem();
+	/** Only the items of private collections can have private files. */
+	const isPrivate = !!(edited && findCollection(config, edited.collection)?.private);
+
+	const queue = new UploadQueue(isPrivate ? 'private' : 'public');
 	let page = $state(1);
 	let view = $state.raw(DEFAULT_MEDIA_VIEW);
 	/** Waits for an answer. */
@@ -48,8 +56,15 @@
 			<Dialog.Title>Choose {imagesOnly ? 'an Image' : 'a File'}</Dialog.Title>
 			<Dialog.Description>Upload a new one, or click one from the library.</Dialog.Description>
 		</Dialog.Header>
-		<MediaUploader {queue} {imagesOnly} />
-		<MediaLibrary bind:page bind:view inDialog {imagesOnly} onselect={choose} />
+		<MediaUploader {queue} {imagesOnly} withAccess={isPrivate} />
+		<MediaLibrary
+			bind:page
+			bind:view
+			inDialog
+			{imagesOnly}
+			usableOnly={!isPrivate}
+			onselect={choose}
+		/>
 		<UploadTasks {queue} onfinish={showNew} />
 	</Dialog.Content>
 </Dialog.Root>

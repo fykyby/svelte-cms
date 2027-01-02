@@ -51,14 +51,16 @@ export function createAppFileService(
 			if (accept && !accept.some((allowed) => allowed.toLowerCase() === extension)) {
 				throw new ContentError(`Use one of these files: ${accept.join(', ')}`);
 			}
-			return files.receive(file, { private: !isPublic, owner });
+			return files.receive(file, { access: isPublic ? 'public' : 'private', owner });
 		},
 
 		/** Undefined if there is no such file. */
 		async get(id: string, options: OwnerOptions = {}): Promise<AppFile | undefined> {
 			const row = await find(id, options);
 			const file = row && (await files.getFiles([id])).get(id);
-			return file && { ...file, id, private: row.private, owner: row.owner ?? undefined };
+			return (
+				file && { ...file, id, private: row.access !== 'public', owner: row.owner ?? undefined }
+			);
 		},
 
 		/** Removes a file for good. False if there is no such file. */
@@ -73,7 +75,7 @@ export function createAppFileService(
 		const owner = readOwner(options);
 		if (!isId(id)) return;
 		const [row] = await db
-			.select({ private: media.private, owner: media.owner })
+			.select({ access: media.access, owner: media.owner })
 			.from(media)
 			.where(
 				and(

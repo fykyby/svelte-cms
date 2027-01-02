@@ -12,6 +12,7 @@ import {
 	S3_ACCESS_KEY_ID,
 	S3_BUCKET,
 	S3_ENDPOINT,
+	S3_PRIVATE_BUCKET,
 	S3_PUBLIC_URL,
 	S3_REGION,
 	S3_SECRET_ACCESS_KEY,
@@ -79,6 +80,7 @@ export const { handle } = createCms({
 	storage: S3_BUCKET
 		? s3({
 				bucket: S3_BUCKET,
+				privateBucket: S3_PRIVATE_BUCKET,
 				accessKeyId: S3_ACCESS_KEY_ID ?? '',
 				secretAccessKey: S3_SECRET_ACCESS_KEY ?? '',
 				region: S3_REGION,

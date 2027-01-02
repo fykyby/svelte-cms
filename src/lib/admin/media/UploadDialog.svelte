@@ -18,6 +18,6 @@
 			<Dialog.Title>Upload Files</Dialog.Title>
 			<Dialog.Description>You can close this while files are uploading.</Dialog.Description>
 		</Dialog.Header>
-		<MediaUploader {queue} />
+		<MediaUploader {queue} withAccess />
 	</Dialog.Content>
 </Dialog.Root>

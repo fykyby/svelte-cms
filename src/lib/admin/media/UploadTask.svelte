@@ -1,16 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { MediaAccess } from '../../core/media.js';
 	import { listMedia, uploadMedia } from '../../remote/admin-media.remote.js';
 
 	interface Props {
 		file: File;
+		/** Who can open it. Left out for a replacement, which is like the old file. */
+		access?: MediaAccess;
 		/** The id of the file that this one takes the place of. */
 		replaces?: string;
 		onsuccess: () => void;
 		onfailure: (message: string) => void;
 	}
 
-	let { file, replaces, onsuccess, onfailure }: Props = $props();
+	let { file, access, replaces, onsuccess, onfailure }: Props = $props();
 
 	const uid = $props.id();
 	const upload = uploadMedia.for(uid);
@@ -42,5 +45,6 @@
 
 <form {...form} bind:this={element} enctype="multipart/form-data" hidden>
 	{#if replaces}<input {...upload.fields.replaces.as('hidden', replaces)} />{/if}
+	{#if access}<input {...upload.fields.access.as('hidden', access)} />{/if}
 	<input {...upload.fields.file.as('file')} bind:this={input} />
 </form>

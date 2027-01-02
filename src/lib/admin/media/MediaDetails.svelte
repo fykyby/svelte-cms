@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Badge } from '@fykyby/svelte-ui';
-	import { formatBytes, getExtension, type MediaItem } from '../../core/media.js';
+	import { formatBytes, getExtension, MEDIA_ACCESS, type MediaItem } from '../../core/media.js';
 
 	interface Props {
 		item: MediaItem;
@@ -8,7 +8,7 @@
 		explain?: boolean;
 	}
 
-	/** The format, size and resolution of a file. */
+	/** The format, size and resolution of a file, and who can open it unless everyone can. */
 	let { item, explain = false }: Props = $props();
 
 	const details = $derived([
@@ -22,4 +22,7 @@
 	{#each details.filter(Boolean) as detail (detail)}
 		<Badge.Root variant="secondary" class="px-2">{detail}</Badge.Root>
 	{/each}
+	{#if item.access !== 'public'}
+		<Badge.Root class="px-2">{MEDIA_ACCESS[item.access]}</Badge.Root>
+	{/if}
 </span>

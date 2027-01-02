@@ -1,5 +1,5 @@
 import { and, inArray, notInArray, or, sql, type Column, type SQL } from 'drizzle-orm';
-import { findCollection, type CmsConfig } from '../../core/config.js';
+import { findCollection, findPublicCollection, type CmsConfig } from '../../core/config.js';
 import { requireCollection } from '../../core/content.js';
 import { findMediaIds, summarize } from '../../core/fields.js';
 import type { UploadHolder } from '../../core/uploads.js';
@@ -14,9 +14,15 @@ const SITE_IMAGES = [siteSettings.favicon, ...SEO_IMAGES];
 
 /**
  * Where files, items or pages are used, apart from links between them. Their ids are unique, so they
- * can be searched for as text.
+ * can be searched for as text. With `publicOnly`, private items are left out.
  */
-export async function findUsage(db: Database, config: CmsConfig, ids: string[]): Promise<Usage> {
+export async function findUsage(
+	db: Pick<Database, 'select' | '$count'>,
+	config: CmsConfig,
+	ids: string[],
+	{ publicOnly = false } = {}
+): Promise<Usage> {
+	const find = publicOnly ? findPublicCollection : findCollection;
 	const uses = (content: typeof pages | typeof layouts | typeof sharedBlocks | typeof items) =>
 		or(
 			...ids.map(
@@ -55,7 +61,7 @@ export async function findUsage(db: Database, config: CmsConfig, ids: string[]):
 			.map(({ definition }) => definition.label),
 		sharedBlocks: usedShared.map(({ name }) => name),
 		items: usedItems
-			.filter(({ collection }) => findCollection(config, collection))
+			.filter(({ collection }) => find(config, collection))
 			.map((item) => describeItem(config, item)),
 		siteSettings: usedSettings > 0,
 		seoSettings: usedSeoSettings > 0

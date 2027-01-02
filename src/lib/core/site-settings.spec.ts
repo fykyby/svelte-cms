@@ -42,9 +42,9 @@ describe('getShareUrl', () => {
 	const folder = '0b7a4a52-7a0e-4a39-9c53-6d7f0c1f7a11';
 
 	it('leads to the CMS, also if images have a public address', () => {
-		const share = `/_/media/${folder}/share.jpg`;
-		expect(getShareUrl({ src: `/_/media/${folder}/1280.webp` })).toBe(share);
-		expect(getShareUrl({ src: `https://cdn.test/files/${folder}/640.webp` })).toBe(share);
+		const share = `/_/media/public/${folder}/share.jpg`;
+		expect(getShareUrl({ src: `/_/media/public/${folder}/1280.webp` })).toBe(share);
+		expect(getShareUrl({ src: `https://cdn.test/files/public/${folder}/640.webp` })).toBe(share);
 	});
 
 	it('leaves an image from elsewhere as it is', () => {

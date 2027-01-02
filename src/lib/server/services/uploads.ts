@@ -50,7 +50,7 @@ export function createUploadService(
 				const rows = await db
 					.select({
 						id: media.id,
-						isPrivate: media.private,
+						access: media.access,
 						createdAt: media.createdAt,
 						owner: { name: user.name, email: user.email }
 					})
@@ -75,13 +75,13 @@ export function createUploadService(
 					files.getFiles(ids),
 					findHolders(db, config, ids)
 				]);
-				return rows.flatMap(({ id, isPrivate, createdAt, owner }) => {
+				return rows.flatMap(({ id, access, createdAt, owner }) => {
 					const file = found.get(id);
 					// It can be deleted in the meantime.
 					if (!file) return [];
 					const { name, url, size } = file;
 					const items = holders.get(id) ?? [];
-					return [{ id, name, url, size, isPublic: !isPrivate, createdAt, owner, items }];
+					return [{ id, name, url, size, isPublic: access === 'public', createdAt, owner, items }];
 				});
 			});
 		},

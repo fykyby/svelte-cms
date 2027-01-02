@@ -6,6 +6,7 @@ import {
 	validateShared,
 	type SharedContent
 } from '../../core/content.js';
+import { findMediaIds } from '../../core/fields.js';
 import { isSame } from '../../core/merge.js';
 import type { PageStatus } from '../../core/page-settings.js';
 import type { ListQuery, Paginated } from '../../core/pagination.js';
@@ -22,6 +23,7 @@ import { contains } from '../search.js';
 import { sortBy, statusRank } from '../sorting.js';
 import { isUniqueViolation, NameError, notLive } from './errors.js';
 import { findPreviewWith } from './preview-targets.js';
+import { checkFiles } from './usable-files.js';
 import type { ContentVersion } from './version.js';
 
 export type SharedBlockService = ReturnType<typeof createSharedBlockService>;
@@ -202,8 +204,9 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 		 * `revision`, only if no other was saved since.
 		 */
 		async publish(id: string, revision?: number): Promise<DraftResult<Record<string, unknown>>> {
-			return change(id, revision, ({ name, draft: saved }) => {
+			return change(id, revision, async ({ name, draft: saved }, tx) => {
 				const draft = validateShared(config, name, saved);
+				await checkFiles(tx, findFiles(config, draft));
 				return { draft, published: draft, publishedAt: new Date() };
 			});
 		},
@@ -249,8 +252,9 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 		id: string,
 		revision: number | undefined,
 		update: (
-			block: Pick<typeof sharedBlocks.$inferSelect, 'name' | 'draft' | 'published'>
-		) => SharedChanges
+			block: Pick<typeof sharedBlocks.$inferSelect, 'name' | 'draft' | 'published'>,
+			tx: Reader
+		) => SharedChanges | Promise<SharedChanges>
 	): Promise<DraftResult<Record<string, unknown>>> {
 		return db.transaction(async (tx) => {
 			const [block] = await tx
@@ -270,7 +274,7 @@ export function createSharedBlockService(db: Database, config: CmsConfig) {
 
 			const [changed] = await tx
 				.update(sharedBlocks)
-				.set(update(block))
+				.set(await update(block, tx))
 				.where(eq(sharedBlocks.id, id))
 				.returning({ revision: sharedBlocks.revision });
 			if (!changed) throw gone();
@@ -347,12 +351,16 @@ export async function publishNewShared(
 		if (published || !findBlock(config, saved.type)) continue;
 
 		const draft = validateShared(config, name, saved);
+		await checkFiles(tx, findFiles(config, draft));
 		await tx
 			.update(sharedBlocks)
 			.set({ draft, published: draft, publishedAt: new Date() })
 			.where(eq(sharedBlocks.id, id));
 	}
 }
+
+const findFiles = (config: CmsConfig, { type, data }: SharedContent) =>
+	findMediaIds(findBlock(config, type)?.definition.fields ?? {}, data);
 
 function describeUse(paths: string[]): string {
 	const named = paths.slice(0, MAX_NAMED_PAGES).join(', ');

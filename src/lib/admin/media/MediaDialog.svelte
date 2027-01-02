@@ -15,6 +15,7 @@
 	import { listMedia, updateMedia } from '../../remote/admin-media.remote.js';
 	import DialogScroll from '../DialogScroll.svelte';
 	import FormField from '../FormField.svelte';
+	import AccessSelect from './AccessSelect.svelte';
 	import MediaDetails from './MediaDetails.svelte';
 	import MediaPreview from './MediaPreview.svelte';
 
@@ -31,6 +32,7 @@
 	let deleting = false;
 	let previewing = $state(false);
 	let decorative = $state(untrack(() => item.decorative));
+	let access = $state(untrack(() => item.access));
 
 	function askToDelete() {
 		deleting = true;
@@ -116,6 +118,13 @@
 						</Field.Description>
 						<Field.Error errors={update.fields.alt.issues()?.map(({ message }) => message)} />
 					</Field.Root>
+				{/if}
+				<AccessSelect name={update.fields.access.as('text').name} bind:value={access} />
+				{#if access !== 'public' && item.access === 'public'}
+					<p class="text-footnote text-muted-foreground">
+						Its old addresses stop working. Browsers and other sites can still have copies from
+						before.
+					</p>
 				{/if}
 				<DescriptionList.Root variant="grid">
 					<DescriptionList.Item term="Uploaded">

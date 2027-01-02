@@ -8,6 +8,14 @@ export const MEDIA_FILES_PATH = '/_/media';
 export const MEDIA_PATH = `${ADMIN_PATH}/media`;
 
 /**
+ * Who can open a file. A private one is only for those who can use the admin panel, and the user it
+ * belongs to if a visitor uploaded it.
+ */
+export const MEDIA_ACCESS = { public: 'Public', private: 'Private' };
+
+export type MediaAccess = keyof typeof MEDIA_ACCESS;
+
+/**
  * What is converted to WebP. Everything else is a file to download: SVGs can contain scripts, and
  * GIFs would lose their animation.
  */
@@ -44,6 +52,7 @@ export interface MediaItem extends CmsFile {
 	id: string;
 	/** Only for images: whether it says nothing that needs an alt text. */
 	decorative: boolean;
+	access: MediaAccess;
 	/** When it was uploaded. Replacing the file doesn't change it. */
 	createdAt: Date;
 }
@@ -98,10 +107,13 @@ export const MEDIA_ALTS = { empty: 'Missing', filled: 'Filled in', decorative: '
 
 const keysOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
 
+const accessSchema = v.picklist(keysOf(MEDIA_ACCESS));
+
 const mediaViewSchema = v.object({
 	order: v.optional(v.picklist(keysOf(MEDIA_ORDERS)), 'newest'),
 	type: v.optional(v.picklist(keysOf(MEDIA_TYPES))),
 	usage: v.optional(v.picklist(keysOf(MEDIA_USAGES))),
+	access: v.optional(accessSchema),
 	alt: v.optional(v.picklist(keysOf(MEDIA_ALTS)))
 });
 
@@ -113,6 +125,8 @@ export const DEFAULT_MEDIA_VIEW: MediaView = { order: 'newest' };
 
 export const listMediaSchema = v.object({
 	imagesOnly: v.boolean(),
+	/** Leaves out private files, which can't be used in anything that visitors see. */
+	usableOnly: v.optional(v.boolean(), false),
 	...mediaViewSchema.entries,
 	...v.omit(listSchema, ['sort']).entries
 });
@@ -122,6 +136,8 @@ export type ListMediaQuery = v.InferOutput<typeof listMediaSchema>;
 export const uploadMediaSchema = v.object({
 	/** The id of the file that this one takes the place of. */
 	replaces: v.optional(mediaIdSchema.entries.id),
+	/** Ignored for a replacement, which visitors can open if they could open the old file. */
+	access: v.optional(accessSchema, 'public'),
 	/** How large it can be depends on the app, so the media service checks that. */
 	file: v.pipe(uploadedFile(), v.minSize(1, 'This file is empty'))
 });
@@ -137,7 +153,9 @@ export const updateMediaSchema = v.object({
 	/** Only images have it. */
 	alt: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(500, 'Use at most 500 characters')), ''),
 	/** Missing in a form while its switch is off. */
-	decorative: v.optional(v.boolean(), false)
+	decorative: v.optional(v.boolean(), false),
+	/** Stays as it is without it. */
+	access: v.optional(accessSchema)
 });
 
 /** The alt texts of several images. */
@@ -146,7 +164,7 @@ export const saveAltsSchema = v.object({
 	changes: v.pipe(
 		v.string(),
 		v.parseJson(),
-		v.array(v.omit(updateMediaSchema, ['name'])),
+		v.array(v.omit(updateMediaSchema, ['name', 'access'])),
 		v.minLength(1, 'Change something first'),
 		v.maxLength(1000, 'Change fewer at once')
 	)
@@ -172,11 +190,11 @@ export const SHARE_IMAGE = { width: 1200, height: 630, name: 'share.jpg' } as co
 
 /**
  * The image to show for a shared link: a JPEG, as not every app can show WebP. It is made when it is
- * first asked for. An image from elsewhere stays as it is.
+ * first asked for. Only public images have one. An image from elsewhere stays as it is.
  */
 export function getShareUrl({ src }: Pick<CmsImage, 'src'>): string {
 	const folder = /\/([\da-f-]{36})\/\d+\.webp$/.exec(src)?.[1];
-	return folder ? `${MEDIA_FILES_PATH}/${folder}/${SHARE_IMAGE.name}` : src;
+	return folder ? `${MEDIA_FILES_PATH}/public/${folder}/${SHARE_IMAGE.name}` : src;
 }
 
 /** Such as `pdf`. Empty if the file has none. */

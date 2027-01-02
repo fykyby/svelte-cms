@@ -204,7 +204,7 @@ test('shows an image in a block, also after it was deleted', async ({ page, requ
 	await expect(page.getByText('Published', { exact: true })).toBeVisible();
 
 	const html = await (await request.get('/picture')).text();
-	expect(html).toMatch(/<img[^>]*srcset="\/_\/media\/[\da-f-]+\/320\.webp 320w/);
+	expect(html).toMatch(/<img[^>]*srcset="\/_\/media\/public\/[\da-f-]+\/320\.webp 320w/);
 	expect(html).toMatch(/<img[^>]*width="800"/);
 
 	await openMedia(page);
@@ -463,6 +463,83 @@ test('replaces a file, and keeps its links working', async ({ page, request }) =
 	expect((await request.get(before)).status()).toBe(404);
 });
 
+test('keeps private files away from pages and visitors', async ({ page, request, playwright }) => {
+	await openMedia(page);
+	const dialog = page.getByRole('dialog');
+	await upload(page, [
+		{ name: 'shown-photo.jpg', mimeType: 'image/jpeg', buffer: await photo(200, 200) }
+	]);
+	await expect(thumbnail(page, 'shown-photo')).toBeVisible();
+	await expect(dialog).toBeHidden();
+	await page.getByRole('button', { name: 'Upload files' }).click();
+	await dialog.getByRole('combobox', { name: 'Access' }).click();
+	await page.getByRole('option', { name: 'Private' }).click();
+	await expect(dialog).toContainText('Only for the admin panel');
+	// Not with `upload`, which would open the dialog again.
+	await page.getByLabel(/Drop files here/).setInputFiles([
+		{ name: 'hidden-photo.jpg', mimeType: 'image/jpeg', buffer: await photo(200, 200) },
+		{ name: 'hidden-text.txt', mimeType: 'text/plain', buffer: Buffer.from('secret') }
+	]);
+	await expect(thumbnail(page, 'hidden-photo')).toContainText('Private');
+	await expect(thumbnail(page, 'hidden-text.txt')).toContainText('Private');
+
+	// It would otherwise be logged in like the browser.
+	const visitor = await playwright.request.newContext({
+		baseURL: 'http://localhost:4173',
+		storageState: { cookies: [], origins: [] }
+	});
+	const src = (await thumbnail(page, 'hidden-photo').locator('img').getAttribute('src')) ?? '';
+	const url =
+		(await page.getByRole('link', { name: 'Download hidden-text.txt' }).getAttribute('href')) ?? '';
+	for (const address of [src, url]) {
+		expect((await request.get(address)).status()).toBe(200);
+		expect((await visitor.get(address)).status()).toBe(404);
+	}
+
+	// A page can't choose it.
+	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'New page' }).click();
+	await page.getByLabel('Title').fill('Hidden');
+	await page.getByLabel('Path').fill('/hidden-files');
+	await page.getByRole('button', { name: 'Create page' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose image' }).click();
+	const picker = page.getByRole('dialog', { name: 'Choose an image' });
+	await expect(thumbnail(page, 'shown-photo')).toBeVisible();
+	await picker.getByRole('searchbox').fill('hidden-photo');
+	await expect(picker.getByText('No images found.')).toBeVisible();
+
+	// It can once it is public, and then it has to stay so.
+	await openMedia(page);
+	await thumbnail(page, 'hidden-photo').click();
+	await dialog.getByRole('combobox', { name: 'Access' }).click();
+	await page.getByRole('option', { name: 'Public' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(thumbnail(page, 'hidden-photo')).not.toContainText('Private');
+	const shown = (await thumbnail(page, 'hidden-photo').locator('img').getAttribute('src')) ?? '';
+	expect((await visitor.get(shown)).status()).toBe(200);
+	expect((await request.get(src)).status()).toBe(404);
+
+	await page.goto('/_/admin/pages?search=/hidden-files', { waitUntil: 'networkidle' });
+	await page.getByRole('link', { name: '/hidden-files' }).click();
+	await page.getByRole('button', { name: 'Add block' }).click();
+	await page.getByRole('option', { name: 'Hero', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose image' }).click();
+	await thumbnail(page, 'hidden-photo').click();
+	await expect(picker).toBeHidden();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Draft saved')).toBeVisible();
+	await openMedia(page);
+	await thumbnail(page, 'hidden-photo').click();
+	await dialog.getByRole('combobox', { name: 'Access' }).click();
+	await page.getByRole('option', { name: 'Private' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog.getByRole('alert')).toContainText('while /hidden-files has it');
+	await visitor.dispose();
+});
+
 test('keeps uploading after the dialog is closed', async ({ page }) => {
 	await openMedia(page);
 	// Held back, so that the dialog is closed first.
@@ -531,7 +608,7 @@ test('shows a whole image in the library, the picker and its dialog', async ({ p
 		context.waitForEvent('page'),
 		preview.getByRole('link', { name: 'Open in new tab' }).click()
 	]);
-	await expect(tab).toHaveURL(/\/_\/media\/[\da-f-]+\/1800\.webp$/);
+	await expect(tab).toHaveURL(/\/_\/media\/public\/[\da-f-]+\/1800\.webp$/);
 	await tab.close();
 	await page.keyboard.press('Escape');
 	await expect(preview).toBeHidden();

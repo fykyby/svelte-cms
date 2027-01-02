@@ -110,6 +110,19 @@ describe('s3', () => {
 		});
 	});
 
+	it('keeps private files in a bucket of their own, and never lets them be cached', async () => {
+		const storage = s3({ ...options, endpoint, privateBucket: 'secrets', prefix: 'site' });
+		await storage.put(`private/${ID}/320.webp`, FILE, WEBP);
+		expect(requests.at(-1)?.url).toBe(`/secrets/site/private/${ID}/320.webp`);
+		expect(requests.at(-1)?.headers['cache-control']).toBe('private, no-store');
+		expect(await storage.get(`private/${ID}/320.webp`)).toBeDefined();
+		await storage.delete([`private/${ID}/320.webp`]);
+		expect(files.has(`/secrets/site/private/${ID}/320.webp`)).toBe(false);
+
+		await storage.put(`public/${ID}/320.webp`, FILE, WEBP);
+		expect(requests.at(-1)?.url).toBe(`/images/site/public/${ID}/320.webp`);
+	});
+
 	it('says why something failed', async () => {
 		const storage = s3({ ...options, bucket: 'refused', endpoint });
 		await expect(storage.put(`${ID}/320.webp`, FILE, WEBP)).rejects.toThrow('403 AccessDenied');
@@ -132,7 +145,7 @@ describe('s3', () => {
 describe('serveMedia', () => {
 	const read = vi.fn((key: string) =>
 		Promise.resolve(
-			key.startsWith(ID)
+			key.includes(ID)
 				? {
 						body: new Blob([FILE]).stream(),
 						contentType: 'text/html',
@@ -157,6 +170,12 @@ describe('serveMedia', () => {
 		expect(response.headers.get('x-content-type-options')).toBe('nosniff');
 		expect(response.headers.get('cache-control')).toContain('immutable');
 		expect(new Uint8Array(await response.arrayBuffer())).toEqual(FILE);
+	});
+
+	it('looks for images in both folders', async () => {
+		for (const folder of ['public', 'private']) {
+			expect((await open(`${folder}/${ID}/320.webp`)).status).toBe(200);
+		}
 	});
 
 	it('checks for a replaced file on every download', async () => {
@@ -189,6 +208,10 @@ describe('serveMedia', () => {
 		`${ID}/..%2f..%2f.env`,
 		`..%2f${ID}/320.webp`,
 		'%2e%2e/%2e%2e/package.json',
+		`private/${ID}/..%2f320.webp`,
+		`private/`,
+		`other/${ID}/320.webp`,
+		`public/private/${ID}/320.webp`,
 		`${ID}/.env`,
 		`${ID}/a..b`,
 		`${ID}/a.b.c`

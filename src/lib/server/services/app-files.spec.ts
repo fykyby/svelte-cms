@@ -119,6 +119,7 @@ describe('an upload', () => {
 		const { items: found } = await media.list({
 			search: 'apart',
 			imagesOnly: false,
+			usableOnly: false,
 			page: 1,
 			order: 'newest'
 		});

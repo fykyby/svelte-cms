@@ -8,7 +8,7 @@ import {
 	type StoredItem
 } from '../../core/content.js';
 import type { CollectionDefinition } from '../../core/definitions.js';
-import { isId, type Fields } from '../../core/fields.js';
+import { findMediaIds, isId, type Fields } from '../../core/fields.js';
 import { readFilters, resolveFilters, type ListFilter } from '../../core/filters.js';
 import { isItemDate } from '../../core/item-lists.js';
 import {
@@ -31,6 +31,7 @@ import { loadLists, toLiveItem } from './live-items.js';
 import type { MediaService } from './media.js';
 import { readOwner, type OwnerOptions } from './owners.js';
 import { createItemReader } from './shown-items.js';
+import { checkFiles } from './usable-files.js';
 import type { ContentVersion } from './version.js';
 
 export type AppItemService = ReturnType<typeof createAppItemService>;
@@ -226,6 +227,7 @@ export function createAppItemService(
 					await checkRelations(tx, config, { ...target, data: draft.data }, 'draft');
 				} else if (published) {
 					await checkRelations(tx, config, { ...target, data: published.data }, 'published');
+					await checkFiles(tx, findMediaIds(definition.fields, published.data));
 				}
 				await tx
 					.update(items)

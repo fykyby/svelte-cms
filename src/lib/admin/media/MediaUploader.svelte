@@ -4,10 +4,18 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { describeUploadLimit, formatBytes, IMAGE_TYPES } from '../../core/media.js';
 	import { getUploadLimit } from '../../remote/admin-media.remote.js';
+	import AccessSelect from './AccessSelect.svelte';
 	import type { UploadQueue } from './upload-queue.svelte.js';
 
+	interface Props {
+		queue: UploadQueue;
+		imagesOnly?: boolean;
+		/** Lets editors choose who can open the files. */
+		withAccess?: boolean;
+	}
+
 	/** Where files are dropped or chosen, and the list of those that are on their way. */
-	let { queue, imagesOnly = false }: { queue: UploadQueue; imagesOnly?: boolean } = $props();
+	let { queue, imagesOnly = false, withAccess = false }: Props = $props();
 
 	const limit = $derived(await getUploadLimit());
 
@@ -24,6 +32,7 @@
 </script>
 
 <div class="grid grid-cols-1 gap-3">
+	{#if withAccess}<AccessSelect bind:value={queue.access} />{/if}
 	<FileUpload.Root
 		bind:files={chosen}
 		multiple

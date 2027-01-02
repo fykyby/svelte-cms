@@ -3,7 +3,8 @@ import type { MediaService } from '../services/media.js';
 import { CACHE_CONTROL } from './storage.js';
 
 /** Exact, so that nothing outside the media library can be read. */
-const PATH = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?$/;
+const PATH =
+	/^(?:(?:public|private)\/)?[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)?$/;
 
 export function isMediaRequest(url: URL): boolean {
 	return url.pathname.startsWith(`${MEDIA_FILES_PATH}/`);

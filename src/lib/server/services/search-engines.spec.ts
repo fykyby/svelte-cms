@@ -386,7 +386,7 @@ describe('describePage', () => {
 			url: 'https://site.test/news/covered',
 			publisher: { '@id': 'https://site.test/#owner' }
 		});
-		expect(page.image?.url).toBe(`https://site.test/_/media/${cover}/share.jpg`);
+		expect(page.image?.url).toBe(`https://site.test/_/media/public/${cover}/share.jpg`);
 	});
 
 	it('takes the image of the page before that of the site', async () => {
@@ -395,7 +395,7 @@ describe('describePage', () => {
 		const id = await publishPage('/with-image', { image: own });
 
 		expect((await describePage('/with-image')).image).toEqual({
-			url: `https://site.test/_/media/${own}/share.jpg`,
+			url: `https://site.test/_/media/public/${own}/share.jpg`,
 			alt: `Alt ${own.slice(0, 1)}`,
 			size: { width: 1200, height: 630 }
 		});

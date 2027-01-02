@@ -1,6 +1,9 @@
+import type { MediaAccess } from '../../core/media.js';
+
 interface Upload {
 	id: number;
 	file: File;
+	access: MediaAccess;
 	error?: string;
 }
 
@@ -13,11 +16,21 @@ export class UploadQueue {
 	readonly unfinished = $derived(this.uploads.filter(({ error }) => !error));
 	readonly active = $derived(this.unfinished.slice(0, AT_ONCE));
 
+	/** Who can open the files that are added next. */
+	access = $state<MediaAccess>('public');
+
 	#nextId = 0;
+
+	constructor(access: MediaAccess = 'public') {
+		this.access = access;
+	}
 
 	/** With an error, the files are only listed. */
 	add(files: File[], error?: string): void {
-		this.uploads = [...this.uploads, ...files.map((file) => ({ id: this.#nextId++, file, error }))];
+		this.uploads = [
+			...this.uploads,
+			...files.map((file) => ({ id: this.#nextId++, file, access: this.access, error }))
+		];
 	}
 
 	remove(id: number): void {

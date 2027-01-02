@@ -6,6 +6,7 @@ import {
 	validateItem,
 	type StoredItem
 } from '../../core/content.js';
+import { findMediaIds } from '../../core/fields.js';
 import {
 	findReferences,
 	findRelations,
@@ -15,6 +16,7 @@ import {
 import type { Database } from '../db/index.js';
 import { items } from '../db/schema.js';
 import { pointsTo } from './item-filters.js';
+import { checkFiles } from './usable-files.js';
 import { describeItem } from './usage.js';
 
 type Reader = Pick<Database, 'select'>;
@@ -108,9 +110,10 @@ export async function preparePublished(
 	item: { id: string; collection: string; draft: StoredItem; publishedAt: Date | null }
 ): Promise<PublishedValues> {
 	const { id, collection, publishedAt } = item;
-	const { label, private: isPrivate } = requireCollection(config, collection);
+	const { label, fields, private: isPrivate } = requireCollection(config, collection);
 	if (isPrivate) throw new ContentError(`${label} are private, so they can't be published`);
 	const draft = await checkItem(tx, config, { id, collection, content: item.draft }, 'published');
+	await checkFiles(tx, findMediaIds(fields, draft.data));
 	// Lists show the newest first, and correcting an old item doesn't make it new.
 	const now = new Date();
 	return {

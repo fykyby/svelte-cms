@@ -27,9 +27,10 @@
 	{#if queue.unfinished.length}Uploading {queue.unfinished.length} files{/if}
 </div>
 
-{#each queue.active as { id, file } (id)}
+{#each queue.active as { id, file, access } (id)}
 	<UploadTask
 		{file}
+		{access}
 		onsuccess={() => finish(id)}
 		onfailure={(message: string) => fail(id, file, message)}
 	/>

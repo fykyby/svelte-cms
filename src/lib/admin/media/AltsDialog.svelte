@@ -35,6 +35,8 @@
 		await listMedia({
 			search: '',
 			imagesOnly: true,
+			// Nobody else sees the others.
+			usableOnly: true,
 			page,
 			order: 'newest',
 			alt: 'empty',

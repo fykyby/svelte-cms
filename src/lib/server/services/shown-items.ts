@@ -22,7 +22,7 @@ export async function createItemReader(
 	db: Database,
 	config: CmsConfig,
 	media: Pick<MediaService, 'getFiles'>,
-	{ fields }: CollectionDefinition,
+	{ fields, private: isPrivate }: CollectionDefinition,
 	items: LiveItem[],
 	version: ContentVersion
 ): Promise<(item: LiveItem) => Record<string, unknown>> {
@@ -43,7 +43,7 @@ export async function createItemReader(
 		...new Set(shown.flatMap(({ fields, data }) => find(fields, data)))
 	];
 	const [files, links]: [MediaFiles, Awaited<ReturnType<typeof getLinkPaths>>] = await Promise.all([
-		media.getFiles(findAll(findMediaIds)),
+		media.getFiles(findAll(findMediaIds), { includePrivate: isPrivate }),
 		getLinkPaths(db, config, findAll(findTargetLinks), version)
 	]);
 	return (item) => showItem(fields, item, files, { related, links });

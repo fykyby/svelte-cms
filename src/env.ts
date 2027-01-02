@@ -56,6 +56,11 @@ export const variables = defineEnvVars({
 		description: 'Keeps uploaded files in this S3 bucket instead of a folder.',
 		schema: optional
 	},
+	S3_PRIVATE_BUCKET: {
+		description:
+			'Keeps private files in another bucket. Needed with `S3_PUBLIC_URL`, which makes all of `S3_BUCKET` public.',
+		schema: optional
+	},
 	S3_ACCESS_KEY_ID: { schema: optional },
 	S3_SECRET_ACCESS_KEY: { schema: optional },
 	S3_REGION: { description: 'Defaults to `us-east-1`.', schema: optional },

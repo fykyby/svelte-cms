@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, not, or, sql, type SQL } from 'drizzle-orm';
 import type { CmsConfig } from '../../core/config.js';
 import { ContentError } from '../../core/content.js';
 import {
@@ -10,13 +10,14 @@ import {
 	type CmsFile,
 	type CmsImage,
 	type ListMediaQuery,
+	type MediaAccess,
 	type MediaItem,
 	type MediaType,
 	type MediaView
 } from '../../core/media.js';
 import type { Paginated } from '../../core/pagination.js';
 import { SITE_ICONS, type SiteIcon } from '../../core/site-icons.js';
-import type { Usage } from '../../core/usage.js';
+import { describeUsage, type Usage } from '../../core/usage.js';
 import { VISITOR_ROLE, type SiteUser } from '../../core/users.js';
 import type { Database } from '../db/index.js';
 import { media, siteSettings } from '../db/schema.js';
@@ -24,7 +25,7 @@ import { convertIcon, convertImage, convertShareImage } from '../media/convert.j
 import { toAttachment, toContentType, toKeyName } from '../media/names.js';
 import { paginate } from '../pagination.js';
 import { contains } from '../search.js';
-import type { FileHeaders, MediaStorage } from '../media/storage.js';
+import { isPrivateKey, type FileHeaders, type MediaStorage } from '../media/storage.js';
 import { findUsage, isMentioned } from './usage.js';
 
 export type MediaService = ReturnType<typeof createMediaService>;
@@ -35,13 +36,13 @@ type Upload = Pick<File, 'name' | 'type' | 'size' | 'arrayBuffer'>;
 
 /** What an upload becomes: its files, and what the database says about them. */
 interface Prepared {
-	files: { key: string; file: Uint8Array<ArrayBuffer> }[];
+	files: { name: string; file: Uint8Array<ArrayBuffer> }[];
 	headers: FileHeaders;
-	values: Omit<
-		MediaRow,
-		'id' | 'alt' | 'decorative' | 'upload' | 'private' | 'owner' | 'createdAt'
-	>;
+	values: Omit<MediaRow, 'id' | 'alt' | 'decorative' | 'upload' | 'access' | 'owner' | 'createdAt'>;
 }
+
+/** Where the files of a row are. */
+type Place = Pick<MediaRow, 'access' | 'folder'>;
 
 /** A file to send to the browser. */
 export interface ServedFile extends FileHeaders {
@@ -56,16 +57,22 @@ export interface ServedFile extends FileHeaders {
 const WEBP = 'image/webp';
 const PNG = 'image/png';
 const JPEG = 'image/jpeg';
-const IMAGE_KEY = /\/\d+\.webp$/;
-const ICON_KEY = /^([^/]+)\/icon-(\d+)\.png$/;
-
-const SHARE_SUFFIX = `/${SHARE_IMAGE.name}`;
+/** The address of an image is its key. Downloads have the id of the file instead. */
+const STORED_KEY = /^(?:public|private)\/([^/]+)\/([^/]+)$/;
+const IMAGE_NAME = /^\d+\.webp$/;
+const ICON_NAME = /^icon-(\d+)\.png$/;
 
 /** Browsers without `srcset` get the largest size up to this width. */
 const FALLBACK_WIDTH = 1280;
 
 /** What visitors uploaded isn't. */
 const isInLibrary = eq(media.upload, false);
+
+/**
+ * What can be part of something that visitors see. What they uploaded themselves can: only its owner can
+ * open it.
+ */
+const isUsable = or(eq(media.upload, true), ne(media.access, 'private'));
 
 const lowerName = sql`lower(${media.name})`;
 
@@ -81,11 +88,12 @@ function isOfType(type: MediaType): SQL {
 	return type === 'image' ? sql`(${isImage} or ${hasExtension})` : hasExtension;
 }
 
-function matchFilters({ type, usage, alt }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
+function matchFilters({ type, usage, access, alt }: Omit<MediaView, 'order'>): (SQL | undefined)[] {
 	const isUsed = isMentioned(media.id);
 	return [
 		type && isOfType(type),
 		usage && (usage === 'used' ? isUsed : sql`not ${isUsed}`),
+		access && eq(media.access, access),
 		alt && isNotNull(media.widths),
 		alt && (alt === 'filled' ? sql`${media.alt} <> ''` : sql`${media.alt} = ''`),
 		alt && alt !== 'filled' ? eq(media.decorative, alt === 'decorative') : undefined
@@ -111,11 +119,11 @@ export function createMediaService(
 		 * Adds a file to the library. Images are converted, and their original isn't kept. Other files are
 		 * saved as they are.
 		 */
-		async upload(upload: Upload): Promise<string> {
+		async upload(upload: Upload, access: MediaAccess = 'public'): Promise<string> {
 			checkSize(upload);
 			const id = crypto.randomUUID();
-			await store(await prepare(upload), async (values) => {
-				await db.insert(media).values({ id, ...values });
+			await store(await prepare(upload), access, async (values) => {
+				await db.insert(media).values({ id, ...values, access });
 			});
 			return id;
 		},
@@ -123,12 +131,12 @@ export function createMediaService(
 		/** Keeps a file from a visitor, apart from the library. Always as it is, images included. */
 		async receive(
 			upload: Upload,
-			{ private: isPrivate, owner }: { private: boolean; owner?: string }
+			{ access, owner }: { access: MediaAccess; owner?: string }
 		): Promise<string> {
 			checkSize(upload);
 			const id = crypto.randomUUID();
-			await store(await prepareFile(upload), async (values) => {
-				await db.insert(media).values({ id, ...values, upload: true, private: isPrivate, owner });
+			await store(await prepareFile(upload), access, async (values) => {
+				await db.insert(media).values({ id, ...values, upload: true, access, owner });
 			});
 			return id;
 		},
@@ -146,7 +154,7 @@ export function createMediaService(
 				throw new ContentError('Replace it with a JPEG, PNG, WebP, AVIF or TIFF image');
 			}
 
-			await store(await prepare(upload), async (values) => {
+			await store(await prepare(upload), old.access, async (values) => {
 				// A name that was chosen in the library stays. That of the old file doesn't.
 				const name = old.name === old.fileName ? values.name : old.name;
 				const updated = await db
@@ -154,9 +162,7 @@ export function createMediaService(
 					.set({ ...values, name })
 					.where(and(eq(media.id, id), eq(media.folder, old.folder)))
 					.returning({ id: media.id });
-				if (!updated.length) {
-					throw new ContentError('Someone else just changed this file. Try again');
-				}
+				if (!updated.length) throw changedMeanwhile();
 			});
 			await deleteFiles([...listKeys(old), ...listDerivedKeys(old)]);
 			return id;
@@ -166,6 +172,7 @@ export function createMediaService(
 		async list({
 			search,
 			imagesOnly,
+			usableOnly,
 			page,
 			order,
 			...filters
@@ -174,6 +181,7 @@ export function createMediaService(
 				isInLibrary,
 				contains(search, media.name, media.alt),
 				imagesOnly ? isNotNull(media.widths) : undefined,
+				usableOnly ? isUsable : undefined,
 				...matchFilters(filters)
 			);
 
@@ -205,10 +213,16 @@ export function createMediaService(
 			return row && toItem(row);
 		},
 
-		/** Files by their id. Those that were deleted are missing. */
-		async getFiles(ids: string[]): Promise<Map<string, CmsFile>> {
+		/**
+		 * Files by their id. Those that were deleted are missing, and so are private ones of the library,
+		 * unless it is for something that visitors don't see.
+		 */
+		async getFiles(ids: string[], { includePrivate = false } = {}): Promise<Map<string, CmsFile>> {
 			if (!ids.length) return new Map();
-			const rows = await db.select().from(media).where(inArray(media.id, ids));
+			const rows = await db
+				.select()
+				.from(media)
+				.where(and(inArray(media.id, ids), includePrivate ? undefined : isUsable));
 			return new Map(rows.map((row) => [row.id, toFile(row)]));
 		},
 
@@ -222,17 +236,51 @@ export function createMediaService(
 			return new Map(rows.map(({ id, name }) => [id, name]));
 		},
 
-		/** An image that is only decoration has no alt text, so that screen readers skip it. */
+		/**
+		 * An image that is only decoration has no alt text, so that screen readers skip it. A file can't
+		 * become private while something that visitors see has it. Its old addresses stop working then.
+		 */
 		async update(
 			id: string,
-			{ name, alt, decorative = false }: { name: string; alt: string; decorative?: boolean }
+			{
+				name,
+				alt,
+				decorative = false,
+				access: newAccess
+			}: { name: string; alt: string; decorative?: boolean; access?: MediaAccess }
 		): Promise<void> {
-			const updated = await db
-				.update(media)
-				.set({ name, alt: decorative ? '' : alt, decorative })
-				.where(and(eq(media.id, id), isInLibrary))
-				.returning({ id: media.id });
-			if (!updated.length) throw new ContentError('This file no longer exists');
+			const [old] = await db
+				.select()
+				.from(media)
+				.where(and(eq(media.id, id), isInLibrary));
+			if (!old) throw new ContentError('This file no longer exists');
+			const access = newAccess ?? old.access;
+			const isHiding = access === 'private' && old.access !== 'private';
+
+			const save = (changes: Partial<MediaRow> = {}) =>
+				db.transaction(async (tx) => {
+					// Waits for what is being published with it, and makes later ones wait.
+					const [current] = await tx
+						.select({ folder: media.folder, access: media.access })
+						.from(media)
+						.where(eq(media.id, id))
+						.for('update');
+					if (current?.folder !== old.folder || current.access !== old.access) {
+						throw changedMeanwhile();
+					}
+					if (isHiding) await requireHidden(tx, id);
+					await tx
+						.update(media)
+						.set({ name, alt: decorative ? '' : alt, decorative, access, ...changes })
+						.where(eq(media.id, id));
+				});
+
+			if (toDirectory(access) === toDirectory(old.access)) return save();
+
+			// Before its files are copied, which can take a while.
+			if (isHiding) await requireHidden(db, id);
+			await store(await readPrepared(old), access, ({ folder }) => save({ folder }));
+			await deleteFiles([...listKeys(old), ...listDerivedKeys(old)]);
 		},
 
 		/** Changes only the alt text. An image that is only decoration has none. */
@@ -282,7 +330,7 @@ export function createMediaService(
 			return SITE_ICONS.map(({ rel, size }) => ({
 				rel,
 				sizes: `${size}x${size}`,
-				href: `${MEDIA_FILES_PATH}/${iconKey(favicon.folder, size)}`
+				href: `${MEDIA_FILES_PATH}/${toKey(toPublic(favicon.folder), iconName(size))}`
 			}));
 		},
 
@@ -294,32 +342,39 @@ export function createMediaService(
 			path: string,
 			findUser?: () => Promise<Pick<SiteUser, 'id' | 'role'> | undefined>
 		): Promise<ServedFile | { redirect: string } | undefined> {
-			// The path says enough about images, which pages can have many of.
-			if (IMAGE_KEY.test(path)) {
-				const body = await storage.get(path);
-				return body && { body, contentType: WEBP, immutable: true };
-			}
+			const [, folder, name] = STORED_KEY.exec(path) ?? [];
+			if (folder && name) {
+				// The path says enough about images, which pages can have many of.
+				const isPrivate = isPrivateKey(path);
+				if (isPrivate && !isEditor(await findUser?.())) return;
+				if (IMAGE_NAME.test(name)) {
+					const body = await storage.get(path);
+					return body && { body, contentType: WEBP, immutable: !isPrivate, private: isPrivate };
+				}
+				if (isPrivate) return;
 
-			const [, folder, size] = ICON_KEY.exec(path) ?? [];
-			if (folder && size) {
-				const body = (await storage.get(path)) ?? (await makeIcon(folder, Number(size)));
-				return body && { body, contentType: PNG, immutable: true };
-			}
-
-			if (path.endsWith(SHARE_SUFFIX)) {
-				const folder = path.slice(0, -SHARE_SUFFIX.length);
-				const body = (await storage.get(path)) ?? (await makeShareImage(folder));
-				return body && { body, contentType: JPEG, immutable: true };
+				const [, size] = ICON_NAME.exec(name) ?? [];
+				if (size) {
+					const body = (await storage.get(path)) ?? (await makeIcon(folder, Number(size)));
+					return body && { body, contentType: PNG, immutable: true };
+				}
+				if (name === SHARE_IMAGE.name) {
+					const body = (await storage.get(path)) ?? (await makeShareImage(folder));
+					return body && { body, contentType: JPEG, immutable: true };
+				}
+				return;
 			}
 
 			// The name is only there to be read, so that links also work once the file is replaced.
 			const [id = ''] = path.split('/');
 			const [row] = await db.select().from(media).where(eq(media.id, id));
-			if (!row || (row.private && !canOpen(row, await findUser?.()))) return;
+			if (!row) return;
+			const isPrivate = row.access !== 'public';
+			if (isPrivate && !canOpen(row, await findUser?.())) return;
 
 			const key = largestKey(row);
 			// Images are stored without the header that makes them a download.
-			const address = row.widths || row.private ? undefined : storage.publicUrl?.(key);
+			const address = row.widths ? undefined : getPublicUrl(key);
 			if (address) return { redirect: address };
 
 			const body = await storage.get(key);
@@ -329,7 +384,7 @@ export function createMediaService(
 					size: row.widths ? undefined : row.size,
 					...downloadHeaders(row.type, downloadName(row)),
 					immutable: false,
-					private: row.private
+					private: isPrivate
 				}
 			);
 		}
@@ -346,13 +401,13 @@ export function createMediaService(
 			.select({ image: media })
 			.from(siteSettings)
 			.innerJoin(media, eq(media.id, siteSettings.favicon))
-			.where(eq(media.folder, folder));
-		const source = row && (await readLargest(row.image));
+			.where(isPublicIn(folder));
+		const source = row && (await readStored(largestKey(row.image)));
 		if (!source) return;
 
 		// iOS shows transparent parts in black.
 		const icon = await convertIcon(source, { size, opaque: kind.rel === 'apple-touch-icon' });
-		await storage.put(iconKey(folder, size), icon, { contentType: PNG });
+		await storage.put(toKey(toPublic(folder), iconName(size)), icon, { contentType: PNG });
 		return new Blob([icon]).stream();
 	}
 
@@ -364,31 +419,59 @@ export function createMediaService(
 		const [row] = await db
 			.select()
 			.from(media)
-			.where(and(eq(media.folder, folder), isNotNull(media.widths)));
-		const source = row && (await readLargest(row));
+			.where(and(isPublicIn(folder), isNotNull(media.widths)));
+		const source = row && (await readStored(largestKey(row)));
 		if (!source) return;
 
 		const image = await convertShareImage(source);
-		await storage.put(shareKey(folder), image, { contentType: JPEG });
+		await storage.put(toKey(toPublic(folder), SHARE_IMAGE.name), image, { contentType: JPEG });
 		return new Blob([image]).stream();
 	}
 
-	async function readLargest(row: MediaRow): Promise<Uint8Array | undefined> {
-		const file = await storage.get(largestKey(row));
+	async function readStored(key: string): Promise<Uint8Array<ArrayBuffer> | undefined> {
+		const file = await storage.get(key);
 		return file && new Uint8Array(await new Response(file).arrayBuffer());
+	}
+
+	/** The files that a row has now, to save them somewhere else. */
+	async function readPrepared(row: MediaRow): Promise<Prepared> {
+		const { name, type, width, height, widths, keyName, fileName, size } = row;
+		const files = await Promise.all(
+			listNames(row).map(async (name) => {
+				const file = await readStored(toKey(row, name));
+				if (!file) throw new ContentError('This file is missing in the storage');
+				return { name, file };
+			})
+		);
+		const folder = crypto.randomUUID();
+		return {
+			files,
+			headers: widths ? { contentType: WEBP } : downloadHeaders(type, downloadName(row)),
+			values: { folder, name, type, width, height, widths, keyName, fileName, size }
+		};
+	}
+
+	/** Refuses to hide a file from visitors that something they see has, drafts included. */
+	async function requireHidden(db: Pick<Database, 'select' | '$count'>, id: string): Promise<void> {
+		const places = describeUsage(await findUsage(db, config, [id], { publicOnly: true }));
+		if (places) {
+			throw new ContentError(`It can't be private while ${places} has it. Remove it there first`);
+		}
 	}
 
 	/** Saves the files, then the row that leads to them. */
 	async function store(
 		{ files, headers, values }: Prepared,
+		access: MediaAccess,
 		save: (values: Prepared['values']) => Promise<void>
 	): Promise<void> {
+		const keyOf = (name: string) => toKey({ access, folder: values.folder }, name);
 		try {
-			await Promise.all(files.map(({ key, file }) => storage.put(key, file, headers)));
+			await Promise.all(files.map(({ name, file }) => storage.put(keyOf(name), file, headers)));
 			await save(values);
 		} catch (error) {
 			// Nothing would lead to these files anymore.
-			await deleteFiles(files.map(({ key }) => key));
+			await deleteFiles(files.map(({ name }) => keyOf(name)));
 			throw error;
 		}
 	}
@@ -402,17 +485,23 @@ export function createMediaService(
 		}
 	}
 
-	function toImageUrl(key: string): string {
-		return storage.publicUrl?.(key) ?? `${MEDIA_FILES_PATH}/${key}`;
+	/** Undefined if the file has to go through the app, as private ones always do. */
+	function getPublicUrl(key: string): string | undefined {
+		return isPrivateKey(key) ? undefined : storage.publicUrl?.(key);
 	}
 
-	function toImage({ folder, widths, width, height, alt }: MediaRow): CmsImage | undefined {
+	function toImage(row: MediaRow): CmsImage | undefined {
+		const { widths, width, height, alt } = row;
+		const toImageUrl = (width: number) => {
+			const key = toKey(row, imageName(width));
+			return getPublicUrl(key) ?? `${MEDIA_FILES_PATH}/${key}`;
+		};
 		if (!widths || !width || !height) return;
 		const fallback = widths.findLast((size) => size <= FALLBACK_WIDTH) ?? width;
 
 		return {
-			src: toImageUrl(imageKey(folder, fallback)),
-			srcset: widths.map((size) => `${toImageUrl(imageKey(folder, size))} ${size}w`).join(', '),
+			src: toImageUrl(fallback),
+			srcset: widths.map((size) => `${toImageUrl(size)} ${size}w`).join(', '),
 			width,
 			height,
 			alt
@@ -426,8 +515,8 @@ export function createMediaService(
 	}
 
 	function toItem(row: MediaRow): MediaItem {
-		const { id, decorative, createdAt } = row;
-		return { id, decorative, createdAt, ...toFile(row) };
+		const { id, decorative, access, createdAt } = row;
+		return { id, decorative, access, createdAt, ...toFile(row) };
 	}
 }
 
@@ -439,11 +528,15 @@ function prepare(upload: Upload): Promise<Prepared> {
 	return isImage(upload) ? prepareImage(upload) : prepareFile(upload);
 }
 
+type Visitor = Pick<SiteUser, 'id' | 'role'>;
+
+const isEditor = (user: Visitor | undefined): boolean => !!user && user.role !== VISITOR_ROLE;
+
 /** Visitors only get their own files. */
-const canOpen = (
-	{ owner }: Pick<MediaRow, 'owner'>,
-	user: Pick<SiteUser, 'id' | 'role'> | undefined
-): boolean => !!user && (user.role !== VISITOR_ROLE || user.id === owner);
+const canOpen = ({ owner }: Pick<MediaRow, 'owner'>, user: Visitor | undefined): boolean =>
+	isEditor(user) || (!!user && user.id === owner);
+
+const changedMeanwhile = () => new ContentError('Someone else just changed this file. Try again');
 
 async function readBytes(upload: Upload) {
 	return new Uint8Array(await upload.arrayBuffer());
@@ -455,7 +548,7 @@ async function prepareImage(upload: Upload): Promise<Prepared> {
 	const folder = crypto.randomUUID();
 
 	return {
-		files: sizes.map((size) => ({ key: imageKey(folder, size.width), file: size.file })),
+		files: sizes.map((size) => ({ name: imageName(size.width), file: size.file })),
 		headers: { contentType: WEBP },
 		values: {
 			folder,
@@ -480,7 +573,7 @@ async function prepareFile(upload: Upload): Promise<Prepared> {
 	const fileName = name.slice(0, 200) || 'File';
 
 	return {
-		files: [{ key: `${folder}/${keyName}`, file: bytes }],
+		files: [{ name: keyName, file: bytes }],
 		headers: downloadHeaders(contentType, fileName),
 		values: {
 			folder,
@@ -496,25 +589,32 @@ async function prepareFile(upload: Upload): Promise<Prepared> {
 	};
 }
 
-function imageKey(folder: string, width: number): string {
-	return `${folder}/${width}.webp`;
-}
+/** Everything that not everyone can open is kept together, apart from the rest. */
+const toDirectory = (access: MediaAccess) => (access === 'public' ? 'public' : 'private');
 
-function iconKey(folder: string, size: number): string {
-	return `${folder}/icon-${size}.png`;
-}
+const toKey = ({ access, folder }: Place, name: string) =>
+	`${toDirectory(access)}/${folder}/${name}`;
 
-const shareKey = (folder: string) => folder + SHARE_SUFFIX;
+const toPublic = (folder: string): Place => ({ access: 'public', folder });
+
+const isPublicIn = (folder: string) => and(eq(media.folder, folder), eq(media.access, 'public'));
+
+const imageName = (width: number) => `${width}.webp`;
+
+const iconName = (size: number) => `icon-${size}.png`;
 
 /** What may have been made from an image: the icons if it is or was the favicon, and the one for shared links. */
-function listDerivedKeys({ folder, widths }: MediaRow): string[] {
-	return widths ? [...SITE_ICONS.map(({ size }) => iconKey(folder, size)), shareKey(folder)] : [];
+function listDerivedKeys(row: MediaRow): string[] {
+	if (!row.widths || row.access !== 'public') return [];
+	const names = [...SITE_ICONS.map(({ size }) => iconName(size)), SHARE_IMAGE.name];
+	return names.map((name) => toKey(row, name));
 }
 
-/** The keys of a file, or of all sizes of an image from small to large. */
-function listKeys({ folder, widths, keyName }: MediaRow): string[] {
-	return widths?.map((width) => imageKey(folder, width)) ?? [`${folder}/${keyName}`];
-}
+/** The names of a file in its folder, or of all sizes of an image from small to large. */
+const listNames = ({ widths, keyName }: MediaRow): string[] =>
+	widths?.map(imageName) ?? [keyName ?? ''];
+
+const listKeys = (row: MediaRow): string[] => listNames(row).map((name) => toKey(row, name));
 
 function largestKey(row: MediaRow): string {
 	return listKeys(row).at(-1) ?? '';
