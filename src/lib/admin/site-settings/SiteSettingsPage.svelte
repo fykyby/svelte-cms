@@ -95,16 +95,14 @@
 				: 'Off: visitors see the site'}
 			onchange={() => (dialog = 'maintenance')}
 		/>
-		{#if cached}
-			<SettingRow
-				title="Page Cache"
-				name="page cache"
-				value={pageCache.enabled
-					? `On: ${cached.entries} ${cached.entries === 1 ? 'entry' : 'entries'}, ${formatBytes(cached.bytes)} of ${formatBytes(cached.maxBytes)}, maximum age ${describeCacheTime(pageCache.seconds)}`
-					: 'Off'}
-				onchange={() => (dialog = 'page-cache')}
-			/>
-		{/if}
+		<SettingRow
+			title="Page Cache"
+			name="page cache"
+			value={pageCache.enabled
+				? `On: ${cached.entries} ${cached.entries === 1 ? 'entry' : 'entries'}, ${formatBytes(cached.bytes)} of ${formatBytes(cached.maxBytes)}, maximum age ${describeCacheTime(pageCache.seconds)}`
+				: 'Off'}
+			onchange={() => (dialog = 'page-cache')}
+		/>
 	</ItemList.Root>
 </AdminPage>
 
@@ -122,6 +120,6 @@
 	<HomeLabelDialog current={homeLabel} onclose={close} />
 {:else if dialog === 'maintenance'}
 	<MaintenanceDialog current={maintenance} onclose={close} />
-{:else if dialog === 'page-cache' && cached}
+{:else if dialog === 'page-cache'}
 	<PageCacheDialog current={pageCache} info={cached} onclose={close} />
 {/if}

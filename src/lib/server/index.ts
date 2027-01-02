@@ -72,9 +72,11 @@ export function createCms(options: CmsOptions): Cms {
 	};
 
 	/** Whether search engines can list the site. */
-	const isIndexed = async () => {
+	const isIndexed = async (request: Request) => {
 		try {
-			return await (await services()).siteSettings.isIndexed();
+			const { pageCache, siteSettings } = await services();
+			if (dev) return await siteSettings.isIndexed();
+			return await pageCache.rememberSite(request, 'indexed', () => siteSettings.isIndexed());
 		} catch (error) {
 			// The app's own pages have to work without the database.
 			console.error("The CMS couldn't check if search engines can list the site", error);
@@ -122,7 +124,7 @@ export function createCms(options: CmsOptions): Cms {
 			response.headers.set('cache-control', 'private, no-cache');
 		}
 
-		if (isPreview || isAdmin || (isPage(response) && !(await isIndexed()))) {
+		if (isPreview || isAdmin || (isPage(response) && !(await isIndexed(event.request)))) {
 			response.headers.set('x-robots-tag', 'noindex');
 		}
 
@@ -148,11 +150,11 @@ export function createCms(options: CmsOptions): Cms {
 			if (isMediaRequest(event.url)) {
 				const { auth, media } = await services();
 				return serveMedia({ method: event.request.method, url: event.url }, media, () =>
-					auth.getSiteUser(event.cookies)
+					auth.getSiteUser(event)
 				);
 			}
 
-			if (isLeaveRequest(event.url)) return serveLeave(event.request, await services());
+			if (isLeaveRequest(event.url)) return serveLeave(event, await services());
 
 			if (isCrawlerFileRequest(event)) {
 				return serveCrawlerFile(event.url, await services(), MAINTENANCE_HEADERS);

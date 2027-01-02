@@ -56,8 +56,7 @@ function openBrowser() {
 }
 type Browser = ReturnType<typeof openBrowser>;
 
-const findSignedIn = async (browser: Browser) =>
-	(await auth.getUser(browser.request().request.headers))?.name;
+const findSignedIn = async (browser: Browser) => (await auth.getUser(browser.request()))?.name;
 const signIn = (browser: Browser) => auth.signInEditor(browser.request(), grace);
 
 async function startSetup(browser: Browser): Promise<TwoFactorSetup> {
@@ -227,7 +226,31 @@ it('works for visitors on the site, but not in the admin panel', async () => {
 	expect(await signIn(browser)).toBe('wrong-credentials');
 	expect(browser.jar.size).toBe(0);
 	expect(await auth.signIn(browser.request(), grace)).toBe('code-required');
-	expect(await auth.getSiteUser(browser.request().cookies)).toBeUndefined();
+	expect(await auth.getSiteUser(browser.request())).toBeUndefined();
 	expect(await auth.confirmSignIn(browser.request(), readAppCode(secret))).toBe('ok');
-	expect(await auth.getSiteUser(browser.request().cookies)).toMatchObject({ name: 'Grace' });
+	expect(await auth.getSiteUser(browser.request())).toMatchObject({ name: 'Grace' });
+});
+
+it('looks for who sent a request once, unless it can change them', async () => {
+	const browser = openBrowser();
+	await signIn(browser);
+	const rename = (name: string) => connection.db.update(user).set({ name });
+	const reading = browser.request();
+	await auth.renewSession(reading);
+	await rename('New');
+	expect(await auth.getUser(reading)).toMatchObject({ name: 'Grace' });
+	expect(await auth.getSiteUser(reading)).toMatchObject({ name: 'Grace' });
+	expect(await auth.getUser(browser.request())).toMatchObject({ name: 'New' });
+
+	const { request, cookies } = browser.request();
+	const writing = { cookies, request: new Request(request, { method: 'POST' }) };
+	expect(await auth.getUser(writing)).toMatchObject({ name: 'New' });
+	await rename('Newer');
+	expect(await auth.getUser(writing)).toMatchObject({ name: 'Newer' });
+
+	// Someone who logs out or in during the request isn't the one that it remembers.
+	browser.jar.clear();
+	expect(await auth.getSiteUser(reading)).toBeUndefined();
+	await signIn(browser);
+	expect(await auth.getSiteUser(reading)).toMatchObject({ name: 'Newer' });
 });

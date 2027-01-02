@@ -29,7 +29,7 @@ export const getCurrentUser = query(() => requireEditor());
 export const canUseAdmin = query(async () => {
 	try {
 		const { auth } = await getServices();
-		return !!(await auth.getUser(getRequestEvent().request.headers))?.role;
+		return !!(await auth.getUser(getRequestEvent()))?.role;
 	} catch {
 		// The database may be what is wrong.
 		return false;
@@ -45,7 +45,7 @@ export const checkAuthPage = query(v.picklist(['login', 'code', 'sign-up']), asy
 
 	if (!(await auth.hasUsers())) {
 		if (page !== 'sign-up') redirect(303, SIGN_UP_PATH);
-	} else if ((await auth.getUser(getRequestEvent().request.headers))?.role) {
+	} else if ((await auth.getUser(getRequestEvent()))?.role) {
 		redirect(303, ADMIN_PATH);
 	} else if (
 		page === 'sign-up' ||

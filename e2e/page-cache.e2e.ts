@@ -25,11 +25,16 @@ test('keeps finished pages until something changes', async ({ page, playwright, 
 		headers: { 'if-none-match': second.headers().etag ?? '' }
 	});
 	expect(same.status()).toBe(304);
-	// Neither is kept.
 	await visitor.get('/nope');
-	await page.request.get('/');
+	// Someone who is logged in gets a page of their own, made from the same content.
+	for (const path of ['/about', '/']) {
+		const own = await page.request.get(path);
+		expect(await own.text()).toContain('title="Your account"');
+	}
+	expect(await (await visitor.get('/about')).text()).not.toContain('title="Your account"');
 	await openSettings();
-	await expect(setting).toContainText('On: 1 entry,');
+	// The finished page and its content, and only the content of the home page.
+	await expect(setting).toContainText('On: 3 entries,');
 
 	await button(page, 'Edit page cache').click();
 	await dialog(page).getByRole('combobox', { name: 'Maximum age' }).click();
@@ -49,7 +54,7 @@ test('keeps finished pages until something changes', async ({ page, playwright, 
 	await button(page, 'Save').click();
 	await expect(setting).toContainText('On: 0 entries');
 
-	// Links inside the site only ask for the data of a page.
+	// Links inside the site only ask for the content of a page.
 	const browser = page.context().browser();
 	const guest = await (await browser?.newContext({ storageState: undefined, baseURL }))?.newPage();
 	if (!guest) throw new Error('No browser');
@@ -57,8 +62,8 @@ test('keeps finished pages until something changes', async ({ page, playwright, 
 	await guest.getByRole('link', { name: 'About this page' }).click();
 	await expect(guest.getByRole('heading', { level: 1 })).toHaveText('About the showcase');
 	await openSettings();
-	// The home page, and the data of the other one.
-	await expect(setting).toContainText('On: 2 entries');
+	// The home page and its content, and the content of the other one.
+	await expect(setting).toContainText('On: 3 entries');
 	await guest.context().close();
 
 	// A page can be left out. Its settings wait until it is published.

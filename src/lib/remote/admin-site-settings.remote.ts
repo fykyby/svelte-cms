@@ -31,17 +31,10 @@ export const getLaunchChecks = query(async () => {
 	return checkLaunch({ origin: new URL(searchEngines.toUrl('/')).origin, settings, hasHomePage });
 });
 
-/** What this server keeps of finished pages, or null if the app doesn't use that. */
-export const getPageCacheInfo = query(async (): Promise<PageCacheInfo | null> => {
+/** What this server keeps of pages. */
+export const getPageCacheInfo = query(async (): Promise<PageCacheInfo> => {
 	await requireAdmin();
-	const { pageCache } = await getServices();
-	return pageCache.isAvailable ? pageCache.getInfo() : null;
-});
-
-/** Whether the app lets the server keep finished pages. For editors too, who can exclude a page. */
-export const hasPageCache = query(async () => {
-	await requireEditor();
-	return (await getServices()).pageCache.isAvailable;
+	return (await getServices()).pageCache.getInfo();
 });
 
 /** Turns the page cache on or off, and says how long it can keep a page. Works at once. */

@@ -18,7 +18,7 @@ export interface PageCacheSettings {
 }
 
 export interface PageCacheInfo {
-	/** Pages, and their data for links inside the site. */
+	/** Finished pages, and the content of pages. */
 	entries: number;
 	bytes: number;
 	maxBytes: number;

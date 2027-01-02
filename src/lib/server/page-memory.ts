@@ -1,4 +1,4 @@
-/** What is kept of an answer, to send it again. */
+/** What is kept of an answer, to send it again. The content of a page has no headers. */
 export interface KeptPage {
 	body: Uint8Array<ArrayBuffer>;
 	headers: [string, string][];

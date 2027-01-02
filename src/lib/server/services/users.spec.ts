@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import type { RequestEvent } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import type { CmsUser } from '../../core/users.js';
@@ -35,6 +36,15 @@ beforeEach(async () => {
 		{ id: '2', identifier: 'reset-password:b', value: ada.id, expiresAt }
 	]);
 });
+
+/** A request with the cookie of a session, as `set-cookie` has it. */
+const requestWith = (cookie: string) => {
+	const [name = '', value = ''] = cookie.split('=');
+	return {
+		request: new Request(options.origin),
+		cookies: { getAll: () => [{ name, value: decodeURIComponent(value) }] }
+	} as unknown as RequestEvent;
+};
 
 const find = async (id: string) =>
 	(await connection.db.select().from(user)).find((saved) => saved.id === id);
@@ -113,7 +123,7 @@ it('suspends and unsuspends an account, which then needs to log in again', async
 		const { headers, response } = await signIn();
 		const cookie = headers.get('set-cookie')?.split(';')[0] ?? '';
 		const { id } = response.user;
-		expect(await auth.getUser(new Headers({ cookie }))).toMatchObject({ id });
+		expect(await auth.getUser(requestWith(cookie))).toMatchObject({ id });
 
 		await users.setSuspended(id, true, ada);
 		expect((await find(id))?.suspended).toBe(true);
@@ -129,7 +139,7 @@ it('suspends and unsuspends an account, which then needs to log in again', async
 		// A session that was made at the same moment doesn't count either.
 		await db.update(user).set({ suspended: true }).where(eq(user.id, id));
 		const late = again.headers.get('set-cookie')?.split(';')[0] ?? '';
-		expect(await auth.getUser(new Headers({ cookie: late }))).toBeUndefined();
+		expect(await auth.getUser(requestWith(late))).toBeUndefined();
 	}
 });
 

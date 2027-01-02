@@ -12,7 +12,7 @@ import { getServices } from './context.js';
  */
 export async function requireEditor(): Promise<CmsUser> {
 	const { auth } = await getServices();
-	const user = await auth.getUser(getRequestEvent().request.headers);
+	const user = await auth.getUser(getRequestEvent());
 
 	if (!user?.role) redirect(303, (await auth.hasUsers()) ? LOGIN_PATH : SIGN_UP_PATH);
 	return { ...user, role: user.role };
@@ -20,7 +20,7 @@ export async function requireEditor(): Promise<CmsUser> {
 
 /** For what the browser does by itself in the background: anyone else gets an error, not another page. */
 export async function findEditor(): Promise<CmsUser> {
-	const user = await (await getServices()).auth.getUser(getRequestEvent().request.headers);
+	const user = await (await getServices()).auth.getUser(getRequestEvent());
 	if (!user?.role) error(401, 'Log in first');
 	return { ...user, role: user.role };
 }
@@ -33,7 +33,7 @@ export async function findLogin(path: string, next: string): Promise<string | un
 	const { auth, visitors } = await getServices();
 	// Otherwise nobody could log in. Only the path of a page that needs it leads here.
 	if (path === visitors.options?.signInPath) return;
-	const user = await auth.getSiteUser(getRequestEvent().cookies);
+	const user = await auth.getSiteUser(getRequestEvent());
 	// Visitors who logged in before the app turned accounts off don't count.
 	if (user && (visitors.options || user.role !== VISITOR_ROLE)) return;
 	if (!visitors.options)

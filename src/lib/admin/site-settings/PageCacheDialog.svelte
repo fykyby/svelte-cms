@@ -43,7 +43,7 @@
 		<Dialog.Header>
 			<Dialog.Title>Page Cache</Dialog.Title>
 			<Dialog.Description>
-				For visitors who aren't logged in. Published changes show at once.
+				Keeps pages in memory, so that they load faster. Published changes show at once.
 			</Dialog.Description>
 		</Dialog.Header>
 		<form {...form} class="grid gap-6" novalidate>

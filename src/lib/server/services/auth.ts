@@ -57,6 +57,9 @@ const codeRequired = v.object({ twoFactorRedirect: v.literal(true) });
 const newBackupCodes = v.object({ backupCodes: v.array(v.string()) });
 const newTwoFactor = v.object({ ...newBackupCodes.entries, totpURI: v.string() });
 
+/** What says who sent a request. */
+type Sender = Pick<RequestEvent, 'request' | 'cookies'>;
+
 export type AuthService = ReturnType<typeof createAuthService>;
 
 export function createAuthService(db: Database, options: AuthOptions) {
@@ -67,14 +70,49 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		return (await from.select({ id: user.id }).from(user).where(canUseAdmin).limit(1)).length > 0;
 	}
 
-	async function findUser(headers: Headers) {
-		const found = (await auth.api.getSession({ headers, query: { disableRefresh: true } }))?.user;
-		// Suspending ends all sessions, but someone may have logged in at the same moment.
-		return found?.suspended ? undefined : found;
+	type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
+
+	// Suspending ends all sessions, but someone may have logged in at the same moment.
+	const readUser = (session: Session) => (session?.user.suspended ? undefined : session?.user);
+
+	/** Who sent a request, as far as that is known. Never longer, as suspending works at once. */
+	const senders = new WeakMap<
+		Request,
+		{ token: string; user: Promise<ReturnType<typeof readUser>> }
+	>();
+
+	/** Only for requests that just read: others can change the user, and then show what is new. */
+	function rememberSender(
+		{ request, cookies }: Sender,
+		user: Promise<ReturnType<typeof readUser>>
+	) {
+		const token = readSessionToken(cookies);
+		if (token && request.method === 'GET') senders.set(request, { token, user });
 	}
 
-	async function getUser(headers: Headers): Promise<SignedInUser | undefined> {
-		const user = await findUser(headers);
+	/**
+	 * Asks the database once for a request. Reads the cookies instead of the headers, which don't have
+	 * those of someone who logged in during this request.
+	 */
+	async function findUser(sender: Sender) {
+		const token = readSessionToken(sender.cookies);
+		if (!token) return;
+		const known = senders.get(sender.request);
+		if (known?.token === token) return known.user;
+
+		const cookie = sender.cookies
+			.getAll()
+			.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+			.join('; ');
+		const user = auth.api
+			.getSession({ headers: new Headers({ cookie }), query: { disableRefresh: true } })
+			.then(readUser);
+		rememberSender(sender, user);
+		return user;
+	}
+
+	async function getUser(sender: Sender): Promise<SignedInUser | undefined> {
+		const user = await findUser(sender);
 		if (!user) return;
 		const { id, name, email, role } = user;
 		return { id, name, email, role: readRole(role) };
@@ -158,30 +196,23 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		/** Who is signed in. Doesn't renew the session, as that sets cookies and queries can't. */
 		getUser,
 
-		/**
-		 * Who is logged in on the site, visitors included. Reads the cookies instead of the headers, which
-		 * don't have those of someone who logged in during this request.
-		 */
-		async getSiteUser(cookies: Cookies): Promise<SiteUser | undefined> {
-			if (!hasSession(cookies)) return;
-			const cookie = cookies
-				.getAll()
-				.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
-				.join('; ');
-			const user = await findUser(new Headers({ cookie }));
+		/** Who is logged in on the site, visitors included. */
+		async getSiteUser(sender: Sender): Promise<SiteUser | undefined> {
+			const user = await findUser(sender);
 			if (!user) return;
 			const { id, name, email } = user;
 			const role = user.role === VISITOR_ROLE ? VISITOR_ROLE : readRole(user.role);
 			return role && { id, name, email, role };
 		},
 
-		/** Extends the session of someone who is using the admin panel. */
-		async renewSession({ request, cookies }: RequestEvent): Promise<void> {
-			const { headers } = await auth.api.getSession({
-				headers: request.headers,
+		/** Extends the session of someone who is using the site or the admin panel. */
+		async renewSession(event: RequestEvent): Promise<void> {
+			const { headers, response } = await auth.api.getSession({
+				headers: event.request.headers,
 				returnHeaders: true
 			});
-			setCookies(cookies, headers);
+			setCookies(event.cookies, headers);
+			rememberSender(event, Promise.resolve(readUser(response)));
 		},
 
 		/** Creates the first admin. Returns false if there is already a user. */
@@ -262,8 +293,7 @@ export function createAuthService(db: Database, options: AuthOptions) {
 		},
 
 		/**
-		 * Turns it on, with a code from the app. Better Auth replaces the session then, so the rest of the
-		 * request can only find the user with `getSiteUser`.
+		 * Turns it on, with a code from the app. Better Auth replaces the session then.
 		 */
 		async confirmTwoFactor(event: RequestEvent, code: string): Promise<ConfirmTwoFactorResult> {
 			const response = await post(event, VERIFY_APP_CODE, { code });
@@ -394,6 +424,9 @@ const isSessionCookie = (name: string) => name.endsWith('cms.session_token');
 /** Whether a request may come from someone who is logged in, without asking the database. */
 export const hasSession = (cookies: Cookies): boolean =>
 	cookies.getAll().some(({ name }) => isSessionCookie(name));
+
+const readSessionToken = (cookies: Cookies): string | undefined =>
+	cookies.getAll().find(({ name }) => isSessionCookie(name))?.value;
 
 /** Whether what a request gets can depend on who sent it, such as while they log in. */
 export const hasAuthCookie = (cookies: Cookies): boolean =>

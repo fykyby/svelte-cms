@@ -140,8 +140,71 @@ describe('the settings', () => {
 		expect(await other.getInfo()).toMatchObject({ entries: 0 });
 	});
 
-	it('has no effect unless the app allows it, and refuses a wrong limit', async () => {
-		expect(await createPageCacheService(db).getState()).toBeUndefined();
+	it('refuses a wrong limit', () => {
 		expect(() => createPageCacheService(db, { maxMemory: 'much' })).toThrow('maxMemory');
+	});
+});
+
+describe('the content of pages', () => {
+	const request = (method = 'GET') => new Request('https://example.test', { method });
+	let made = 0;
+	const make = () => Promise.resolve({ blocks: [{ made: ++made, empty: undefined }] });
+	const get = (key: string, sent = request(), canKeep = true) =>
+		cache.rememberPage(sent, key, make, () => canKeep);
+
+	it('is loaded once, until something that is live changes', async () => {
+		const first = await get('a');
+		expect(await get('a')).toStrictEqual(first);
+		expect(await get('b')).not.toEqual(first);
+		await cache.clear();
+		expect(await get('a')).not.toEqual(first);
+	});
+
+	it('is a copy for each visitor', async () => {
+		const first = await get('copy');
+		const original = structuredClone(first);
+		first.blocks.reverse().pop();
+		const second = await get('copy');
+		expect(second).toStrictEqual(original);
+		second.blocks.pop();
+		expect(await get('copy')).toStrictEqual(original);
+	});
+
+	it('is not kept if it must not be, or while the cache is off', async () => {
+		expect(await get('no', request(), false)).not.toEqual(await get('no', request(), false));
+		await get('off');
+		await cache.save({ enabled: false, seconds: 60 });
+		expect(await get('off')).not.toEqual(await get('off'));
+		await cache.save({ enabled: true, seconds: 60 });
+	});
+
+	it('is new in a request that changed it, and the same in one that only reads', async () => {
+		const [reading, writing] = [request(), request('POST')];
+		const [read, written] = [await get('r', reading), await get('w', writing)];
+		await cache.clear();
+		expect(await get('w', writing)).not.toEqual(written);
+		// What it knows is from before the change, so it can't find or keep anything newer.
+		await get('r', reading);
+		expect(await get('r')).not.toEqual(read);
+	});
+
+	it('still loads if the database fails here', async () => {
+		const broken = createPageCacheService({
+			select: () => ({
+				from: () => ({
+					leftJoin: () => ({
+						prepare: () => ({ execute: () => Promise.reject(new Error('No database')) })
+					})
+				})
+			})
+		} as unknown as Database);
+		expect(await broken.rememberSite(request(), 'icons', () => Promise.resolve(1))).toBe(1);
+	});
+
+	it('does not count what the whole site has once', async () => {
+		await cache.clear();
+		const load = () => cache.rememberSite(request(), 'icons', make);
+		expect(await load()).toStrictEqual(await load());
+		expect(await cache.getInfo()).toMatchObject({ entries: 0 });
 	});
 });

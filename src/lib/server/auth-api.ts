@@ -136,7 +136,7 @@ const isWeak = (password: string) => !v.is(newPassword, password);
 async function getUser(): Promise<SiteUser | undefined> {
 	const { auth, visitors } = await getServices();
 	// So that a form can be for everyone, and remember who sent it if that is known.
-	return visitors.options && auth.getSiteUser(getRequestEvent().cookies);
+	return visitors.options && auth.getSiteUser(getRequestEvent());
 }
 
 async function requireUser(next?: string): Promise<SiteUser> {

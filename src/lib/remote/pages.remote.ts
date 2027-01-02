@@ -17,6 +17,7 @@ import {
 	markRedirected
 } from '../server/context.js';
 import { findLogin } from '../server/guard.js';
+import { keepPageContent, keepSiteContent } from '../server/kept-content.js';
 
 /** The page for addresses that lead nowhere has no `metadata`. */
 type PageResult =
@@ -26,61 +27,84 @@ type PageResult =
 	| { loginAt: string }
 	| { maintenance: MaintenanceMessage };
 
+/** The live page at an address with its metadata, or the message during maintenance. */
+async function loadPage({ path, page: number, params }: v.InferOutput<typeof addressSchema>) {
+	const { pages, searchEngines, siteSettings } = await getServices();
+
+	// Before anything else, so that no content of the site is sent.
+	const maintenance = await siteSettings.getMaintenanceMessage();
+	if (maintenance) return { maintenance };
+
+	const page = await pages.getPublished(path, number, params);
+	if (!page) return;
+	const { title, description, index, breadcrumbs, layout, blocks, loginRequired, skipCache } = page;
+	const metadata = await searchEngines.describePage(page);
+	return {
+		content: { title, description, index, breadcrumbs, layout, blocks, metadata },
+		loginRequired,
+		// Few people search for the same.
+		canKeep: !skipCache && !params.search
+	};
+}
+
+/** The same address always has the same one. */
+const getContentKey = ({ path, page, params }: v.InferOutput<typeof addressSchema>) =>
+	JSON.stringify([normalizePath(path), page, Object.entries(params).sort()]);
+
 /** The live page at a path, a redirect, the page for addresses that lead nowhere, or only a message during maintenance. Public: it must never return drafts. */
-export const getPage = query(
-	addressSchema,
-	async ({ path, page: number, params }): Promise<PageResult> => {
-		const { pages, redirects, searchEngines, siteSettings } = await getServices();
+export const getPage = query(addressSchema, async (address): Promise<PageResult> => {
+	const { path, page: number, params } = address;
+	const { pages, redirects } = await getServices();
 
-		// Before anything else, so that no content of the site is sent.
-		const maintenance = await siteSettings.getMaintenanceMessage();
-		if (maintenance) {
-			if (!getRequestEvent().isRemoteRequest) markMaintenance();
-			return { maintenance };
-		}
-
-		// Said by the `handle` hook, for an address like `/?p=123`.
-		const { locals, isRemoteRequest } = getRequestEvent();
-		const gone = !isRemoteRequest && isGone(locals);
-		const page = gone ? undefined : await pages.getPublished(path, number, params);
-		if (page?.loginRequired) {
-			markLoginRequired();
-			const query = new URLSearchParams(params);
-			if (number && number > 1) query.set('page', String(number));
-			const normalized = normalizePath(path);
-			const next = query.size ? `${normalized}?${query}` : normalized;
-			const login = await findLogin(normalized, next);
-			if (login) {
-				if (isRemoteRequest) return { loginAt: login };
-				redirect(302, login);
-			}
-		}
-		if (page) {
-			void pages.keepErrorPage();
-			const metadata = await searchEngines.describePage(page);
-			// Last, as errors must not be kept. Few people search for the same.
-			if (!page.loginRequired && !page.skipCache && !params.search) markCacheable();
-			const { title, description, index, breadcrumbs, layout, blocks } = page;
-			return { title, description, index, breadcrumbs, layout, blocks, metadata };
-		}
-
-		const target = gone ? { type: 'gone' as const } : await redirects.resolve(normalizePath(path));
-		if (!target || target.type === 'gone') {
-			const status = target ? 410 : 404;
-			const notFound = await pages.getNotFound();
-			if (!notFound) error(status, target ? 'This page is gone' : 'Page not found');
-			if (!getRequestEvent().isRemoteRequest) markNotFound(status);
-			return notFound;
-		}
-
-		// Followed by `CmsPage`: SvelteKit would leave the old path in the browser's history.
-		if (getRequestEvent().isRemoteRequest) return { redirectTo: target.href };
-
-		markRedirected();
-		// Admins decide where redirects go, and only web addresses can be saved.
-		redirect(target.type === 'permanent' ? 301 : 302, target.href, { external: true });
+	// The same for everyone. Turning on maintenance mode throws out what is kept.
+	const found = await keepPageContent(
+		getContentKey(address),
+		() => loadPage(address),
+		(found) => !!found?.canKeep
+	);
+	if (found?.maintenance) {
+		if (!getRequestEvent().isRemoteRequest) markMaintenance();
+		return { maintenance: found.maintenance };
 	}
-);
+
+	// Said by the `handle` hook, for an address like `/?p=123`.
+	const { locals, isRemoteRequest } = getRequestEvent();
+	const gone = !isRemoteRequest && isGone(locals);
+	const page = gone ? undefined : found;
+	if (page?.loginRequired) {
+		markLoginRequired();
+		const query = new URLSearchParams(params);
+		if (number && number > 1) query.set('page', String(number));
+		const normalized = normalizePath(path);
+		const next = query.size ? `${normalized}?${query}` : normalized;
+		const login = await findLogin(normalized, next);
+		if (login) {
+			if (isRemoteRequest) return { loginAt: login };
+			redirect(302, login);
+		}
+	}
+	if (page) {
+		void pages.keepErrorPage();
+		if (!page.loginRequired && page.canKeep) markCacheable();
+		return page.content;
+	}
+
+	const target = gone ? { type: 'gone' as const } : await redirects.resolve(normalizePath(path));
+	if (!target || target.type === 'gone') {
+		const status = target ? 410 : 404;
+		const notFound = await pages.getNotFound();
+		if (!notFound) error(status, target ? 'This page is gone' : 'Page not found');
+		if (!getRequestEvent().isRemoteRequest) markNotFound(status);
+		return notFound;
+	}
+
+	// Followed by `CmsPage`: SvelteKit would leave the old path in the browser's history.
+	if (getRequestEvent().isRemoteRequest) return { redirectTo: target.href };
+
+	markRedirected();
+	// Admins decide where redirects go, and only web addresses can be saved.
+	redirect(target.type === 'permanent' ? 301 : 302, target.href, { external: true });
+});
 
 /**
  * The page for an error with this status: the one for addresses that lead nowhere, or the one for
@@ -103,8 +127,10 @@ export const getErrorPage = query(v.number(), async (status): Promise<PageConten
  * like `const locations = $derived(await getLocations())`. Public.
  */
 export const getLocations = query(async (): Promise<Location[]> =>
-	(await getServices()).searchEngines.getLocations()
+	keepSiteContent('locations', async () => (await getServices()).searchEngines.getLocations())
 );
 
 /** The icons of the site, if a favicon was chosen. Public. */
-export const getSiteIcons = query(async () => (await getServices()).media.getSiteIcons());
+export const getSiteIcons = query(() =>
+	keepSiteContent('icons', async () => (await getServices()).media.getSiteIcons())
+);
