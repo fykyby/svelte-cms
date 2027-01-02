@@ -54,11 +54,11 @@ export interface CmsOptions extends AuthOptions {
 	 */
 	maxUploadSize?: string | number;
 	/**
-	 * The content of pages is always kept in memory until something that is live changes, unless admins
-	 * turn that off. This also keeps finished pages, for visitors who aren't logged in. Only for apps
-	 * whose components show everyone the same: what doesn't come from live content, such as other data,
-	 * cookies or a private collection, can be as old as the site settings say. Not used by the dev
-	 * server.
+	 * What is kept in memory until something that is live changes. Left out, it is the content of pages.
+	 * `true` or options also keep finished pages, for visitors who aren't logged in. Only for apps whose
+	 * components show everyone the same: what doesn't come from live content, such as other data, cookies
+	 * or a private collection, can be as old as the site settings say. `false` keeps nothing. Admins can
+	 * turn it off too. Not used by the dev server.
 	 */
 	pageCache?: boolean | PageCacheOptions;
 	/** Shows how people find the site in Google: `searchConsole(…)`. Left out, the admin only says how. */

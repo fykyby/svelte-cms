@@ -23,10 +23,12 @@ const SITE_BYTES = 1024 ** 2;
 export type PageCacheService = ReturnType<typeof createPageCacheService>;
 
 /**
- * Keeps the content of pages in the memory of this server, if the site settings allow it. Finished
- * pages and answers are in the same memory, if the app allows that (`cached-pages.ts`).
+ * Keeps the content of pages in the memory of this server, unless the app or the site settings turn
+ * that off. Finished pages and answers are in the same memory, if the app allows that
+ * (`cached-pages.ts`).
  */
-export function createPageCacheService(db: Database, options: boolean | PageCacheOptions = false) {
+export function createPageCacheService(db: Database, options?: boolean | PageCacheOptions) {
+	const isAvailable = options !== false;
 	const { maxMemory = '50M' } = typeof options === 'object' ? options : {};
 	const maxBytes = readBytes(maxMemory);
 	if (!maxBytes) {
@@ -52,6 +54,7 @@ export function createPageCacheService(db: Database, options: boolean | PageCach
 		.prepare('cms_live_version');
 
 	async function readState(): Promise<CacheState | undefined> {
+		if (!isAvailable) return;
 		const [state] = await stateQuery.execute();
 		if (!state?.enabled) {
 			memory.clear();
@@ -98,6 +101,8 @@ export function createPageCacheService(db: Database, options: boolean | PageCach
 	}
 
 	return {
+		/** Whether the app allows it. */
+		isAvailable,
 		memory,
 		getState,
 

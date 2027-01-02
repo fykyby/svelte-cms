@@ -140,6 +140,24 @@ describe('the settings', () => {
 		expect(await other.getInfo()).toMatchObject({ entries: 0 });
 	});
 
+	it('have no effect if the app turned it off', async () => {
+		const off = createPageCacheService(db, false);
+		expect(off.isAvailable).toBe(false);
+		expect(await off.getState()).toBeUndefined();
+		let made = 0;
+		const load = () =>
+			off.rememberPage(
+				new Request('https://example.test'),
+				'a',
+				() => Promise.resolve(++made),
+				() => true
+			);
+		expect([await load(), await load()]).toEqual([1, 2]);
+		// Left out, it only keeps the content of pages.
+		expect(createPageCacheService(db).isAvailable).toBe(true);
+		expect(await createPageCacheService(db).getState()).toBeDefined();
+	});
+
 	it('refuses a wrong limit', () => {
 		expect(() => createPageCacheService(db, { maxMemory: 'much' })).toThrow('maxMemory');
 	});

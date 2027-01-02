@@ -5,6 +5,7 @@
 	import { getPathRelations } from '../../core/item-paths.js';
 	import type { PageSettings } from '../../core/page-settings.js';
 	import type { createPage } from '../../remote/admin-pages.remote.js';
+	import { hasPageCache } from '../../remote/admin-site-settings.remote.js';
 	import { hasVisitors } from '../../remote/admin-users.remote.js';
 	import MediaControl from '../editor/MediaControl.svelte';
 	import FormField from '../FormField.svelte';
@@ -60,6 +61,8 @@
 	/** Can be turned off even if the site no longer has accounts. */
 	const canRequireLogin = $derived(untrack(() => page?.loginRequired) || (await hasVisitors()));
 	let skipCache = $state(untrack(() => page?.skipCache ?? false));
+	/** Can be turned off even if the app no longer has the cache. */
+	const canSkipCache = $derived(untrack(() => page?.skipCache) || (await hasPageCache()));
 	let image = $state(untrack(() => page?.image ?? ''));
 </script>
 
@@ -111,12 +114,14 @@
 			</Field.Description>
 		</Field.Root>
 	{/if}
-	<Field.Root>
-		<div class="flex items-center gap-3">
-			<Switch.Root name={fields.skipCache.as('checkbox').name} bind:checked={skipCache} />
-			<Field.Label>Disable cache</Field.Label>
-		</div>
-	</Field.Root>
+	{#if canSkipCache}
+		<Field.Root>
+			<div class="flex items-center gap-3">
+				<Switch.Root name={fields.skipCache.as('checkbox').name} bind:checked={skipCache} />
+				<Field.Label>Disable cache</Field.Label>
+			</div>
+		</Field.Root>
+	{/if}
 {/snippet}
 
 {#snippet search()}
