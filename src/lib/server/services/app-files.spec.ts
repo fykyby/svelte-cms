@@ -10,8 +10,10 @@ import { file, text } from '../../core/fields.js';
 import { user } from '../db/schema.js';
 import { localFiles } from '../media/local-files.js';
 import { serveMedia } from '../media/serve.js';
+import { isSigned } from '../media/signed-links.js';
 import type { MediaStorage } from '../media/storage.js';
 import { createAppFileService } from './app-files.js';
+import { createAppItemService } from './app-items.js';
 import { createItemService } from './items.js';
 import { createMediaService } from './media.js';
 import { createUploadService } from './uploads.js';
@@ -42,6 +44,7 @@ let connection: Awaited<ReturnType<typeof connectUnitDatabase>>;
 let media: ReturnType<typeof createMediaService>;
 let files: ReturnType<typeof createAppFileService>;
 let items: ReturnType<typeof createItemService>;
+let appItems: ReturnType<typeof createAppItemService>;
 let uploads: ReturnType<typeof createUploadService>;
 
 beforeAll(async () => {
@@ -54,8 +57,9 @@ beforeAll(async () => {
 	connection = await connectUnitDatabase('app_files');
 	const { db } = connection;
 	media = createMediaService(db, config, storage, 1000);
-	files = createAppFileService(db, media);
+	files = createAppFileService(db, media, 'secret');
 	items = createItemService(db, config, media);
+	appItems = createAppItemService(db, config, media, items);
 	uploads = createUploadService(db, config, media);
 	await db.insert(user).values([
 		{ id: 'grace', name: 'Grace', email: 'grace@example.test', role: 'visitor' },
@@ -91,6 +95,31 @@ describe('a private file', () => {
 			expect(response.headers.get('content-disposition')).toContain('attachment');
 			expect(await response.text()).toBe('secret');
 		}
+	});
+
+	it('can be downloaded with a link that the app made, until it expires', async () => {
+		const attachment = await media.upload(pdf('Invoice.pdf'), 'private');
+		const id = await items.putDraft('messages', 'invoice', { name: 'Grace', attachment });
+		const invoice = await appItems.get(messages, id);
+		if (!invoice?.attachment) throw new Error('The file is missing');
+
+		const follow = (link: string) => {
+			const url = new URL(link, 'https://site.test');
+			const isAllowed = isSigned('secret', url);
+			return serveMedia({ method: 'GET', url }, media, {
+				findUser: () => Promise.resolve(undefined),
+				isSigned: isAllowed
+			});
+		};
+		expect((await follow(invoice.attachment.url)).status).toBe(404);
+		const response = await follow(await files.getLink(invoice.attachment));
+		expect(await response.text()).toBe('secret');
+		expect(response.headers.get('cache-control')).toBe('private, no-store');
+
+		// It is only for this file.
+		const other = await files.get(await files.upload(pdf()));
+		const { search } = new URL(await files.getLink(invoice.attachment), 'https://site.test');
+		expect((await follow((other?.url ?? '') + search)).status).toBe(404);
 	});
 
 	it('is not sent to visitors if nobody owns it', async () => {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 import { testDatabaseUrl } from './e2e/database.js';
 import { createGoogleKey, googleEndpoint } from './e2e/google.js';
-import { adminSession } from './e2e/login.js';
+import { adminSession, secret } from './e2e/login.js';
 import { SMTP_PORT } from './e2e/mailbox.js';
 
 const origin = 'http://localhost:4173';
@@ -148,7 +148,7 @@ export default defineConfig({
 			EMAIL_FROM: 'CMS <cms@example.test>',
 			CONTACT_EMAIL: 'office@example.test',
 			BODY_SIZE_LIMIT: '8M',
-			BETTER_AUTH_SECRET: 'only-for-tests-and-long-enough-to-be-accepted'
+			BETTER_AUTH_SECRET: secret
 		}
 	}
 });

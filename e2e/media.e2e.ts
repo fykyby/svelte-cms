@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { typeLink } from './link.js';
-import { admin } from './login.js';
+import { signLink } from '../src/lib/server/media/signed-links.js';
+import { admin, secret } from './login.js';
 
 /** Noise doesn't compress, so this is also a large upload. */
 const photo = (width: number, height: number) =>
@@ -496,6 +497,10 @@ test('keeps private files away from pages and visitors', async ({ page, request,
 		expect((await request.get(address)).status()).toBe(200);
 		expect((await visitor.get(address)).status()).toBe(404);
 	}
+	// Unless the app's code gives them a link.
+	const response = await visitor.get(signLink(secret, url, 1));
+	expect(await response.text()).toBe('secret');
+	expect((await visitor.get(signLink('another secret', url, 1))).status()).toBe(404);
 
 	// A page can't choose it.
 	await page.goto('/_/admin/pages', { waitUntil: 'networkidle' });

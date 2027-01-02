@@ -19,13 +19,14 @@ import {
 } from './context.js';
 import { isLeaveRequest, serveLeave } from './leave.js';
 import { isMediaRequest, serveMedia } from './media/serve.js';
+import { isSigned } from './media/signed-links.js';
 import { hasSession } from './services/auth.js';
 
 export { cms, type CmsApi, type ItemsApi } from './api.js';
 export type { VisitorAuthApi } from './auth-api.js';
 export type { VisitorOptions } from './visitors.js';
 export type { SiteUser } from '../core/users.js';
-export type { AppFile, UploadOptions } from './services/app-files.js';
+export type { AppFile, LinkOptions, UploadOptions } from './services/app-files.js';
 export { ContentError } from '../core/content.js';
 export type { AppEmail } from './email/app-email.js';
 export type { AppItem, ItemInput } from './services/app-items.js';
@@ -165,6 +166,7 @@ export function createCms(options: CmsOptions): Cms {
 						// Visitors who logged in before the app turned accounts off don't count.
 						return options.visitors || user?.role !== VISITOR_ROLE ? user : undefined;
 					},
+					isSigned: isSigned(options.secret, event.url),
 					signInUrl: options.visitors && findSignIn(event, options.visitors.signInPath)
 				});
 			}

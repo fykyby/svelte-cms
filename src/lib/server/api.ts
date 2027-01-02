@@ -109,7 +109,8 @@ export const cms: CmsApi = {
 	files: {
 		upload: async (file, options) => (await getServices()).appFiles.upload(file, options),
 		get: async (id, options) => (await getServices()).appFiles.get(id, options),
-		delete: async (id, options) => (await getServices()).appFiles.delete(id, options)
+		delete: async (id, options) => (await getServices()).appFiles.delete(id, options),
+		getLink: async (file, options) => (await getServices()).appFiles.getLink(file, options)
 	},
 
 	sendEmail: async (email) => (await getServices()).sendEmail(email),

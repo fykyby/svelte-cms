@@ -15,20 +15,22 @@ interface Visit {
 	findUser: Parameters<MediaService['read']>[1];
 	/** Where to log in, for a file that needs it. Undefined if visitors can't. */
 	signInUrl?: string;
+	/** Whether the app made this address for someone, who may not be logged in. */
+	isSigned?: boolean;
 }
 
 /** Answers a request for a file. Most are public, like the pages that link to them. */
 export async function serveMedia(
 	{ method, url }: { method: string; url: URL },
 	media: Pick<MediaService, 'read'>,
-	{ findUser, signInUrl }: Visit
+	{ findUser, signInUrl, isSigned }: Visit
 ): Promise<Response> {
 	if (method !== 'GET' && method !== 'HEAD') {
 		return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
 	}
 
 	const path = url.pathname.slice(MEDIA_FILES_PATH.length + 1);
-	const file = PATH.test(path) ? await media.read(path, findUser) : undefined;
+	const file = PATH.test(path) ? await media.read(path, findUser, isSigned) : undefined;
 	if (!file || ('loginRequired' in file && !signInUrl)) {
 		return new Response('File not found', { status: 404 });
 	}

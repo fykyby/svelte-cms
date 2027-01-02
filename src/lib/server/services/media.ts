@@ -343,11 +343,12 @@ export function createMediaService(
 		/**
 		 * What the CMS serves at a path: a size of an image, one made from it, or the download of a file.
 		 * `findUser` says who asks, for a file that isn't public. Others don't find out that there is a
-		 * private one.
+		 * private one. With `isSigned`, the app lets everyone download it who has this address.
 		 */
 		async read(
 			path: string,
-			findUser?: () => Promise<Pick<SiteUser, 'id' | 'role'> | undefined>
+			findUser?: () => Promise<Pick<SiteUser, 'id' | 'role'> | undefined>,
+			isSigned = false
 		): Promise<FoundFile | undefined> {
 			const [, folder, name] = STORED_KEY.exec(path) ?? [];
 			if (folder && name) {
@@ -377,7 +378,7 @@ export function createMediaService(
 			const [row] = await db.select().from(media).where(eq(media.id, id));
 			if (!row) return;
 			const isPrivate = row.access !== 'public';
-			if (isPrivate && !canOpen(row, await findUser?.())) {
+			if (isPrivate && !isSigned && !canOpen(row, await findUser?.())) {
 				return row.access === 'logged-in' ? { loginRequired: true } : undefined;
 			}
 

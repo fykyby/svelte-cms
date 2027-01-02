@@ -150,7 +150,7 @@ export async function openServices(options: CmsOptions): Promise<Services> {
 
 	return {
 		activity: createActivityService(db),
-		appFiles: createAppFileService(db, media),
+		appFiles: createAppFileService(db, media, options.secret),
 		uploads: createUploadService(db, options.config, media),
 		appItems: createAppItemService(db, options.config, media, items),
 		auth: createAuthService(db, options),

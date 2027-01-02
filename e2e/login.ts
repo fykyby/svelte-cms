@@ -3,6 +3,9 @@ import type { Page } from '@playwright/test';
 /** The session of the admin, for tests that start logged in. */
 export const adminSession = 'test-results/admin-session.json';
 
+/** What the test server signs with. */
+export const secret = 'only-for-tests-and-long-enough-to-be-accepted';
+
 export const admin = { name: 'Ada', email: 'ada@example.test', password: 'correct horse battery' };
 export const intruder = {
 	name: 'Eve',

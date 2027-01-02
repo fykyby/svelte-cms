@@ -4,6 +4,7 @@ import { isId } from '../../core/fields.js';
 import { describeUploadLimit, type CmsFile } from '../../core/media.js';
 import type { Database } from '../db/index.js';
 import { media } from '../db/schema.js';
+import { signLink } from '../media/signed-links.js';
 import type { MediaService } from './media.js';
 import { readOwner, type OwnerOptions } from './owners.js';
 
@@ -18,6 +19,11 @@ export interface UploadOptions {
 	maxSize?: number;
 	/** The id of the user it belongs to, who can download it. */
 	owner?: string;
+}
+
+export interface LinkOptions {
+	/** How long it works. Defaults to 5. */
+	minutes?: number;
 }
 
 /** A file, with what only code needs to know. */
@@ -35,7 +41,8 @@ export interface AppFile extends CmsFile {
  */
 export function createAppFileService(
 	db: Database,
-	files: Pick<MediaService, 'receive' | 'getFiles' | 'deleteUploads' | 'maxUploadBytes'>
+	files: Pick<MediaService, 'receive' | 'getFiles' | 'deleteUploads' | 'maxUploadBytes'>,
+	secret: string
 ) {
 	return {
 		/** Saves a file, and returns its id for a `file()` field. Throws a `ContentError` if it isn't allowed. */
@@ -68,6 +75,16 @@ export function createAppFileService(
 			const row = await find(id, options);
 			if (row) await files.deleteUploads([id]);
 			return !!row;
+		},
+
+		/**
+		 * A link that lets everyone who has it download a file for a few minutes, private ones and those of
+		 * the media library too. For rules of your own, such as who bought something: check them first, and
+		 * only pass a file that an item has, never an address from a visitor. Make it when someone asks for
+		 * the file, as it would expire in a page that is kept.
+		 */
+		getLink({ url }: Pick<CmsFile, 'url'>, { minutes = 5 }: LinkOptions = {}): Promise<string> {
+			return Promise.resolve(signLink(secret, url, minutes));
 		}
 	};
 
