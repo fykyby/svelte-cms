@@ -152,6 +152,11 @@ export function createAuth(
 				'/two-factor/*': { window: 60, max: 10 }
 			}
 		},
-		advanced: { cookiePrefix: 'cms', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } }
+		advanced: {
+			cookiePrefix: 'cms',
+			ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+			// Gets a session and its user with one query, which every page needs for who is logged in.
+			database: { joins: true }
+		}
 	});
 }

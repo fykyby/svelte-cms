@@ -4,7 +4,7 @@ import { dev } from '$app/env';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { ADMIN_PATH, isReservedPath, readPreviewPath } from '../core/paths.js';
-import { serveCached } from './cached-pages.js';
+import { isPageRequest, serveCached } from './cached-pages.js';
 import { isCrawlerFileRequest, serveCrawlerFile } from './crawler-files.js';
 import { closeConnection, openServices, type CmsOptions, type Services } from './cms.js';
 import {
@@ -96,12 +96,20 @@ export function createCms(options: CmsOptions): Cms {
 		}
 	};
 
+	/** Starts to read the version of the cache, which the page needs once it is known who asks for it. */
+	const readCacheVersion = async (event: RequestEvent) => {
+		if (dev || !isPageRequest(event)) return;
+		await (await services()).pageCache.getState(event.request);
+	};
+
 	/** Everything but the files and addresses that the CMS answers itself. */
 	const respond: Handle = async ({ event, resolve }) => {
 		// The route of a preview is the app's own, for all of its pages.
 		const isPreview = readPreviewPath(event.url.pathname) !== undefined;
 		const isAdmin = !!event.route.id?.startsWith(ADMIN_PATH);
 		const isVisitor = !!options.visitors && hasSession(event.cookies);
+		// Without waiting for it. If it fails, what needs it finds out by itself.
+		if (isPreview || isAdmin || isVisitor) readCacheVersion(event).catch(() => {});
 		if (isPreview || isAdmin) {
 			await (await services()).auth.renewSession(event);
 		} else if (isVisitor) {

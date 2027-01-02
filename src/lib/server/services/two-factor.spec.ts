@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { readAppCode, wrongCode } from '../../../../e2e/totp.js';
 import { connectUnitDatabase } from '../../../../e2e/unit-database.js';
 import type { TwoFactorSetup } from '../../core/credentials.js';
@@ -253,4 +253,18 @@ it('looks for who sent a request once, unless it can change them', async () => {
 	expect(await auth.getSiteUser(reading)).toBeUndefined();
 	await signIn(browser);
 	expect(await auth.getSiteUser(reading)).toMatchObject({ name: 'Newer' });
+});
+
+it('gets a session and its user with one query', async () => {
+	const browser = openBrowser();
+	await signIn(browser);
+	const { db } = connection;
+	const [joined, single] = [vi.spyOn(db.query.session, 'findFirst'), vi.spyOn(db, 'select')];
+	try {
+		expect(await auth.getUser(browser.request())).toMatchObject({ name: 'Grace', role: 'editor' });
+		expect([joined.mock.calls.length, single.mock.calls.length]).toEqual([1, 0]);
+	} finally {
+		joined.mockRestore();
+		single.mockRestore();
+	}
 });
